@@ -1029,7 +1029,9 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
         with ui.row().classes('w-full items-center justify-between'):
             with ui.column().classes('gap-1'):
                 # Changed to H1
-                h1(tr('Parallels Search'), classes='text-3xl font-bold', style='color: var(--text-primary);')
+                with ui.row().classes('items-center gap-1 no-wrap'):
+                    h1(tr('Parallels Search'), classes='text-3xl font-bold', style='color: var(--text-primary);')
+                    option_help.help_link('parallels')
                 ui.label(tr('Discover parallel texts in the Genizah corpus')).style('color: var(--text-secondary);')
 
         # === Input Section ===

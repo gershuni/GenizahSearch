@@ -22,8 +22,8 @@ import re
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QColor, QKeySequence, QShortcut
+from PyQt6.QtCore import Qt, QUrl
+from PyQt6.QtGui import QColor, QImage, QKeySequence, QShortcut, QTextDocument
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QDialog, QWidget
 
@@ -83,8 +83,14 @@ def _toc_anchors(lang):
 
 
 def _sections(dlg):
+    """The topics in the contents; the sections of each are under it."""
     root = dlg.contents.invisibleRootItem()
     return [root.child(i) for i in range(root.childCount())]
+
+
+def _section(dlg, anchor):
+    return next(topic.child(i) for topic in _sections(dlg) for i in range(topic.childCount())
+                if topic.child(i).data(0, hw._ENTRY)[0] == anchor)
 
 
 # --------------------------------------------------------------------------- moving about
@@ -99,12 +105,12 @@ def test_help_is_loaded_from_its_own_address_with_one_language(make):
 
 
 def test_measuring_is_described_only_where_the_program_has_it(make, monkeypatch):
-    said = {"en": "It is known for about", "he": "הוא ידוע לכל היותר"}
+    said = {"en": "\nMeasuring\n", "he": "\nמדידה\n"}
     for on in (False, True):
         monkeypatch.setenv("IMAGE_SCALE_ENABLED", "1" if on else "0")
         for lang, words in said.items():
             text = make(lang=lang).text.toPlainText()
-            assert (words in " ".join(text.split())) is on
+            assert (words in text) is on
             assert ("Work from it" if lang == "en" else "עבודה מהקטע הזה") in text      # what stands around it
 
 
@@ -170,15 +176,15 @@ def test_the_contents_list_the_sections_of_help_in_order(make, lang):
     sections = _sections(dlg)
     assert [s.data(0, hw._ENTRY)[0] for s in sections] == _toc_anchors(lang)
     assert all(s.text(0) for s in sections)
-    responsa = next(s for s in sections if s.data(0, hw._ENTRY)[0] == "responsa")
-    assert responsa.childCount() > 0                    # its headings under it
+    search = next(s for s in sections if s.data(0, hw._ENTRY)[0] == "search")
+    assert _section(dlg, "responsa").parent() is search          # its sections under it
     if lang == "he":
         assert re.search("[\u05d0-\u05ea]", sections[0].text(0))
 
 
 def test_a_section_in_the_contents_opens_it_at_the_top_and_back_returns(make):
     dlg = make()
-    responsa = next(s for s in _sections(dlg) if s.data(0, hw._ENTRY)[0] == "responsa")
+    responsa = _section(dlg, "responsa")
     dlg.contents.itemClicked.emit(responsa, 0)
     QApplication.processEvents()
     assert _fragment(dlg) == "responsa" and _top(dlg) > 0
@@ -191,7 +197,7 @@ def test_the_open_section_in_the_contents_brings_its_start_back(make):
     """Clicked again after scrolling on, the section opened last comes back to the top, with no
     second history entry."""
     dlg = make()
-    responsa = next(s for s in _sections(dlg) if s.data(0, hw._ENTRY)[0] == "responsa")
+    responsa = _section(dlg, "responsa")
     dlg.contents.itemClicked.emit(responsa, 0)
     QApplication.processEvents()
     start = _top(dlg)
@@ -206,11 +212,11 @@ def test_the_open_section_in_the_contents_brings_its_start_back(make):
     assert _fragment(dlg) == "" and _top(dlg) == 0
 
 
-def test_a_heading_without_an_id_is_brought_to_the_top(make):
-    dlg = make()
-    responsa = next(s for s in _sections(dlg) if s.data(0, hw._ENTRY)[0] == "responsa")
-    heading = next(responsa.child(i) for i in range(responsa.childCount())
-                   if not responsa.child(i).data(0, hw._ENTRY)[0])
+def test_a_heading_without_an_id_is_brought_to_the_top(make, tmp_path):
+    page = tmp_path / "Help.html"
+    page.write_text('<h2 id="a">A</h2>' + "<p>text</p>" * 60 + "<h3>No id</h3>" + "<p>text</p>" * 60, encoding="utf-8")
+    dlg = make(path=str(page))
+    heading = _section(dlg, "")
     _anchor, position = heading.data(0, hw._ENTRY)
     dlg.contents.itemClicked.emit(heading, 0)
     QApplication.processEvents()
@@ -764,3 +770,21 @@ def test_the_main_window_opens_help_through_show_help(monkeypatch):
     me = SimpleNamespace()
     genizah_app.GenizahGUI.open_help_center(me, anchor="search")
     assert calls == [(me, genizah_app.Config.HELP_FILE, "search", genizah_app.CURRENT_LANG)]
+
+
+@pytest.mark.parametrize("lang", ["en", "he"])
+def test_the_pictures_are_drawn_and_a_press_opens_one_by_itself(make, monkeypatch, lang):
+    for switch in ("IMAGE_SCALE_ENABLED", "GAP_TOOL_ENABLED"):      # six are of what these show
+        monkeypatch.setenv(switch, "1")
+    opened = []
+    monkeypatch.setattr(hw.QDesktopServices, "openUrl", lambda url: opened.append(url) or True)
+    dlg = make(lang)
+    dlg.go_to("results")
+    here = dlg.text.source()
+    addresses = [name for name in re.findall(r'<img src="([^"]+)"', dlg.text.html)]
+    assert len(addresses) == 8 and all(f"-{lang}." in name for name in addresses)
+    for name in addresses:
+        url = dlg.text.page_url().resolved(QUrl(name))
+        assert not QImage.fromData(bytes(dlg.text.loadResource(QTextDocument.ResourceType.ImageResource, url))).isNull(), name
+    dlg.text.setSource(QUrl(addresses[0]))
+    assert [url.fileName() for url in opened] == [os.path.basename(addresses[0])] and dlg.text.source() == here

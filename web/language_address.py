@@ -38,6 +38,8 @@ LANGUAGES = ('he', 'en')
 PARAM = 'lang'
 # The pages with a language address. Every other page keeps one address in the visitor's language.
 LANGUAGE_PAGES = ('/', '/start', '/about', '/help', '/browse')
+# And the pages under these: a topic of Help each (web/pages/help.py).
+LANGUAGE_FOLDERS = ('/help/',)
 OG_LOCALES = {'he': 'he_IL', 'en': 'en_US'}
 # The header of a page reached without a language in its address: what it says depends on the
 # browser's language (and on the session cookie, whose ``Vary: Cookie`` Starlette's session
@@ -89,7 +91,8 @@ def _page_path(path_and_query: str) -> str:
 
 def has_language_address(path_and_query: str) -> bool:
     """Whether the page at ``path_and_query`` has a Hebrew address of its own."""
-    return _page_path(path_and_query) in LANGUAGE_PAGES
+    path = _page_path(path_and_query)
+    return path in LANGUAGE_PAGES or path.startswith(LANGUAGE_FOLDERS)
 
 
 def language_url(path_and_query: str, lang: str) -> str:

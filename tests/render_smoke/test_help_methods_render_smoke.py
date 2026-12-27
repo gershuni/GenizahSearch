@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import os
+import re
 from contextlib import ExitStack, asynccontextmanager
 from unittest.mock import AsyncMock, patch
 
@@ -11,7 +12,7 @@ import httpx
 import pytest
 
 import web.main as _web_main  # noqa: F401  -- registers /help on core.app
-from nicegui import core
+from nicegui import core, ui
 from nicegui.context import context as nicegui_context
 from nicegui.testing.general import prepare_simulation
 from nicegui.testing.user import User
@@ -109,18 +110,20 @@ def _is_layout_link(element):
 
 
 def _hrefs(elements):
+    """The addresses of the page's links, those in its Markdown among them."""
     return {
         str((getattr(element, '_props', None) or {}).get('href'))
         for element in elements
         if (getattr(element, '_props', None) or {}).get('href') and not _is_layout_link(element)
-    }
+    } | {href for element in elements if isinstance(element, ui.markdown)
+         for href in re.findall(r'\]\(([^)\s]+)\)', element.content)}
 
 
 def _anchor_names(elements):
     return {
-        str((getattr(element, '_props', None) or {}).get('name'))
-        for element in elements
-        if (getattr(element, '_props', None) or {}).get('name')
+        str((getattr(element, '_props', None) or {}).get(key))
+        for element in elements for key in ('name', 'id')
+        if (getattr(element, '_props', None) or {}).get(key)
     }
 
 
@@ -165,7 +168,7 @@ def _computed_id_scoped_html_fragment(user) -> str:
 
 def test_help_explains_current_computed_matches_pane_in_english():
     async def driver(user):
-        await user.open('/help')
+        await user.open('/help/catalog')
         elements = _elements(user)
         anchors = _anchor_names(elements)
         hrefs = _hrefs(elements)
@@ -190,7 +193,7 @@ def test_help_explains_current_computed_matches_pane_in_english():
 
 def test_help_explains_computed_matches_in_hebrew_rtl():
     async def driver(user):
-        await user.open('/help')
+        await user.open('/help/catalog')
         elements = _elements(user)
         assert 'help-computed-identifications' in _anchor_names(elements)
         await user.should_see('זיהויים מחושבים (בטא)')
@@ -207,10 +210,9 @@ def test_help_explains_computed_matches_in_hebrew_rtl():
 
 def test_help_explains_the_visual_atlas_in_both_languages():
     async def english_driver(user):
-        await user.open('/help')
+        await user.open('/help/catalog')
         elements = _elements(user)
         assert 'help-visual-atlas' in _anchor_names(elements)
-        assert len(_marked(elements, 'help-visual-atlas')) == 1
         assert '/atlas' in _hrefs(elements)
         await user.should_see('The Visual Genizah Atlas')
         await user.should_see('proximity reflects algorithmically calculated textual similarity')
@@ -219,7 +221,7 @@ def test_help_explains_the_visual_atlas_in_both_languages():
     _run('en', english_driver)
 
     async def hebrew_driver(user):
-        await user.open('/help')
+        await user.open('/help/catalog')
         await user.should_see('אטלס הגניזה החזותי')
         await user.should_see('הקרבה במפה משקפת דמיון טקסטואלי')
         await user.should_see('לא מוצא פיזי משותף')
@@ -229,7 +231,7 @@ def test_help_explains_the_visual_atlas_in_both_languages():
 
 def test_help_tools_follow_their_independent_readiness_gates():
     async def only_atlas(user):
-        await user.open('/help')
+        await user.open('/help/catalog')
         elements = _elements(user)
         anchors = _anchor_names(elements)
         assert 'help-computed-identifications' not in anchors
@@ -240,7 +242,7 @@ def test_help_tools_follow_their_independent_readiness_gates():
     _run('en', only_atlas, discovery_on=False, atlas_on=True)
 
     async def only_computed(user):
-        await user.open('/help')
+        await user.open('/help/catalog')
         elements = _elements(user)
         anchors = _anchor_names(elements)
         assert 'help-computed-identifications' in anchors
@@ -251,11 +253,11 @@ def test_help_tools_follow_their_independent_readiness_gates():
     _run('en', only_computed, discovery_on=True, atlas_on=False)
 
     async def neither(user):
-        await user.open('/help')
+        await user.open('/help/catalog')
         anchors = _anchor_names(_elements(user))
         assert 'help-computed-identifications' not in anchors
         assert 'help-visual-atlas' not in anchors
-        await user.should_see('Public API & AI Tools')
+        assert 'help-catalog-browse' in anchors
 
     _run('en', neither, discovery_on=False, atlas_on=False)
 
@@ -286,7 +288,7 @@ def test_help_methods_honesty_gate_passes_on_real_render_en():
     computed-identifications card -- the practical help copy is honest by
     construction."""
     async def driver(user):
-        await user.open('/help')
+        await user.open('/help/catalog')
         fragment = _computed_id_scoped_html_fragment(user)
         from web.pages.help import _COMPUTED_ID_SECTION_CLASS
         assert_discovery_honesty(fragment, scope_selector=_COMPUTED_ID_SECTION_CLASS, lang='en')
@@ -298,7 +300,7 @@ def test_help_methods_honesty_gate_passes_on_real_render_he():
     """The shared gate does NOT raise over the real HE rendered
     computed-identifications card."""
     async def driver(user):
-        await user.open('/help')
+        await user.open('/help/catalog')
         fragment = _computed_id_scoped_html_fragment(user)
         from web.pages.help import _COMPUTED_ID_SECTION_CLASS
         assert_discovery_honesty(fragment, scope_selector=_COMPUTED_ID_SECTION_CLASS, lang='he')
@@ -313,7 +315,7 @@ def test_help_methods_honesty_gate_positive_control_precision_and_interval():
     2 assertions red: the unqualified-percentage check AND the
     bracketed-interval check."""
     async def driver(user):
-        await user.open('/help')
+        await user.open('/help/catalog')
         fragment = _computed_id_scoped_html_fragment(user)
         from web.pages.help import _COMPUTED_ID_SECTION_CLASS
         poisoned = fragment.replace(
@@ -340,7 +342,7 @@ def test_help_methods_honesty_gate_positive_control_stored_vocab_key():
     into the REAL rendered computed-identifications card and confirm the
     shared gate catches it. Turns 1 assertion red: the raw-vocab-key check."""
     async def driver(user):
-        await user.open('/help')
+        await user.open('/help/catalog')
         fragment = _computed_id_scoped_html_fragment(user)
         from web.pages.help import _COMPUTED_ID_SECTION_CLASS
         poisoned = fragment.replace('</div>', ' evidence family: direct_witness</div>', 1)
@@ -448,7 +450,7 @@ def test_the_restored_band_section_renders_in_both_languages_and_stays_gated():
     from web.pages.help import _CONFIDENCE_SECTION_CLASS, _CONFIDENCE_TOC_TITLE
 
     async def english(user):
-        await user.open('/help')
+        await user.open('/help/catalog')
         await user.should_see(_CONFIDENCE_TOC_TITLE['en'])
         anchors = _anchor_names(_elements(user))
         assert 'help-confidence' in anchors
@@ -460,14 +462,14 @@ def test_the_restored_band_section_renders_in_both_languages_and_stays_gated():
     _run('en', english)
 
     async def hebrew(user):
-        await user.open('/help')
+        await user.open('/help/catalog')
         await user.should_see(_CONFIDENCE_TOC_TITLE['he'])
         assert 'help-confidence' in _anchor_names(_elements(user))
 
     _run('he', hebrew)
 
     async def gated_off(user):
-        await user.open('/help')
+        await user.open('/help/catalog')
         anchors = _anchor_names(_elements(user))
         assert 'help-confidence' not in anchors
         assert 'help-confidence-tier_a' not in anchors
@@ -488,7 +490,7 @@ def test_the_limitations_paragraph_renders_exactly_once_so_its_digest_pin_holds(
     from web.pages.help import _LIMITATIONS_PARAGRAPH_CLASS
 
     async def driver(user):
-        await user.open('/help')
+        await user.open('/help/catalog')
         carriers = _elements_with_class(user, _LIMITATIONS_PARAGRAPH_CLASS)
         assert len(carriers) == 1, (
             f'the limitations paragraph renders {len(carriers)} times; the '
@@ -511,7 +513,7 @@ def test_an_ungraded_tier_states_that_once_instead_of_four_placeholder_lines():
     from web.pages.help import _CONFIDENCE_FIELD_LABELS, _CONFIDENCE_SECTION_CLASS
 
     async def driver(user):
-        await user.open('/help')
+        await user.open('/help/catalog')
         text = _class_scoped_text(user, _CONFIDENCE_SECTION_CLASS)
         fl = _CONFIDENCE_FIELD_LABELS
         assert fl['population']['en'] in text
@@ -540,7 +542,7 @@ def test_the_restored_band_section_passes_the_strict_honesty_gate():
 
     def _drive(lang):
         async def driver(user):
-            await user.open('/help')
+            await user.open('/help/catalog')
             text = _class_scoped_text(user, _CONFIDENCE_SECTION_CLASS)
             fragment = (f'<div class="{_CONFIDENCE_SECTION_CLASS}">'
                         f'{html.escape(text)}</div>')
@@ -569,7 +571,7 @@ def test_help_documents_the_computed_identifications_page_controls_in_english():
     from web.pages import findings as fp
 
     async def driver(user):
-        await user.open('/help')
+        await user.open('/help/catalog')
         await user.should_see('The Computed Identifications page')
         for expected in (
             fp.copy_text('novelty_view_label', 'en'),      # "Which findings"
@@ -592,7 +594,7 @@ def test_help_documents_the_computed_identifications_page_controls_in_hebrew():
     file cannot see. Asserting the strings a Hebrew reader actually gets is the
     coverage available here."""
     async def driver(user):
-        await user.open('/help')
+        await user.open('/help/catalog')
         await user.should_see('דף הזיהויים המחושבים')
         await user.should_see('אילו ממצאים')       # Which findings
         await user.should_see('באיזה מאגר')        # Which pool

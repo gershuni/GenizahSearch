@@ -93,4 +93,4 @@ def test_the_about_tools_follow_the_menus_gates(monkeypatch, ready):
         gated = {'/computed-identifications', '/atlas', '/puzzle', '/search?mode=Catalog'}
         assert (gated & set(routes)) == (gated if ready else set()), routes
         assert {'/search', '/parallels', '/browse', '/catalog-browse', '/joins-lab', '/lists',
-                '/discoveries', '/ai', '/download', '/help#help-api'} <= set(routes), routes
+                '/discoveries', '/ai', '/download', '/help/api'} <= set(routes), routes

@@ -913,19 +913,13 @@ def test_session_json_gets_the_light_rows():
 # --- Help ----------------------------------------------------------------------------------
 
 def test_help_describes_the_scholarly_transcriptions_in_both_languages():
-    with open(os.path.join(os.path.dirname(genizah_app.__file__), "Help.html"), encoding="utf-8") as f:
-        html = f.read()
-    en = html[html.index("<!-- START_LANG_EN -->"):html.index("<!-- END_LANG_EN -->")]
-    he = html[html.index("<!-- START_LANG_HE -->"):html.index("<!-- END_LANG_HE -->")]
-    assert '<h3 id="scholarly-transcriptions">Scholarly transcriptions in the search</h3>' in en
-    assert '<h3 id="scholarly-transcriptions">תעתיקים מדעיים בחיפוש</h3>' in he
-    for block, words in ((en, ("<b>Transcriptions</b>", "<b>All</b>", "<b>Scholarly</b>",
-                               "<b>Scholarly and translations</b>", "<b>Translations only</b>",
-                               "<b>Automatic only</b>")),
-                         (he, ("<b>תעתיקים</b>", "<b>הכל</b>", "<b>מדעיים</b>", "<b>מדעיים ותרגומים</b>",
-                               "<b>תרגומים בלבד</b>", "<b>אוטומטיים בלבד</b>"))):
+    from help_texts import shown
+    en, he = (shown("desktop", lang, "scholarly-transcriptions") for lang in ("en", "he"))
+    for block, words in ((en, ("Transcriptions", "All", "Scholarly", "Scholarly and translations", "Translations only",
+                               "Automatic only")),
+                         (he, ("תעתיקים", "הכל", "מדעיים", "מדעיים ותרגומים", "תרגומים בלבד", "אוטומטיים בלבד"))):
         for word in words:
-            assert word in block, word
+            assert f"**{word}**" in block, word
     # v12.0.0: an English query is searched as typed; the question it was met with is gone.
-    assert "<b>Search the translations</b>" not in en and "<b>חפשו בתרגומים</b>" not in he
-    assert "תעתוק" not in html
+    assert "Search the translations" not in shown("desktop", "en") and "חפשו בתרגומים" not in shown("desktop", "he")
+    assert "תעתוק" not in shown("desktop", "he")

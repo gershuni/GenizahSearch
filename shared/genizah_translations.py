@@ -7190,6 +7190,12 @@ TRANSLATIONS.update({
 # update notice).
 TRANSLATIONS.update({
     "What's New in every version": "מה חדש בכל גרסה",
+    # The website's Help pages (web/pages/help.py)
+    "Other topics": "נושאים אחרים",
+    "Help for this page": "עזרה לעמוד הזה",
+    "All of Help on one page": "כל העזרה בעמוד אחד",
+    "Questions, problems and ideas:": "שאלות, תקלות ורעיונות:",
+    "Nothing in Help has these words.": "אין בעזרה מקום שיש בו המילים האלה.",
     "New features": "תכונות חדשות",
     "Improvements": "שיפורים",
     "Fixes": "תיקונים",

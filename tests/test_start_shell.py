@@ -121,12 +121,8 @@ def test_computed_examples_use_an_intentional_responsive_four_card_grid():
 
 
 def test_about_links_to_help_anchors_that_exist():
-    """About linked /help#api twice; Help's anchor is help-api (its own contents use it). The
-    page's tools are one list for both languages now (about_tool_groups), which links it once."""
+    """About links Help's topic on the API, once: its tools are one list for both languages (about_tool_groups)."""
     import re
-    about_source = Path('web/pages/about.py').read_text(encoding='utf-8')
-    help_source = Path('web/pages/help.py').read_text(encoding='utf-8')
-    anchors = set(re.findall(r'name="([\w-]+)"', help_source)) | set(re.findall(r"name='([\w-]+)'", help_source))
-    linked = re.findall(r'/help#([\w-]+)', about_source)
-    assert linked.count('help-api') == 1
-    assert set(linked) <= anchors, set(linked) - anchors
+    from shared import help_source
+    linked = re.findall(r'/help/([\w-]+)', Path('web/pages/about.py').read_text(encoding='utf-8'))
+    assert linked == ['api'] and 'api' in help_source.where('web').values()

@@ -154,21 +154,7 @@ def test_the_builders_question_mark_opens_help_at_tabular_search_in_a_new_tab():
                             for b in _descendants(card) if isinstance(b, ui.button) and b.props.get('href')]
 
     _run(go)
-    assert seen['help'] == [('/help#help-tabular', '_blank', 'help_outline')], seen
-
-
-def test_help_has_the_builders_section_in_both_languages():
-    from tests.render_smoke.test_help_shelf_render_smoke import _run as _run_help
-    found = {}
-
-    for lang in ('en', 'he'):
-        async def driver(user, lang=lang):
-            await user.open('/help')
-            with user._client:
-                props = [getattr(e, '_props', None) or {} for e in user._client.elements.values()]
-            found[lang] = sum(p.get('name') == 'help-tabular' for p in props)
-        _run_help(lang, driver, shelf_on=True)
-    assert found == {'en': 1, 'he': 1}, found
+    assert seen['help'] == [('/help/search#help-tabular', '_blank', 'help_outline')], seen
 
 
 class _Recording(_Engine):

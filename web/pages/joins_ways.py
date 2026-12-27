@@ -13,6 +13,7 @@ from typing import Any, Callable, Optional
 
 from nicegui import ui
 
+from web.components.option_help import help_link
 from web.components.candidate_grid import suggestions_tip
 from web.joins_lab_storage import SEARCH_WAYS
 from web.translations import tr
@@ -53,6 +54,7 @@ class Ways:
         self._lines: dict = {}
         with ui.element('div').classes('jl-head'):
             ui.label(tr('Find the other piece')).classes('jl-title').props('role=heading aria-level=2')
+            help_link('joins-lab')
             with ui.dropdown_button(tr('Export'), icon='download', auto_close=True).props(
                     'flat dense no-caps').classes('jl-link jl-head-action').mark('joins-export').tooltip(
                     tr('Export candidates to CSV or Excel')) as self.export:

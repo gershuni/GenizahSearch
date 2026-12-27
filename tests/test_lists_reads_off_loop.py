@@ -211,6 +211,7 @@ def _build_page(monkeypatch, client):
     monkeypatch.setattr(web_translations, '_current_lang', 'en')
     fake_ui = MagicMock(name='ui')
     monkeypatch.setattr(lists_page, 'ui', fake_ui)
+    monkeypatch.setattr(lists_page, 'help_link', MagicMock(name='help_link'))   # it draws with its own ui
     monkeypatch.setattr(lists_page, 'h1', MagicMock(name='h1'))
     monkeypatch.setattr(lists_page, 'h3', MagicMock(name='h3'))
     trees = []

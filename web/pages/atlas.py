@@ -29,6 +29,7 @@ import re
 from nicegui import ui
 
 from web.translations import tr, is_rtl, get_language
+from web.components.option_help import help_link
 from web.components.typography import h1
 
 # Canvas dimensions — reserved up front so the (later-injected) renderer never
@@ -307,6 +308,7 @@ def create_atlas_page() -> None:
             ui.label(tr('Beta')).classes('px-2 py-0.5 rounded-full text-xs font-bold').style(
                 'background: var(--primary-600); color: white; letter-spacing: 0.05em;'
             )
+            help_link('visual-atlas')
 
         # --- Intro / how-to — describes the map, its
         #     interactions, and how to read it to spot connections. Two paragraphs.

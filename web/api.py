@@ -648,6 +648,8 @@ def init_api_routes(app_override=None):
     @target_app.get('/sitemap-static.xml')
     def sitemap_static():
         """Static/editorial pages sitemap."""
+        from shared import help_source
+        from web.components.help_address import help_url, topic_url
         pages = [
             ('/', '1.0', 'weekly'),
             ('/start', '0.9', 'weekly'),
@@ -656,17 +658,18 @@ def init_api_routes(app_override=None):
             ('/browse', '0.6', 'daily'),
             ('/about', '0.6', 'monthly'),
             ('/help', '0.5', 'monthly'),
+            *((topic_url(slug), '0.4', 'monthly') for slug in dict.fromkeys(help_source.where('web').values())),
             ('/whats-new', '0.4', 'monthly'),
             ('/download', '0.5', 'monthly'),
             ('/accessibility', '0.3', 'yearly'),
             ('/privacy', '0.3', 'yearly'),
         ]
-        # A sitemap lists only pages a search engine may index: while /help
-        # carries noindex (web/discovery.py::discovery_methods_noindex), listing
+        # A sitemap lists only pages a search engine may index: while the topic with the
+        # confidence bands carries noindex (web/discovery.py::discovery_methods_noindex), listing
         # it is a contradiction Search Console reports as an error.
         from web.discovery import discovery_methods_noindex
         if discovery_methods_noindex():
-            pages = [page for page in pages if page[0] != '/help']
+            pages = [page for page in pages if page[0] != help_url('confidence').partition('#')[0]]
         # A page with a language address is listed in both languages (web/language_address.py)
         from web.language_address import static_sitemap_xml
         xml = static_sitemap_xml(pages)

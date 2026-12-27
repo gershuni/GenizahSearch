@@ -35,6 +35,7 @@ from web.crawler_visibility import (
 from web.safe_storage import ensure_session_uuid, get_persisted_session_uuid, safe_user_get, safe_user_set, safe_user_pop
 from web.auth_state import GlobalAuthState, take_return
 from web.client_nav import make_link
+from web.components.help_address import help_url, old_addresses_js, page_help, topic_url
 from web.perf_watch import SlowRequestTimingMiddleware, start_event_loop_lag_monitor
 from web.log_levels import quiet_request_loggers
 apply_all_patches()
@@ -914,6 +915,11 @@ STATIC_DIR = os.path.join(os.path.dirname(__file__), 'static')
 # The pictures of Browse by Identification's start page, which both apps carry (before /static, which would take them)
 from web.pages.catalog_start import PICTURES_PATH, catalog_start as _start_choices
 app.add_static_files(PICTURES_PATH, _start_choices.PICTURES)
+# The pictures of Help, likewise. Help stands without them, and so does the site
+from shared.help_source import PICTURES as _help_pictures
+from web.pages.help import PICTURES_PATH as _HELP_PICTURES_PATH
+if _help_pictures.is_dir():
+    app.add_static_files(_HELP_PICTURES_PATH, _help_pictures)
 app.add_static_files('/static', STATIC_DIR)
 
 # Load the baked Visual Atlas Preview asset ONCE at
@@ -2025,8 +2031,8 @@ def create_layout():
             if show_signs:
                 signs.place(lambda: whats_new_sign.header_button(signs))
 
-            # Help Button (hidden on mobile via CSS)
-            make_link(ui.button(icon='help_outline'), '/help').props(f'flat round text-color=white aria-label="{tr("Help")}"').tooltip(tr('Help')).classes('help-btn-header')
+            # Help Button, to what Help says of this page (hidden on mobile via CSS)
+            make_link(ui.button(icon='help_outline'), localized_href(page_help(current_page))).props(f'flat round text-color=white aria-label="{tr("Help")}"').tooltip(tr('Help')).classes('help-btn-header')
         return section
 
     # === Build Header with correct DOM order ===
@@ -2112,7 +2118,8 @@ def create_layout():
             with shortcuts_trigger:
                 # The dictionaries' keys as this reader sees the panel: an editor's preview too.
                 dialog = _shortcuts_card['dialog'] = build_card(
-                    rtl_mode, dictionaries=_shortcut_dictionaries_served(GlobalAuthState.is_editor()))
+                    rtl_mode, dictionaries=_shortcut_dictionaries_served(GlobalAuthState.is_editor()),
+                    help_href=localized_href(page_help(current_page)))
         dialog.open()
 
     shortcuts_trigger.on(SHORTCUT_EVENT, lambda _e: open_shortcuts_card())
@@ -3285,20 +3292,56 @@ def settings_page_route():
         from web.pages.settings import create_settings_page
         create_settings_page()
 
+def _help_head(path: str, name: str, lead: str, lang: str, noindex: bool = False) -> None:
+    ui.page_title(titled(lang, name))
+    ui.add_head_html(page_meta(path, title=titled(lang, name), description=lead, noindex=noindex, lang=lang))
+    ui.add_body_html(info_block('/help', lang, name, lead))
+    ui.add_head_html(ANALYTICS_SCRIPT)
+    ui.add_head_html(POSTHOG_SCRIPT)
+    ui.add_head_html(COMMON_STYLES)
+    ui.add_head_html(apply_theme_immediately())
+
+
+@ui.page('/help/{topic}', title='Help | Dicta Genizah Search', response_timeout=ASYNC_PAGE_RESPONSE_TIMEOUT)
+async def help_topic_route(topic: str):
+    """One topic of Help, or all of them on one page (``/help/all``)."""
+    from shared import help_source
+    from web.pages import help as help_pages
+    _lang = _resolve_ui_language()
+    slug = help_source.where('web').get(topic)
+    if topic != 'all' and slug != topic:        # a section's name, or nothing we know: Help, at it
+        return RedirectResponse(localized_href(help_url(topic)))
+    named = next((t for t in help_source.source() if t.name == topic), None)
+    # noindex ONLY while the pre-release discovery methods section is shown there (discovery_available AND
+    # NOT DISCOVERY_PUBLIC_RELEASED). The page with all the topics repeats them, so it is never indexed.
+    methods = slug == help_source.where('web').get('confidence')
+    safe_user_set('current_page', '/help')
+    _help_head(topic_url(topic), named.title[_lang] if named else tr('Help Center'),
+               named.lead[_lang] if named else info_description('/help', _lang), _lang,
+               noindex=named is None or (methods and discovery_methods_noindex()))
+    # Read the band-precision rows + the runtime display-deduplicated per-band
+    # claim counts through the supported fail-open wrappers (empty when discovery
+    # is unavailable, so the flag-gated section simply never renders).
+    figures = {}
+    if named is None or methods:
+        figures = {'precision': await get_all_band_precision(), 'band_counts': await get_band_claim_counts()}
+    with create_layout():
+        if named is None:
+            help_pages.create_help_all(**figures)
+        else:
+            help_pages.create_help_topic(topic, **figures)
+
+
 @ui.page('/help', title='Help | Dicta Genizah Search', response_timeout=ASYNC_PAGE_RESPONSE_TIMEOUT)
 async def help_page_route():
     safe_user_set('current_page', '/help')
-    # noindex the /help page ONLY while the pre-release discovery methods section
-    # is shown (discovery_available AND NOT DISCOVERY_PUBLIC_RELEASED); flips to
-    # indexed at the release gate. False (indexed) when
-    # discovery is unavailable — the section is absent, nothing to hide.
     _lang = _resolve_ui_language()
+    ui.add_head_html(old_addresses_js())        # first: a link from when Help was one page goes on to its topic
     ui.page_title(info_title('/help', _lang))
     ui.add_head_html(page_meta(
         '/help',
         title=info_title('/help', _lang),
         description=info_description('/help', _lang),
-        noindex=discovery_methods_noindex(),
         lang=_lang,
     ))
     ui.add_body_html(info_block('/help', _lang))
@@ -3307,16 +3350,10 @@ async def help_page_route():
     ui.add_head_html(COMMON_STYLES)
     ui.add_head_html(apply_theme_immediately())
 
-    # Read the band-precision rows + the runtime display-deduplicated per-band
-    # claim counts through the supported fail-open wrappers (empty when discovery
-    # is unavailable, so the flag-gated section simply never renders).
-    precision = await get_all_band_precision()
-    band_counts = await get_band_claim_counts()
-
     content = create_layout()
     with content:
         from web.pages.help import create_help_page
-        create_help_page(precision=precision, band_counts=band_counts)
+        create_help_page()
 
 @ui.page('/corrections', title='Corrections | תיקונים — Dicta Genizah Search',
          response_timeout=ASYNC_PAGE_RESPONSE_TIMEOUT)

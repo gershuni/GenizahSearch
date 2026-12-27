@@ -21,6 +21,7 @@ from web.safe_storage import get_persisted_session_uuid, opened_by_tour, safe_us
 from web.language_address import PARAM as LANGUAGE_PARAM
 from web.whats_new import ALL_PARAM, SINCE_PARAM, TOUR_PARAM
 from web.translations import tr, is_rtl, get_language
+from web.components.option_help import help_link
 from web.components.typography import h1
 from shared.catalog_criteria import clean_criteria, criteria_from_params, criteria_to_params
 from shared.fjms_service import get_fjms_service, resolve_library_sys_ids
@@ -1537,7 +1538,9 @@ def create_catalog_browse_page(
     with ui.element('div').classes('cat-page' + (' is-start' if starting else '')).style(
             f'direction: {dir_attr}') as page_root:
         with ui.element('div').classes('cat-head'):
-            h1(tr('Browse by Identification'), classes='cat-title', style='color: var(--primary-700)')
+            with ui.row().classes('items-center gap-1 no-wrap'):
+                h1(tr('Browse by Identification'), classes='cat-title', style='color: var(--primary-700)')
+                help_link('catalog-browse')
             if starting:
                 ui.add_head_html(catalog_start.RESUME_HEAD)
             else:

@@ -27,6 +27,7 @@ from web.auth_state import GlobalAuthState
 from web.bounded_io import bounded_io_bound
 from web.client_guard import client_gone
 from web.community_feed import CORRECTIONS, JOINS, NOTES, POSTS, Community, CorrectedManuscript, JoinGroup, Note, Post, Puzzle
+from web.components.option_help import help_link
 from web.components.changed_words import brief_html
 from web.components.community_news import heading, notices_html, reader_news
 from web.components.typography import h1, h2
@@ -382,7 +383,9 @@ async def create_community_page(show: str = '') -> None:
     with ui.element('div').classes('cm'):
         with ui.element('div').classes('cm-top'):
             with ui.element('div').classes('cm-top-words'):
-                h1(tr('Community'), classes='cm-h1')
+                with ui.row().classes('items-center gap-1 no-wrap'):
+                    h1(tr('Community'), classes='cm-h1')
+                    help_link('community')
                 ui.label(tr('What readers of the Genizah found, asked and joined.')).classes('cm-soft')
             with ui.element('div').classes('cm-top-buttons').props('data-tour=community-page'):
                 ui.button(tr('Ask a question'), icon='help_outline').props(

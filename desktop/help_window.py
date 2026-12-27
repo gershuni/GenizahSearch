@@ -19,7 +19,7 @@ import re
 
 from PyQt6 import sip
 from PyQt6.QtCore import Qt, QTimer, QEvent, QUrl, QPoint
-from PyQt6.QtGui import (QIcon, QColor, QKeySequence, QShortcut, QTextCursor, QTextDocument,
+from PyQt6.QtGui import (QDesktopServices, QIcon, QColor, QKeySequence, QShortcut, QTextCursor, QTextDocument,
                          QTextCharFormat)
 from PyQt6.QtWidgets import (QApplication, QDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton,
                              QSplitter, QTextBrowser, QTextEdit, QTreeWidget, QTreeWidgetItem,
@@ -101,6 +101,13 @@ class _HelpBrowser(QTextBrowser):
         if anchor:
             url.setFragment(anchor)
         return url
+
+    def doSetSource(self, name, rtype=QTextDocument.ResourceType.UnknownResource):  # noqa: N802 - Qt API
+        """A picture pressed opens by itself, in the computer's own viewer, as large as it is."""
+        if name.path().endswith(".jpg"):
+            QDesktopServices.openUrl(name)
+            return
+        super().doSetSource(name, rtype)
 
     def loadResource(self, rtype, name):
         if (self.page and name.isLocalFile()

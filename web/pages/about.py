@@ -197,7 +197,7 @@ def about_tool_groups(*, is_hebrew: bool):
             'For Windows: fast search on your own computer, without the internet, and in your own '
             'files (My Library).',
             'חיפוש מהיר במחשב שלכם (Windows), גם בלי אינטרנט, וגם בקבצים שלכם (הספרייה שלי).')),
-        ('/help#help-api', 'o_code', t('Public API', 'ממשק API'), t(
+        ('/help/api', 'o_code', t('Public API', 'ממשק API'), t(
             'Search the corpus from your own programs and scripts.',
             'חיפוש בקורפוס מתוך תוכנות וסקריפטים משלכם.')),
     ]

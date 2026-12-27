@@ -230,6 +230,19 @@ def my_component(text: str):
         ui.label(text)
 ```
 
+### Change the Help
+
+Both apps' Help is written once, in `shared/help/*.md`, a file for each topic, English and Hebrew one under
+the other. The top of `shared/help_source.py` gives the format: a part for one app, a part that waits for a
+switch, the lines of the options' "?". After a change run `python scripts/build_help.py`, which writes the desktop's
+`Help.html` (never edit that file); the website reads the source itself. Name a button as its screen does, in
+both languages. `tests/test_help_source.py` and `tests/test_help_names.py` check all of this. A tool's "?" leads to a
+section by its name: `help_link('puzzle')` on the website, `open_help_center(anchor='puzzle')` in the program.
+
+Help's pictures of the screen (`shared/help/pictures/`, one of each scene for each app and language) are taken from the
+running programs by `scripts/build_help_pictures.py` and `scripts/build_help_pictures_desktop.py`, whose first lines say
+how. Take one again when the screen it shows has changed. Show only photographs that may be reused: the Katz Center's.
+
 ### Change a Quasar Colour in a Theme
 
 `color=primary`, `color=green` and the like come out as Quasar's classes (`bg-primary text-white`,

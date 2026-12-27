@@ -181,11 +181,7 @@ def test_every_string_is_translated():
 
 
 def test_help_names_the_filter_by_its_label_on_both_apps():
-    import os
-    from shared.genizah_translations import TRANSLATIONS
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    for rel, quote in (('Help.html', '"{}"'), (os.path.join('web', 'pages', 'help.py'), '**{}**')):
-        with open(os.path.join(root, rel), encoding='utf-8') as f:
-            text = f.read()
-        for label in (pcv.FILTER_LABEL, TRANSLATIONS[pcv.FILTER_LABEL]):
-            assert quote.format(label) in text, (rel, label)
+    from help_texts import label, shown
+    for app in ('web', 'desktop'):
+        for lang in ('en', 'he'):
+            assert label(pcv.FILTER_LABEL, lang) in shown(app, lang), (app, lang)

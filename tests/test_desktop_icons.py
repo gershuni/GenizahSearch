@@ -1018,17 +1018,13 @@ def test_help_describes_the_icons_in_both_languages_and_names_no_old_symbol():
     """Settings > Display > Icons in the English and the Hebrew Help, in the words of the
     Settings window; Add to View and the image adjustments are no longer found by an eye and a
     gear, which the Modern icons do not show."""
+    from help_texts import shown
     from shared.genizah_translations import TRANSLATIONS
     html = (ROOT / "Help.html").read_text(encoding="utf-8")
-
-    def section(title):
-        start = html.index(f"<h3>{title}</h3>")
-        return html[start:html.index("<h3>", start + 1)]
-
-    en, he = section("Display"), section("תצוגה")
-    assert "<b>Icons</b>" in en and "<i>Modern</i>" in en and "<i>Classic</i>" in en
-    assert f"<b>{TRANSLATIONS['Icons:'].rstrip(':')}</b>" in he
-    assert f"<i>{TRANSLATIONS['Modern']}</i>" in he and f"<i>{TRANSLATIONS['Classic']}</i>" in he
+    en, he = (shown("desktop", lang, "settings-display") for lang in ("en", "he"))
+    assert "**Icons:**" in en and "*Modern*" in en and "*Classic*" in en
+    assert f"**{TRANSLATIONS['Icons:']}**" in he
+    assert f"*{TRANSLATIONS['Modern']}*" in he and f"*{TRANSLATIONS['Classic']}*" in he
     for old in ("(eye icon)", "(סמל העין)", "behind the &#9881; button", "מאחורי כפתור &#9881;"):
         assert old not in html, old
 

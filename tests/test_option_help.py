@@ -1,22 +1,20 @@
 # -*- coding: utf-8 -*-
 """The "?" help of the search options says one thing everywhere (shared/option_help.py).
 
-Both apps build their popup from the table, the web Help renders it, and Help.html is written
-by hand, so this file checks Help.html word for word against the table, in both languages, and
-fails naming the entry when one place is reworded alone. It also checks that every choice line
-matches a choice the control really has, that each app wires every entry, and the rule that the
+Both apps build their popup from the table, and so does Help, on the website and in the program: this file checks
+that every option is told of in the section its "?" leads to, with every line its popup has. It also checks that
+every choice line matches a choice the control really has, that each app wires every entry, and the rule that the
 screen states no figures (2026-12-03): the only numbers are the two rules a user acts on,
 "120 letters" and "50 or more".
 """
 from __future__ import annotations
 
-import html
 import pathlib
 import re
 
 import pytest
 
-from shared import option_help as oh
+from shared import help_source, option_help as oh
 from shared.genizah_translations import TRANSLATIONS
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -30,19 +28,6 @@ def _read(rel):
 
 def _he(s):
     return TRANSLATIONS[s]
-
-
-def _plain(fragment):
-    """Visible text of an HTML fragment: tags dropped, entities decoded, spaces collapsed."""
-    text = re.sub(r'</?bdi[^>]*>', '', fragment)   # an isolate inside a word or a label
-    text = re.sub(r'<[^>]+>', ' ', text)
-    return re.sub(r'\s+', ' ', html.unescape(text)).strip()
-
-
-def _help_halves():
-    src = _read('Help.html')
-    start = src.index('<h2 id="intro">הקדמה')
-    return {'en': src[:start], 'he': src[start:]}
 
 
 # -- the table ----------------------------------------------------------------------------------
@@ -108,7 +93,7 @@ def test_each_surface_shows_the_signs_between_isolates():
 
 
 def test_the_web_help_boxes_its_code():
-    """The web Help's code (the guide's signs among it) stands in a grey box, as Help.html's
+    """The web Help's code (the guide's signs among it) stands in a grey box, as the desktop's
     does: every Markdown block of the page carries the class the box's rule is under."""
     assert ".classes('help-md')" in _read('web/pages/help.py').split('def _md(')[1].split('\ndef ')[0]
     css = _read('web/static/common.css')
@@ -426,44 +411,16 @@ def test_both_apps_wire_the_responsa_and_variant_help():
 
 # -- the Help pages -----------------------------------------------------------------------------
 
+@pytest.mark.parametrize('app', [oh.WEB, oh.DESKTOP])
 @pytest.mark.parametrize('lang', ['en', 'he'])
-def test_help_html_says_what_the_popup_says(lang):
-    """Help.html is hand-written; each desktop line of each entry must appear in it verbatim,
-    under the entry's anchor."""
-    half = _help_halves()[lang]
-    tr = (lambda s: s) if lang == 'en' else _he
-    text = _plain(half)
+def test_help_says_what_the_popup_says(app, lang):
+    """Every option's lines, in the section that its "?" leads to."""
+    leads = help_source.where(app)
+    pages = help_source.pages(app, lang, lambda _name: True, str if lang == 'en' else _he)
     for e in oh.ENTRIES:
-        assert f'id="{e.anchor}"' in half, f'{lang}: no anchor {e.anchor!r}'
-        head = f'{tr(e.name)}: {tr(e.lead)}'
-        assert head in text, f'{lang}: {e.key}: Help.html does not say {head!r}'
-        for ln in e.lines_for(oh.DESKTOP):
-            if ln in oh.BOXED_LINES:   # the sign in a code box, with no colon after it
-                label = oh.shown_label(ln, tr)
-                line = f'{label} {tr(ln.text)}'
-                box = '<li><code>' + label.replace(oh.LRI, '&#x2066;').replace(oh.PDI, '&#x2069;')
-                assert box + '</code> ' in half, f'{lang}: {e.key}: no code box for {ln.label!r}'
-                assert f'{label}: ' not in text, f'{lang}: {e.key}: a colon after {ln.label!r}'
-            else:
-                line = f'{oh.shown_label(ln, tr)}: {tr(ln.text)}' if ln.label else tr(ln.text)
-            assert line in text, f'{lang}: {e.key}: Help.html does not say {line!r}'
-        for ln in e.lines:
-            if ln.app == oh.WEB and ln.label:
-                assert f'{oh.shown_label(ln, tr)}: {tr(ln.text)}' not in text, (
-                    f'{lang}: {e.key}: a web-only line is in the desktop Help')
-
-
-def test_the_web_help_renders_the_table_with_its_anchors():
-    src = _read('web/pages/help.py')
-    for anchor in ('search-modes', 'responsa', 'regex', 'search-method', 'letter-level-options',
-                   'chunk-options', 'cross-paragraph', 'lab'):
-        assert src.count(f'name="help-{anchor}"') == 2, f'help-{anchor}: once per language'
-    calls = re.findall(r'option_help\.help_markdown\(([^)]*\))', src)
-    assert len(calls) == 15, calls   # seven groups, two languages; the Search tab's in a helper
-    assert len(re.findall(r'_md\(_search_modes_help\(', src)) == 2, 'once per language'
-    assert src.count('option_help.help_markdown(option_help.RESPONSA,') == 2, 'once per language'
-    for figure in ('six seconds', 'twenty', 'roughly double', '(2\\u20133)', 'rare phrases'):
-        assert figure not in src, figure
+        part = next(part for page in pages for part in page.parts if e.anchor in (part.anchor, *part.also))
+        assert leads[e.anchor]
+        assert oh.help_markdown((e.key,), app, str if lang == 'en' else _he) in part.text, (e.key, part.anchor)
 
 
 def test_the_web_help_markdown_lists_each_line_once():
@@ -475,14 +432,18 @@ def test_the_web_help_markdown_lists_each_line_once():
     assert f"    - **{_he('Num Changes')}:** {_he('how many letters in a word may change.')}" in he
 
 
-def test_the_web_search_modes_help_has_the_variant_level_and_every_mode(monkeypatch):
+def test_the_search_modes_help_has_the_variant_level_and_every_mode(monkeypatch):
     from web.pages import help as web_help
-    monkeypatch.setattr(web_help, '_catalog_served', lambda: False)
-    md = web_help._search_modes_help(str)
-    assert md.startswith('- **Search mode**:') and '\n- **Variant Level**: How widely' in md
+    monkeypatch.setattr(web_help, 'get_language', lambda: 'en')
+
+    def modes(catalog):
+        monkeypatch.setattr(web_help, '_catalog_served', lambda: catalog)
+        return next(part.text for page in web_help._pages('en') for part in page.parts if part.anchor == 'search-modes')
+
+    md = modes(False)
+    assert '- **Search mode**:' in md and '\n- **Variant Level**: How widely' in md
     assert 'Catalog (%)' not in md, 'the mode list is filtered, Catalog not served'
     for level in ('Basic', 'Extended', 'Maximum'):
         assert f'    - **{level}:** ' in md, 'the level lines are not filtered by the mode list'
     assert '    - The × box: how many letters in each word may be swapped.' in md
-    monkeypatch.setattr(web_help, '_catalog_served', lambda: True)
-    assert '    - **Catalog (%):** ' in web_help._search_modes_help(str)
+    assert '    - **Catalog (%):** ' in modes(True)

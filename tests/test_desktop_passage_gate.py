@@ -3456,18 +3456,15 @@ def test_the_desktop_length_combo_offers_every_profile_in_the_webs_order():
 
 @pytest.mark.parametrize('label', ['Only long passages', 'Also very short passages'])
 def test_help_names_the_length_choices_by_their_labels(label):
-    """Help uses the control's exact label, in both languages, on both apps:
-    Help.html by hand, the web Help through shared/option_help.py, whose lines
-    name each choice by its control's own label."""
+    """Help uses the control's exact label, in both languages, on both apps: its lines on the
+    options are shared/option_help.py's, which name each choice by its control's own label."""
+    from help_texts import shown
     from shared import option_help as oh
     from shared.genizah_translations import TRANSLATIONS
-    page = io.open(os.path.join(REPO_ROOT, 'Help.html'), encoding='utf-8').read()
-    for shown in (label, TRANSLATIONS[label]):
-        assert '<b>%s:</b>' % shown in page, shown
     assert label in {ln.label for ln in oh.entry('passage_length').lines}
-    web = io.open(os.path.join(REPO_ROOT, 'web', 'pages', 'help.py'),
-                  encoding='utf-8').read()
-    assert web.count('option_help.help_markdown(option_help.LETTER_LEVEL') == 2
+    for app in ('web', 'desktop'):
+        for lang, name in (('en', label), ('he', TRANSLATIONS[label])):
+            assert '**%s:**' % name in shown(app, lang, 'letter-level-options'), (app, name)
 
 
 # ---------------------------------------------------------------------------

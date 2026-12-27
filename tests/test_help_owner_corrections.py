@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
+from help_texts import shown
 from web.pages import help as help_page
 
 REPO = Path(__file__).resolve().parents[1]
 HELP = (REPO / 'web' / 'pages' / 'help.py').read_text(encoding='utf-8')
-HEBREW = HELP[HELP.index('def _create_hebrew_content('):]
-ENGLISH = HELP[HELP.index('def _create_english_content('):HELP.index('def _create_hebrew_content(')]
 
 
 def test_a_tier_shows_only_the_sample_numbers_that_were_measured():
@@ -26,15 +27,8 @@ def test_a_tier_shows_only_the_sample_numbers_that_were_measured():
     assert "ph['audit_pending']" not in band          # no placeholder audit line any more
 
 
-def test_the_hebrew_syntax_table_shows_each_cell_in_its_own_direction():
-    """In a left-to-right cell "#מילה" read as "מילה#" to a Hebrew reader: every prefix looked
-    like a suffix (the % is moved to the end of the word to fix what the page showed;
-    the parser takes it only in front). The cells take their direction from their text."""
-    assert HEBREW.count(".props('dir=auto')") == 2
-    assert "direction: ltr; text-align: left; white-space: nowrap;" not in HEBREW
-    assert "('%מילה', 'כתיב מלא/חסר (הוספת/הסרת ו/י)'" in HEBREW      # still typed in front
-
-
-def test_tags_not_chips_in_both_languages():
-    assert 'chip' not in ENGLISH.lower()
-    assert "צ'יפ" not in HEBREW and 'צ׳יפ' not in HEBREW
+@pytest.mark.parametrize('app', ['web', 'desktop'])
+def test_tags_not_chips_in_both_languages(app):
+    assert 'chip' not in shown(app, 'en').lower()
+    hebrew = shown(app, 'he')
+    assert "צ'יפ" not in hebrew and 'צ׳יפ' not in hebrew

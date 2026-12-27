@@ -28,6 +28,7 @@ from nicegui import ui
 from web.state import state
 from web.translations import tr, get_language
 from web.feature_flags import WEB_PUZZLE_ENABLED
+from web.components.option_help import help_link
 from web.components.typography import h1, h3
 from web.components.project_tree import create_project_tree, show_move_to_project_dialog
 from web.lists_reads import (
@@ -327,6 +328,7 @@ def _page_title():
     with ui.row().classes('items-center gap-3 no-wrap lists-title'):
         ui.icon(ICON_LISTS).classes('lists-title-icon')
         h1(tr('Personal Lists'), classes='text-2xl font-bold', style='color: var(--text-primary);')
+        help_link('lists')
 
 
 def _render_anonymous_lists_page():

@@ -78,6 +78,6 @@ def test_the_about_page_lists_every_tool_the_side_menu_lists(monkeypatch, ready,
     paths = {href.split('?')[0].split('#')[0] for href in seen['cards']}
     assert len(seen['cards']) == len(set(seen['cards'])), seen['cards']
     assert set(seen['menu']) <= paths, (seen['menu'], seen['cards'])
-    assert paths - set(seen['menu']) <= {'/help'}, (seen['menu'], seen['cards'])
+    assert paths - set(seen['menu']) <= {'/help', '/help/api'}, (seen['menu'], seen['cards'])
     assert ('/puzzle' in paths) is puzzle
     assert ('/atlas' in paths) is ready and ('/computed-identifications' in paths) is ready

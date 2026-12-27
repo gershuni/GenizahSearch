@@ -677,14 +677,12 @@ def test_a_fixed_size_grows_from_the_9_pt_base_and_the_help_circle_with_its_mark
 
 def test_help_and_the_tooltip_promise_no_more_than_the_text_size_reaches():
     """Some small labels still carry a size in pixels: Help and the setting's tooltip said the
-    whole program grows. They say the program's text, and that some small labels keep their size."""
+    whole program grows. Neither says so, and the tooltip says that some small labels keep their size."""
+    from help_texts import shown
     root = Path(__file__).resolve().parent.parent
-    help_html = (root / "Help.html").read_text(encoding="utf-8")
-    items = [help_html[i:help_html.index("</li>", i)]
-             for i in (help_html.index('<h3 id="text-size">Text size</h3>'),
-                       help_html.index('<h3 id="text-size">גודל הטקסט</h3>'))]
-    assert "whole program" not in items[0] and "some small labels keep their size" in items[0]
-    assert "בכל התוכנה" not in items[1] and "כמה תוויות קטנות נשארות בגודלן" in items[1]
+    english, hebrew = (shown("desktop", lang, "text-size") for lang in ("en", "he"))
+    assert "A+" in english and "whole program" not in english
+    assert "A+" in hebrew and "בכל התוכנה" not in hebrew
     settings = (root / "desktop" / "settings_dialogs.py").read_text(encoding="utf-8")
     tip = settings[settings.index("self.combo_results_text.setToolTip("):]
     tip = tip[:tip.index("))")]

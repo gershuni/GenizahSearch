@@ -130,8 +130,8 @@ def test_the_startup_tips_and_the_settings_hint_are_translated():
 def test_help_says_the_new_name_and_once_the_old_one():
     """Searching Help for the old name still lands on the section, and nowhere else."""
     html = _read('Help.html')
-    assert '<h2 id="composition">Parallels Search</h2>' in html
-    assert '<h2 id="composition">חיפוש מקבילות</h2>' in html
+    assert '<h2 id="parallels">Parallels Search</h2>' in html and '<h2 id="parallels">חיפוש מקבילות</h2>' in html
+    assert html.count('<a name="composition">') == 2       # where "?" and old links lead
     assert html.count('Composition Search') == 1 and 'Formerly called Composition Search' in html
     assert html.count('חיפוש חיבורים') == 1 and 'לשעבר "חיפוש חיבורים"' in html
 
@@ -141,8 +141,8 @@ def test_help_describes_the_buttons_where_they_are_now():
     for gone in ('Full Recursive Search', 'Recursive Search in Results',
                  'חיפוש רקורסיבי מלא', 'חיפוש רקורסיבי בתוצאות'):
         assert gone not in html, gone
-    assert '<b>Search again with the results:</b>' in html
-    assert '<b>חפש שוב בעזרת התוצאות:</b>' in html
+    assert '<strong>Search again with the results</strong>' in html
+    assert '<strong>חפש שוב בעזרת התוצאות</strong>' in html
 
 
 def test_the_website_calls_the_page_by_the_same_name():
@@ -154,11 +154,11 @@ def test_the_website_calls_the_page_by_the_same_name():
     assert "_tool_card('/parallels', tool_icon('parallels'), tr('Parallels Search')," in _read('web/pages/home.py')
     for rel in ('web/pages/home.py', 'web/pages/parallels.py'):
         assert 'Composition Search' not in _read(rel), rel
-    help_src = _read('web/pages/help.py')
-    assert 'Find Parallels' not in help_src and 'מציאת מקבילות' not in help_src
-    assert "h2('Parallels Search'" in help_src and "h2('חיפוש מקבילות'" in help_src
+    from help_texts import shown
+    english, hebrew = shown('web', 'en'), shown('web', 'he')
+    assert 'Find Parallels' not in english and 'מציאת מקבילות' not in hebrew
     # The old desktop name once in each language, so searching Help for it lands on the section.
-    assert help_src.count('Composition Search') == 1 and help_src.count('חיפוש חיבורים') == 1
+    assert english.count('Composition Search') == 1 and hebrew.count('חיפוש חיבורים') == 1
 
 
 def test_the_letter_level_texts_and_the_responsa_hint_say_parallels_search():

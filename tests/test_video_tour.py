@@ -62,6 +62,6 @@ def test_home_and_help_link_to_the_tour_on_the_start_page():
     help_page = (REPO / 'web/pages/help.py').read_text(encoding='utf-8')
     assert 'ui.link(target=video_tour.TOUR_PATH)' in home
     assert "'action_id': 'home_video_tour'" in home
-    assert 'ui.link(target=video_tour.TOUR_PATH)' in help_page
+    assert "video_tour.TOUR_PATH, 'smart_display', mark='help-video-tour'" in help_page
     start = (REPO / 'web/pages/start.py').read_text(encoding='utf-8')
     assert 'f"id={video_tour.TOUR_ANCHOR}"' in start

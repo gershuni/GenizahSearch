@@ -74,6 +74,10 @@ Curated pointers, not a listing.
   [web/verbatim.py](../../web/verbatim.py) marks what a browser's translation of the page must
   leave as written (`translate="no"`): a manuscript's text, a shelfmark, a dictionary's forms, a
   typed query. A new place that shows one uses it; a translation of a manuscript stays translatable.
+  [web/pages/help.py](../../web/pages/help.py) draws the Help, a page for each topic, from
+  `shared/help/*.md` ([shared/help_source.py](../../shared/help_source.py)), which is also the source of the
+  desktop's `Help.html` (`scripts/build_help.py`). The pictures in it, `shared/help/pictures/`, are taken by
+  `scripts/build_help_pictures.py` and `scripts/build_help_pictures_desktop.py`.
   [web/video_tour.py](../../web/video_tour.py) holds the video tour's YouTube address, chapters
   and words: the Start page lists the chapters at `/start#tour`, and home and Help link there.
   [web/components/midrash_link.py](../../web/components/midrash_link.py) draws every link to

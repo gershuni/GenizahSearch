@@ -172,6 +172,7 @@ EXTRACTED_MODULES = [
     "shared/page_texts.py",            # every text of a page, for the plain pages
     "shared/nli_fetch.py",
     "shared/option_help.py",          # what each search option does: its "?" text, both apps
+    "shared/help_source.py",          # the Help of both apps, read from shared/help/*.md
     "shared/parallels_service.py",
     "shared/passage_builder.py",
     "shared/passage_corpus.py",

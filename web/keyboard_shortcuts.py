@@ -168,8 +168,9 @@ def dictionaries_served(editor: bool = False) -> bool:
     return any(served_dictionaries(editor).values())
 
 
-def build_card(rtl: bool, dictionaries: Optional[bool] = None) -> ui.dialog:
-    """The card, as a dialog the caller opens (created in the caller's slot)."""
+def build_card(rtl: bool, dictionaries: Optional[bool] = None, help_href: str = '') -> ui.dialog:
+    """The card, as a dialog the caller opens (created in the caller's slot). ``help_href``: Help for
+    the page it opens on, linked at its foot."""
     if dictionaries is None:
         dictionaries = dictionaries_served()
     with ui.dialog() as dialog, ui.card().classes(CARD_CLASS).style(
@@ -191,4 +192,6 @@ def build_card(rtl: bool, dictionaries: Optional[bool] = None) -> ui.dialog:
                             else:
                                 ui.label(key).classes(KEY_CLASS).props('dir=ltr')
                     ui.label(tr(text)).classes('gs-shortcuts-text')
+        if help_href:
+            ui.link(tr('Help for this page'), help_href, new_tab=True).classes('self-start').mark('shortcuts-help')
     return dialog

@@ -66,7 +66,7 @@ def test_the_licence_is_the_one_the_site_states():
     assert (MIDRASH_LICENCE_NAME, MIDRASH_LICENCE_URL) == ('CC BY 4.0', LICENCE_URL)
     from pathlib import Path
     repo = Path(__file__).resolve().parents[1]
-    assert 'released under CC-BY-4.0 license' in (repo / 'web' / 'pages' / 'help.py').read_text(encoding='utf-8')
+    assert 'published under the CC BY 4.0 licence' in (repo / 'shared' / 'help' / '10-start.md').read_text(encoding='utf-8')
     assert LICENCE_URL in (repo / 'desktop' / 'settings_dialogs.py').read_text(encoding='utf-8')
 
 

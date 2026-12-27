@@ -210,17 +210,18 @@ def info_title(path: str, lang: str) -> str:
     return info_heading(path, lang) if path == '/' else titled(lang, info_heading(path, lang))
 
 
-def info_block(path: str, lang: str) -> str:
+def info_block(path: str, lang: str, heading: str = '', sentence: str = '') -> str:
     """The ``<noscript>`` block of an information page in ``lang``: its heading, its sentence, and
-    a list of links to the main pages (the page itself left out)."""
+    a list of links to the main pages (the page itself left out). A page under ``path`` gives a
+    ``heading`` and a ``sentence`` of its own, and links to ``path`` too."""
     lang = page_language(lang)
     # From a page reached in Hebrew by its address, the pages with a Hebrew address keep it.
     links = ''.join(f'<li><a href="{html.escape(localized_href(href), quote=True)}">'
                     f'{html.escape(tr_in(lang, label))}</a></li>'
-                    for href, label in MAIN_PAGES if href != path)
-    sentence = info_sentence(path, lang)
+                    for href, label in MAIN_PAGES if heading or href != path)
+    sentence = sentence or info_sentence(path, lang)
     return (f'<noscript><div id="plain-page" lang="{lang}" dir="{DIRECTIONS[lang]}">'
-            f'<h1>{html.escape(info_heading(path, lang))}</h1>'
+            f'<h1>{html.escape(heading or info_heading(path, lang))}</h1>'
             f'{f"<p>{html.escape(sentence)}</p>" if sentence else ""}'
             f'<nav><ul>{links}</ul></nav></div></noscript>')
 

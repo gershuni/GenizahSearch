@@ -56,6 +56,7 @@ def page(monkeypatch):
     monkeypatch.setattr(user_lists, 'get_user_client', lambda: object())
     fake_ui = MagicMock(name='ui')
     monkeypatch.setattr(lists_page, 'ui', fake_ui)
+    monkeypatch.setattr(lists_page, 'help_link', MagicMock(name='help_link'))   # it draws with its own ui
     monkeypatch.setattr(lists_page, 'h1', MagicMock(name='h1'))
     headings = []
     monkeypatch.setattr(lists_page, 'h3', lambda text, **kw: headings.append(text) or MagicMock())

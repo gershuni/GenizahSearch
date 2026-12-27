@@ -17,7 +17,9 @@ import html
 from nicegui import ui
 
 from shared import option_help as oh
+from web.components.help_address import help_url
 from web.components.typography import h3
+from web.language_address import localized_href
 from web.translations import tr
 
 _TICK = '✓'
@@ -41,10 +43,10 @@ def _line_html(ln: oh.Line) -> str:
 
 
 def help_link(anchor: str):
-    """The "?" of a dialog: Help at its section (``/help#help-<anchor>``) in a new tab, so the
-    dialog stays as it is. (The browser keeps F1 for its own help.)"""
+    """The "?" of a dialog or a page's title: Help at its section or topic, in a new tab, so that
+    what is open stays as it is. (The browser keeps F1 for its own help.)"""
     return ui.button(icon='help_outline').props(
-        f'flat round dense href="/help#help-{anchor}" target="_blank" aria-label="{tr("Help")}"'
+        f'flat round dense href="{localized_href(help_url(anchor))}" target="_blank" aria-label="{tr("Help")}"'
     ).tooltip(tr('Help'))
 
 
@@ -83,7 +85,7 @@ def button(key: str, current=None, offered=None, omit=()):
                         ticks[ln.value] = ui.label('').classes('text-sm').style(
                             'min-width: 1em; color: var(--primary-600);')
                     ui.html(_line_html(ln)).classes('text-sm')
-            learn_more = ui.link(tr(oh.LEARN_MORE) + ' ›', f'/help#help-{entry.anchor}',
+            learn_more = ui.link(tr(oh.LEARN_MORE) + ' ›', localized_href(help_url(entry.anchor)),
                                  new_tab=True).classes('text-sm self-end')
     learn_more.on('click', lambda: posthog_capture('option_help_learn_more', {'key': key}, client=client))
 

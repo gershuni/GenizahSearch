@@ -222,6 +222,7 @@ def page(monkeypatch, signed_in, lang):
     """create_lists_page() over a MagicMock ui, a real UserListsManager and a fake Supabase."""
     fake_ui = MagicMock(name='ui')
     monkeypatch.setattr(lists_page, 'ui', fake_ui)
+    monkeypatch.setattr(lists_page, 'help_link', MagicMock(name='help_link'))   # it draws with its own ui
     import web.components.lists_write as runner_mod  # the write runner toasts through its own ui
     monkeypatch.setattr(runner_mod, 'ui', fake_ui)
     headings = []
