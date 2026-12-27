@@ -104,17 +104,15 @@ class TestCommentsRoundTrip:
     """Imports the REAL comments-write entry point.
 
     There is no `shared.comments_service` module. Real entry points:
-      - supabase_corrections_client.py:1046 ``SupabaseCorrectionsClient.create_comment``
-      - supabase_corrections_client.py:1083 ``SupabaseCorrectionsClient.get_document_comments``
-      - supabase_corrections_client.py:1110 ``SupabaseCorrectionsClient.get_comments_for_document`` (alias)
+      - shared/community_store.py ``create_note``, both apps' write
+      - desktop/supabase_corrections_client.py ``SupabaseCorrectionsClient.get_document_comments``
+        and its alias ``get_comments_for_document``
     """
 
     def _make_client_with_mock_supabase(self):
-        """Build a SupabaseCorrectionsClient with the auth/client checks stubbed
-        out so create_comment proceeds to the insert call."""
+        """A SupabaseCorrectionsClient over a mock of the Supabase client."""
         from desktop.supabase_corrections_client import SupabaseCorrectionsClient
         client = SupabaseCorrectionsClient.__new__(SupabaseCorrectionsClient)
-        # Stub the authenticated-user gate at the top of create_comment.
         user = MagicMock()
         user._uuid = "test-user-uuid"
         client.current_user = user
@@ -157,16 +155,14 @@ class TestCommentsRoundTrip:
     def test_add_comment_on_synthetic(self):
         """REAL assertion, not pass-body.
 
-        Add a comment with a synthetic sys_id via the actual
-        SupabaseCorrectionsClient.create_comment method; assert it serializes
-        and reaches client.table('comments').insert(data).execute() with the
+        Add a comment with a synthetic sys_id via the actual create_note
+        (shared/community_store.py); assert it serializes and reaches
+        client.table('comments').insert(data).execute() with the
         synthetic ID flowing through unchanged in the inserted payload."""
         client, supabase_mock = self._make_client_with_mock_supabase()
-        comment, msg = client.create_comment(
-            content="Test comment on synthetic row",
-            document_id=SYNTHETIC_ID,
-        )
-        assert comment is not None, f"create_comment returned None: {msg}"
+        from shared.community_store import create_note
+        result = create_note(client._get_client, "test-user-uuid", SYNTHETIC_ID, "Test comment on synthetic row")
+        assert result.get("success"), result
         # Assert insert was called and the synthetic sys_id is in the payload.
         insert_call = supabase_mock.table.return_value.insert.call_args
         assert insert_call is not None, (

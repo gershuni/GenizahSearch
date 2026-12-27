@@ -7,7 +7,7 @@ import pytest
 
 from tests.test_community_feed import MS_A, MS_B, _build, _post, no_database  # noqa: F401
 from web import community_notices as notices
-from web.community_notices import ALSO_ANSWERED, ANSWERED, APPROVED, NOT_ACCEPTED, News, _Own
+from web.community_notices import ALSO_ANSWERED, ANSWERED, APPROVED, NOT_ACCEPTED, News, Own
 
 ME, OTHER = 'u1', 'u2'
 
@@ -25,7 +25,7 @@ def _reviewed(id_, status='approved', sys_id=MS_A, day=22, by='u9', **more):
 
 def _news(posts=(), replies=(), reviewed=(), answers=(), user=ME):
     community = _build(discoveries=list(posts), discovery_responses=list(replies))
-    return notices.build(community, _Own(tuple(reviewed), frozenset(answers)), user)
+    return notices.build(community, Own(tuple(reviewed), frozenset(answers)), user)
 
 
 def _kinds(news):
@@ -125,7 +125,7 @@ def reads(monkeypatch):
         made.append((user_id, client, reviewer))
         if state['fail']:
             raise RuntimeError('slow')
-        return _Own((_reviewed(1),), frozenset(), 3 if reviewer else 0, notices._unsigned(community))
+        return Own((_reviewed(1),), frozenset(), 3 if reviewer else 0, notices.unsigned(community))
     notices._kept.clear()
     monkeypatch.setattr(notices.feed, 'load', lambda: state['community'])
     monkeypatch.setattr(notices.feed, 'kept', lambda: state['community'])

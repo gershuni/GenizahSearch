@@ -1750,6 +1750,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 /* the corrected page with its changes marked, and the two texts side by side (web/components/changed_words.py) */
 .cw-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; margin-bottom: 8px; }
 .cw-count { font-weight: 500; color: var(--text-secondary); }
+.cw-choices { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
 .cw-view.q-btn-group { border: 1px solid var(--border-medium); border-radius: 6px; }
 .cw-view .q-btn { padding: 4px 12px; }
 .cw-text { direction: rtl; text-align: right; line-height: 1.9; font-size: 1.05rem; color: var(--text-primary); overflow-wrap: anywhere; }
@@ -1759,6 +1760,14 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 .cw-fold[open] { border-inline-start: 2px solid var(--border-light); padding-inline-start: 8px; }
 .cw-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 16px; }
 .cw-side { min-width: 0; }
+/* side by side both texts are there to be read, so what differs has only a pale ground and a thin line */
+/* the ground stands out past the word without moving it, so taking the marks off moves nothing */
+.cw-was, .cw-now { padding: 1px 2px; margin: 0 -2px; border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.cw-was { background: rgba(220, 38, 38, 0.08); box-shadow: inset 0 -1px rgba(220, 38, 38, 0.45); }
+.cw-now { background: rgba(22, 163, 74, 0.10); box-shadow: inset 0 -1px rgba(22, 163, 74, 0.55); }
+[data-theme="dark"] .cw-was { background: rgba(248, 113, 113, 0.14); }
+[data-theme="dark"] .cw-now { background: rgba(74, 222, 128, 0.12); }
+.is-unmarked .cw-was, .is-unmarked .cw-now { background: none; box-shadow: none; }
 .cw-side-title { text-align: right; font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 4px; }
 .cw-words { font-size: 1.05rem; color: var(--text-primary); }
 .cw-more { font-size: 0.85rem; color: var(--text-secondary); white-space: nowrap; }

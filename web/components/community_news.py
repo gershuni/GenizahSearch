@@ -12,10 +12,10 @@ import logging
 from html import escape
 from typing import Iterable, Optional
 
+from shared.community_words import notice_headline
 from web import community_notices as notices
 from web.auth_state import GlobalAuthState
 from web.bounded_io import bounded_io_bound
-from web.community_feed import QUESTION
 from web.community_notices import ALSO_ANSWERED, ANSWERED, APPROVED, NOT_ACCEPTED, News, Notice
 from web.pages.community_parts import byline_html, day, direction, name_html, shelfmark_html
 from web.translations import tr
@@ -52,15 +52,7 @@ def heading(new: Iterable[Notice]) -> str:
 
 
 def headline(notice: Notice) -> str:
-    if notice.kind == ANSWERED:
-        return tr('Your question was answered') if notice.post.kind == QUESTION else tr('A reply to your post')
-    if notice.kind == ALSO_ANSWERED:
-        return tr('Another answer in a discussion you joined')
-    if notice.kind == APPROVED:
-        return (tr('Your correction was approved') if notice.count == 1
-                else tr('{n} of your corrections were approved').format(n=notice.count))
-    return (tr('Your correction was not accepted') if notice.count == 1
-            else tr('{n} of your corrections were not accepted').format(n=notice.count))
+    return notice_headline(notice, tr)
 
 
 def notice_html(notice: Notice, new: bool = False) -> str:

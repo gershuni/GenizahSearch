@@ -21,7 +21,7 @@ from genizah_core import (
 from desktop.gui_threads import EnrichMetadataThread, PGPSourceWorker
 from desktop.corrections_client import correction_author_key, is_own_correction
 from desktop.corrections_ui import (
-    CommentDialog, CommentsViewerDialog, CorrectionsViewerDialog, JoinsDialog, signed_in,
+    CommentsViewerDialog, CorrectionsViewerDialog, JoinsDialog, signed_in,
 )
 from desktop.widgets import (
     grow_with_text,
@@ -38,6 +38,7 @@ from desktop.widgets.line_number_text_edit import (
     set_line_numbers_enabled,
     refresh_visibility as refresh_line_number_visibility,
 )
+from desktop.community_share import comment_or_ask, place_of
 from desktop.title_helpers import (
     _get_title_svc, _is_hebrew_text, _translate_hebrew_date,
     _resolve_display_title, _set_label_with_tooltip,
@@ -830,7 +831,7 @@ class ResultDialog(QDialog):
 
 
         # Comment button
-        self.btn_comment = QPushButton(without_icon(tr("💬 Comment")))
+        self.btn_comment = QPushButton(tr("Comment or ask"))
         set_icon(self.btn_comment, "comment")
         self.btn_comment.clicked.connect(self.add_comment)
         community_row.add(self.btn_comment, 2)
@@ -1510,19 +1511,12 @@ class ResultDialog(QDialog):
             show_list_state(self.btn_compact_add_list, in_list)
 
     def add_comment(self):
-        """Open comment dialog for current document."""
+        """Comment or ask, on the image that is open."""
         parent = self._app
         if not parent or not hasattr(parent, 'corrections_client'):
             return
-        if not signed_in(self, parent.corrections_client, tr("Please login to add a comment.")):
-            return
-        dialog = CommentDialog(
-            self, parent.corrections_client,
-            document_id=self.current_sys_id,
-            shelfmark=self.lbl_shelf.text(),
-            page_number=self.current_p_num
-        )
-        dialog.exec()
+        comment_or_ask(parent, place_of(parent, self.current_sys_id, self.current_p_num, self.current_volume_ie,
+                                        self.lbl_shelf.text()), self)
 
     def view_corrections(self):
         """View corrections for current document."""

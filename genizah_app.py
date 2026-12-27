@@ -72,7 +72,7 @@ from desktop.search_export import EXPORT_IN_BACKGROUND, ExportJob, ExportThread,
 from desktop.gui_threads import SearchThread, LabSearchThread, IndexerThread, ShelfmarkLoaderThread, CompositionThread, MultiWitnessCompositionThread, CompoundCompositionThread, LabCompositionThread, GroupingThread, StartupThread, EnrichMetadataThread, UpdateCheckerThread, PGPSourceWorker, ReadingDeskWorker, PGPBadgeWorker, PrintedBadgeWorker, PGPTagsWorker, PGPTagSearchWorker, FilterCountWorker, RefinementReplayThread, ChainCompletionThread, _keep_until_finished, _retire_worker
 from desktop.widgets import (
     text_has_pattern_markers,
-    ActionsHoverWidget, FittedLabel, LibraryLinkButton, show_list_state,
+    ActionsHoverWidget, ElidingButton, FittedLabel, LibraryLinkButton, show_list_state,
     FindNavigator, apply_find_highlight, markers_to_bold_html, mark_pattern_hits, text_lines_to_html,
     exact_hit_at, mark_hits, page_text_shown, result_hit, WrappedValue,
     _get_folio_number_from_shelfmark,
@@ -96,7 +96,7 @@ from desktop import (empty_search_offers, result_filters, search_bars, search_ch
                      search_results_line, search_sources)
 from desktop import catalog_browse  # Browse by Identification: its card, its column, its table
 from desktop.catalog_warmup import CatalogWarmup
-from desktop import community_refresh  # the Community tab's requests, on a worker (GS-78)
+from desktop import community_share, community_tab
 from desktop.result_filters import (MATCHED_IN_CHOICES as _MATCHED_IN_CHOICES, matched_in_status_note,
                                     restore_matched_in_choice as _restore_matched_in_choice)
 from desktop.search_sources import (SOURCE_CHOICES as _SOURCE_CHOICES, restore_sources_choice as _restore_sources_choice,
@@ -213,12 +213,9 @@ from desktop.corrections_client import (
     account_display_name, correction_author_key, get_corrections_client, is_own_correction,
 )
 from desktop.corrections_ui import (
-    LoginDialog, RegisterDialog, signed_in,
-    CorrectionSubmitDialog, CorrectionsViewerDialog, CorrectionDetailDialog,
-    MyCorrectionsDialog, AllCorrectionsDialog,
-    CommentDialog, CommentsViewerDialog, MyCommentsDialog,
-    DiscoveriesDialog, CreateDiscoveryDialog, DiscoveryDetailDialog,
-    JoinsDialog
+    LoginDialog, signed_in,
+    CorrectionSubmitDialog, CorrectionsViewerDialog,
+    CommentsViewerDialog, JoinsDialog
 )
 
 logger = get_logger(__name__)
@@ -2674,8 +2671,7 @@ class GenizahGUI(QMainWindow):
         any usage event fires.
 
         Call path: _run_startup_telemetry_coordinator (unconditionally before
-        the session_start one-shot guard), _show_login_dialog success block,
-        _show_register_dialog success block.
+        the session_start one-shot guard), _show_login_dialog success block.
         """
         try:
             from desktop import telemetry
@@ -3281,7 +3277,6 @@ class GenizahGUI(QMainWindow):
 
         # Connect tab change to refresh community data when needed
         self.tabs.currentChanged.connect(self._on_tab_changed)
-        self._community_data_loaded = False
 
         # The side menu runs the full height of the window; the notification
         # bars, the sections and the citation bar sit beside it.
@@ -3448,13 +3443,7 @@ class GenizahGUI(QMainWindow):
                 # than during a construction the user never watched.
                 self._update_witness_affordance()
             if hasattr(self, 'community_tab') and current_widget == self.community_tab:
-                logger.debug("Matched community_tab, _community_data_loaded=%s", getattr(self, '_community_data_loaded', False))
-                # Load community data when tab is first shown or refresh if needed
-                if not getattr(self, '_community_data_loaded', False):
-                    logger.debug("About to call _refresh_community_panels")
-                    self._refresh_community_panels()
-                    logger.debug("_refresh_community_panels completed")
-                    self._community_data_loaded = True
+                self.community_tab.entered()
             # Lazy-load catalog browse tree on first tab activation
             if hasattr(self, 'catalog_browse_tab') and current_widget == self.catalog_browse_tab:
                 if not getattr(self, '_catalog_tree_loaded', False):
@@ -3507,17 +3496,6 @@ class GenizahGUI(QMainWindow):
             # Enable cloud sync for lists after successful login
             self._enable_lists_cloud_sync()
             # mid-session explicit login → identify(_uuid) via shared path
-            try:
-                self._sync_telemetry_identity()
-            except Exception:
-                pass
-
-    def _show_register_dialog(self):
-        dialog = RegisterDialog(self, self.corrections_client)
-        if dialog.exec():
-            self._update_corner_login_state()
-            self._refresh_community_panels()
-            # registration also logs the user in → identify via shared path
             try:
                 self._sync_telemetry_identity()
             except Exception:
@@ -4302,58 +4280,6 @@ class GenizahGUI(QMainWindow):
             text = f"{text}, {tr('Page')} {item['img']}"
         lst = dict(self.lists_mgr.data.get('lists', {}).get(list_id) or {}, id=list_id)
         return (item_id, list_id, text, self._get_list_display_name(lst))
-
-    def _show_discoveries_dialog(self):
-        dialog = DiscoveriesDialog(
-            self, self.corrections_client,
-            on_view_result=lambda s: self._open_document_result_dialog(shelfmark=s),
-            on_browse=lambda s: self._browse_document_by_shelfmark(s)
-        )
-        dialog.exec()
-
-    def _show_create_discovery_dialog(self):
-        if not signed_in(self, self.corrections_client, tr("Please login to share a discovery.")):
-            return
-        # Get current document context if in browse tab
-        doc_id = self.current_browse_sid
-        shelfmark = None
-        page_number = None
-        if doc_id and self.meta_mgr:
-            try:
-                shelfmark, _ = self.meta_mgr.get_meta_for_id(doc_id)
-                page_number = self.current_browse_p
-            except (KeyError, AttributeError, IndexError):
-                pass
-        dialog = CreateDiscoveryDialog(
-            self, self.corrections_client,
-            document_id=doc_id, shelfmark=shelfmark, page_number=page_number,
-            lists_mgr=self.lists_mgr,
-            shelf_completer=getattr(self, 'shelf_completer', None),
-            meta_mgr=self.meta_mgr
-        )
-        if dialog.exec():
-            # Refresh discoveries panel after successful creation
-            self._refresh_discoveries_panel(use_cache_first=False)
-
-    def _show_all_corrections_dialog(self):
-        dialog = AllCorrectionsDialog(self, self.corrections_client)
-        dialog.exec()
-
-    def _show_my_corrections_dialog(self):
-        if not signed_in(self, self.corrections_client, tr("Please login to view your corrections.")):
-            return
-        dialog = MyCorrectionsDialog(self, self.corrections_client)
-        dialog.exec()
-
-    def _show_my_comments_dialog(self):
-        if not signed_in(self, self.corrections_client, tr("Please login to view your comments.")):
-            return
-        dialog = MyCommentsDialog(
-            self, self.corrections_client,
-            on_view_result=lambda s: self._open_document_result_dialog(shelfmark=s),
-            on_browse=lambda s: self._browse_document_by_shelfmark(s)
-        )
-        dialog.exec()
 
     # === Browse Tab Community Button Handlers ===
 
@@ -5329,28 +5255,12 @@ class GenizahGUI(QMainWindow):
             self.browse_version_combo.setEnabled(False)
 
     def _browse_add_comment(self):
-        """Open comment dialog for current document."""
-        if not signed_in(self, self.corrections_client, tr("Please login to add a comment.")):
-            return
+        """Comment or ask, on the image that is open."""
         if not self.current_browse_sid:
             QMessageBox.warning(self, tr("No Document"), tr("Please load a document first."))
             return
-
-        doc_id = self.current_browse_sid
-        shelfmark = None
-        if self.meta_mgr:
-            try:
-                shelfmark, _ = self.meta_mgr.get_meta_for_id(doc_id)
-            except (KeyError, AttributeError, IndexError):
-                pass
-
-        dialog = CommentDialog(
-            self, self.corrections_client,
-            document_id=doc_id,
-            shelfmark=shelfmark,
-            page_number=self.current_browse_p
-        )
-        dialog.exec()
+        community_share.comment_or_ask(self, community_share.place_of(
+            self, self.current_browse_sid, self.current_browse_p, self.current_browse_volume_ie))
 
     def _browse_view_corrections(self):
         """View corrections for current document."""
@@ -5791,7 +5701,7 @@ class GenizahGUI(QMainWindow):
         action_correction = menu.addAction(tr("Submit Correction..."))
         action_correction.triggered.connect(lambda: self._context_submit_correction(sys_id, shelfmark))
 
-        action_comment = menu.addAction(tr("Add Comment..."))
+        action_comment = menu.addAction(tr("Comment or ask") + "...")
         action_comment.triggered.connect(lambda: self._context_add_comment(sys_id, shelfmark))
 
         menu.addSeparator()
@@ -5801,11 +5711,6 @@ class GenizahGUI(QMainWindow):
 
         action_view_comments = menu.addAction(tr("View Comments..."))
         action_view_comments.triggered.connect(lambda: self._context_view_comments(sys_id, shelfmark))
-
-        menu.addSeparator()
-
-        action_discovery = menu.addAction(tr("Share Discovery..."))
-        action_discovery.triggered.connect(lambda: self._context_share_discovery(sys_id, shelfmark))
 
         # Exclude from word search results
         menu.addSeparator()
@@ -5865,15 +5770,8 @@ class GenizahGUI(QMainWindow):
         dialog.exec()
 
     def _context_add_comment(self, doc_id, shelfmark):
-        """Open comment dialog from context menu."""
-        if not signed_in(self, self.corrections_client, tr("Please login to add a comment.")):
-            return
-        dialog = CommentDialog(
-            self, self.corrections_client,
-            document_id=doc_id,
-            shelfmark=shelfmark
-        )
-        dialog.exec()
+        """Comment or ask, on a search result's manuscript."""
+        community_share.comment_or_ask(self, community_share.place_of(self, doc_id, shelfmark=shelfmark))
 
     def _context_view_corrections(self, doc_id, shelfmark):
         """View corrections from context menu."""
@@ -5892,20 +5790,6 @@ class GenizahGUI(QMainWindow):
             self, self.corrections_client,
             document_id=doc_id,
             shelfmark=shelfmark
-        )
-        dialog.exec()
-
-    def _context_share_discovery(self, doc_id, shelfmark):
-        """Share discovery from context menu."""
-        if not signed_in(self, self.corrections_client, tr("Please login to share a discovery.")):
-            return
-        dialog = CreateDiscoveryDialog(
-            self, self.corrections_client,
-            document_id=doc_id,
-            shelfmark=shelfmark,
-            lists_mgr=self.lists_mgr,
-            shelf_completer=getattr(self, 'shelf_completer', None),
-            meta_mgr=self.meta_mgr
         )
         dialog.exec()
 
@@ -7432,9 +7316,9 @@ class GenizahGUI(QMainWindow):
         self.btn_b_edit.setEnabled(False)
 
         # Add Comment button
-        self.btn_b_comment = QPushButton(without_icon(tr("💬 Comment")))
+        self.btn_b_comment = ElidingButton(tr("Comment or ask"))
         set_icon(self.btn_b_comment, "comment")
-        self.btn_b_comment.setToolTip(tr("Add a comment on this document"))
+        self.btn_b_comment.setToolTip(tr("A comment, a question or a finding on this manuscript"))
         self.btn_b_comment.clicked.connect(self._browse_add_comment)
         self.btn_b_comment.setEnabled(False)
 
@@ -14147,797 +14031,12 @@ class GenizahGUI(QMainWindow):
     # ==========================================================================
 
     def create_community_tab(self):
-        """Create the Community tab with panels for discoveries, corrections, and comments."""
-        panel = QWidget()
-        main_layout = QVBoxLayout(panel)
-        main_layout.setContentsMargins(10, 10, 10, 10)
-        main_layout.setSpacing(10)
-
-        # Header with user info, as tall as what it holds at every text size (30 px held a 32 px "?")
-        header_widget = QWidget()
-        header_widget.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
-        header_layout = QHBoxLayout(header_widget)
-        header_layout.setContentsMargins(0, 0, 0, 0)
-        self.community_user_label = QLabel()
-        self.community_user_label.setStyleSheet("font-size: 14px;")
-        header_layout.addWidget(self.community_user_label)
-        header_layout.addStretch()
-
-        # Register button (shown when not logged in)
-        self.community_register_btn = QPushButton(tr("Register"))
-        self.community_register_btn.clicked.connect(self._show_register_dialog)
-        header_layout.addWidget(self.community_register_btn)
-        header_layout.addWidget(help_button(self, 'community'))
-
-        main_layout.addWidget(header_widget)
-
-        # Create horizontal splitter for the three panels
-        splitter = QSplitter(Qt.Orientation.Horizontal)
-
-        # --- Discoveries Panel ---
-        discoveries_panel = QWidget()
-        discoveries_layout = QVBoxLayout(discoveries_panel)
-        discoveries_layout.setContentsMargins(5, 5, 5, 5)
-
-        discoveries_header = QHBoxLayout()
-        discoveries_header.addWidget(QLabel(f"<b>{tr('Discoveries')}</b>"))
-        discoveries_header.addStretch()
-
-        # Store discoveries data for filtering (must be before filter creation)
-        self._discoveries_cache_data = []
-
-        # Category filter dropdown
-        self.discoveries_filter = QComboBox()
-        self.discoveries_filter.blockSignals(True)  # Block during setup
-        self.discoveries_filter.addItem(tr("All Types"), "all")
-        for kind, kind_label in (("discovery", tr('Discovery')), ("question", tr('Question')),
-                                 ("identification", tr('Identification')), ("note", tr('Note'))):
-            self.discoveries_filter.addItem(icons.kind_icon(kind), kind_label, kind)
-        theme.follow_text_size(self.discoveries_filter, 0, width=140)
-        self.discoveries_filter.blockSignals(False)  # Unblock after setup
-        self.discoveries_filter.currentIndexChanged.connect(self._filter_discoveries)
-        discoveries_header.addWidget(self.discoveries_filter)
-
-        btn_new_discovery = QPushButton("+")
-        theme.follow_text_size(btn_new_discovery, 0, width=24, height=24)
-        btn_new_discovery.setToolTip(tr("Share a new discovery"))
-        btn_new_discovery.clicked.connect(self._show_create_discovery_dialog)
-        discoveries_header.addWidget(btn_new_discovery)
-        btn_refresh_discoveries = QPushButton()
-        theme.follow_text_size(btn_refresh_discoveries, 0, width=24, height=24)
-        set_icon(btn_refresh_discoveries, "refresh", label=False)
-        btn_refresh_discoveries.setToolTip(tr("Refresh discoveries"))
-        btn_refresh_discoveries.clicked.connect(self._refresh_discoveries_panel)
-        discoveries_header.addWidget(btn_refresh_discoveries)
-        discoveries_layout.addLayout(discoveries_header)
-
-        self.discoveries_list = QListWidget()
-        self.discoveries_list.setAlternatingRowColors(True)
-        self.discoveries_list.itemDoubleClicked.connect(self._on_discovery_clicked)
-        self.discoveries_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self.discoveries_list.customContextMenuRequested.connect(self._discoveries_context_menu)
-        discoveries_layout.addWidget(self.discoveries_list)
-
-        btn_view_all_discoveries = QPushButton(tr("View All Discoveries..."))
-        btn_view_all_discoveries.clicked.connect(self._show_discoveries_dialog)
-        discoveries_layout.addWidget(btn_view_all_discoveries)
-
-        splitter.addWidget(discoveries_panel)
-
-        # --- Corrections Panel ---
-        corrections_panel = QWidget()
-        corrections_layout = QVBoxLayout(corrections_panel)
-        corrections_layout.setContentsMargins(5, 5, 5, 5)
-
-        corrections_header = QHBoxLayout()
-        corrections_header.addWidget(QLabel(f"<b>{tr('Corrections')}</b>"))
-        corrections_header.addStretch()
-        btn_refresh_corrections = QPushButton()
-        theme.follow_text_size(btn_refresh_corrections, 0, width=24, height=24)
-        set_icon(btn_refresh_corrections, "refresh", label=False)
-        btn_refresh_corrections.setToolTip(tr("Refresh corrections"))
-        btn_refresh_corrections.clicked.connect(self._refresh_corrections_panel)
-        corrections_header.addWidget(btn_refresh_corrections)
-        corrections_layout.addLayout(corrections_header)
-
-        # Sub-tabs for All Corrections vs My Corrections
-        corrections_tabs = QTabWidget()
-        corrections_tabs.setTabPosition(QTabWidget.TabPosition.South)
-
-        # All Corrections list (shown first)
-        self.all_corrections_list = QListWidget()
-        self.all_corrections_list.setAlternatingRowColors(True)
-        self.all_corrections_list.itemDoubleClicked.connect(self._on_correction_clicked)
-        self.all_corrections_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self.all_corrections_list.customContextMenuRequested.connect(lambda pos: self._corrections_context_menu(pos, self.all_corrections_list))
-        corrections_tabs.addTab(self.all_corrections_list, tr("All Corrections"))
-
-        # My Corrections list
-        self.my_corrections_list = QListWidget()
-        self.my_corrections_list.setAlternatingRowColors(True)
-        self.my_corrections_list.itemDoubleClicked.connect(self._on_correction_clicked)
-        self.my_corrections_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self.my_corrections_list.customContextMenuRequested.connect(lambda pos: self._corrections_context_menu(pos, self.my_corrections_list))
-        corrections_tabs.addTab(self.my_corrections_list, tr("My Corrections"))
-
-        corrections_layout.addWidget(corrections_tabs)
-
-        btn_browse_corrections = QPushButton(tr("Browse Corrections..."))
-        btn_browse_corrections.clicked.connect(self._show_all_corrections_dialog)
-        corrections_layout.addWidget(btn_browse_corrections)
-
-        splitter.addWidget(corrections_panel)
-
-        # --- Comments Panel ---
-        comments_panel = QWidget()
-        comments_layout = QVBoxLayout(comments_panel)
-        comments_layout.setContentsMargins(5, 5, 5, 5)
-
-        comments_header = QHBoxLayout()
-        comments_header.addWidget(QLabel(f"<b>{tr('Comments')}</b>"))
-        comments_header.addStretch()
-        btn_refresh_comments = QPushButton()
-        theme.follow_text_size(btn_refresh_comments, 0, width=24, height=24)
-        set_icon(btn_refresh_comments, "refresh", label=False)
-        btn_refresh_comments.setToolTip(tr("Refresh comments"))
-        btn_refresh_comments.clicked.connect(self._refresh_comments_panel)
-        comments_header.addWidget(btn_refresh_comments)
-        comments_layout.addLayout(comments_header)
-
-        # Sub-tabs for All Comments vs My Comments (like Corrections)
-        comments_tabs = QTabWidget()
-        comments_tabs.setTabPosition(QTabWidget.TabPosition.South)
-
-        # All Comments list (shown first)
-        self.all_comments_list = QListWidget()
-        self.all_comments_list.setAlternatingRowColors(True)
-        self.all_comments_list.itemDoubleClicked.connect(self._on_comment_clicked)
-        self.all_comments_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self.all_comments_list.customContextMenuRequested.connect(lambda pos: self._comments_context_menu(pos, self.all_comments_list))
-        comments_tabs.addTab(self.all_comments_list, tr("All Comments"))
-
-        # My Comments list
-        self.my_comments_list = QListWidget()
-        self.my_comments_list.setAlternatingRowColors(True)
-        self.my_comments_list.itemDoubleClicked.connect(self._on_comment_clicked)
-        self.my_comments_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self.my_comments_list.customContextMenuRequested.connect(lambda pos: self._comments_context_menu(pos, self.my_comments_list))
-        comments_tabs.addTab(self.my_comments_list, tr("My Comments"))
-
-        comments_layout.addWidget(comments_tabs)
-
-        btn_view_my_comments = QPushButton(tr("View All My Comments..."))
-        btn_view_my_comments.clicked.connect(self._show_my_comments_dialog)
-        comments_layout.addWidget(btn_view_my_comments)
-
-        splitter.addWidget(comments_panel)
-
-        # --- Joins Panel ---
-        joins_panel = QWidget()
-        joins_layout = QVBoxLayout(joins_panel)
-        joins_layout.setContentsMargins(5, 5, 5, 5)
-
-        joins_header = QHBoxLayout()
-        joins_header.addWidget(QLabel(f"<b>{tr('Joins')}</b>"))
-        joins_header.addStretch()
-        btn_refresh_joins = QPushButton()
-        theme.follow_text_size(btn_refresh_joins, 0, width=24, height=24)
-        set_icon(btn_refresh_joins, "refresh", label=False)
-        btn_refresh_joins.setToolTip(tr("Refresh joins"))
-        btn_refresh_joins.clicked.connect(self._refresh_joins_panel)
-        joins_header.addWidget(btn_refresh_joins)
-        joins_layout.addLayout(joins_header)
-
-        # Sub-tabs for All Joins vs My Joins
-        joins_tabs = QTabWidget()
-        joins_tabs.setTabPosition(QTabWidget.TabPosition.South)
-
-        # All Joins list (shown first)
-        self.all_joins_list = QListWidget()
-        self.all_joins_list.setAlternatingRowColors(True)
-        self.all_joins_list.itemDoubleClicked.connect(self._on_join_clicked)
-        self.all_joins_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self.all_joins_list.customContextMenuRequested.connect(lambda pos: self._joins_context_menu(pos, self.all_joins_list))
-        joins_tabs.addTab(self.all_joins_list, tr("All Joins"))
-
-        # My Joins list
-        self.my_joins_list = QListWidget()
-        self.my_joins_list.setAlternatingRowColors(True)
-        self.my_joins_list.itemDoubleClicked.connect(self._on_join_clicked)
-        self.my_joins_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self.my_joins_list.customContextMenuRequested.connect(lambda pos: self._joins_context_menu(pos, self.my_joins_list))
-        joins_tabs.addTab(self.my_joins_list, tr("My Joins"))
-
-        # All Puzzles list
-        self.all_puzzles_list = QListWidget()
-        self.all_puzzles_list.setAlternatingRowColors(True)
-        self.all_puzzles_list.itemDoubleClicked.connect(self._on_puzzle_clicked)
-        joins_tabs.addTab(self.all_puzzles_list, tr("All Puzzles"))
-
-        # My Puzzles list
-        self.my_puzzles_list = QListWidget()
-        self.my_puzzles_list.setAlternatingRowColors(True)
-        self.my_puzzles_list.itemDoubleClicked.connect(self._on_puzzle_clicked)
-        joins_tabs.addTab(self.my_puzzles_list, tr("My Puzzles"))
-
-        joins_layout.addWidget(joins_tabs)
-
-        btn_browse_joins = QPushButton(tr("Browse Joins..."))
-        btn_browse_joins.clicked.connect(self._show_joins_feed_dialog)
-        joins_layout.addWidget(btn_browse_joins)
-
-        splitter.addWidget(joins_panel)
-
-        # Set equal sizes for all panels
-        splitter.setSizes([250, 250, 250, 250])
-
-        main_layout.addWidget(splitter)
-
-        return panel
-
-    # The Community tab's refreshes: the cache now, every request on a worker
-    # (desktop/community_refresh.py, GS-78).
-    _refresh_community_panels = community_refresh.refresh_community_panels
-    _on_community_fetched = community_refresh.on_community_fetched
-
-    def _update_community_header(self, signed_in=None):
-        """The community header: who is signed in. signed_in is the server's answer when a
-        refresh has one; otherwise the account this computer holds (no request: GS-78)."""
-        user = self.corrections_client.current_user
-        if signed_in is None:
-            signed_in = user is not None
-        if signed_in and user:
-            name = account_display_name(user) or tr('User')
-            self.community_user_label.setText(
-                f"{tr('Logged in as')} <b>{name}</b> | {tr('Reputation')}: {user.reputation_score}"
-            )
-            self.community_register_btn.hide()
-        else:
-            self.community_user_label.setText(f"{tr('Not logged in')} - {tr('Login to participate in the community')}")
-            self.community_register_btn.show()
-
-    _refresh_discoveries_panel = community_refresh.refresh_discoveries_panel
-
-    def _filter_discoveries(self):
-        """Filter discoveries list by selected type."""
-        if not hasattr(self, '_discoveries_cache_data'):
-            self._discoveries_cache_data = []
-
-        # An admin sees the hidden ones too (the account held here: no request, GS-78).
-        current_user = self.corrections_client.current_user
-        is_admin = current_user is not None and current_user.role == 'admin'
-
-        # Filter by type
-        filter_type = self.discoveries_filter.currentData()
-        if filter_type == "all":
-            filtered = self._discoveries_cache_data
-        else:
-            filtered = [d for d in self._discoveries_cache_data if d.get('discovery_type') == filter_type]
-
-        # Filter out hidden items for non-admins
-        if not is_admin:
-            filtered = [d for d in filtered if not d.get('is_hidden', False)]
-
-        # Sort: pinned items first, then by id (newest first)
-        filtered = sorted(filtered, key=lambda d: (not d.get('is_pinned', False), -d.get('id', 0)))
-
-        self.discoveries_list.clear()
-        self._populate_discoveries_list(filtered)
-
-    def _populate_discoveries_list(self, discoveries_data):
-        """Populate discoveries list from data."""
-        if not discoveries_data:
-            item = icons.list_item(tr('No discoveries yet'), "info")
-            self.discoveries_list.addItem(item)
-            return
-
-        for disc in discoveries_data:
-            title = disc.get('title') or tr('Untitled')
-            # A row cached by an older build has no is_anonymous and may hold an
-            # anonymous author's username; offline it is never replaced, so it
-            # names nobody.
-            if disc.get('is_anonymous', True):
-                author = tr('Anonymous')
-            else:
-                author = disc.get('author_username') or tr('Anonymous')
-            disc_type = disc.get('discovery_type') or 'discovery'
-            is_pinned = disc.get('is_pinned', False)
-            is_hidden = disc.get('is_hidden', False)
-            # The kind's icon (as the website's) and its word; pinned, and hidden for admins, in words
-            marks = ([tr('Pinned')] if is_pinned else []) + (["hidden"] if is_hidden else [])
-            item = icons.kind_item(disc_type, f"{title}\n   {tr('by')} {author}", marks=marks)
-            item.setData(Qt.ItemDataRole.UserRole, {
-                'id': disc.get('id'),
-                'title': disc.get('title'),
-                'shelfmark': disc.get('shelfmark'),
-                'document_id': disc.get('document_id')
-            })
-            if is_hidden:                   # the kind's colour is its icon's; grey for hidden
-                item.setForeground(QColor('#888888'))
-            self.discoveries_list.addItem(item)
-
-    _refresh_corrections_panel = community_refresh.refresh_corrections_panel
-
-    def _populate_my_corrections_list(self, corrections_data):
-        """Populate my corrections list from data (only latest per document)."""
-        if not corrections_data:
-            item = icons.list_item(tr('No corrections submitted yet'), "info")
-            self.my_corrections_list.addItem(item)
-            return
-
-        # Deduplicate: keep only the latest correction per document (by system_id or shelfmark)
-        latest_by_doc = {}
-        for corr in corrections_data:
-            doc_key = corr.get('system_id') or corr.get('shelfmark') or 'unknown'
-            corr_id = corr.get('id', 0)
-            if doc_key not in latest_by_doc or corr_id > latest_by_doc[doc_key].get('id', 0):
-                latest_by_doc[doc_key] = corr
-
-        for corr in latest_by_doc.values():
-            shelfmark = corr.get('shelfmark') or tr('Unknown')
-            page_number = corr.get('page_number')
-            # Display shelfmark with page number if available
-            display_shelfmark = shelfmark
-            if page_number:
-                display_shelfmark = f"{shelfmark}:{page_number}"
-            status = corr.get('status') or 'pending'
-            corrected_text = corr.get('corrected_text') or ''
-            preview = (corrected_text[:30] + '...') if len(corrected_text) > 30 else corrected_text
-            item = icons.status_item(status, f"{display_shelfmark}\n   {preview}",
-                                     emoji="\U0001F535" if status == 'pending' else None)
-            item.setData(Qt.ItemDataRole.UserRole, {
-                'id': corr.get('id'),
-                'shelfmark': shelfmark,
-                'system_id': corr.get('system_id'),
-                'page_number': page_number
-            })
-            self.my_corrections_list.addItem(item)
-
-    def _populate_all_corrections_list(self, corrections_data):
-        """Populate all corrections list from data (only latest per user per document)."""
-        if not corrections_data:
-            item = icons.list_item(tr('No corrections yet'), "info")
-            self.all_corrections_list.addItem(item)
-            return
-
-        # Deduplicate: keep only the latest correction per user per document
-        latest_by_user_doc = {}
-        for corr in corrections_data:
-            doc_key = corr.get('system_id') or corr.get('shelfmark') or 'unknown'
-            author = corr.get('author_username') or 'anonymous'
-            key = f"{author}:{doc_key}"
-            corr_id = corr.get('id', 0)
-            if key not in latest_by_user_doc or corr_id > latest_by_user_doc[key].get('id', 0):
-                latest_by_user_doc[key] = corr
-
-        for corr in latest_by_user_doc.values():
-            shelfmark = corr.get('shelfmark') or tr('Unknown')
-            page_number = corr.get('page_number')
-            # Display shelfmark with page number if available
-            display_shelfmark = shelfmark
-            if page_number:
-                display_shelfmark = f"{shelfmark}:{page_number}"
-            author = corr.get('author_username') or tr('Anonymous')
-            status = corr.get('status') or 'pending'
-            item = icons.status_item(status, f"{display_shelfmark}\n   {tr('by')} {author}",
-                                     emoji="\U0001F535" if status == 'pending' else None)
-            item.setData(Qt.ItemDataRole.UserRole, {
-                'id': corr.get('id'),
-                'shelfmark': shelfmark,
-                'system_id': corr.get('system_id'),
-                'page_number': page_number
-            })
-            self.all_corrections_list.addItem(item)
-
-    _refresh_comments_panel = community_refresh.refresh_comments_panel
-
-    def _populate_comments_list(self, comments_data, target_list, show_author=False):
-        """Populate comments list from data."""
-        if not comments_data:
-            item = icons.list_item(tr('No comments yet'), "info")
-            target_list.addItem(item)
-            return
-        for comment in comments_data:
-            sys_id = comment.get('document_id')  # This is actually a system ID
-            page_number = comment.get('page_number')
-            content = comment.get('content') or ''
-            text = (content[:50] + '...') if len(content) > 50 else content
-            # Comments are never anonymous (the table has no such column);
-            # when the name was not loaded the author line is left out.
-            author = comment.get('author_username')
-
-            # Get shelfmark and title from sys_id
-            shelfmark = sys_id or tr('Unknown')
-            title_preview = ''
-            if sys_id and self.meta_mgr:
-                shelf, title = self.meta_mgr.get_meta_for_id(sys_id)
-                if shelf:
-                    shelfmark = shelf
-                if title:
-                    words = title.split()[:4]
-                    title_preview = ' '.join(words)
-                    if len(title.split()) > 4:
-                        title_preview += '...'
-
-            # Display shelfmark with page number if available
-            display_shelfmark = shelfmark
-            if page_number:
-                display_shelfmark = f"{shelfmark}:{page_number}"
-
-            display_text = display_shelfmark
-            if title_preview:
-                display_text += f" - {title_preview}"
-            if show_author and author:
-                display_text += f"\n   {tr('by {}').format(author)}"
-            display_text += f"\n   {text}"
-
-            item = icons.list_item(display_text, "comment")
-            item.setData(Qt.ItemDataRole.UserRole, {'id': comment.get('id'), 'document_id': sys_id, 'page_number': page_number})
-            target_list.addItem(item)
-
-    def _discoveries_context_menu(self, pos):
-        """Show context menu for discoveries list."""
-        item = self.discoveries_list.itemAt(pos)
-        if not item:
-            return
-
-        disc_data = item.data(Qt.ItemDataRole.UserRole)
-        if not disc_data:
-            return
-
-        menu = QMenu(self)
-        discovery_id = disc_data.get('id')
-
-        # View action
-        view_action = menu.addAction(icons.icon("visibility"), tr("View Details"))
-        view_action.triggered.connect(lambda: self._on_discovery_clicked(item))
-
-        # Get full discovery data for author check
-        discovery = self.corrections_client.get_discovery(discovery_id)
-        if not discovery:
-            menu.exec(self.discoveries_list.mapToGlobal(pos))
-            return
-
-        current_user = self.corrections_client.current_user
-        is_author = current_user and current_user.id == discovery.author_id
-        is_admin = current_user and current_user.role == 'admin'
-
-        menu.addSeparator()
-
-        # Edit action (author or admin)
-        if is_author or is_admin:
-            edit_action = menu.addAction(icons.icon("edit"), tr("Edit"))
-            edit_action.triggered.connect(lambda: self._edit_discovery_from_list(discovery_id))
-
-            delete_action = menu.addAction(icons.icon("delete"), tr("Delete"))
-            delete_action.triggered.connect(lambda: self._delete_discovery_from_list(discovery_id))
-
-        # Admin actions
-        if is_admin:
-            menu.addSeparator()
-            pin_text = tr("Unpin") if discovery.is_pinned else tr("Pin")
-            pin_action = menu.addAction(icons.icon("push_pin"), pin_text)
-            pin_action.triggered.connect(lambda: self._toggle_pin_discovery(discovery_id, not discovery.is_pinned))
-
-            hide_text = tr("Unhide") if discovery.is_hidden else tr("Hide")
-            hide_action = menu.addAction(icons.icon("visibility" if discovery.is_hidden else "visibility_off"),
-                                         hide_text)
-            hide_action.triggered.connect(lambda: self._toggle_hide_discovery(discovery_id, discovery.is_hidden))
-
-        menu.exec(self.discoveries_list.mapToGlobal(pos))
-
-    def _edit_discovery_from_list(self, discovery_id):
-        """Open edit dialog for discovery from context menu."""
-        dialog = DiscoveryDetailDialog(self, self.corrections_client, discovery_id)
-        dialog.edit_discovery()
-        self._refresh_discoveries_panel(use_cache_first=False)
-
-    def _delete_discovery_from_list(self, discovery_id):
-        """Delete discovery from context menu."""
-        reply = QMessageBox.question(
-            self,
-            tr("Delete Discovery"),
-            tr("Are you sure you want to delete this discovery?"),
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
-        )
-        if reply == QMessageBox.StandardButton.Yes:
-            success, msg = self.corrections_client.delete_discovery(discovery_id)
-            if success:
-                QMessageBox.information(self, tr("Success"), tr("Discovery deleted"))
-                self._refresh_discoveries_panel(use_cache_first=False)
-            else:
-                QMessageBox.warning(self, tr("Error"), msg)
-
-    def _toggle_pin_discovery(self, discovery_id, pin):
-        """Toggle pin status from context menu."""
-        success, msg = self.corrections_client.pin_discovery(discovery_id, pin)
-        if success:
-            self._refresh_discoveries_panel(use_cache_first=False)
-        else:
-            QMessageBox.warning(self, tr("Error"), msg)
-
-    def _toggle_hide_discovery(self, discovery_id, is_hidden):
-        """Toggle hide status from context menu."""
-        if is_hidden:
-            success, msg = self.corrections_client.unhide_discovery(discovery_id)
-        else:
-            success, msg = self.corrections_client.hide_discovery(discovery_id)
-        if success:
-            self._refresh_discoveries_panel(use_cache_first=False)
-        else:
-            QMessageBox.warning(self, tr("Error"), msg)
-
-    def _corrections_context_menu(self, pos, list_widget):
-        """Show context menu for corrections list."""
-        item = list_widget.itemAt(pos)
-        if not item:
-            return
-
-        corr_data = item.data(Qt.ItemDataRole.UserRole)
-        if not corr_data:
-            return
-
-        menu = QMenu(self)
-
-        # View Document action
-        view_doc_action = menu.addAction(icons.icon("description"), tr("View Document"))
-        view_doc_action.triggered.connect(lambda: self._on_correction_clicked(item))
-
-        # View Correction Details
-        if corr_data.get('id'):
-            view_details_action = menu.addAction(icons.icon("search"), tr("View Correction Details"))
-            view_details_action.triggered.connect(lambda: self._show_correction_details(corr_data.get('id')))
-
-        menu.exec(list_widget.mapToGlobal(pos))
-
-    def _show_correction_details(self, correction_id):
-        """Show correction details dialog."""
-        # Fetch the correction object first
-        correction = self.corrections_client.get_correction(correction_id)
-        if correction:
-            # Fetch the original V0.8 text using searcher.get_browse_page
-            original_v08_text = None
-            try:
-                doc_id = correction.document_id or correction.system_id
-                page_num = correction.page_number or 1
-                if doc_id and hasattr(self, 'searcher') and self.searcher:
-                    page_data = self.searcher.get_browse_page(doc_id, p_num=page_num)
-                    if page_data:
-                        original_v08_text = page_data.get('text', '')
-                        logger.debug("Got V0.8 text from searcher: %s chars", len(original_v08_text) if original_v08_text else 0)
-            except Exception as e:
-                logger.debug("Error fetching V0.8 text: %s", e)
-
-            dialog = CorrectionDetailDialog(self, self.corrections_client, correction, original_v08_text)
-            dialog.exec()
-        else:
-            QMessageBox.warning(self, tr("Error"), tr("Could not load correction details"))
-
-    def _comments_context_menu(self, pos, list_widget):
-        """Show context menu for comments list."""
-        item = list_widget.itemAt(pos)
-        if not item:
-            return
-
-        comment_data = item.data(Qt.ItemDataRole.UserRole)
-        if not comment_data:
-            return
-
-        menu = QMenu(self)
-
-        # View Document action
-        view_doc_action = menu.addAction(icons.icon("description"), tr("View Document"))
-        view_doc_action.triggered.connect(lambda: self._on_comment_clicked(item))
-
-        menu.exec(list_widget.mapToGlobal(pos))
-
-    def _on_discovery_clicked(self, item):
-        """Handle discovery item double-click."""
-        disc = item.data(Qt.ItemDataRole.UserRole)
-        if disc:
-            dialog = DiscoveryDetailDialog(self, self.corrections_client, disc.get('id'))
-            dialog.exec()
-
-    def _on_correction_clicked(self, item):
-        """Handle correction item double-click - open ResultDialog."""
-        logger.debug("_on_correction_clicked called")
-        try:
-            corr_data = item.data(Qt.ItemDataRole.UserRole)
-            logger.debug("corr_data=%s", corr_data)
-            if corr_data:
-                sys_id = corr_data.get('system_id')
-                shelfmark = corr_data.get('shelfmark')
-                page_num = corr_data.get('page_number') or 1
-                logger.debug("sys_id=%s, shelfmark=%s, page_num=%s", sys_id, shelfmark, page_num)
-                self._open_document_result_dialog(shelfmark=shelfmark, sys_id=sys_id, page_num=page_num)
-        except Exception as e:
-            logger.exception("Error in _on_correction_clicked: %s", e)
-
-    def _on_comment_clicked(self, item):
-        """Handle comment item double-click - open ResultDialog."""
-        comment = item.data(Qt.ItemDataRole.UserRole)
-        if comment:
-            doc_id = comment.get('document_id')
-            page_num = comment.get('page_number') or 1
-            if doc_id:
-                # doc_id is actually a system ID, not a shelfmark
-                self._open_document_result_dialog(sys_id=doc_id, page_num=page_num)
-
-    # ========== Joins Panel Methods ==========
-
-    _refresh_joins_panel = community_refresh.refresh_joins_panel
-
-    def _populate_joins_list(self, joins_data, target_list, show_author=False):
-        """Populate joins list from data."""
-        if not joins_data:
-            item = icons.list_item(tr('No joins yet'), "info")
-            target_list.addItem(item)
-            return
-
-        rel_labels = {
-            'physical_join': tr('Physical join'),
-            'physical': tr('Physical join'),
-            'same_composition': tr('Same composition'),
-            'content': tr('Same composition'),
-            'uncertain': tr('Unknown'),
-        }
-
-        for join in joins_data:
-            frag_a = join.get('fragment_a', '')
-            frag_b = join.get('fragment_b', '')
-            rel_type = join.get('relationship_type', '')
-            author = join.get('created_by_username') or ''
-
-            rel_display = rel_labels.get(rel_type, '')
-
-            display_text = f"{frag_a} ↔ {frag_b}"
-            if rel_display:
-                display_text += f"\n   {rel_display}"
-            if show_author and author:
-                display_text += f"\n   {tr('by {}').format(author)}"
-
-            item = QListWidgetItem(icons.icon("tool:joins"), display_text)
-            item.setData(Qt.ItemDataRole.UserRole, join)
-            target_list.addItem(item)
-
-    def _populate_puzzles_list(self, puzzles_data, target_list):
-        """Populate puzzle list from published joins data."""
-        if not puzzles_data:
-            item = icons.list_item(tr('No puzzles yet'), "info")
-            target_list.addItem(item)
-            return
-
-        for pz in puzzles_data:
-            title = pz.get('title', '') or tr('Untitled')
-            shelfmarks = pz.get('shelfmarks', [])
-            author = pz.get('author_name', '')
-            sm_text = ', '.join(shelfmarks[:3])
-            if len(shelfmarks) > 3:
-                sm_text += f' +{len(shelfmarks) - 3}'
-            display_text = title
-            if sm_text:
-                display_text += f"\n   {sm_text}"
-            if author:
-                display_text += f"\n   {tr('by {}').format(author)}"
-            item = QListWidgetItem(icons.icon("tool:puzzle"), display_text)
-            item.setData(Qt.ItemDataRole.UserRole, pz)
-            target_list.addItem(item)
-
-    def _on_puzzle_clicked(self, item):
-        """Handle double-click on a published puzzle — fork and open."""
-        data = item.data(Qt.ItemDataRole.UserRole)
-        if not data or not data.get('id'):
-            return
-        join_id = data['id']
-        new_doc_id = self.corrections_client.fork_puzzle_join(join_id)
-        if not new_doc_id:
-            QMessageBox.warning(self, tr("Error"), tr("Could not fork join"))
-            return
-        self._open_puzzle_window()
-        if self._puzzle_window:
-            QTimer.singleShot(200, lambda: self._puzzle_window._load_document(new_doc_id))
-
-    def _joins_context_menu(self, pos, list_widget):
-        """Show context menu for joins list."""
-        item = list_widget.itemAt(pos)
-        if not item:
-            return
-
-        join_data = item.data(Qt.ItemDataRole.UserRole)
-        if not join_data:
-            return
-
-        menu = QMenu(self)
-
-        # Open Fragment A
-        frag_a = join_data.get('fragment_a', '')
-        doc_id_a = join_data.get('document_id_a')
-        if frag_a:
-            action_a = menu.addAction(icons.icon("description"), tr('Open {name}').format(name=frag_a))
-            action_a.triggered.connect(lambda: self._open_join_fragment(frag_a, doc_id_a))
-
-        # Open Fragment B
-        frag_b = join_data.get('fragment_b', '')
-        doc_id_b = join_data.get('document_id_b')
-        if frag_b:
-            action_b = menu.addAction(icons.icon("description"), tr('Open {name}').format(name=frag_b))
-            action_b.triggered.connect(lambda: self._open_join_fragment(frag_b, doc_id_b))
-
-        menu.addSeparator()
-
-        # Copy shelfmarks
-        copy_action = menu.addAction(icons.icon("content_copy"), tr("Copy shelfmarks"))
-        copy_action.triggered.connect(lambda: self._copy_join_shelfmarks(frag_a, frag_b))
-
-        # Delete (for own joins only or admin)
-        is_my_list = (list_widget == self.my_joins_list)
-        is_admin = (self.corrections_client.is_logged_in() and
-                   self.corrections_client.current_user and
-                   self.corrections_client.current_user.role == 'admin')
-
-        if is_my_list or is_admin:
-            menu.addSeparator()
-            delete_action = menu.addAction(icons.icon("delete"), tr("Delete join"))
-            delete_action.triggered.connect(lambda: self._delete_join_from_list(join_data.get('id'), is_my_list))
-
-        menu.exec(list_widget.mapToGlobal(pos))
-
-    def _on_join_clicked(self, item):
-        """Handle join item double-click - open Fragment A."""
-        join_data = item.data(Qt.ItemDataRole.UserRole)
-        if join_data:
-            frag_a = join_data.get('fragment_a', '')
-            doc_id_a = join_data.get('document_id_a')
-            self._open_join_fragment(frag_a, doc_id_a)
-
-    def _open_join_fragment(self, shelfmark, doc_id=None):
-        """Open a fragment from a join - navigate to browse tab."""
-        if doc_id:
-            self._open_document_result_dialog(sys_id=doc_id)
-        elif shelfmark:
-            # Use shelfmark for browse
-            self.browse_shelf_input.setText(shelfmark)
-            self._set_last_browse_field("shelf")
-            self.browse_load()
-            self._set_active_tab(self.browse_tab)
-
-    def _copy_join_shelfmarks(self, frag_a, frag_b):
-        """Copy join shelfmarks to clipboard."""
-        from PyQt6.QtWidgets import QApplication
-        clipboard = QApplication.clipboard()
-        clipboard.setText(f"{frag_a} ↔ {frag_b}")
-
-    def _delete_join_from_list(self, join_id, is_my_list):
-        """Delete a join from the community panel."""
-        if not join_id:
-            return
-
-        reply = QMessageBox.question(
-            self, tr("Confirm Delete"),
-            tr("Are you sure you want to delete this join?"),
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
-        )
-
-        if reply == QMessageBox.StandardButton.Yes:
-            success, msg = self.corrections_client.delete_join(join_id)
-            if success:
-                QMessageBox.information(self, tr("Success"), tr("Join deleted"))
-                self._refresh_joins_panel(use_cache_first=False)
-            else:
-                QMessageBox.critical(self, tr("Error"), tr("Failed to delete: {}").format(msg))
-
-    def _show_joins_feed_dialog(self):
-        """Show the full joins feed dialog."""
-        from desktop.corrections_ui import JoinsFeedDialog
-
-        def browse_shelfmark(shelfmark):
-            self.browse_shelf_input.setText(shelfmark)
-            self._set_last_browse_field("shelf")
-            self.browse_load()
-            self._set_active_tab(self.browse_tab)
-
-        dialog = JoinsFeedDialog(self, self.corrections_client, on_browse=browse_shelfmark)
-        dialog.exec()
+        """What readers found, asked, joined, corrected and noted (desktop/community_tab.py)."""
+        return community_tab.build(self)
+
+    def _refresh_community_panels(self, cached_only=False):
+        """The account changed: read the Community tab again. *cached_only*: a sign-out, with no request (GS-78)."""
+        self.community_tab.refresh(cached_only=cached_only)
 
     def _open_puzzle_window(self):
         """Open the puzzle canvas window (or bring existing one to front)."""
@@ -14970,9 +14069,8 @@ class GenizahGUI(QMainWindow):
         returns; ``finished`` releases it and schedules the C++ object for
         deletion after its closeEvent has stopped its workers.
         """
-        # Opened from INSIDE another dialog's exec() loop (the corrections,
-        # discoveries and my-comments viewers call on_view_result while
-        # application-modal), a non-modal viewer would sit blocked behind
+        # Opened from INSIDE another dialog's exec() loop (the corrections
+        # viewer calls on_view_result while application-modal), a non-modal viewer would sit blocked behind
         # that loop, so there the new viewer runs modally, NESTED, exactly as
         # the old nested exec() call did. The open viewer is then left
         # alone and keeps the reference slot: ResultDialog.view_corrections
@@ -31835,7 +30933,7 @@ class GenizahGUI(QMainWindow):
 
         self.current_browse_sid = sid
         self._sync_browse_cite_button()  # Cite + website buttons follow the document
-        self.current_browse_p = page_data['p_num'] if page_data else None
+        self.current_browse_p = page_data['p_num'] if page_data else browse_hit.image_to_open(self)
         self.current_browse_internal_idx = None
         self.current_browse_volume_ie = None  # Reset volume on new manuscript
 

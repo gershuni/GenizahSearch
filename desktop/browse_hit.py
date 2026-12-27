@@ -11,6 +11,7 @@ and set it, so the main window keeps only the calls (tests/test_size_ratchet.py)
 from __future__ import annotations
 
 import re
+from contextlib import contextmanager
 
 from desktop.widgets import scroll_to_first_match
 from shared.snippet_hit import snippet_hit_span
@@ -53,6 +54,22 @@ def take_keep_search(window) -> bool:
     keep = getattr(window, '_browse_keep_search', False)
     window._browse_keep_search = False
     return keep
+
+
+@contextmanager
+def opening_at(window, image):
+    """While Browse is being opened: the *image* to start on (counted from 1; None = the first), for a
+    manuscript whose pages have no header to name it: one without a transcription."""
+    window._browse_open_image = image
+    try:
+        yield
+    finally:
+        window._browse_open_image = None
+
+
+def image_to_open(window):
+    """The image ``browse_load`` starts on, or None. An open Reading Desk takes a manuscript, not an image."""
+    return None if window.browse_reading_desk_active else getattr(window, '_browse_open_image', None)
 
 
 def spans_on_page(highlight_data, uid) -> list:

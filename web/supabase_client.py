@@ -24,6 +24,10 @@ from contextvars import ContextVar
 from typing import Optional, Dict, List, Set, Tuple
 from supabase import create_client, Client
 from supabase_auth.errors import AuthApiError
+from shared import community_store
+from shared.community_store import (  # noqa: F401 -- the pages take them from here
+    ANSWER_COLUMNS as DISCOVERY_RESPONSE_COLUMNS, ANSWER_MAX_CHARS as DISCOVERY_RESPONSE_MAX_CHARS,
+    POST_EDITABLE as DISCOVERY_EDITABLE)
 from shared.supabase_provider import get_url, get_anon_key
 
 logger = logging.getLogger(__name__)
@@ -1889,32 +1893,19 @@ def get_comments(sys_id: str = None, author_id: str = None, is_public: bool = Tr
         return []
 
 
+def _row_as(name: str, result: Dict) -> Dict:
+    """A write's answer with its row under *name*, as the callers know it."""
+    return {'success': True, name: result['row']} if 'row' in result else result
+
+
 @_changes_the_community
 def create_comment(author_id: str, sys_id: str, content: str, shelfmark: str = None,
                    page_number: int = None, scope: str = 'page', is_public: bool = True,
                    parent_id: int = None, ie_id: str = None, *, client=None) -> Dict:
     """Create a new comment. `client`: see `create_list`."""
-    try:
-        if client is None:
-            client = get_user_client()
-        data = {
-            'author_id': author_id,
-            'sys_id': sys_id,
-            'shelfmark': shelfmark,
-            'page_number': page_number,
-            'content': content,
-            'scope': scope,
-            'is_public': is_public,
-            'parent_id': parent_id
-        }
-        if ie_id:
-            data['ie_id'] = ie_id
-        response = client.table('comments').insert(data).execute()
-        if response.data:
-            return {'success': True, 'comment': response.data[0]}
-        return {'error': 'Failed to create comment'}
-    except Exception as e:
-        return {'error': str(e)}
+    return _row_as('comment', community_store.create_note(
+        get_user_client if client is None else lambda: client, author_id, sys_id, content, shelfmark=shelfmark,
+        page=page_number, scope=scope, public=is_public, parent_id=parent_id, volume=ie_id))
 
 
 # ============================================================================
@@ -1943,40 +1934,13 @@ def get_discoveries(user_id: str = None, type: str = None, status: str = None) -
         return []
 
 
-def discovery_shelfmarks(entries: List[Dict]) -> List[Dict]:
-    """Manuscripts as the ``shelfmarks`` column of a discovery keeps them: ``document_id``,
-    ``shelfmark``, ``page_number`` and ``ie_id`` (the volume, where there are several), each only when
-    known; an entry with neither of the first two is left out. The table has no other column for them."""
-    out = []
-    for entry in entries:
-        kept = {key: entry[key] for key in ('document_id', 'shelfmark', 'page_number', 'ie_id',
-                                               'relationship_type', 'notes')
-                if entry.get(key)}
-        if kept.get('document_id') or kept.get('shelfmark'):
-            out.append(kept)
-    return out
-
-
 @_changes_the_community
 def create_discovery(user_id: str, title: str, content: str, type: str = 'discovery',
                      shelfmarks: List[Dict] = None, is_anonymous: bool = False) -> Dict:
-    """Post a discovery or a question. ``shelfmarks``: the manuscripts it is about, the first the main
-    one, as ``discovery_shelfmarks`` takes them. {'success': True, 'discovery': row} or {'error': <for the log>}."""
-    try:
-        response = get_user_client().table('discoveries').insert({
-            'user_id': user_id,
-            'title': title,
-            'content': content,
-            'type': type,
-            'is_anonymous': is_anonymous,
-            'shelfmarks': discovery_shelfmarks(shelfmarks or []),
-        }).execute()
-        if response.data:
-            return {'success': True, 'discovery': response.data[0]}
-        return {'error': 'Failed to create discovery'}
-    except Exception as e:
-        logger.warning("Posting a discovery failed: %s", e)
-        return {'error': str(e)}
+    """Post a discovery or a question. ``shelfmarks``: the manuscripts it is about, the first the main one, as
+    ``community_store.post_shelfmarks`` takes them. {'success': True, 'discovery': row} or {'error': <for the log>}."""
+    return _row_as('discovery', community_store.create_post(
+        get_user_client, user_id, title, content, type, shelfmarks or (), is_anonymous))
 
 
 # ============================================================================
@@ -2095,122 +2059,44 @@ def create_fragment_joins(user_id: str, fragment_a_sys_id: str, fragment_a_shelf
 
 @_changes_the_community
 def delete_fragment_join(join_id: int) -> Dict:
-    """Delete a fragment join.
-
-    Returns ``{'success': True}`` only when a row was actually deleted. RLS
-    filters a delete the caller may not make to 0 rows and PostgREST answers
-    200 with ``[]``, so an empty ``response.data`` is reported as
-    ``{'error': ..., 'no_rows': True}``. The error strings are English and for
-    logs; pages show their own translated message.
-    """
-    try:
-        client = get_user_client()
-        response = client.table('fragment_joins').delete().eq('id', join_id).execute()
-        if response.data:
-            return {'success': True}
-        return {'error': 'Nothing was deleted', 'no_rows': True}
-    except Exception as e:
-        return {'error': str(e)}
+    """Delete a fragment join: ``community_store``'s answer, a success only when a row was deleted."""
+    return community_store.delete_row(get_user_client, 'fragment_joins', join_id)
 
 
 # ============================================================================
 # DELETE OPERATIONS
 # ============================================================================
 
+# Each gives ``community_store``'s answer: {'success': True, ...} only when a row was changed, else {'error':
+# <for the log>}, with 'no_rows' when the caller may not change it or it is gone. The page says its own words.
+
 @_changes_the_community
 def delete_comment(comment_id: int) -> Dict:
-    """Delete a comment.
-
-    Returns ``{'success': True}`` only when a row was actually deleted. RLS
-    filters a delete the caller may not make to 0 rows and PostgREST answers
-    200 with ``[]``, so an empty ``response.data`` is reported as
-    ``{'error': ..., 'no_rows': True}``. The error strings are English and for
-    logs; pages show their own translated message.
-    """
-    try:
-        client = get_user_client()
-        response = client.table('comments').delete().eq('id', comment_id).execute()
-        if response.data:
-            return {'success': True}
-        return {'error': 'Nothing was deleted', 'no_rows': True}
-    except Exception as e:
-        return {'error': str(e)}
+    return community_store.delete_row(get_user_client, 'comments', comment_id)
 
 
 @_changes_the_community
 def delete_correction(correction_id: int) -> Dict:
-    """Delete a correction.
-
-    Returns ``{'success': True}`` only when a row was actually deleted. RLS
-    filters a delete the caller may not make to 0 rows and PostgREST answers
-    200 with ``[]``, so an empty ``response.data`` is reported as
-    ``{'error': ..., 'no_rows': True}``. The error strings are English and for
-    logs; pages show their own translated message.
-    """
-    try:
-        client = get_user_client()
-        response = client.table('corrections').delete().eq('id', correction_id).execute()
-        if response.data:
-            return {'success': True}
-        return {'error': 'Nothing was deleted', 'no_rows': True}
-    except Exception as e:
-        return {'error': str(e)}
-
-
-def _changed(response) -> Dict:
-    """A write's answer: {'success': True, 'row': the first row}, or {'error': ..., 'no_rows': True} when
-    nothing was changed. RLS filters a write the caller may not make to 0 rows and PostgREST answers 200
-    with ``[]``. The error strings are English and for logs; pages show their own translated message."""
-    if response.data:
-        return {'success': True, 'row': response.data[0]}
-    return {'error': 'Nothing was changed', 'no_rows': True}
+    return community_store.delete_row(get_user_client, 'corrections', correction_id)
 
 
 @_changes_the_community
 def delete_discovery(discovery_id: int) -> Dict:
-    """Delete a discovery: ``_changed``'s answer, or {'error': <for the log>}."""
-    try:
-        return _changed(get_user_client().table('discoveries').delete().eq('id', discovery_id).execute())
-    except Exception as e:
-        logger.warning("Deleting discovery %s failed: %s", discovery_id, e)
-        return {'error': str(e)}
-
-
-#: What an author may change of a discovery; the flags have their own functions below.
-DISCOVERY_EDITABLE = ('title', 'content', 'type', 'shelfmarks', 'is_anonymous')
-
-
-def update_discovery(discovery_id: int, data: Dict) -> Dict:
-    """Change a discovery: ``_changed``'s answer, or {'error': <for the log>}.
-
-    Only ``DISCOVERY_EDITABLE`` keys are sent. The page once sent document_id, shelfmark and
-    page_number, columns the table does not have, and every edit failed."""
-    unknown = sorted(set(data) - set(DISCOVERY_EDITABLE))
-    if unknown:
-        return {'error': f'not columns an author may change: {", ".join(unknown)}'}
-    if 'shelfmarks' in data:
-        data = {**data, 'shelfmarks': discovery_shelfmarks(data['shelfmarks'] or [])}
-    return _set_discovery(discovery_id, data)
+    return community_store.delete_row(get_user_client, 'discoveries', discovery_id)
 
 
 @_changes_the_community
-def _set_discovery(discovery_id: int, data: Dict) -> Dict:
-    try:
-        return _changed(get_user_client().table('discoveries').update(data).eq('id', discovery_id).execute())
-    except Exception as e:
-        logger.warning("Changing discovery %s failed: %s", discovery_id, e)
-        return {'error': str(e)}
+def update_discovery(discovery_id: int, data: Dict) -> Dict:
+    """Its author changes a post: ``DISCOVERY_EDITABLE`` columns only."""
+    return community_store.update_post(get_user_client, discovery_id, data)
 
 
 # ============================================================================
 # DISCOVERY RESPONSES
 # ============================================================================
 
-# The table is created by migrations/create_discovery_responses_table.sql. Its API
-# hides user_id (column grants): readers get public_user_id, NULL for an anonymous
-# reply, so an anonymous author cannot be traced through the API.
-DISCOVERY_RESPONSE_COLUMNS = 'id, discovery_id, public_user_id, content, is_anonymous, created_at'
-DISCOVERY_RESPONSE_MAX_CHARS = 5000
+# The table is created by migrations/create_discovery_responses_table.sql; reading and writing it is
+# shared/community_store.py. Here is what only the website needs: whether the table is there at all.
 
 # Errors that mean the table is not there, or not in the shape that migration makes:
 # missing table (PostgREST PGRST205, Postgres 42P01), missing column (PGRST204, 42703),
@@ -2253,46 +2139,15 @@ def _note_responses_read_failed(e: Exception, what: str) -> None:
         logger.error(f"Error {what}: {e}")
 
 
-# Rows per request when counting replies, and the most requests one count makes. The
-# count follows the server's total, so a row cap lower than the page does not cut it.
-_RESPONSE_COUNT_PAGE = 1000
-_RESPONSE_COUNT_MAX_PAGES = 20
-
-
 def count_discovery_responses(discovery_ids, *, client=None) -> Dict[int, int]:
-    """Replies per discovery, for the collapsed feed cards; {} when they cannot be read.
-
-    No column on `discoveries` keeps this count, so it is read here: one query for
-    every discovery in the feed, asking only for discovery_id. Paged, and checked
-    against the server's exact total. Whether the read worked is recorded for
-    `discovery_responses_ready()`.
-    """
+    """Replies per discovery, for the feed; {} when they cannot be read. Whether the read worked is recorded
+    for `discovery_responses_ready()`."""
     global _discovery_responses_ready
-    from postgrest import CountMethod
-    ids = sorted({int(i) for i in discovery_ids if i is not None})
-    if not ids:
-        return {}
-    counts: Dict[int, int] = {}
     try:
-        if client is None:
-            client = get_client()
-        seen = 0
-        for _page in range(_RESPONSE_COUNT_MAX_PAGES):
-            response = client.table('discovery_responses').select(
-                'discovery_id', count=CountMethod.exact
-            ).in_('discovery_id', ids).order('id').range(
-                seen, seen + _RESPONSE_COUNT_PAGE - 1
-            ).execute()
-            rows = response.data or []
-            for row in rows:
-                key = row.get('discovery_id')
-                counts[key] = counts.get(key, 0) + 1
-            seen += len(rows)
-            total = getattr(response, 'count', None)
-            if not rows or total is None or seen >= total:
-                break
-        else:
-            logger.warning("Counted only the first %d replies for %d discoveries", seen, len(ids))
+        ids = [i for i in discovery_ids if i is not None]
+        if not ids:
+            return {}
+        counts = community_store.count_answers(get_client() if client is None else client, ids)
         _discovery_responses_ready = True
         return counts
     except Exception as e:
@@ -2301,7 +2156,7 @@ def count_discovery_responses(discovery_ids, *, client=None) -> Dict[int, int]:
 
 
 def get_discovery_responses(discovery_id: int, *, client=None) -> List[Dict]:
-    """Get the replies to a discovery, oldest first.
+    """Get the replies to a discovery, oldest first, each with `profiles` ({} for an anonymous one).
 
     [] when the table is not there (a schema error, which also hides the replies
     section). Any other failure -- a timeout, an expired token -- is raised, so the
@@ -2309,27 +2164,13 @@ def get_discovery_responses(discovery_id: int, *, client=None) -> List[Dict]:
 
     `client` (keyword-only, default None = a client for the signed-in user): see
     `get_corrections`. Lets the page build the client on the loop and read in a
-    worker.
-
-    Each row carries `profiles` for a signed reply and {} for an anonymous one.
-    Whether the read worked is recorded for `discovery_responses_ready()`.
+    worker. Whether the read worked is recorded for `discovery_responses_ready()`.
     """
     global _discovery_responses_ready
     try:
-        if client is None:
-            client = get_user_client()
-        rows: List[Dict] = []
-        for _page in range(_RESPONSE_COUNT_MAX_PAGES):
-            # The server may cap one answer below what was asked, so its own total says when to stop
-            answer = client.table('discovery_responses').select(DISCOVERY_RESPONSE_COLUMNS, count='exact').eq(
-                'discovery_id', discovery_id
-            ).order('created_at', desc=False).order('id').range(
-                len(rows), len(rows) + _RESPONSE_COUNT_PAGE - 1).execute()
-            rows += answer.data or []
-            if not answer.data or (answer.count is not None and len(rows) >= answer.count):
-                break
+        rows = community_store.read_answers(get_user_client() if client is None else client, discovery_id)
         _discovery_responses_ready = True
-        return _enrich_with_profiles(client, rows, id_field='public_user_id')
+        return rows
     except Exception as e:
         if not _is_responses_schema_error(e):
             raise
@@ -2340,49 +2181,19 @@ def get_discovery_responses(discovery_id: int, *, client=None) -> List[Dict]:
 @_changes_the_community
 def create_discovery_response(discovery_id: int, user_id: str, content: str,
                                is_anonymous: bool = False) -> Dict:
-    """Post a reply as `user_id`. {'success': True}, or {'error': <for the log>}.
-
-    Inserts with returning=minimal: the API does not let the author read
-    user_id back, so asking for the new row would fail after the insert.
-    The error text is the database's; the page shows its own message.
-    """
-    from postgrest import ReturnMethod
-    try:
-        client = get_user_client()
-        data = {
-            'discovery_id': discovery_id,
-            'user_id': user_id,
-            'content': content,
-            'is_anonymous': bool(is_anonymous),
-        }
-        client.table('discovery_responses').insert(
-            data, returning=ReturnMethod.minimal
-        ).execute()
-        return {'success': True}
-    except Exception as e:
-        logger.warning("Posting a discovery reply failed: %s", e)
-        return {'error': str(e)}
+    """Post a reply as `user_id`. {'success': True}, or {'error': <for the log>}."""
+    return community_store.create_answer(get_user_client, discovery_id, user_id, content, is_anonymous)
 
 
 def get_my_discovery_response_ids(discovery_id: int, *, client=None) -> Set[int]:
     """The ids of the signed-in visitor's own replies to a discovery, anonymous ones included.
 
-    Readers get public_user_id, NULL for an anonymous reply, so the page cannot tell
-    which anonymous reply is the visitor's; the database function
-    my_discovery_response_ids answers that for the caller only. Never raises: an empty
-    set on any failure, including before the migration that adds the function is run,
-    so the page then offers no delete button.
-
+    Never raises: an empty set on any failure, so the page then offers no delete button.
     `client` (keyword-only, default None = a client for the signed-in user): see
     `get_discovery_responses`.
     """
     try:
-        if client is None:
-            client = get_user_client()
-        response = client.rpc('my_discovery_response_ids',
-                              {'p_discovery_id': int(discovery_id)}).execute()
-        return {int(row['id']) for row in (response.data or [])
-                if isinstance(row, dict) and row.get('id') is not None}
+        return community_store.my_answer_ids(get_user_client() if client is None else client, discovery_id)
     except Exception as e:
         logger.warning("Reading the visitor's own discovery replies failed: %s", e)
         return set()
@@ -2390,24 +2201,8 @@ def get_my_discovery_response_ids(discovery_id: int, *, client=None) -> Set[int]
 
 @_changes_the_community
 def delete_discovery_response(response_id: int) -> Dict:
-    """Delete one of the signed-in visitor's own replies.
-
-    {'success': True}; {'error': ..., 'no_rows': True} when nothing was deleted (the
-    reply is not theirs, or is already gone); or {'error': <for the log>}. Goes through
-    the database function delete_my_discovery_response: the table has no DELETE grant,
-    and the function deletes only a reply whose author is the caller. The error strings
-    are English and for logs; the page shows its own message.
-    """
-    try:
-        client = get_user_client()
-        response = client.rpc('delete_my_discovery_response',
-                              {'p_response_id': int(response_id)}).execute()
-        if response.data is True:
-            return {'success': True}
-        return {'error': 'Nothing was deleted', 'no_rows': True}
-    except Exception as e:
-        logger.warning("Deleting a discovery reply failed: %s", e)
-        return {'error': str(e)}
+    """Delete one of the signed-in visitor's own replies: ``community_store``'s answer."""
+    return community_store.delete_answer(get_user_client, response_id)
 
 
 # ============================================================================
@@ -2426,85 +2221,38 @@ def get_my_discovery_vote(discovery_id: int, user_id: str, *, client=None) -> Op
     A failed read is raised: the page then leaves the thumbs uncoloured rather than
     claim there is no vote.
     """
-    if client is None:
-        client = get_user_client()
-    rows = client.table('discovery_votes').select('vote').eq(
-        'discovery_id', discovery_id
-    ).eq('user_id', user_id).limit(1).execute().data or []
-    return rows[0].get('vote') if rows else None
+    return community_store.my_vote(get_user_client() if client is None else client, discovery_id, user_id)
 
 
 @_changes_the_community
 def vote_discovery(discovery_id: int, vote_type: str) -> Dict:
-    """The signed-in visitor votes 'up' or 'down'; the same vote again takes it back.
-
-    One call to cast_discovery_vote (migrations/add_discovery_vote_counts.sql), which
-    reads and changes the caller's own vote in one transaction -- two tabs voting at
-    once cannot collide -- and returns the vote afterwards with the discovery's counts,
-    which a database trigger keeps. The page shows them without reloading the feed.
-
-    Returns {'success': True, 'action': 'recorded' | 'removed', 'vote': 1 | -1 | None,
-    'upvotes': int, 'downvotes': int} or {'error': str}.
-    """
+    """The signed-in visitor votes 'up' or 'down'; the same vote again takes it back
+    (``community_store.cast_vote``): the vote afterwards with the discovery's counts, or {'error': str}."""
     value = DISCOVERY_VOTE_VALUES.get(vote_type)
     if value is None:
         return {'error': f'unknown vote {vote_type!r}'}
-    try:
-        rows = get_user_client().rpc('cast_discovery_vote', {
-            'p_discovery_id': discovery_id, 'p_vote': value, 'p_toggle': True,
-        }).execute().data or []
-    except Exception as e:
-        logger.warning("voting on discovery %s failed: %s", discovery_id, e)
-        return {'error': str(e)}
-    if not rows:
-        # No row: the discovery was not visible to the caller after the vote
-        logger.warning("voting on discovery %s returned no row", discovery_id)
-        return {'error': 'no result'}
-    row = rows[0]
-    vote = row.get('my_vote')
-    return {
-        'success': True,
-        'action': 'removed' if vote is None else 'recorded',
-        'vote': vote,
-        'upvotes': row.get('up_count') or 0,
-        'downvotes': row.get('down_count') or 0,
-    }
+    return community_store.cast_vote(get_user_client, discovery_id, value)
 
 
+@_changes_the_community
 def set_discovery_answered(discovery_id: int, answered: bool) -> Dict:
-    """Mark a question answered, or open again: ``status``, as the desktop app keeps it. (The page
-    wrote a column is_answered, which the table does not have, and said nothing when that failed.)"""
-    return _set_discovery(discovery_id, {'status': 'answered' if answered else 'active'})
+    """Mark a question answered, or open again."""
+    return community_store.set_answered(get_user_client, discovery_id, answered)
 
 
+@_changes_the_community
 def set_discovery_pinned(discovery_id: int, pinned: bool) -> Dict:
     """Pin a discovery to the top, or unpin it (admins)."""
-    return _set_discovery(discovery_id, {'is_pinned': pinned})
+    return community_store.set_pinned(get_user_client, discovery_id, pinned)
 
 
 @_changes_the_community
 def hide_discovery(discovery_id: int) -> Dict:
-    """Hide a discovery from everyone (admins). It leaves every reader's view, the admin's too: the
-    only SELECT policy shows is_hidden = false (GS-33), so nothing here can show it again.
-
-    Asks for no row back: a hidden row can no longer be read, so the answer cannot be told from a
-    write that changed nothing. Whether it is gone is what the next read shows."""
-    from postgrest import ReturnMethod
-    try:
-        get_user_client().table('discoveries').update(
-            {'is_hidden': True}, returning=ReturnMethod.minimal).eq('id', discovery_id).execute()
-        return {'success': True}
-    except Exception as e:
-        logger.warning("Hiding discovery %s failed: %s", discovery_id, e)
-        return {'error': str(e)}
+    """Hide a discovery from everyone (admins); it cannot be shown again from here (``community_store.hide_post``)."""
+    return community_store.hide_post(get_user_client, discovery_id)
 
 
 @_changes_the_community
 def hide_published_join(join_id: str) -> Dict:
-    """Take a published puzzle off the Community page (admins): ``_changed``'s answer, or {'error': <for the log>}."""
-    try:
-        return _changed(get_user_client().table('published_joins').update(
-            {'is_published': False}).eq('id', join_id).execute())
-    except Exception as e:
-        logger.warning("Hiding published puzzle %s failed: %s", join_id, e)
-        return {'error': str(e)}
+    """Take a published puzzle off the Community page (admins)."""
+    return community_store.hide_puzzle(get_user_client, join_id)

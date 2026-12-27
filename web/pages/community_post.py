@@ -19,6 +19,7 @@ from typing import Optional
 
 from nicegui import run, ui
 
+from shared import community_words as words
 from web.auth_state import GlobalAuthState, create_login_dialog, return_here
 from web.bounded_io import bounded_io_bound
 from web.client_guard import client_gone, show_load_error
@@ -29,7 +30,7 @@ from web.components.typography import h1, h2
 from web.pages.community import READS
 from web.pages.community_parts import (
     KIND_ICONS, KIND_WORDS, answers_text, back_link, byline_html, confirm, day, describe, direction, draw_text,
-    image_name, name_html, picture_url, shelfmark_html, who, write_failed)
+    image_name, name_html, picture_url, shelfmark_html, write_failed)
 from web.safe_storage import safe_user_pop, safe_user_set
 from web.site_head import SITE_URL, record_library
 from web.supabase_client import (
@@ -136,9 +137,7 @@ class PictureBox:
 
 
 def citation(post: Post) -> str:
-    """How a paper names the post: who, what, where, when, and its address."""
-    name = who(post.author, post.anonymous)
-    return f'{name}, "{post.title}", {tr("Dicta Genizah Search, Community")}, {day(post.created_at, long=True)}, {SITE_URL}{post.url}'
+    return words.citation(post, tr, get_language())
 
 
 # --- a post ----------------------------------------------------------------------------------------
@@ -148,8 +147,7 @@ def _head(post: Post) -> None:
     question = post.kind == QUESTION
     with ui.element('div').classes('cm-question-kind'):
         ui.icon(KIND_ICONS[post.kind]).props('aria-hidden="true"')
-        ui.label(tr('Open question') if post.open_question else tr('Answered question') if question
-                 else tr(KIND_WORDS[post.kind]))
+        ui.label(words.kind_word(post, tr))
     h1(post.title or tr(KIND_WORDS[post.kind]), classes='cm-post-title',
        style=f'direction: {direction(post.title)} !important; '
              f'text-align: {"right" if direction(post.title) == "rtl" else "left"} !important;')

@@ -186,35 +186,24 @@ def test_the_saved_vote_is_the_visitors_own(db):
 # The desktop app
 # ---------------------------------------------------------------------------
 
-def _desktop_client(fake):
-    from desktop.supabase_corrections_client import SupabaseCorrectionsClient
-    client = SupabaseCorrectionsClient.__new__(SupabaseCorrectionsClient)
-    client._get_client = lambda: fake
-    client.current_user = SimpleNamespace(_uuid='u1')
-    return client
+def _desktop_vote(fake, value=1):
+    """As desktop/community_panes.py's Helpful button does (the button itself: tests/test_community_tab_qt.py)."""
+    from shared.community_store import cast_vote
+    return cast_vote(lambda: fake, 7, value)
 
 
-@pytest.mark.parametrize('first, second, expected', [
-    ('up', 'down', [-1]),
-    ('down', 'down', [-1]),   # the desktop sets a vote; it does not toggle
-    ('up', 'none', []),
-])
-def test_the_desktop_app_votes_through_the_function_and_never_writes_tables(first, second, expected):
+def test_the_desktop_app_votes_through_the_function_and_never_writes_tables():
     fake = _FakeSupabase()
-    client = _desktop_client(fake)
-    assert client.vote_discovery(7, first)[0] is True
-    assert client.vote_discovery(7, second)[0] is True
-    assert [v['vote'] for v in fake.votes] == expected
-    assert fake.table_writes == []
-    assert all(name == 'cast_discovery_vote' and params['p_toggle'] is False
-               for name, params in fake.rpc_calls)
+    assert _desktop_vote(fake)['vote'] == 1 and [v['vote'] for v in fake.votes] == [1]
+    assert _desktop_vote(fake)['action'] == 'removed' and fake.votes == []
+    assert fake.table_writes == [] and all(name == 'cast_discovery_vote' for name, _params in fake.rpc_calls)
 
 
 def test_the_desktop_app_reports_a_failed_vote():
     fake = _FakeSupabase()
     fake.errors['cast_discovery_vote'] = APIError({'code': '42501', 'message': 'sign in to vote'})
-    ok, message = _desktop_client(fake).vote_discovery(7, 'up')
-    assert ok is False and 'sign in to vote' in message
+    result = _desktop_vote(fake)
+    assert 'success' not in result and 'sign in to vote' in result['error']
 
 
 # ---------------------------------------------------------------------------
@@ -272,7 +261,7 @@ def test_the_apps_call_the_function_with_the_parameters_it_defines(db):
     body = _function('cast_discovery_vote')
     assert _params(body) == ['p_discovery_id', 'p_vote', 'p_toggle']
     supabase_client.vote_discovery(7, 'up')
-    _desktop_client(db).vote_discovery(7, 'none')
+    _desktop_vote(db)
     for name, params in db.rpc_calls:
         assert name == 'cast_discovery_vote' and list(params) == _params(body), params
     # The columns it returns are the ones the website reads.

@@ -728,23 +728,22 @@ _SHELF_B = f"T-S {B[-3:]}"
 @pytest.mark.parametrize("label,method,expected", [
     ("View Document", "_context_view_document", (B,)),
     ("Submit Correction...", "_context_submit_correction", (B, _SHELF_B)),
-    ("Add Comment...", "_context_add_comment", (B, _SHELF_B)),
+    ("Comment or ask", "_context_add_comment", (B, _SHELF_B)),
     ("View Corrections...", "_context_view_corrections", (B, _SHELF_B)),
     ("View Comments...", "_context_view_comments", (B, _SHELF_B)),
-    ("Share Discovery...", "_context_share_discovery", (B, _SHELF_B)),
     ("Exclude this manuscript", "_exclude_word_search_result", (B, 1)),
 ])
 def test_every_results_menu_action_receives_the_clicked_manuscript(
         window, menus, label, method, expected):
     """A Genizah hit has no top-level sys_id; the menu read only that key, so
-    all seven actions received '' (a comment or correction was filed against
+    all of them received '' (a comment or correction was filed against
     document ''; the exclusion was a silent no-op)."""
     w = window
     w.last_results = [_res(A, 1), _res(B, 1)]
     w.load_next_batch()
     calls = []
     setattr(w, method, lambda *a: calls.append(a))
-    _menu_action(w, menus, 1, app.tr(label)).trigger()
+    _menu_action(w, menus, 1, app.tr(label) + ("..." if label == "Comment or ask" else "")).trigger()
     assert calls == [expected], (
         f"{label!r} received {calls!r} for the row of {B}")
 

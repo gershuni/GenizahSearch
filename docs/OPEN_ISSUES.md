@@ -99,7 +99,7 @@ _None open._
 | [GS-30](ISSUE_DETAILS.md#gs-30) | Hardening follow-up (community data) | `supabase_setup.sql` | 2026-10-20 | ❌ Open |
 | [GS-31](ISSUE_DETAILS.md#gs-31) | Hardening follow-up (joins policies) | `docs/guides/SUPABASE_GUIDE.md` | 2026-10-20 | ❌ Open |
 | [GS-32](ISSUE_DETAILS.md#gs-32) | Desktop discovery responses are stubs | `desktop/supabase_corrections_client.py::add_discovery_response/get_discovery_responses` | 2026-09-25 | ❌ Open |
-| [GS-33](ISSUE_DETAILS.md#gs-33) | Admins cannot see or un-hide another user's hidden discovery, and both apps report success | `supabase_setup.sql` discoveries SELECT policy; desktop unhide_discovery | 2026-09-25 | ❌ Open |
+| [GS-33](ISSUE_DETAILS.md#gs-33) | Admins cannot see or un-hide another user's hidden discovery, and both apps report success | `supabase_setup.sql` discoveries SELECT policy | 2026-09-25 | ❌ Open |
 | [GS-34](ISSUE_DETAILS.md#gs-34) | The `/corrections` Review tab only works for admins: reviewers and editors cannot approve or reject someone else's correction | `web/pages/corrections.py` (Review tab), `supabase_setup.sql` corrections UPDATE policy | 2026-09-25 | ❌ Open |
 | [GS-35](ISSUE_DETAILS.md#gs-35) | A resubmitted identification review replaces the published one: it disappears until approved again, and the earlier text is lost | `scripts/create_identification_reviews_beta.sql:201-217` | 2026-09-25 | ❌ Open |
 

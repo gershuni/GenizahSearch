@@ -425,7 +425,7 @@ def test_every_on_view_result_source_dialog_runs_modally():
     src = _source(APP_PY)
     sites = [m.end() for m in re.finditer(
         r'on_view_result=lambda s: self\._open_document_result_dialog\(shelfmark=s\)', src)]
-    assert len(sites) >= 4, len(sites)
+    assert len(sites) >= 2, len(sites)          # the corrections, from Browse and from a result
     for end in sites:
         assert 'dialog.exec()' in src[end:end + 200], src[end:end + 200]
 

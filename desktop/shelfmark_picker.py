@@ -1,6 +1,6 @@
 """The desktop "Multiple shelfmarks found" picker (catalogue-shelfmark plan, row G).
 
-Shared by the Puzzle's add box, the Joins dialog's fragment B and Share a Discovery,
+Shared by the Puzzle's add box, the Joins dialog's fragment B and the form of a community post,
 which until now either took the first match or dropped the choice. Extracted from
 ``GenizahGUI.browse_load``'s ``QInputDialog`` block, numbered labels included: the
 number keeps otherwise identical rows (``Gaster … Ms. 1358`` x 110) apart. Browse and

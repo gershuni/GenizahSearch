@@ -165,35 +165,6 @@ class Comment:
 
 
 @dataclass
-class Discovery:
-    """Discovery/Question data class"""
-    id: int
-    title: str
-    content: str
-    discovery_type: str = "discovery"
-    status: str = "published"
-    author_id: Optional[int] = None
-    author_username: Optional[str] = None
-    author_full_name: Optional[str] = None
-    is_anonymous: bool = False
-    document_id: Optional[str] = None
-    shelfmark: Optional[str] = None
-    page_number: Optional[int] = None
-    additional_shelfmarks: Optional[List[Dict]] = None
-    related_manuscripts: Optional[List[Dict]] = None
-    is_featured: bool = False
-    is_pinned: bool = False
-    is_hidden: bool = False
-    is_answered: bool = False
-    view_count: int = 0
-    upvotes: int = 0
-    downvotes: int = 0
-    response_count: int = 0
-    created_at: Optional[str] = None
-    updated_at: Optional[str] = None
-
-
-@dataclass
 class FragmentJoin:
     """Fragment join data class"""
     id: int
@@ -231,49 +202,6 @@ class ConnectedFragments:
     joins: List[FragmentJoin] = field(default_factory=list)
     total_fragments: int = 0
     total_joins: int = 0
-
-
-@dataclass
-class DiscoveryResponse:
-    """Response to a discovery"""
-    id: int
-    discovery_id: int
-    content: str
-    author_id: Optional[int] = None
-    author_username: Optional[str] = None
-    is_anonymous: bool = False
-    created_at: Optional[str] = None
-
-
-@dataclass
-class FeedItem:
-    """Activity feed item"""
-    id: str
-    item_type: str
-    title: str
-    content_preview: str
-    author_username: Optional[str] = None
-    author_full_name: Optional[str] = None
-    is_anonymous: bool = False
-    document_id: Optional[str] = None
-    shelfmark: Optional[str] = None
-    page_number: Optional[int] = None
-    created_at: Optional[str] = None
-    response_count: int = 0
-    is_featured: bool = False
-    is_pinned: bool = False
-    is_hidden: bool = False
-    is_answered: bool = False
-    upvotes: int = 0
-    downvotes: int = 0
-    original_text: Optional[str] = None
-    corrected_text: Optional[str] = None
-    fragment_a: Optional[str] = None
-    fragment_b: Optional[str] = None
-    document_id_a: Optional[str] = None
-    document_id_b: Optional[str] = None
-    relationship_type: Optional[str] = None
-    join_source: Optional[str] = None
 
 
 # ============================================================================
@@ -1111,118 +1039,6 @@ class SupabaseCorrectionsClient:
             logger.warning(f"Failed to get document corrections: {e}")
             return []
 
-    def get_my_corrections(
-        self,
-        status: str = None,
-        page: int = 1,
-        page_size: int = 20
-    ) -> Tuple[List[Correction], int]:
-        """Get current user's corrections."""
-        client = self._get_client()
-        if not client or not self.current_user or not self.current_user._uuid:
-            return [], 0
-
-        try:
-            query = client.table('corrections').select('*', count='exact').eq('author_id', self.current_user._uuid)
-
-            if status:
-                query = query.eq('status', status)
-
-            offset = (page - 1) * page_size
-            response = query.order('created_at', desc=True).range(offset, offset + page_size - 1).execute()
-
-            corrections_data = response.data or []
-
-            # Batch-fetch profile data for correction authors
-            if corrections_data:
-                user_ids = list(set(c.get('author_id') for c in corrections_data if c.get('author_id')))
-                if user_ids:
-                    try:
-                        profiles_response = client.table('profiles').select(
-                            'id, full_name, username'
-                        ).in_('id', user_ids).execute()
-                        profiles_map = {p['id']: p for p in (profiles_response.data or [])}
-                        for c in corrections_data:
-                            aid = c.get('author_id')
-                            if aid and aid in profiles_map:
-                                c['profiles'] = profiles_map[aid]
-                            else:
-                                c['profiles'] = {}
-                    except Exception as e:
-                        logger.warning(f"Failed to fetch profiles for corrections: {e}")
-                        for c in corrections_data:
-                            c['profiles'] = {}
-
-            corrections = [self._parse_correction(c) for c in corrections_data]
-            total = response.count or len(corrections)
-            return corrections, total
-
-        except Exception as e:
-            logger.warning(f"Failed to get my corrections: {e}")
-            return [], 0
-
-    def get_all_corrections(
-        self,
-        status: str = None,
-        document_id: str = None,
-        search_text: str = None,
-        page: int = 1,
-        page_size: int = 20
-    ) -> Tuple[List[Correction], int]:
-        """Get all corrections."""
-        client = self._get_client()
-        if not client:
-            return [], 0
-
-        try:
-            query = client.table('corrections').select('*', count='exact')
-
-            if status:
-                query = query.eq('status', status)
-            if document_id:
-                query = query.eq('sys_id', document_id)
-            if search_text:
-                safe_search = _sanitize_ilike_pattern(search_text)
-                if safe_search:
-                    query = query.or_(
-                        f'original_text.ilike.%{safe_search}%,'
-                        f'corrected_text.ilike.%{safe_search}%,'
-                        f'notes.ilike.%{safe_search}%'
-                    )
-
-            offset = (page - 1) * page_size
-            response = query.order('created_at', desc=True).range(offset, offset + page_size - 1).execute()
-
-            corrections_data = response.data or []
-
-            # Batch-fetch profile data for correction authors
-            if corrections_data:
-                user_ids = list(set(c.get('author_id') for c in corrections_data if c.get('author_id')))
-                if user_ids:
-                    try:
-                        profiles_response = client.table('profiles').select(
-                            'id, full_name, username'
-                        ).in_('id', user_ids).execute()
-                        profiles_map = {p['id']: p for p in (profiles_response.data or [])}
-                        for c in corrections_data:
-                            aid = c.get('author_id')
-                            if aid and aid in profiles_map:
-                                c['profiles'] = profiles_map[aid]
-                            else:
-                                c['profiles'] = {}
-                    except Exception as e:
-                        logger.warning(f"Failed to fetch profiles for corrections: {e}")
-                        for c in corrections_data:
-                            c['profiles'] = {}
-
-            corrections = [self._parse_correction(c) for c in corrections_data]
-            total = response.count or len(corrections)
-            return corrections, total
-
-        except Exception as e:
-            logger.warning(f"Failed to get all corrections: {e}")
-            return [], 0
-
     def vote_correction(self, correction_id: int, vote_value: int) -> Tuple[bool, str]:
         """Vote on a correction (+1 or -1)."""
         client = self._get_client()
@@ -1274,54 +1090,6 @@ class SupabaseCorrectionsClient:
 
     # ==================== Comments ====================
 
-    def create_comment(
-        self,
-        content: str,
-        document_id: str = None,
-        correction_id: int = None,
-        parent_id: int = None,
-        comment_type: str = "general",
-        line_number: int = None,
-        page_number: int = None,
-        is_public: bool = True,
-        is_anonymous: bool = False
-    ) -> Tuple[Optional[Comment], str]:
-        """Create a new comment."""
-        client = self._get_client()
-        if not client or not self.current_user or not self.current_user._uuid:
-            return None, "Must be logged in to comment"
-
-        try:
-            # The `comments.scope` column is constrained to ('page', 'manuscript',
-            # 'general') — it expresses WHERE the comment applies, not WHAT KIND
-            # of comment it is. The `comment_type` parameter (UI dropdown:
-            # general/question/scholarly_note/suggestion/issue) was historically
-            # passed straight through here, which made 4 of 5 dropdown choices
-            # raise a 23514 check-constraint violation. The dropdown value also
-            # never round-tripped on read (`_parse_comment` reads `scope` back
-            # into `comment_type`), so it had no working persistence.
-            # Mirror web's behavior: derive `scope` from page_number presence.
-            # Persisting the category proper is a follow-up (add a
-            # `category` TEXT CHECK column to the comments table).
-            data = {
-                'author_id': self.current_user._uuid,
-                'sys_id': document_id,
-                'content': content,
-                'scope': 'page' if page_number else 'manuscript',
-                'page_number': page_number,
-                'is_public': is_public,
-                'parent_id': parent_id
-            }
-
-            response = client.table('comments').insert(data).execute()
-
-            if response.data:
-                return self._parse_comment(response.data[0]), "Comment created"
-            return None, "Failed to create comment"
-
-        except Exception as e:
-            return None, str(e)
-
     def get_document_comments(
         self,
         document_id: str,
@@ -1353,26 +1121,6 @@ class SupabaseCorrectionsClient:
         """Alias for get_document_comments."""
         return self.get_document_comments(document_id, page, page_size, ie_id=ie_id)
 
-    def get_my_comments(self, page: int = 1, page_size: int = 20) -> Tuple[List[Comment], int]:
-        """Get current user's comments."""
-        client = self._get_client()
-        if not client or not self.current_user or not self.current_user._uuid:
-            return [], 0
-
-        try:
-            offset = (page - 1) * page_size
-            response = client.table('comments').select('*', count='exact').eq('author_id', self.current_user._uuid).order(
-                'created_at', desc=True
-            ).range(offset, offset + page_size - 1).execute()
-
-            comments = [self._parse_comment(c) for c in response.data or []]
-            total = response.count or len(comments)
-            return comments, total
-
-        except Exception as e:
-            logger.warning(f"Failed to get my comments: {e}")
-            return [], 0
-
     def _parse_comment(self, data: Dict) -> Comment:
         """Parse comment data into Comment object."""
         profiles = data.get('profiles', {}) or {}
@@ -1387,183 +1135,6 @@ class SupabaseCorrectionsClient:
             is_public=data.get('is_public', True),
             reply_count=data.get('reply_count', 0),
             page_number=data.get('page_number')
-        )
-
-    # ==================== Discoveries ====================
-
-    def create_discovery(
-        self,
-        title: str,
-        content: str,
-        discovery_type: str = "discovery",
-        document_id: str = None,
-        page_number: int = None,
-        shelfmark: str = None,
-        is_anonymous: bool = False,
-        additional_shelfmarks: List[Dict] = None,
-        related_manuscripts: List[Dict] = None
-    ) -> Tuple[Optional[Discovery], str]:
-        """Create a new discovery/question."""
-        client = self._get_client()
-        if not client or not self.current_user or not self.current_user._uuid:
-            return None, "Must be logged in to create discoveries"
-
-        try:
-            shelfmarks_list = [shelfmark] if shelfmark else []
-            if additional_shelfmarks:
-                for sm in additional_shelfmarks:
-                    if isinstance(sm, dict) and sm.get('shelfmark'):
-                        shelfmarks_list.append(sm['shelfmark'])
-                    elif isinstance(sm, str):
-                        shelfmarks_list.append(sm)
-
-            data = {
-                'user_id': self.current_user._uuid,
-                'type': discovery_type,
-                'title': title,
-                'content': content,
-                'shelfmarks': shelfmarks_list,
-                'is_anonymous': is_anonymous
-            }
-
-            response = client.table('discoveries').insert(data).execute()
-
-            if response.data:
-                return self._parse_discovery(response.data[0]), "Discovery created"
-            return None, "Failed to create discovery"
-
-        except Exception as e:
-            return None, str(e)
-
-    def get_discovery(self, discovery_id: int) -> Optional[Discovery]:
-        """Get a single discovery."""
-        client = self._get_client()
-        if not client:
-            return None
-
-        try:
-            response = client.table('discoveries').select('*').eq('id', discovery_id).single().execute()
-
-            if response.data:
-                # Fetch profile data for the author
-                user_id = response.data.get('user_id')
-                if user_id:
-                    try:
-                        profile_response = client.table('profiles').select('id, full_name, username').eq('id', user_id).single().execute()
-                        if profile_response.data:
-                            response.data['profiles'] = profile_response.data
-                    except Exception as e:
-                        logger.warning(f"Failed to fetch profile for discovery: {e}")
-                return self._parse_discovery(response.data)
-            return None
-
-        except Exception as e:
-            logger.warning(f"Failed to get discovery: {e}")
-            return None
-
-    def get_discoveries(
-        self,
-        discovery_type: str = None,
-        featured_only: bool = False,
-        include_hidden: bool = False,
-        page: int = 1,
-        page_size: int = 20
-    ) -> Tuple[List[Discovery], int]:
-        """Get list of discoveries."""
-        client = self._get_client()
-        if not client:
-            return [], 0
-
-        try:
-            query = client.table('discoveries').select('*', count='exact')
-
-            if discovery_type:
-                query = query.eq('type', discovery_type)
-            if featured_only:
-                query = query.eq('status', 'featured')
-            if not include_hidden:
-                query = query.eq('is_hidden', False)
-
-            offset = (page - 1) * page_size
-            response = query.order('created_at', desc=True).range(offset, offset + page_size - 1).execute()
-
-            # Fetch profile data for authors (to get full_name and username)
-            discovery_data = response.data or []
-            user_ids = set()
-            for d in discovery_data:
-                user_id = d.get('user_id')
-                if user_id:
-                    user_ids.add(user_id)
-
-            profiles_map = {}
-            if user_ids:
-                try:
-                    profiles_response = client.table('profiles').select('id, full_name, username').in_('id', list(user_ids)).execute()
-                    profiles_map = {p['id']: p for p in (profiles_response.data or [])}
-                except Exception as e:
-                    logger.warning(f"Failed to fetch profiles for discoveries: {e}")
-
-            # Merge profile data into discovery dicts
-            for d in discovery_data:
-                user_id = d.get('user_id')
-                if user_id and user_id in profiles_map:
-                    d['profiles'] = profiles_map[user_id]
-
-            discoveries = [self._parse_discovery(d) for d in discovery_data]
-            total = response.count or len(discoveries)
-            return discoveries, total
-
-        except Exception as e:
-            logger.warning(f"Failed to get discoveries: {e}")
-            return [], 0
-
-    def vote_discovery(self, discovery_id: int, vote_type: str) -> Tuple[bool, str]:
-        """Vote on a discovery ('up', 'down', or 'none')."""
-        client = self._get_client()
-        if not client or not self.current_user or not self.current_user._uuid:
-            return False, "Must be logged in to vote"
-
-        # One call to cast_discovery_vote (migrations/add_discovery_vote_counts.sql):
-        # it sets or removes the caller's own vote in one transaction, so the website
-        # voting at the same moment cannot collide with it, and a database trigger keeps
-        # discoveries.upvotes / downvotes. They used to be recounted and written here,
-        # which the database allows only a discovery's author or an admin.
-        vote_value = {'up': 1, 'down': -1, 'none': 0}.get(vote_type)
-        if vote_value is None:
-            return False, f"Unknown vote {vote_type!r}"
-        try:
-            client.rpc('cast_discovery_vote', {
-                'p_discovery_id': discovery_id, 'p_vote': vote_value, 'p_toggle': False,
-            }).execute()
-            return True, "Vote recorded"
-
-        except Exception as e:
-            return False, str(e)
-
-    def _parse_discovery(self, data: Dict) -> Discovery:
-        """Parse discovery data into Discovery object."""
-        profiles = data.get('profiles', {}) or {}
-        shelfmarks = data.get('shelfmarks', []) or []
-
-        return Discovery(
-            id=data['id'],
-            title=data.get('title', ''),
-            content=data.get('content', ''),
-            discovery_type=data.get('type', 'discovery'),
-            status=data.get('status', 'active'),
-            author_username=profiles.get('username'),
-            author_full_name=profiles.get('full_name'),
-            is_anonymous=data.get('is_anonymous', False),
-            shelfmark=shelfmarks[0] if shelfmarks else None,
-            is_featured=data.get('status') == 'featured',
-            is_pinned=data.get('is_pinned', False),
-            is_hidden=data.get('is_hidden', False),
-            is_answered=data.get('status') == 'answered',
-            view_count=data.get('view_count', 0),
-            upvotes=data.get('upvotes', 0),
-            downvotes=data.get('downvotes', 0),
-            created_at=data.get('created_at'),
-            updated_at=data.get('updated_at')
         )
 
     # ==================== Fragment Joins ====================
@@ -1757,42 +1328,6 @@ class SupabaseCorrectionsClient:
             logger.warning(f"Failed to search joins: {e}")
             return [], 0
 
-    def get_my_joins(
-        self,
-        query: Optional[str] = None,
-        relationship_type: Optional[str] = None,
-        limit: int = 50,
-        offset: int = 0
-    ) -> Tuple[List[FragmentJoin], int]:
-        """Get current user's joins. Returns (joins, total)."""
-        client = self._get_client()
-        if not client or not self.current_user or not self.current_user._uuid:
-            return [], 0
-
-        try:
-            q = client.table('fragment_joins').select('*', count='exact').eq('user_id', self.current_user._uuid)
-
-            if query:
-                safe_query = _sanitize_ilike_pattern(query)
-                if safe_query:
-                    q = q.or_(
-                        f'fragment_a_shelfmark.ilike.%{safe_query}%,'
-                        f'fragment_b_shelfmark.ilike.%{safe_query}%'
-                    )
-            if relationship_type:
-                q = q.eq('join_type', _map_join_type(relationship_type))
-
-            response = q.order('created_at', desc=True).range(offset, offset + limit - 1).execute()
-
-            joins = [self._parse_join(j) for j in response.data or []]
-            self._resolve_join_authors(joins)
-            total = response.count or len(joins)
-            return joins, total
-
-        except Exception as e:
-            logger.warning(f"Failed to get my joins: {e}")
-            return [], 0
-
     def _parse_join(self, data: Dict) -> FragmentJoin:
         """Parse join data into FragmentJoin object."""
         return FragmentJoin(
@@ -1885,18 +1420,6 @@ class SupabaseCorrectionsClient:
         except Exception:
             return False
 
-    def get_published_puzzle_joins(self, limit: int = 50) -> List[Dict]:
-        """Get published puzzle joins for feed display."""
-        client = self._get_client()
-        if not client:
-            return []
-        try:
-            from shared.puzzle_publish_service import list_published_joins
-            return list_published_joins(client, limit=limit)
-        except Exception as e:
-            logger.error(f"Error fetching published puzzle joins: {e}")
-            return []
-
     def get_published_joins_for_fragment(self, sys_id: str) -> List[Dict]:
         """Get published puzzle joins containing a specific fragment."""
         client = self._get_client()
@@ -1909,8 +1432,15 @@ class SupabaseCorrectionsClient:
             logger.error(f"Error fetching published joins for fragment: {e}")
             return []
 
+    def puzzle_join_copy(self, join_id: str):
+        """A published puzzle as a new document of this computer, not saved yet: requests alone, on any
+        thread. None when it is not there; a request that fails raises."""
+        from shared.puzzle_publish_service import copy_of_published_join
+        client = self._get_client()
+        return copy_of_published_join(client, join_id) if client else None
+
     def fork_puzzle_join(self, join_id: str) -> Optional[str]:
-        """Fork a published puzzle join to local workspace."""
+        """Fork a published puzzle join to local workspace. On the UI thread, which owns joins.db."""
         client = self._get_client()
         if not client:
             return None
@@ -1922,86 +1452,6 @@ class SupabaseCorrectionsClient:
         except Exception as e:
             logger.error(f"Error forking puzzle join: {e}")
             return None
-
-    # ==================== Feed ====================
-
-    def get_feed(
-        self,
-        item_type: str = None,
-        period: str = None,
-        page: int = 1,
-        page_size: int = 20
-    ) -> Tuple[List[FeedItem], int]:
-        """Get activity feed - combines discoveries, corrections, comments, joins."""
-        client = self._get_client()
-        if not client:
-            return [], 0
-
-        try:
-            feed_items = []
-
-            # Fetch discoveries (unless filtering to puzzle_join only)
-            if item_type != 'puzzle_join':
-                discoveries, total = self.get_discoveries(
-                    discovery_type=item_type if item_type != 'all' else None,
-                    page=page,
-                    page_size=page_size
-                )
-
-                for d in discoveries:
-                    feed_items.append(FeedItem(
-                        id=f"discovery_{d.id}",
-                        item_type=d.discovery_type,
-                        title=d.title,
-                        content_preview=d.content[:200] if d.content else '',
-                        author_username=d.author_username,
-                        author_full_name=d.author_full_name,
-                        is_anonymous=d.is_anonymous,
-                        shelfmark=d.shelfmark,
-                        created_at=d.created_at,
-                        response_count=d.response_count,
-                        is_featured=d.is_featured,
-                        is_pinned=d.is_pinned,
-                        is_answered=d.is_answered,
-                        upvotes=d.upvotes,
-                        downvotes=d.downvotes
-                    ))
-
-            # Merge published puzzle joins into feed (if not filtering to a non-puzzle type)
-            if item_type is None or item_type == 'puzzle_join':
-                try:
-                    puzzle_joins = self.get_published_puzzle_joins(limit=page_size)
-                    for pj in puzzle_joins:
-                        shelfmarks = pj.get('shelfmarks', [])
-                        feed_items.append(FeedItem(
-                            id=f"puzzle_join_{pj['id']}",
-                            item_type='puzzle_join',
-                            title=pj.get('title', 'Untitled Join'),
-                            content_preview=' + '.join(shelfmarks[:5]) if shelfmarks else '',
-                            author_username=pj.get('author_name', ''),
-                            author_full_name=pj.get('author_name', ''),
-                            is_anonymous=False,
-                            shelfmark=shelfmarks[0] if shelfmarks else '',
-                            created_at=pj.get('created_at', ''),
-                            response_count=0,
-                            is_featured=False,
-                            is_pinned=False,
-                            is_answered=False,
-                            upvotes=0,
-                            downvotes=0,
-                        ))
-                except Exception as e:
-                    logger.warning(f"Failed to merge puzzle joins into feed: {e}")
-
-            # Sort merged feed by created_at descending
-            feed_items.sort(key=lambda x: x.created_at or '', reverse=True)
-            total = len(feed_items)
-
-            return feed_items, total
-
-        except Exception as e:
-            logger.warning(f"Failed to get feed: {e}")
-            return [], 0
 
     # ==================== Stats ====================
 
@@ -2022,33 +1472,6 @@ class SupabaseCorrectionsClient:
         except Exception:
             return {}
 
-    def get_discovery_stats(self) -> Dict:
-        """Get discovery statistics matching web stat card keys."""
-        client = self._get_client()
-        if not client:
-            return {}
-
-        stats = {
-            'words_corrected': 0,
-            'documents_edited': 0,
-            'total_discoveries': 0,
-            'open_questions': 0,
-            'active_contributors': 0,
-            'user_joins': 0,
-        }
-        try:
-            discoveries = client.table('discoveries').select('id', count='exact').execute()
-            stats['total_discoveries'] = discoveries.count or 0
-            corrections = client.table('corrections').select('id', count='exact').eq('status', 'approved').execute()
-            stats['documents_edited'] = corrections.count or 0
-            profiles = client.table('profiles').select('id', count='exact').execute()
-            stats['active_contributors'] = profiles.count or 0
-            joins = client.table('fragment_joins').select('id', count='exact').execute()
-            stats['user_joins'] = joins.count or 0
-        except Exception as e:
-            logger.error(f"Error loading discovery stats: {e}")
-        return stats
-
     # ==================== Additional Methods ====================
 
     def submit_correction(self, correction_id: int, notes: str = None) -> Tuple[bool, str]:
@@ -2063,98 +1486,6 @@ class SupabaseCorrectionsClient:
                 update_data['notes'] = notes
             client.table('corrections').update(update_data).eq('id', correction_id).execute()
             return True, "Correction submitted for review"
-        except Exception as e:
-            return False, str(e)
-
-    def get_all_comments(self, page: int = 1, page_size: int = 20) -> Tuple[List[Comment], int]:
-        """Get all public comments."""
-        client = self._get_client()
-        if not client:
-            return [], 0
-
-        try:
-            offset = (page - 1) * page_size
-            response = client.table('comments').select('*', count='exact').eq(
-                'is_public', True
-            ).order('created_at', desc=True).range(offset, offset + page_size - 1).execute()
-
-            comments = [self._parse_comment(c) for c in response.data or []]
-            total = response.count or len(comments)
-            return comments, total
-        except Exception as e:
-            logger.warning(f"Failed to get all comments: {e}")
-            return [], 0
-
-    def update_discovery(
-        self,
-        discovery_id: int,
-        title: str = None,
-        content: str = None,
-        document_id: str = None,
-        page_number: int = None,
-        shelfmark: str = None,
-        is_anonymous: bool = None
-    ) -> Tuple[bool, str]:
-        """Update a discovery."""
-        client = self._get_client()
-        if not client:
-            return False, "Supabase client not available"
-
-        try:
-            update_data = {}
-            if title is not None:
-                update_data['title'] = title
-            if content is not None:
-                update_data['content'] = content
-            if shelfmark is not None:
-                update_data['shelfmarks'] = [shelfmark]
-            if is_anonymous is not None:
-                update_data['is_anonymous'] = is_anonymous
-
-            if update_data:
-                client.table('discoveries').update(update_data).eq('id', discovery_id).execute()
-            return True, "Discovery updated"
-        except Exception as e:
-            return False, str(e)
-
-    def delete_discovery(self, discovery_id: int) -> Tuple[bool, str]:
-        """Delete (hide) a discovery."""
-        client = self._get_client()
-        if not client:
-            return False, "Supabase client not available"
-
-        try:
-            client.table('discoveries').update({'is_hidden': True}).eq('id', discovery_id).execute()
-            return True, "Discovery deleted"
-        except Exception as e:
-            return False, str(e)
-
-    def add_discovery_response(
-        self,
-        discovery_id: int,
-        content: str,
-        is_anonymous: bool = False
-    ) -> Tuple[Optional[DiscoveryResponse], str]:
-        """Add a response to a discovery (as a comment)."""
-        # Discoveries don't have a separate responses table in Supabase schema
-        # Use comments with parent_id relationship
-        return None, "Discovery responses not implemented in Supabase schema"
-
-    def get_discovery_responses(self, discovery_id: int) -> List[DiscoveryResponse]:
-        """Get responses for a discovery."""
-        # Not implemented in current Supabase schema
-        return []
-
-    def mark_discovery_answered(self, discovery_id: int, answered: bool = True) -> Tuple[bool, str]:
-        """Mark a question as answered."""
-        client = self._get_client()
-        if not client:
-            return False, "Supabase client not available"
-
-        try:
-            status = 'answered' if answered else 'active'
-            client.table('discoveries').update({'status': status}).eq('id', discovery_id).execute()
-            return True, "Marked as answered" if answered else "Marked as unanswered"
         except Exception as e:
             return False, str(e)
 
@@ -2232,29 +1563,6 @@ class SupabaseCorrectionsClient:
         """Record a document view for statistics."""
         pass  # Not tracking views in current schema
 
-    def get_leaderboard(self, limit: int = 10) -> List[User]:
-        """Get top users by reputation."""
-        client = self._get_client()
-        if not client:
-            return []
-
-        try:
-            response = client.table('profiles').select('*').order(
-                'reputation', desc=True
-            ).limit(limit).execute()
-
-            return [User(
-                id=hash(u.get('id', '')) % (10**9),
-                email='',
-                username=u.get('username', ''),
-                full_name=u.get('full_name'),
-                role=u.get('role', 'user'),
-                reputation_score=u.get('reputation', 0),
-                _uuid=u.get('id')
-            ) for u in response.data or []]
-        except Exception:
-            return []
-
     def get_join_by_id(self, join_id: int) -> Optional[FragmentJoin]:
         """Get a specific join by ID."""
         client = self._get_client()
@@ -2313,35 +1621,6 @@ class SupabaseCorrectionsClient:
         """Add/toggle reaction to a comment."""
         # Reactions not implemented in current schema
         return False, "Comment reactions not implemented"
-
-    def pin_discovery(self, discovery_id: int, pinned: bool = True) -> Tuple[bool, str]:
-        """Pin or unpin a discovery."""
-        client = self._get_client()
-        if not client:
-            return False, "Supabase client not available"
-
-        try:
-            client.table('discoveries').update({'is_pinned': pinned}).eq('id', discovery_id).execute()
-            return True, "Discovery pinned" if pinned else "Discovery unpinned"
-        except Exception as e:
-            return False, str(e)
-
-    def hide_discovery(self, discovery_id: int) -> Tuple[bool, str]:
-        """Hide a discovery."""
-        return self.delete_discovery(discovery_id)
-
-    def unhide_discovery(self, discovery_id: int) -> Tuple[bool, str]:
-        """Unhide a discovery."""
-        client = self._get_client()
-        if not client:
-            return False, "Supabase client not available"
-
-        try:
-            client.table('discoveries').update({'is_hidden': False}).eq('id', discovery_id).execute()
-            return True, "Discovery unhidden"
-        except Exception as e:
-            return False, str(e)
-
 
 # ============================================================================
 # SINGLETON

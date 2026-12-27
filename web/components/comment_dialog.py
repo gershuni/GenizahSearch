@@ -26,14 +26,9 @@ from web.components.shelf_pick import shelf_pick_button
 from web.supabase_client import create_comment, get_user_client
 from web.community_feed import FINDING, QUESTION, Place, volume_of
 from web.state import state
+from shared.community_words import COMMENT, COMMENT_CHOICES
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 from typing import Iterable, Optional, Callable
-
-COMMENT = 'comment'
-#: What can be written, in the window's order: its icon, its name, what it is for, and its text box.
-CHOICES = ((COMMENT, 'chat_bubble_outline', 'A comment', 'Beside the manuscript', 'Your comment'),
-           (QUESTION, 'help_outline', 'A question', 'Ask other readers', 'Your question'),
-           (FINDING, 'lightbulb', 'A finding', 'Tell what you found', 'What you found'))
 
 
 def insert_shelfmark_mention(textarea, shelfmark: str, sys_id: str) -> None:
@@ -49,7 +44,7 @@ def _choices(names: list, choose: Callable[[str], None]) -> Callable[[str], None
     """What to write, one button each; returns the function that marks the chosen one."""
     buttons = {}
     with ui.element('div').classes('cm-kinds comment-choices').props(f'role=group aria-label="{tr("Type")}"'):
-        for key, icon, name, what, _box in CHOICES:
+        for key, icon, name, what, _box in COMMENT_CHOICES:
             if key not in names:
                 continue
             with ui.element('button').props(f'type=button data-testid=comment-choice-{key}').classes(
@@ -357,7 +352,7 @@ def create_comment_dialog(
                 for element in (names_label, post_note, continue_btn):
                     element.set_visibility(not comment)
                 error_label.classes('hidden', remove='visible')
-                words = tr(next(box for key, *_words, box in CHOICES if key == what))
+                words = tr(next(box for key, *_words, box in COMMENT_CHOICES if key == what))
                 comment_text.props(f'label="{words}"')
                 comment_text.props['placeholder'] = tr(
                     'Write your comment here...' if comment else

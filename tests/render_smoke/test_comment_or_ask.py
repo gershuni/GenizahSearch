@@ -78,7 +78,7 @@ def test_the_volume_goes_along_where_there_are_several(window, monkeypatch):
 
 
 def test_a_finding_opens_the_form_on_a_finding(window):
-    from web.pages.community_share import KINDS
+    from shared.community_words import POST_KINDS as KINDS
 
     async def steps(user):
         await _open(user, '/_test/ask')

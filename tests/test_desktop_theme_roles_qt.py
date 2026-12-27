@@ -551,35 +551,6 @@ def test_clear_all_is_the_danger_role_at_the_height_its_row_gives_it(themed):
         button.deleteLater()
 
 
-def test_a_discoverys_own_buttons_are_one_height_and_only_delete_is_filled(themed):
-    """Edit, Delete, Pin and Hide, as their author who is also an admin sees them."""
-    discovery = SimpleNamespace(
-        id=1, discovery_type='discovery', is_answered=False, author_id='u1', is_pinned=False,
-        is_hidden=False, title='A leaf of the same codex', content='The hands agree.',
-        is_anonymous=False, author_full_name='A reader', author_username='reader', created_at=None,
-        shelfmark='T-S 12.123', page_number=1, additional_shelfmarks=[], upvotes=3, downvotes=0,
-        response_count=0, user_vote=None)
-    client = MagicMock()
-    client.is_logged_in.return_value = True
-    client.current_user = SimpleNamespace(id='u1', role='admin', username='reader')
-    client.get_discovery.return_value = discovery
-    client.get_discovery_responses.return_value = []
-    dlg = corrections_ui.DiscoveryDetailDialog(None, client, 1)
-    _shown(dlg, 700, 600)
-    try:
-        delete = dlg.btn_delete
-        assert theme.role_of(delete) == theme.DANGER_ROLE and _fill(delete) == theme.DANGER
-        for name in ("btn_edit", "btn_pin", "btn_hide"):
-            button = getattr(dlg, name)
-            assert theme.role_of(button) == theme.QUIET_ROLE, name
-            assert _fill(button) == themed.quiet_bg, name
-            assert button.height() == delete.height(), name
-            assert button.width() >= max(button.sizeHint().width(), theme.BUTTON_MIN_WIDTH), name
-    finally:
-        dlg.close()
-        dlg.deleteLater()
-
-
 # -- the other buttons that had a colour of their own --------------------------------------------
 def test_rebuild_is_the_quiet_role_beside_advanced_scoring(themed):
     host = QWidget()
@@ -650,25 +621,6 @@ def test_add_comment_is_the_main_action_of_the_comments_window(themed):
 def _open_in_puzzle(root):
     button, = [b for b in root.findChildren(QPushButton) if b.text() == tr("Open in Puzzle")]
     return button
-
-
-def test_open_in_puzzle_is_the_quiet_role_inside_the_feeds_coloured_frame(themed):
-    """The frame around a puzzle join styles everything inside it, a button too. The role is the
-    button's own stylesheet, so its look is the role's and not the frame's."""
-    client = MagicMock()
-    client.get_discovery_stats.return_value = {}
-    client.get_feed.return_value = ([corrections_ui.FeedItem(
-        id='puzzle_join_7', item_type='puzzle_join', title='Two leaves of one letter',
-        content_preview='T-S 12.123 + T-S AS 110.20')], 1)
-    dlg = corrections_ui.DiscoveriesDialog(None, client)
-    _shown(dlg, 900, 600)
-    try:
-        button = _open_in_puzzle(dlg)
-        assert theme.role_of(button) == theme.QUIET_ROLE and _fill(button) == themed.quiet_bg
-        assert button.width() >= max(button.sizeHint().width(), theme.BUTTON_MIN_WIDTH)
-    finally:
-        dlg.close()
-        dlg.deleteLater()
 
 
 def test_open_in_puzzle_is_the_quiet_role_on_a_community_join(themed):

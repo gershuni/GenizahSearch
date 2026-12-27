@@ -89,13 +89,27 @@ def test_a_post_about_a_manuscript_is_found_from_it():
 # --- posts -----------------------------------------------------------------------------------------
 
 def test_pinned_first_then_the_newest_with_real_counts():
+    """Post 4 was found helpful twice, so it stands two weeks ahead of its date (``Post.standing``)."""
     community = _build(replies={2: 4}, discoveries=[
         _post(1, is_pinned=True), _post(2, type='question'), _post(3, type='question', status='answered'),
         _post(4, type='identification', upvotes=2), _post(5, type='note')])
-    assert [p.id for p in community.posts] == [1, 5, 4, 3, 2]
+    assert [p.id for p in community.posts] == [1, 4, 5, 3, 2]
     assert [p.id for p in community.open_questions] == [2]
     assert (len(community.findings), len(community.questions)) == (3, 2)
     assert community.post(2).replies == 4 and community.post(4).helpful == 2 and community.post(5).kind == 'discovery'
+
+
+@pytest.mark.parametrize('helpful,older_first', [(0, False), (1, False), (2, True)])
+def test_each_reader_it_helped_puts_a_post_a_week_ahead_of_its_date(helpful, older_first):
+    """Two posts ten days apart: one reader is not enough to bring the older one first, two are."""
+    community = _build(discoveries=[_post(5, type='question', upvotes=helpful), _post(15, type='question')])
+    assert [p.id for p in community.open_questions] == ([5, 15] if older_first else [15, 5])
+
+
+def test_a_pinned_post_stays_before_the_most_helpful_one_and_a_bad_date_goes_last():
+    community = _build(discoveries=[_post(1, is_pinned=True), _post(2, upvotes=50), _post(3, created_at='soon'),
+                                    _post(4, upvotes=-3)])
+    assert [p.id for p in community.posts] == [1, 2, 4, 3]
 
 
 def test_an_anonymous_authors_name_is_nowhere_in_what_is_loaded():
@@ -285,7 +299,7 @@ def test_an_older_one_is_shown_while_it_is_read_again(db, monkeypatch):
 
 
 def test_one_older_than_the_newest_is_still_at_its_address(db, monkeypatch):
-    monkeypatch.setattr(feed, 'MOST_ROWS', 1)
+    monkeypatch.setattr('shared.community.MOST_ROWS', 1)
     db.rows.update(discoveries=[_post(1), _post(2)],
                    corrections=[_correction(1, MS_A, 1, at='2026-10-01'), _correction(2, MS_B, 1, at='2026-11-01')])
     assert feed.load().post(1) is None and feed.load().correction(1) is None
@@ -361,11 +375,12 @@ def test_what_a_write_changed_is_read_again(db):
 
 
 @pytest.mark.parametrize('name', '''create_correction update_correction delete_correction create_comment
-    update_comment delete_comment create_discovery _set_discovery delete_discovery hide_discovery
+    update_comment delete_comment create_discovery update_discovery set_discovery_answered
+    set_discovery_pinned delete_discovery hide_discovery
     create_fragment_join create_fragment_joins delete_fragment_join create_discovery_response
     delete_discovery_response vote_discovery hide_published_join'''.split())
 def test_every_write_the_page_shows_carries_it(name):
-    # looked at, not called; the other setters of a post go through _set_discovery
+    # looked at, not called
     assert hasattr(getattr(supabase_client, name), '__wrapped__')
 
 

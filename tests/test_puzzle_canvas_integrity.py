@@ -26,7 +26,7 @@ from PyQt6.QtCore import Qt  # noqa: E402
 from PyQt6.QtGui import QCloseEvent  # noqa: E402
 from PyQt6.QtTest import QTest  # noqa: E402
 from PyQt6.QtWidgets import (  # noqa: E402
-    QApplication, QDialog, QGraphicsTextItem, QListWidgetItem, QMessageBox,
+    QApplication, QDialog, QGraphicsTextItem, QMessageBox,
 )
 
 import puzzle_window_harness as pwh  # noqa: E402
@@ -1452,43 +1452,49 @@ def test_undo_with_no_reload_pending_starts_no_request(env):
 
 
 # ------------------------------------------------------------------
-# The four "Open in Puzzle" paths outside the window, and quitting.
+# The "Open in Puzzle" paths outside the window, and quitting.
 
 def _external_fork(env, which):
-    """Drive a REAL 'Open in Puzzle' path; its fork is already in joins.db."""
-    fork_id = env.save(pwh.fragments("99020"), title="Fork of: X")
-    client = types.SimpleNamespace(fork_puzzle_join=lambda join_id: fork_id,
-                                   check_is_published=lambda doc_id: False)
+    """Drive a REAL 'Open in Puzzle' path: the client's own fork is already in joins.db, and the copy the
+    Community tab reads is saved by the tab."""
+    from shared.puzzle_model import PuzzleDocument
+    if which == "CommunityTab.open_puzzle":
+        copy = PuzzleDocument(title="Fork of: X", fragments=pwh.fragments("99020"))
+        fork_id = copy.id
+        client = types.SimpleNamespace(puzzle_join_copy=lambda join_id: copy)
+    else:
+        fork_id = env.save(pwh.fragments("99020"), title="Fork of: X")
+        client = types.SimpleNamespace(fork_puzzle_join=lambda join_id: fork_id,
+                                       check_is_published=lambda doc_id: False)
     import genizah_app as ga
     host = env.host
     host._puzzle_window = env.win
     host._emit_feature_opened = lambda **k: None
     host._open_puzzle_window = types.MethodType(ga.GenizahGUI._open_puzzle_window, host)
-    if which == "GenizahGUI._on_puzzle_clicked":
-        host.corrections_client = client
-        item = QListWidgetItem("x")
-        item.setData(Qt.ItemDataRole.UserRole, {"id": "J1"})
-        ga.GenizahGUI._on_puzzle_clicked(host, item)
+    if which == "CommunityTab.open_puzzle":
+        from desktop.community_tab import CommunityTab
+        from PyQt6.QtWidgets import QWidget
+        tab = QWidget()
+        tab.window_, tab.client = host, client
+        CommunityTab.open_puzzle(tab, types.SimpleNamespace(id="J1"))
     else:
         import desktop.corrections_ui as cu
         cls_name, meth = which.split(".")
         dialog = types.SimpleNamespace(client=client, parent=lambda: host,
                                        accept=lambda: None)
         getattr(getattr(cu, cls_name), meth)(dialog, "J1")
-    pwh.pump(400)                   # two of the four defer the load by 200 ms
+    pwh.pump(600)                   # the Community tab reads on a thread and loads 200 ms after
     pwh.finish_loads()
     return fork_id
 
 
-EXTERNAL = ["GenizahGUI._on_puzzle_clicked",
-            "DiscoveriesDialog._fork_and_open",
-            "JoinsDialog._fork_and_open_puzzle",
-            "JoinsFeedDialog._fork_and_open_puzzle"]
+EXTERNAL = ["CommunityTab.open_puzzle",
+            "JoinsDialog._fork_and_open_puzzle"]
 
 
 @pytest.mark.parametrize("which", EXTERNAL)
 def test_open_in_puzzle_asks_before_replacing_a_scratch_pad(env, which):
-    """The four fork-and-open paths called _load_document directly and
+    """The fork-and-open paths called _load_document directly and
     replaced the canvas with no question at all."""
     env.scratch_pad()
     env.answer = SB.Cancel

@@ -1371,13 +1371,18 @@ def account(tmp_path, monkeypatch):
     client.current_user = scc.User(id=1, email="r@example.org", username="reader", _uuid=USER)
     client.credentials_file.write_text(json.dumps({"access_token": "a", "refresh_token": "r"}))
     network = []
-    for name in ("is_server_available", "get_discoveries", "get_all_corrections", "get_all_comments",
-                 "search_joins", "get_published_puzzle_joins"):
+    for name in ("is_server_available", "search_joins"):
         def hang(*a, _n=name, **k):
             network.append(_n)
             gate.wait(HANG_S)
             return ([], 0)
         monkeypatch.setattr(client, name, hang)
+
+    def table(_self, name):                     # what the Community tab reads (shared/community.py)
+        network.append(name)
+        gate.wait(HANG_S)
+        raise TimeoutError(name)
+    monkeypatch.setattr(_Supabase, "table", table, raising=False)
     yield types.SimpleNamespace(client=client, old=old, made=made, network=network, gate=gate)
     gate.set()
 

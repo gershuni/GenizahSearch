@@ -19,11 +19,13 @@ from typing import Optional
 
 from nicegui import run, ui
 
+from shared.community_store import place_entries
+from shared.community_words import POST_KINDS, with_shelfmark
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 from web import community_feed as feed
 from web.auth_state import GlobalAuthState, create_login_dialog, return_here
 from web.client_guard import client_gone
-from web.community_feed import FINDING, IDENTIFICATION, QUESTION, Author, Place, Post, volume_of
+from web.community_feed import IDENTIFICATION, Author, Place, Post, volume_of
 from web.components.shelf_pick import shelf_pick_button
 from web.components.typography import h1, h2
 from web.io_bound_result import INTERRUPTED, io_bound
@@ -40,22 +42,7 @@ logger = logging.getLogger(__name__)
 SHARE_URL = '/discoveries/share'
 #: What a visitor wrote before signing in, or in the comment window (``write_about``).
 _KEPT = 'community_draft'
-#: The kinds of post: what each is, and what its text should say.
-KINDS = (
-    (IDENTIFICATION, 'What the text is', 'What did you find, and how do you know?'),
-    (FINDING, 'Something new in it', 'What did you find, and how do you know?'),
-    (QUESTION, 'Ask other readers', 'What do you want to know, and what did you check?'),
-)
 RECENT_SHOWN = 6
-
-
-def with_shelfmark(title: str, places: list) -> str:
-    """The title as it is posted: the first manuscript's shelfmark before it, unless the title has it."""
-    title = ' '.join((title or '').split())
-    mark = places[0].shelfmark if places else ''
-    if not title or not mark or mark.casefold() in title.casefold():
-        return title or mark
-    return f'{mark}: {title}'
 
 
 def write_about(kind: str, places: list, text: str = '') -> None:
@@ -121,12 +108,12 @@ class ShareForm:
         return field
 
     def _ask(self) -> str:
-        return next(ask for kind, _what, ask in KINDS if kind == self.kind)
+        return next(ask for kind, _what, ask in POST_KINDS if kind == self.kind)
 
     def _draw_kinds(self) -> None:
         self.buttons = {}
         with ui.element('div').classes('cm-kinds').props(f'role=group aria-label="{tr("Type")}"'):
-            for kind, what, _question in KINDS:
+            for kind, what, _question in POST_KINDS:
                 with ui.element('button').props('type=button').classes('cm-kind-choice').on(
                         'click', lambda _e, k=kind: self._choose(k)) as button:
                     ui.label(tr(KIND_WORDS[kind])).classes('cm-kind-name')
@@ -311,8 +298,7 @@ class ShareForm:
         there = self.post.places if self.post else ()
         places = [replace(p, volume=p.volume or volume_of(p.sys_id, None)) if p.page and p not in there else p
                   for p in self.places]
-        shelfmarks = [{'document_id': p.sys_id, 'shelfmark': p.shelfmark, 'page_number': p.page,
-                       **({'ie_id': p.volume} if p.volume else {})} for p in places]
+        shelfmarks = place_entries(places)
         self.send.disable()             # a second press while the first is on its way posted it twice
         try:
             if self.post:
@@ -351,5 +337,4 @@ def create_edit_page(post: Post) -> None:
             ShareForm(post.kind, [], post)
 
 
-__all__ = ['KINDS', 'SHARE_URL', 'ShareForm', 'create_edit_page', 'create_share_page', 'with_shelfmark',
-           'write_about']
+__all__ = ['SHARE_URL', 'ShareForm', 'create_edit_page', 'create_share_page', 'write_about']

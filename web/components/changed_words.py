@@ -4,12 +4,13 @@
 * ``brief_html(original, corrected)`` -- one line for a list: the first change, the word it was struck
   through and the word it became, and how many more places.
 * ``draw_changes(original, corrected)`` -- the whole page: the corrected text with every change in its
-  place, long unchanged runs folded behind their count, and a switch to the two texts side by side. A page
-  read anew almost whole opens on the two texts.
+  place, long unchanged runs folded behind their count, and a switch to the two texts side by side, where the
+  words that differ have a pale ground that can be taken off ("Mark the changes"). A page read anew almost
+  whole opens on the two texts, without the marks: they would cover it.
 
 Everything is escaped here; the readings carry ``translate="no"``. Used by the Community page and by My
 Edits & Comments (web/pages/corrections.py). Styles: ``.cw-*`` in web/static/common.css.
-Tests: tests/test_changed_words.py.
+Tests: tests/render_smoke/test_changed_words.py.
 """
 from __future__ import annotations
 
@@ -18,19 +19,14 @@ from typing import Optional
 
 from nicegui import ui
 
-from shared.text_changes import IN, OUT, Comparison, Fold, compare, folded
+from shared.text_changes import IN, OUT, SAME, Comparison, Fold, brief, compare, folded, sides
 from web.translations import tr
 from web.verbatim import ATTR as VERBATIM
 
-#: The words of one change shown in a list; a longer one is cut.
-BRIEF_WORDS = 6
 #: The tag and the class of each side of a change.
 _TAGS = {OUT: ('del', 'cw-out'), IN: ('ins', 'cw-in')}
-
-
-def _cut(text: str) -> str:
-    words = text.split()
-    return ' '.join(words[:BRIEF_WORDS]) + (' …' if len(words) > BRIEF_WORDS else '')
+#: The two texts side by side: the words that are only in this one.
+_PALE = {OUT: 'cw-was', IN: 'cw-now'}
 
 
 def _marked(kind: str, text: str) -> str:
@@ -46,16 +42,11 @@ def places_text(count: int) -> str:
 def brief_html(comparison: Comparison, total: Optional[int] = None) -> str:
     """The first change of *comparison*, and how many more there are of *total* (this page's when None)."""
     total = len(comparison.changes) if total is None else total
-    if comparison.same_words:
-        return f'<span class="cw-more">{escape(tr("Only the line breaks changed"))}</span>'
-    if comparison.rewritten and len(comparison.changes[0].after.split()) > BRIEF_WORDS:
-        return f'<span class="cw-more">{escape(tr("Most of the page read anew"))}</span>'
-    # A change with both sides says the most in one line
-    change = next((c for c in comparison.changes if c.before and c.after), comparison.changes[0])
-    parts = [_marked(OUT, _cut(change.before)) if change.before else '', _marked(IN, _cut(change.after)) if change.after else '']
-    if not (change.before and change.after):
-        parts = [escape(change.lead), *filter(None, parts), escape(change.tail)]
-    words = f'<span class="cw-words" dir="rtl" {VERBATIM}>{" ".join(filter(None, parts))}</span>'
+    line = brief(comparison)
+    if not line:
+        said = tr('Only the line breaks changed') if comparison.same_words else tr('Most of the page read anew')
+        return f'<span class="cw-more">{escape(said)}</span>'
+    words = f'<span class="cw-words" dir="rtl" {VERBATIM}>{" ".join(_marked(kind, text) for kind, text in line)}</span>'
     more = total - 1
     if more > 0:
         text = tr('and 1 more place') if more == 1 else tr('and {n} more places').format(n=more)
@@ -80,9 +71,17 @@ def marked_html(comparison: Comparison) -> str:
     return f'<div class="cw-text" dir="rtl" {VERBATIM}>{"".join(out)}</div>'
 
 
-def _whole_html(title: str, text: str) -> str:
+def _whole_html(title: str, pieces: tuple) -> str:
+    text = ''.join(escape(text) if kind == SAME else f'<span class="{_PALE[kind]}">{escape(text)}</span>'
+                   for kind, text in pieces)
     return (f'<div class="cw-side"><div class="cw-side-title">{escape(title)}</div>'
-            f'<div class="cw-text cw-plain" dir="rtl" {VERBATIM}>{escape(text or "") or "—"}</div></div>')
+            f'<div class="cw-text cw-plain" dir="rtl" {VERBATIM}>{text or "—"}</div></div>')
+
+
+def sides_html(original: Optional[str], corrected: Optional[str]) -> str:
+    """The two readings whole, side by side, the words that differ marked in each."""
+    before, after = sides(original, corrected)
+    return _whole_html(tr('Automatic reading'), before) + _whole_html(tr('Corrected reading'), after)
 
 
 def draw_changes(original: Optional[str], corrected: Optional[str]) -> None:
@@ -96,14 +95,21 @@ def draw_changes(original: Optional[str], corrected: Optional[str]) -> None:
                              tr('Most of the page read anew') if comparison.rewritten else
                              places_text(len(comparison.changes))).classes('cw-count')
             count.props('data-testid="cw-count"')
-            view = ui.toggle({'marked': tr('Changes marked'), 'both': tr('Side by side')},
-                             value='both' if both else 'marked').props('dense no-caps unelevated').classes('cw-view')
+            with ui.element('div').classes('cw-choices'):
+                if comparison.changes:
+                    pale = ui.checkbox(tr('Mark the changes'), value=not comparison.rewritten).props(
+                        'dense data-testid="cw-pale"')
+                view = ui.toggle({'marked': tr('In one text'), 'both': tr('Side by side')},
+                                 value='both' if both else 'marked').props('dense no-caps unelevated').classes('cw-view')
         marked = ui.html(marked_html(comparison), sanitize=False).classes('w-full')
-        sides = ui.html(f'<div class="cw-sides">{_whole_html(tr("Automatic reading"), original or "")}'
-                        f'{_whole_html(tr("Corrected reading"), corrected or "")}</div>',
-                        sanitize=False).classes('w-full')
+        whole = ui.html(sides_html(original, corrected), sanitize=False).classes('cw-sides w-full')
         marked.bind_visibility_from(view, 'value', value='marked')
-        sides.bind_visibility_from(view, 'value', value='both')
+        whole.bind_visibility_from(view, 'value', value='both')
+        if comparison.changes:
+            pale.bind_visibility_from(view, 'value', value='both')
+            whole.classes(add='' if pale.value else 'is-unmarked')
+            pale.on_value_change(lambda e: whole.classes(add='' if e.value else 'is-unmarked',
+                                                         remove='is-unmarked' if e.value else ''))
 
 
-__all__ = ['brief_html', 'draw_changes', 'marked_html', 'places_text']
+__all__ = ['brief_html', 'draw_changes', 'marked_html', 'places_text', 'sides_html']

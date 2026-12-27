@@ -216,8 +216,8 @@ def test_a_single_choice_host_says_its_own_words(svc, monkeypatch):
     ShelfPickButton(None, lambda _sel: None, act_label="Add").pick()
     ShelfPickButton(None, lambda _sel: None).pick()
     assert seen == ["Add", None]                                           # None: the picker's "Select"
-    src = (ROOT / "desktop/corrections_ui.py").read_text(encoding="utf-8")
-    assert 'act_label=tr("Add")' in src                                     # Share a Discovery's references
+    src = (ROOT / "desktop/community_share.py").read_text(encoding="utf-8")
+    assert "act_label=tr('Add')" in src                                     # a community post's manuscripts
 
 
 # -- Add to List and Add to Puzzle -----------------------------------------------------------------

@@ -3,72 +3,42 @@
 
 The functions that end in ``_html`` give HTML as a string, every value escaped in them. What a reader
 wrote is never drawn as HTML: ``text_html`` escapes it, then makes links of the addresses in it -- one
-that opens a manuscript in Browse is shown as its shelfmark.
+that opens a manuscript in Browse is shown as its shelfmark. How things are said is shared/community_words.py,
+the desktop's too.
 """
 from __future__ import annotations
 
 import logging
-import re
 from dataclasses import replace
-from datetime import datetime
 from html import escape
 from typing import Callable, Optional
 from urllib.parse import urlsplit
 
 from nicegui import run, ui
 
+from shared import community_words as words
+from shared.community import Author, Place, volume_of
+from shared.community_words import JOIN_WORDS, KIND_ICONS, KIND_WORDS, direction, plain
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
-from web.community_feed import FINDING, IDENTIFICATION, QUESTION, Author, Place, linked_place, volume_of
 from web.components.candidate_grid import build_thumbnail_url
-from web.components.notes_display import SHELFMARK_MENTION_PATTERN
 from web.components.translate_button import detect_language, translate_text
 from web.translations import get_language, is_rtl, tr
 from web.verbatim import ATTR as VERBATIM
 
 logger = logging.getLogger(__name__)
 
-KIND_WORDS = {QUESTION: 'Question', IDENTIFICATION: 'Identification', FINDING: 'Finding'}
-KIND_ICONS = {QUESTION: 'help_outline', IDENTIFICATION: 'local_offer', FINDING: 'lightbulb'}
-JOIN_WORDS = {'physical': 'Physical join', 'content': 'Same composition', 'uncertain': 'Possible join'}
-
-_MONTHS = {
-    'en': 'January February March April May June July August September October November December'.split(),
-    'he': 'ינואר פברואר מרץ אפריל מאי יוני יולי אוגוסט ספטמבר אוקטובר נובמבר דצמבר'.split(),
-}
-_URL = re.compile(r'https?://[^\s<>"\u05f4]+')
-_HEBREW_LETTER, _LATIN_LETTER = re.compile('[\u05d0-\u05ea]'), re.compile('[a-zA-Z]')
-_OWN_HOSTS = {'genizahsearch.com', 'www.genizahsearch.com'}
-
 
 def day(value: str, long: bool = False) -> str:
-    """A date as a reader says it: "19 Nov", with the year when it is not this one; *long*, in full."""
-    try:
-        at = datetime.fromisoformat((value or '').replace('Z', '+00:00'))
-    except ValueError:
-        return ''
-    lang = 'he' if get_language() == 'he' else 'en'
-    month = _MONTHS[lang][at.month - 1]
-    year = f' {at.year}' if long or at.year != datetime.now().year else ''
-    if lang == 'he':
-        return f'{at.day} ב{month}{year}'
-    return f'{at.day} {month if long else month[:3]}{year}'
-
-
-def direction(text: str) -> str:
-    """The direction of what a reader wrote: that of most of its letters. An English note that quotes a
-    few lines stays English, and a Hebrew title that opens with a shelfmark is Hebrew."""
-    hebrew = len(_HEBREW_LETTER.findall(text or ''))
-    return 'rtl' if hebrew > len(_LATIN_LETTER.findall(text or '')) else 'ltr'
+    """A date as a reader says it (``words.day``), in the page's language."""
+    return words.day(value, get_language(), long)
 
 
 def who(author: Author, anonymous: bool = False) -> str:
-    return tr('Anonymous') if anonymous or not author.name else author.name
+    return words.who(author, tr, anonymous)
 
 
 def answers_text(count: int, question: bool) -> str:
-    if question:
-        return tr('1 answer') if count == 1 else tr('{n} answers').format(n=count)
-    return tr('1 reply') if count == 1 else tr('{n} replies').format(n=count)
+    return words.answers_text(count, question, tr)
 
 
 def byline_html(*parts: str) -> str:
@@ -102,9 +72,7 @@ def shelfmark_html(place: Place, link: bool = True, url: str = '') -> str:
 
 
 def image_name(place: Place) -> str:
-    """"image 3", or "Volume 2, image 3" where the images are counted anew in each volume."""
-    image = f'{tr("image")} {place.page or 1}'
-    return f'{tr("Volume")} {place.volume_number}, {image}' if place.volume else image
+    return words.image_name(place, tr)
 
 
 def picture_url(place: Place, width: int = 400) -> str:
@@ -128,14 +96,13 @@ def picture_html(place: Place, classes: str = '', width: int = 400, eager: bool 
 
 # --- what a reader wrote ---------------------------------------------------------------------------
 
-def _link_html(url: str) -> str:
+def _link_html(url: str, place: Optional[Place]) -> str:
     """The link as it was written; one to a manuscript of this site shows its shelfmark and image."""
     parts = urlsplit(url)
-    if parts.hostname in _OWN_HOSTS:
+    if parts.hostname in words.OWN_HOSTS:
         # One slash at its head: "//name" would open another site
         path = '/' + parts.path.lstrip('/\\') + (f'?{parts.query}' if parts.query else '') \
             + (f'#{parts.fragment}' if parts.fragment else '')
-        place = linked_place(url)
         shelfmark = describe(place.sys_id)[0] if place else ''
         if shelfmark:
             place = replace(place, shelfmark=shelfmark, volume=place.volume and volume_of(place.sys_id, place.volume))
@@ -147,39 +114,14 @@ def _link_html(url: str) -> str:
 
 def _inline_html(text: str) -> str:
     """*text* escaped, with its addresses and its ``[[shelfmark:…|id:…]]`` mentions as links."""
-    out, at = [], 0
-    found = [(m.start(), m.end(), shelfmark_html(Place(m[2].strip(), m[1].strip())))
-             for m in SHELFMARK_MENTION_PATTERN.finditer(text)]
-    for m in _URL.finditer(text):
-        url = m[0].rstrip('.,;:!?\'"')
-        while url.endswith(')') and url.count('(') < url.count(')'):
-            url = url[:-1]
-        try:
-            found.append((m.start(), m.start() + len(url), _link_html(url)))
-        except ValueError:          # not an address after all
-            continue
-    for start, end, html in sorted(found):
-        if start >= at:
-            out += [escape(text[at:start]), html]
-            at = end
-    return ''.join(out) + escape(text[at:])
+    return ''.join(_link_html(url, place) if url else shelfmark_html(place) if place else escape(piece)
+                   for piece, url, place in words.pieces(text))
 
 
 def text_html(text: str) -> str:
     """What a reader wrote, a paragraph at a time, each in the direction of its own language."""
-    out = []
-    for part in re.split(r'\n\s*\n', (text or '').replace('\r\n', '\n').strip()):
-        if part.strip():
-            lines = '<br>'.join(_inline_html(line) for line in part.strip('\n').split('\n'))
-            out.append(f'<p dir="{direction(part)}">{lines}</p>')
-    return ''.join(out)
-
-
-def plain(text: str, most: int = 400) -> str:
-    """The beginning of what a reader wrote, for a list: one paragraph, addresses left out."""
-    text = SHELFMARK_MENTION_PATTERN.sub(lambda m: m[1], text or '')
-    text = ' '.join(_URL.sub('', text).split())
-    return text if len(text) <= most else text[:most].rsplit(' ', 1)[0] + ' …'
+    return ''.join(f'<p dir="{direction(part)}">{"<br>".join(map(_inline_html, part.split(chr(10))))}</p>'
+                   for part in words.paragraphs(text))
 
 
 def draw_text(text: str, classes: str = 'cm-text') -> Callable:

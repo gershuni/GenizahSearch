@@ -197,6 +197,10 @@ EXTRACTED_MODULES = [
     "shared/search_tokenizer.py",
     "shared/snippet_hit.py",             # where a result's hit stands, by its snippet's words
     "shared/text_changes.py",            # what a correction changed, word by word
+    "shared/community.py",               # what readers made, as both apps show it
+    "shared/community_notices.py",       # what is new for one reader
+    "shared/community_store.py",         # what a reader saves
+    "shared/community_words.py",         # how it is said
     "shared/session_persistence.py",
     "shared/shelfmark_alias.py",         # a loose shelfmark's catalogue spellings
     "shared/heading_shelfmark.py",       # a numberless shelfmark's heading on the website

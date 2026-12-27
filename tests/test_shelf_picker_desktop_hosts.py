@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """The desktop hosts of "Pick from the shelf" (shelf tree picker PRs 5-7, desktop half): the
 Reading Desk, the Puzzle, the Join Workbench's cold-start anchor, the Joins dialog's fragment B and
-Share a Discovery's references, through desktop/widgets/shelf_pick_button.py.
+the form of a community post, through desktop/widgets/shelf_pick_button.py.
 
 Pinned: each button is there only while the shelf tree is
 served (a button built before the tree opened appears when it does); a pick reaches the method the
@@ -22,7 +22,7 @@ from types import SimpleNamespace
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
-from PyQt6.QtWidgets import QApplication, QLineEdit, QSpinBox, QWidget
+from PyQt6.QtWidgets import QApplication, QLineEdit, QWidget
 
 import genizah_core
 import desktop.widgets.shelf_pick_button as pick_button
@@ -365,32 +365,37 @@ def test_the_joins_dialog_list_pick_keeps_its_record_too(monkeypatch):
         dialog.deleteLater()
 
 
-# -- Share a Discovery ----------------------------------------------------------------------------
+# -- the form of a community post -----------------------------------------------------------------
 
-def test_share_a_discovery_adds_a_pick_as_it_adds_a_typed_reference(monkeypatch):
-    from desktop import corrections_ui
+def test_a_post_takes_a_picked_manuscript_as_it_takes_a_typed_one(monkeypatch):
+    from PyQt6.QtWidgets import QMainWindow
+    from desktop import community_share
+    from desktop.community_pictures import Picture, Pictures
+    from shared.community import FINDING, Place
+    from tests.community_window import settle
+    monkeypatch.setattr(Pictures, "get", lambda *_a: Picture())
     _served(monkeypatch)
-    meta = _Meta({SID: "T-S AS 2.1"})
-    dialog = corrections_ui.CreateDiscoveryDialog(None, client=object(), document_id=SID2, meta_mgr=meta)
+    window = QMainWindow()
+    window.meta_mgr = _Meta({SID: "T-S AS 2.1", SID2: "T-S AS 2.2"})
+    dialog = community_share.ShareWindow(window, FINDING, window, (Place(SID2, "T-S AS 2.2"),))
     try:
-        assert isinstance(dialog.page_input, QSpinBox) and not dialog.btn_shelf_pick.isHidden()
-        dialog.shelfmark_input.setText("T-S AS 2.1")
-        dialog.page_input.setValue(3)
-        dialog._add_shelfmark_to_list()
-        typed = list(dialog.shelfmarks_list)
-        dialog.shelfmarks_list.clear()
-        dialog.shelfmarks_widget.clear()
-        dialog.page_input.setValue(3)
+        assert not dialog.shelf.isHidden()
+        dialog.typed.setText("T-S AS 2.1")
+        dialog.add.click()
+        settle()
+        typed = list(dialog.places)
+        assert typed == [Place(SID2, "T-S AS 2.2"), Place(SID, "T-S AS 2.1")]
+        dialog._remove(dialog.places[1])
         asked = _picks(monkeypatch, _sel())
-        dialog.btn_shelf_pick.click()
-        assert asked[0]["start"] == SID2
-        assert dialog.shelfmarks_list == typed == [("T-S AS 2.1", 3, SID)]
-        assert dialog.shelfmark_input.text() == "" and dialog.page_input.value() == 0
+        dialog.shelf.click()
+        assert asked[0]["start"] == SID2                       # opens where the post already is
+        assert dialog.places == typed and dialog.typed.text() == ""
         _picks(monkeypatch, _sel(LOCAL))
-        dialog.btn_shelf_pick.click()
-        assert dialog.shelfmarks_list == typed                 # a LOCAL id is never a reference
+        dialog.shelf.click()
+        assert dialog.places == typed                          # a LOCAL id is never a post's manuscript
     finally:
         dialog.deleteLater()
+        window.deleteLater()
 
 
 def test_the_desk_s_picker_opens_at_the_manuscript_shown_unless_something_was_typed(monkeypatch):
@@ -418,30 +423,5 @@ def test_a_picked_fragment_b_of_the_same_shelfmark_is_another_record(monkeypatch
         dialog.frag_b_input.setText("ms. 1358")               # typed: the shelfmarks decide
         dialog.create_new_join()
         assert len(made) == 1
-    finally:
-        dialog.deleteLater()
-
-
-def test_share_a_discovery_sends_its_first_reference_s_record(monkeypatch):
-    # The first reference's record id was kept in the list but never sent.
-    from desktop import corrections_ui
-    sent = []
-
-    class _Client:
-        def create_discovery(self, **kw):
-            sent.append(kw)
-            return object(), "ok"
-
-    monkeypatch.setattr(corrections_ui.QMessageBox, "information", lambda *_a: None)
-    _served(monkeypatch)
-    dialog = corrections_ui.CreateDiscoveryDialog(None, client=_Client(), document_id=SID2,
-                                                  meta_mgr=_Meta({SID: "T-S AS 2.1"}))
-    try:
-        _picks(monkeypatch, _sel())
-        dialog.btn_shelf_pick.click()
-        dialog.title_input.setText("A join")
-        dialog.content_input.setPlainText("These two belong together.")
-        dialog.submit()
-        assert sent and sent[0]["document_id"] == SID and sent[0]["shelfmark"] == "T-S AS 2.1"
     finally:
         dialog.deleteLater()

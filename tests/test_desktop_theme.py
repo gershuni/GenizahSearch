@@ -492,9 +492,9 @@ def test_both_run_buttons_are_built_as_the_main_action():
 # -- the main action is one colour: no button keeps the former green as its own -----------
 
 FORMER_GREENS = ("#27ae60", "#2ecc71")
-#: Not an action: the badge is a label. (The joins buttons, green when the manuscript has joins,
-#: are drawn by ``theme.set_marked`` now.)
-STATE_MARKS = {"answered_badge"}
+#: What is not an action may be: nothing is now. (The joins buttons, green when the manuscript has joins,
+#: are drawn by ``theme.set_marked``.)
+STATE_MARKS = set()
 
 
 def _filled_former_green():
@@ -530,8 +530,7 @@ def test_the_other_search_and_submit_buttons_are_the_main_action():
     assert count("desktop/settings_dialogs.py", "theme.set_role(btn_search, theme.PRIMARY_ROLE)") == 1
     assert count("desktop/join_workbench.py", "theme.set_role(self.btn_find, theme.PRIMARY_ROLE)") == 2
     assert count("desktop/join_workbench.py", "theme.set_role(self.btn_find, theme.DANGER_ROLE)") == 1
-    for name, times in (("self.btn_submit", 4), ("self.btn_create", 2), ("self.btn_submit_response", 1),
-                        ("btn_save", 1)):
+    for name, times in (("self.btn_submit", 2), ("self.btn_create", 1)):
         assert count("desktop/corrections_ui.py", f"theme.set_role({name}, theme.PRIMARY_ROLE)") == times, name
     app_src = (ROOT / "genizah_app.py").read_text(encoding="utf-8")
     assert "theme.set_role(btn, theme.PRIMARY_ROLE, narrow=True)" in app_src          # Resume
@@ -542,18 +541,14 @@ def test_the_other_search_and_submit_buttons_are_the_main_action():
 
 
 def test_the_red_and_the_grey_buttons_are_the_danger_and_the_quiet_role():
-    """Exit Edit, Clear All and Delete discard something; Advanced Scoring and the buttons beside
-    Delete are the other choice. The call sites, as text; the Qt tests press them."""
+    """Exit Edit and Clear All discard something; Advanced Scoring is the other choice. The call sites, as
+    text; the Qt tests press them."""
     app_src = (ROOT / "genizah_app.py").read_text(encoding="utf-8")
     assert app_src.count("theme.set_role(self.btn_scoring, theme.QUIET_ROLE)") == 2
     assert app_src.count("theme.set_role(self.btn_b_edit, theme.DANGER_ROLE)") == 1
     # Edit again, in the one method every way out of edit mode calls: a flat button, as beside it.
     assert app_src.count("theme.set_role(self.btn_b_edit, theme.FLAT_ROLE)") == 1
     assert "self.btn_b_edit.setStyleSheet(" not in app_src
-    community = (ROOT / "desktop/corrections_ui.py").read_text(encoding="utf-8")
-    assert community.count("theme.set_role(self.btn_delete, theme.DANGER_ROLE)") == 1
-    for quiet in ("self.btn_edit", "self.btn_pin", "self.btn_hide"):
-        assert community.count(f"theme.set_role({quiet}, theme.QUIET_ROLE)") == 1, quiet
 
 
 def test_the_other_coloured_buttons_take_a_role_or_no_look_of_their_own():
@@ -567,8 +562,7 @@ def test_the_other_coloured_buttons_take_a_role_or_no_look_of_their_own():
         assert f"{name}.setStyleSheet(" not in app_src and f"theme.set_role({name}" not in app_src, name
     community = (ROOT / "desktop/corrections_ui.py").read_text(encoding="utf-8")
     assert community.count("theme.set_role(self.btn_add_comment, theme.PRIMARY_ROLE)") == 1
-    for name in ("btn_fork", "btn_open"):                           # Open in Puzzle, both lists
-        assert community.count(f"theme.set_role({name}, theme.QUIET_ROLE)") == 1, name
+    assert community.count("theme.set_role(btn_open, theme.QUIET_ROLE)") == 1      # Open in Puzzle
     viewer = (ROOT / "desktop/result_dialog.py").read_text(encoding="utf-8")
     for name in ("self.btn_rd_open_file", "self.btn_rd_open_file_location"):
         assert f"{name}.setStyleSheet(" not in viewer and f"theme.set_role({name}" not in viewer, name

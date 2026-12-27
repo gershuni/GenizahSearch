@@ -1,396 +1,263 @@
 # -*- coding: utf-8 -*-
-"""The Community tab's panels, filled without waiting on the network (GS-78).
+"""The Community tab's data, read without waiting on the network (GS-78).
 
-Opening the Community tab, signing in and each panel's Refresh used to ask the server on the
-UI thread: ``is_server_available()`` (a host lookup that its 0.5 s timeout does not cover),
-``is_logged_in()`` (a request to the auth server) and up to nine reads. A slow or stuck answer
-froze the whole window; on 2026-12-09 the first click on the tab froze it for about a minute.
+``Loader.start`` returns at once. What this computer kept from the last time is shown first, built on the
+worker's thread too, and then what the server answers: one worker makes every request (is the server there,
+is the account still signed in, the tables, the account's own rows, its notices). Everything the tab shows is
+one ``Shown``; it is put together by shared/community.py, as the website's page is.
 
-Now a refresh shows at once only what this computer has -- the cached rows, the account it
-holds (``current_user``), "Offline - no cached data available" when no request will be made --
-and CommunityRefreshWorker makes every request on its own thread. The window fills the panels
-from its result (on_community_fetched) on the UI thread, which is also where the cache is
-written: the cache file is never written from two threads. One fetch runs at a time: a
-refresh asked for while one runs replaces it with one fetch of both panel sets, and a sign-out
-(``cached_only``) drops it, as its answers belong to the account that left.
+A read that failed is never shown as "there is nothing" (GS-79):
 
-GenizahGUI keeps only the wiring: its methods of these names ARE these functions
-(``_refresh_community_panels = community_refresh.refresh_community_panels``), so each takes
-the window first. Moved out of genizah_app.py, which may not grow (tests/test_size_ratchet.py).
+* no answer at all: the kept rows stay, marked ``saved``; with none kept, ``Shown.community`` is None;
+* one table failed: its kept rows are shown and the part is in ``Shown.stale``; with none kept it is in
+  ``community.failed``.
+
+What is kept is written on the UI thread alone, in the client's cache file: the public rows (``PUBLIC``), an
+anonymous post without its author's id unless it is the holder's own, and the account's private rows
+(``PRIVATE``) with its id. A sign-out (``cached_only``) drops a fetch still running, as its answers belong to
+the account that left, and forgets the private rows.
+
+One fetch runs at a time: a new one replaces it, and the answer of the one replaced reaches nothing.
+Tests: tests/test_community_tab_off_ui_thread.py.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Callable, Optional
+from dataclasses import dataclass, replace
+from typing import Any, Callable, Optional
 
-from PyQt6.QtCore import QThread, pyqtSignal
+from PyQt6.QtCore import QObject, QThread, pyqtSignal
 
-from genizah_core import get_logger, tr
-from desktop import theme
+from genizah_core import get_logger
 from desktop.gui_threads import _keep_until_finished, _retire_worker
-from desktop.widgets.icons import list_item
+from shared import community as model
+from shared import community_notices as notices
+from shared.community_store import count_answers
 
 logger = get_logger(__name__)
 
-#: Every panel of the tab, in the order a full refresh fetches them.
-PANELS = ('discoveries', 'corrections', 'comments', 'joins')
+#: The client's cache: the public rows, and the signed-in account's private ones with its id.
+PUBLIC, PRIVATE = 'community', 'community_own'
+#: What the tab kept before it was built on shared/community.py: forgotten when it is found.
+_OLD_KEYS = ('discoveries', 'all_corrections', 'my_corrections', 'all_comments', 'my_comments', 'all_joins', 'my_joins')
+REVIEWERS = ('reviewer', 'editor', 'admin')
 
 
-# ---------------------------------------------------------------------------
-# The rows as the cache keeps them
-# ---------------------------------------------------------------------------
+@dataclass(frozen=True)
+class Account:
+    """Who is signed in on this computer, as the client holds it."""
+    id: str = ''
+    role: str = ''
+    name: str = ''
 
-def discovery_rows(discoveries):
-    """get_discoveries' rows as they are cached. An anonymous discovery's username is never
-    kept: the client fills it from ``profiles`` either way, and a new account's username is
-    its email address."""
-    return [{'id': d.id, 'title': d.title,
-             'author_username': None if d.is_anonymous else d.author_username,
-             'is_anonymous': d.is_anonymous, 'discovery_type': d.discovery_type,
-             'shelfmark': d.shelfmark, 'document_id': d.document_id,
-             'is_pinned': d.is_pinned, 'is_hidden': d.is_hidden} for d in discoveries]
+    @property
+    def admin(self) -> bool:
+        return self.role == 'admin'
 
 
-def my_correction_rows(corrections):
-    return [{'id': c.id, 'shelfmark': c.shelfmark, 'system_id': c.system_id, 'status': c.status,
-             'corrected_text': c.corrected_text, 'page_number': c.page_number}
-            for c in corrections]
+@dataclass(frozen=True)
+class Shown:
+    """What the tab shows. ``community`` is None when there is nothing to show: never an empty one instead."""
+    community: Optional[model.Community] = None
+    mine: model.Community = model.Community()
+    news: notices.News = notices.News()
+    account: Account = Account()
+    #: The server did not answer: the rows, if there are any, are the ones kept on this computer.
+    saved: bool = False
+    #: The parts whose rows are the kept ones, because their own read failed.
+    stale: frozenset = frozenset()
+    #: Nothing more is coming from this fetch.
+    final: bool = True
 
 
-def all_correction_rows(corrections):
-    return [{'id': c.id, 'shelfmark': c.shelfmark, 'system_id': c.system_id,
-             'author_username': c.author_username, 'status': c.status,
-             'page_number': c.page_number} for c in corrections]
+def account_of(client: Any) -> Account:
+    """The account this computer holds: no request (``is_logged_in`` makes one)."""
+    user = getattr(client, 'current_user', None)
+    held = getattr(user, '_uuid', None)
+    if not held:
+        return Account()
+    return Account(held, getattr(user, 'role', '') or '', getattr(user, 'full_name', '') or getattr(user, 'username', '') or '')
 
 
-def comment_rows(comments):
-    return [{'id': c.id, 'document_id': c.document_id, 'content': c.content,
-             'author_username': c.author_username, 'page_number': c.page_number}
-            for c in comments]
-
-
-def join_rows(joins):
-    return [{'id': j.id, 'fragment_a': j.fragment_a, 'fragment_b': j.fragment_b,
-             'document_id_a': j.document_id_a, 'document_id_b': j.document_id_b,
-             'relationship_type': j.relationship_type, 'notes': j.notes,
-             'created_by_username': j.created_by_username} for j in joins]
-
-
-# ---------------------------------------------------------------------------
-# The requests, on the worker's thread
-# ---------------------------------------------------------------------------
-
-def _requests(client, panels, signed_in, is_admin):
-    """(key, request) for every read a refresh of ``panels`` makes. Each request returns the
-    rows as they are cached ('puzzles', which are not cached, as the client gives them)."""
-    if 'discoveries' in panels:
-        # Admins see the hidden discoveries too.
-        yield 'discoveries', lambda: discovery_rows(
-            client.get_discoveries(page_size=20, include_hidden=is_admin)[0])
-    if 'corrections' in panels:
-        if signed_in:
-            yield 'my_corrections', lambda: my_correction_rows(client.get_my_corrections(page_size=20)[0])
-        yield 'all_corrections', lambda: all_correction_rows(client.get_all_corrections(page_size=20)[0])
-    if 'comments' in panels:
-        if signed_in:
-            yield 'my_comments', lambda: comment_rows(client.get_my_comments(page_size=20)[0])
-        yield 'all_comments', lambda: comment_rows(client.get_all_comments(page_size=20)[0])
-    if 'joins' in panels:
-        if signed_in:
-            yield 'my_joins', lambda: join_rows(client.get_my_joins(limit=20)[0])
-        yield 'all_joins', lambda: join_rows(client.search_joins(source='user', limit=20)[0])
-        yield 'puzzles', lambda: list(client.get_published_puzzle_joins(limit=50) or [])
-
-
-def _no_answer(panels, online=False):
-    return {'panels': tuple(panels), 'online': online, 'signed_in': False, 'is_admin': False,
-            'my_uuid': None, 'rows': {}, 'errors': {}}
-
-
-def fetch_community(client, panels, stopped: Callable[[], bool] = lambda: False):
-    """Every request a refresh of ``panels`` makes, on the calling thread (the worker's).
-
-    Returns ``{'panels', 'online', 'signed_in', 'is_admin', 'my_uuid', 'rows': {key: rows},
-    'errors': {key: message}}``. When the server cannot be reached nothing else is asked
-    (``online`` False). A read that fails is in ``errors``; the others are still made.
-    ``stopped`` is asked before each read: a replaced fetch makes no more of them.
-    """
-    result = _no_answer(panels)
-    if not client.is_server_available():
-        return result
-    result['online'] = True
-    signed_in = bool(client.is_logged_in())
-    user = getattr(client, 'current_user', None) if signed_in else None
-    result['signed_in'] = signed_in
-    result['is_admin'] = bool(user is not None and getattr(user, 'role', None) == 'admin')
-    result['my_uuid'] = getattr(user, '_uuid', None)
-    for key, request in _requests(client, result['panels'], signed_in, result['is_admin']):
-        if stopped():
-            break
+def _names_of(window: Any) -> dict:
+    """How the rows' manuscripts and pictures are named, for ``from_rows``; no request."""
+    def shelfmark_of(sys_id: str) -> str:
+        manager = getattr(window, 'meta_mgr', None)
         try:
-            result['rows'][key] = request()
+            name = manager.get_meta_for_id(sys_id)[0] if manager is not None else ''
+        except Exception:
+            name = ''
+        return '' if name == 'Unknown' else name or ''
+
+    def thumbnail_of(path: str) -> str:
+        from shared.puzzle_publish_service import STORAGE_BUCKET
+        from shared.supabase_provider import get_url
+        return f'{get_url()}/storage/v1/object/public/{STORAGE_BUCKET}/{path}'
+    return {'shelfmark_of': shelfmark_of, 'thumbnail_of': thumbnail_of}
+
+
+# ---------------------------------------------------------------------------
+# What is kept on this computer
+# ---------------------------------------------------------------------------
+
+def _kept_rows(client: Any, account: Account) -> tuple:
+    """``(public rows, private rows)`` as they were kept, each None when there are none that can be used."""
+    public, private = client.get_cached_data(PUBLIC), client.get_cached_data(PRIVATE)
+    if not (isinstance(public, dict) and isinstance(public.get('rows'), dict)):
+        public = None
+    if not (isinstance(private, dict) and account.id and private.get('user') == account.id):
+        private = None
+    return public, private and private.get('rows')
+
+
+def to_keep(read: dict, account: Account) -> dict:
+    """*read* as it is kept: whose an anonymous post is stays on the server, but for the holder's own."""
+    posts = [row if not row.get('is_anonymous') or row.get('user_id') == account.id else {**row, 'user_id': None}
+             for row in read['rows'].get('discoveries', ())]
+    return {**read, 'rows': {**read['rows'], **({'discoveries': posts} if 'discoveries' in read['rows'] else {})}}
+
+
+def _keep(client: Any, answer: dict) -> None:
+    if any(client.get_cached_data(key) is not None for key in _OLD_KEYS):
+        client.clear_cache()
+    client.set_cached_data(PUBLIC, answer['public'])
+    client.set_cached_data(PRIVATE, answer['private'])
+
+
+# ---------------------------------------------------------------------------
+# On the worker's thread
+# ---------------------------------------------------------------------------
+
+def _put_together(read: dict, private: Optional[dict], account: Account, names: dict, own_lost: bool = False,
+                  **more: Any) -> Shown:
+    """*own_lost*: the account's own rows could not be read now, and *private* is what was kept of them, if anything."""
+    community = model.compare_all(model.from_rows(read, **names))
+    mine = community.of(account.id)
+    if private:
+        mine = model.compare_all(model.with_own(mine, private, shelfmark_of=names['shelfmark_of']))
+    lost = {*read.get('own_failed', ()), *((model.CORRECTIONS, model.NOTES) if own_lost else ())}
+    if lost:
+        mine = replace(mine, failed=mine.failed | lost)
+    return Shown(community, mine, account=account, **more)
+
+
+def fetch(client: Any, kept: tuple, account: Account, names: dict, show: Callable[[Shown, Optional[dict]], None],
+          ask: bool = True, stopped: Callable[[], bool] = lambda: False) -> None:
+    """Show what was kept, then (*ask*) what the server answers: ``show(shown, what to keep)``."""
+    public, private = kept
+    first = None
+    if public:
+        try:
+            first = _put_together(public, private, account, names, final=not ask)
+        except Exception as e:          # rows of another version, or a damaged file
+            logger.warning('Community: the kept rows could not be used: %s', e)
+            public = None
+    if first or not ask:
+        show(first or Shown(account=account), None)
+    if not ask or stopped():
+        return
+    if not client.is_server_available(force_check=True):
+        show(replace(first or Shown(account=account), saved=True, final=True), None)
+        return
+    if account.id and not client.is_logged_in():
+        account = Account()
+    db = client._get_client()
+    if stopped():
+        return
+    read = model.read_rows(db, count_replies=lambda ids: count_answers(db, ids), reader=account.id)
+    if stopped():
+        return
+    if model.nothing_read(read):
+        show(replace(first or Shown(account=account), saved=True, final=True), None)
+        return
+    read, stale = model.with_kept(read, public)
+    news, own, own_lost = notices.News(), None, False
+    if account.id:
+        try:
+            own = model.read_own(db, account.id)
         except Exception as e:
-            logger.debug("Community refresh: reading %s failed: %s", key, e)
-            result['errors'][key] = str(e)
-    return result
+            logger.warning("Community: the account's own rows could not be read: %s", e)
+            own, own_lost = private, True
+    shown = _put_together(read, own, account, names, own_lost, stale=stale)
+    if account.id and not stopped():
+        try:
+            news = notices.build(shown.community, notices.read_own(
+                account.id, db, shown.community, account.role in REVIEWERS), account.id)
+        except Exception as e:
+            logger.warning('Community: the notices could not be read: %s', e)
+    show(replace(shown, news=news), {
+        'public': to_keep(read, account), 'private': {'user': account.id, 'rows': own} if own is not None else None})
 
 
 class CommunityRefreshWorker(QThread):
-    """fetch_community on its own thread. ``done`` carries its result, with the window's
-    ``token`` for this fetch; a cancelled worker emits nothing. (Not named ``finished``: that
-    is QThread's own signal.)"""
-    done = pyqtSignal(object)
+    """``fetch`` on its own thread. ``done(token, Shown, what to keep)``: the kept rows, then the server's. A
+    cancelled worker emits nothing. (Not named ``finished``: that is QThread's own signal.)"""
+    done = pyqtSignal(int, object, object)
 
-    def __init__(self, client, panels, token):
+    def __init__(self, token: int, *what: Any, ask: bool = True):
         super().__init__()
-        self._client = client
-        self._panels = tuple(panels)
-        self._token = token
+        self._token, self._what, self._ask = token, what, ask
         self._cancelled = False
 
     def cancel(self):
         self._cancelled = True
 
+    def _show(self, shown: Shown, keep: Optional[dict]) -> None:
+        if not self._cancelled:
+            self.done.emit(self._token, shown, keep)
+
     def run(self):
         try:
-            result = fetch_community(self._client, self._panels, lambda: self._cancelled)
-        except Exception as e:
-            logger.exception("Community refresh failed")
-            result = _no_answer(self._panels, online=True)
-            result['errors'] = {spec.key: str(e) for spec in _lists(self._panels)}
-        result['token'] = self._token
-        if not self._cancelled:
-            self.done.emit(result)
+            fetch(*self._what, self._show, ask=self._ask, stopped=lambda: self._cancelled)
+        except Exception:
+            logger.exception('Community refresh failed')
+            self._show(Shown(account=self._what[2], saved=True), None)
 
 
 # ---------------------------------------------------------------------------
-# The window's side, on the UI thread
+# On the UI thread
 # ---------------------------------------------------------------------------
 
-@dataclass(frozen=True)
-class _List:
-    """One list of the tab: which panel it belongs to, its cache key (and its key in a
-    fetch's rows and errors), the window's QListWidget, and how its rows are shown."""
-    panel: str
-    key: str
-    widget: str
-    show: Callable
-    signed_in_only: bool = False
-    signed_out: Optional[Callable[[], str]] = None   # what it says to a reader not signed in
-    error: Callable[[], str] = lambda: tr('Error')
+class Loader(QObject):
+    """Runs the fetches of one tab, one at a time; ``on_shown(Shown)`` gets each answer on the UI thread."""
+
+    def __init__(self, window: Any, on_shown: Callable[[Shown], None], parent: Optional[QObject] = None):
+        super().__init__(parent)
+        self._window, self._on_shown = window, on_shown
+        self._token = 0
+        self.worker: Optional[CommunityRefreshWorker] = None
+
+    def busy(self) -> bool:
+        return self.worker is not None
+
+    def start(self, cached_only: bool = False) -> None:
+        """Read again. *cached_only*: a sign-out, with no request and the private rows forgotten."""
+        self.stop()
+        client = self._window.corrections_client
+        account = account_of(client)
+        if cached_only and client.get_cached_data(PRIVATE) is not None:
+            client.set_cached_data(PRIVATE, None)
+        worker = CommunityRefreshWorker(self._token, client, _kept_rows(client, account), account,
+                                        _names_of(self._window), ask=not cached_only)
+        worker.done.connect(self._answered)
+        self.worker = worker
+        worker.start()
+        _keep_until_finished(worker)        # after start(): it lets go of a worker not running
+
+    def stop(self) -> None:
+        """Drop the fetch that runs: its answer reaches nothing."""
+        self._token += 1
+        if self.worker is not None:
+            _retire_worker(self.worker, 'done')
+            self.worker = None
+
+    def _answered(self, token: int, shown: Shown, keep: Optional[dict]) -> None:
+        if token != self._token:
+            return                          # replaced or dropped since
+        if shown.final:
+            self.worker = None
+        if keep is not None:
+            _keep(self._window.corrections_client, keep)
+        self._on_shown(shown)
 
 
-def _show_discoveries(window, rows):
-    window._discoveries_cache_data = rows
-    window._filter_discoveries()   # the type chosen, hidden ones for admins only, pinned first
-
-
-_LISTS = (
-    _List('discoveries', 'discoveries', 'discoveries_list', _show_discoveries,
-          error=lambda: tr('Error loading discoveries')),
-    _List('corrections', 'my_corrections', 'my_corrections_list',
-          lambda w, rows: w._populate_my_corrections_list(rows), signed_in_only=True),
-    _List('corrections', 'all_corrections', 'all_corrections_list',
-          lambda w, rows: w._populate_all_corrections_list(rows)),
-    _List('comments', 'my_comments', 'my_comments_list',
-          lambda w, rows: w._populate_comments_list(rows, w.my_comments_list),
-          signed_in_only=True, signed_out=lambda: tr('Login to see your comments')),
-    _List('comments', 'all_comments', 'all_comments_list',
-          lambda w, rows: w._populate_comments_list(rows, w.all_comments_list, show_author=True)),
-    _List('joins', 'my_joins', 'my_joins_list',
-          lambda w, rows: w._populate_joins_list(rows, w.my_joins_list),
-          signed_in_only=True, signed_out=lambda: tr('Login to see your joins')),
-    _List('joins', 'all_joins', 'all_joins_list',
-          lambda w, rows: w._populate_joins_list(rows, w.all_joins_list, show_author=True)),
-)
-
-
-def _lists(panels):
-    return [spec for spec in _LISTS if spec.panel in panels]
-
-
-def _say(widget, text, icon="info", colour=None):
-    """One row in *widget*: *text* beside its icon (a fault passes the warning's)."""
-    widget.clear()
-    widget.addItem(list_item(text, icon, colour=colour))
-
-
-def _offline_text():
-    return tr('Offline - no cached data available')
-
-
-def _holds_account(client):
-    """Whether this computer holds a signed-in account: no request (is_logged_in makes one)."""
-    return getattr(client, 'current_user', None) is not None
-
-
-def _cache_shown(window):
-    """{cache key: whether the list shows its cached rows}, kept on the window: a list that
-    shows them keeps them when the read fails."""
-    shown = getattr(window, '_community_cache_shown', None)
-    if shown is None:
-        shown = window._community_cache_shown = {}
-    return shown
-
-
-def _show_cached(window, client, spec, use_cache_first, offline, signed_in):
-    """What a list shows before any answer; True when that is its cached rows."""
-    widget = getattr(window, spec.widget)
-    if spec.signed_in_only and not signed_in:
-        widget.clear()
-        if spec.signed_out:
-            widget.addItem(list_item(spec.signed_out(), "info"))
-        return False
-    cached = client.get_cached_data(spec.key) if use_cache_first else None
-    if cached:
-        widget.clear()
-        spec.show(window, cached)
-        return True
-    if offline:
-        _say(widget, _offline_text())
-    elif use_cache_first:
-        widget.clear()   # nothing cached: empty until the answer comes
-    # A Refresh (use_cache_first False) leaves what is shown until the answer comes.
-    return False
-
-
-def _show_fetched(window, client, spec, result, signed_in, cache_shown):
-    widget = getattr(window, spec.widget)
-    if spec.signed_in_only and not signed_in:
-        widget.clear()
-        if spec.signed_out:
-            widget.addItem(list_item(spec.signed_out(), "info"))
-        return
-    rows = result['rows'].get(spec.key)
-    if rows is not None:
-        client.set_cached_data(spec.key, rows)
-        widget.clear()
-        spec.show(window, rows)
-        return
-    if cache_shown:
-        return   # the cached rows stay
-    if not result['online']:
-        _say(widget, _offline_text())
-    elif spec.key in result['errors']:
-        _say(widget, f"{spec.error()}: {result['errors'][spec.key][:30]}", "warning", theme.ICON_AMBER)
-
-
-def _show_puzzles(window, result, signed_in):
-    """The published puzzles: not cached, so shown only from an answer."""
-    window.all_puzzles_list.clear()
-    window.my_puzzles_list.clear()
-    puzzles = result['rows'].get('puzzles')
-    if puzzles is None:
-        return   # offline, or the read failed
-    window._populate_puzzles_list(puzzles, window.all_puzzles_list)
-    my_uuid = result.get('my_uuid') if signed_in else None
-    if my_uuid:
-        window._populate_puzzles_list([p for p in puzzles if p.get('user_id') == my_uuid],
-                                      window.my_puzzles_list)
-    else:
-        window.my_puzzles_list.addItem(list_item(tr('Login to see your puzzles'), "info"))
-
-
-def _start_fetch(window, panels):
-    """A CommunityRefreshWorker for ``panels``. A fetch whose answer has not been shown yet is
-    replaced, and the new one takes over its panels too, so none is left waiting."""
-    running = getattr(window, '_community_worker', None)
-    if running is not None:
-        pending = getattr(window, '_community_pending', ())
-        panels = tuple(p for p in PANELS if p in pending or p in panels)
-        _retire_worker(running, 'done')
-    window._community_token = getattr(window, '_community_token', 0) + 1
-    worker = CommunityRefreshWorker(window.corrections_client, panels, window._community_token)
-    worker.done.connect(window._on_community_fetched)
-    window._community_worker = worker
-    window._community_pending = panels
-    worker.start()
-    _keep_until_finished(worker)   # after start(): it lets go of a worker not running
-    return worker
-
-
-def _drop_fetch(window):
-    running = getattr(window, '_community_worker', None)
-    if running is not None:
-        _retire_worker(running, 'done')
-    window._community_worker = None
-    window._community_pending = ()
-    window._community_token = getattr(window, '_community_token', 0) + 1
-
-
-def _refresh(window, panels, use_cache_first, offline):
-    client = window.corrections_client
-    try:
-        window._update_community_header()
-    except Exception:
-        logger.exception("Community refresh: updating the header failed")
-    signed_in = _holds_account(client)
-    shown = _cache_shown(window)
-    for spec in _lists(panels):
-        try:
-            shown[spec.key] = _show_cached(window, client, spec, use_cache_first, offline, signed_in)
-        except Exception:
-            shown[spec.key] = False
-            logger.exception("Community refresh: showing the cached %s failed", spec.key)
-    if offline:
-        if 'joins' in panels:
-            window.all_puzzles_list.clear()
-            window.my_puzzles_list.clear()
-        return None
-    return _start_fetch(window, panels)
-
-
-def refresh_community_panels(window, use_cache_first=True, cached_only=False):
-    """Every panel of the Community tab, and its header. Returns at once: the cache now, the
-    server's answer when the worker has it.
-
-    use_cache_first: show the cached rows until the answer comes (False, as a Refresh button
-    passes: leave what is shown until then). cached_only: make no request, and drop a fetch
-    still running (a sign-out: its answers belong to the account that left); fresh data comes
-    with the next ordinary refresh.
-    """
-    if cached_only:
-        _drop_fetch(window)
-    return _refresh(window, PANELS, use_cache_first, offline=cached_only)
-
-
-def refresh_discoveries_panel(window, use_cache_first=True, skip_api_calls=False):
-    return _refresh(window, ('discoveries',), use_cache_first, offline=skip_api_calls)
-
-
-def refresh_corrections_panel(window, use_cache_first=True, skip_api_calls=False):
-    return _refresh(window, ('corrections',), use_cache_first, offline=skip_api_calls)
-
-
-def refresh_comments_panel(window, use_cache_first=True, skip_api_calls=False):
-    return _refresh(window, ('comments',), use_cache_first, offline=skip_api_calls)
-
-
-def refresh_joins_panel(window, use_cache_first=True, skip_api_calls=False):
-    return _refresh(window, ('joins',), use_cache_first, offline=skip_api_calls)
-
-
-def on_community_fetched(window, result):
-    """A worker's answer, on the UI thread: each list shows the rows read (and caches them),
-    or keeps its cached rows, or says why it has none."""
-    if result.get('token') != getattr(window, '_community_token', None):
-        return   # replaced or dropped since
-    window._community_worker = None
-    window._community_pending = ()
-    client = window.corrections_client
-    signed_in = result['signed_in'] if result['online'] else _holds_account(client)
-    try:
-        window._update_community_header(signed_in)
-    except Exception:
-        logger.exception("Community refresh: updating the header failed")
-    shown = _cache_shown(window)
-    for spec in _lists(result['panels']):
-        try:
-            _show_fetched(window, client, spec, result, signed_in, shown.get(spec.key, False))
-        except Exception:
-            logger.exception("Community refresh: showing %s failed", spec.key)
-    if 'joins' in result['panels']:
-        try:
-            _show_puzzles(window, result, signed_in)
-        except Exception:
-            logger.exception("Community refresh: showing the published puzzles failed")
+__all__ = ['Account', 'CommunityRefreshWorker', 'Loader', 'PRIVATE', 'PUBLIC', 'Shown', 'account_of', 'fetch', 'to_keep']

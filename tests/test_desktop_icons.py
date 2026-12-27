@@ -358,7 +358,7 @@ def test_the_viewers_buttons_show_their_icons_and_keep_their_words(monkeypatch):
             "btn_toggle_image": ("image", ""),
             "btn_toggle_text": ("description", ""),
             "btn_rd_measurements": ("straighten", tr("Measurements")),
-            "btn_comment": ("comment", icons.without_icon(tr("💬 Comment"))),
+            "btn_comment": ("comment", tr("Comment or ask")),
             "btn_view_corrections": ("fact_check", tr("Corrections")),
             "btn_view_comments": ("tool:community", ""),
             "btn_joins": ("link", ""),
@@ -499,7 +499,7 @@ def test_browses_rows_show_their_icons_and_keep_their_words():
             "btn_b_find_joins": ("tool:joins", tr("Find joins")),
             "btn_b_ext_info": ("info", tr("Info")),
             "btn_b_measurements": ("straighten", tr("Measurements")),
-            "btn_b_comment": ("comment", icons.without_icon(tr("💬 Comment"))),
+            "btn_b_comment": ("comment", tr("Comment or ask")),
             "btn_b_view_corrections": ("fact_check", tr("Corrections")),
             "btn_b_view_comments": ("tool:community", ""),
             "btn_b_joins": ("link", tr("Joins")),
@@ -753,156 +753,17 @@ def test_the_image_controls_draw_the_websites_icons():
         v.deleteLater()
 
 
-def test_community_lists_draw_kinds_and_statuses():
-    from types import SimpleNamespace
-    import genizah_app
-    from PyQt6.QtWidgets import QListWidget
-    G = genizah_app.GenizahGUI
-    host = SimpleNamespace(discoveries_list=QListWidget())
-    G._populate_discoveries_list(host, [
-        {"id": 1, "title": "A find", "discovery_type": "question", "is_pinned": True, "is_anonymous": True},
-        {"id": 2, "title": "Note", "discovery_type": "note", "is_anonymous": True}])
-    first, second = host.discoveries_list.item(0), host.discoveries_list.item(1)
-    assert first.icon().name() == "help_outline" and second.icon().name() == "note"
-    assert not _EMOJI.search(first.text()) and first.text().startswith("[Pinned] ")
-    empty = SimpleNamespace(discoveries_list=QListWidget())
-    G._populate_discoveries_list(empty, [])
-    assert empty.discoveries_list.item(0).icon().name() == "info"
-    joins = QListWidget()
-    G._populate_joins_list(host, [{"fragment_a": "T-S 1", "fragment_b": "T-S 2"}], joins)
-    assert joins.item(0).icon().name() == "tool:joins" and not _EMOJI.search(joins.item(0).text())
-    comments = QListWidget()           # My Comments and All Comments (desktop/community_refresh.py)
-    G._populate_comments_list(SimpleNamespace(meta_mgr=None), [
-        {"id": 7, "document_id": None, "page_number": 2, "content": "A reading", "author_username": "reader"}],
-        comments, show_author=True)
-    assert comments.item(0).icon().name() == "comment" and not _EMOJI.search(comments.item(0).text())
-    assert "A reading" in comments.item(0).text()
-
-
 @pytest.mark.parametrize("lang", ["en", "he"])
-@pytest.mark.parametrize("style", [icons.MODERN, icons.CLASSIC])
-def test_the_correction_lists_say_each_status_in_words(monkeypatch, style, lang):
-    """My Corrections and All Corrections show a row's status only as its icon (drawn, or the
-    emoji in Classic), which no screen reader says: the tooltip and the text read aloud say it,
-    in the window's language, before the row's own text."""
-    from types import SimpleNamespace
-    import genizah_app
+def test_a_status_item_is_read_aloud_with_its_status_once(monkeypatch, lang):
+    """A correction's status is its icon alone, which no screen reader says: the text read aloud says it,
+    but not twice where the label itself begins with it ("Pending - name")."""
     import genizah_core
-    from PyQt6.QtWidgets import QListWidget
-    monkeypatch.setattr(icons, "_style", style)
     monkeypatch.setattr(genizah_core, "CURRENT_LANG", lang)
     tr = genizah_core.tr
-    G = genizah_app.GenizahGUI
-    rows = [{"id": n, "system_id": f"99{n}", "shelfmark": f"T-S {n}", "status": status,
-             "corrected_text": "a reading", "author_username": "reader"}
-            for n, status in enumerate(("draft", "pending", "approved", "rejected", "odd"), 1)]
-    host = SimpleNamespace(my_corrections_list=QListWidget(), all_corrections_list=QListWidget())
-    G._populate_my_corrections_list(host, rows)
-    G._populate_all_corrections_list(host, rows)
-    for lst in (host.my_corrections_list, host.all_corrections_list):
-        said = {}
-        for i in range(lst.count()):
-            item = lst.item(i)
-            spoken = item.data(Qt.ItemDataRole.AccessibleTextRole)
-            shelfmark = item.text().split("\n")[0]
-            said[shelfmark] = (item.toolTip(), spoken)
-            if shelfmark != "T-S 5":                               # read aloud: the status, then the row
-                assert spoken == f"{item.toolTip()}: {' '.join(item.text().split())}", spoken
-        assert {k: v[0] for k, v in said.items()} == {
-            "T-S 1": tr("Draft"), "T-S 2": tr("Pending"), "T-S 3": tr("Approved"),
-            "T-S 4": tr("Rejected"), "T-S 5": ""}                    # another status: nothing to say
-        assert said["T-S 5"][1] is None
-    if lang == "he":
-        assert host.my_corrections_list.item(2).toolTip() == "אושר"
-
-
-@pytest.mark.parametrize("lang", ["en", "he"])
-@pytest.mark.parametrize("style", [icons.MODERN, icons.CLASSIC])
-def test_the_community_list_says_each_kind_in_words(monkeypatch, style, lang):
-    """A Community row's kind (discovery, question, identification, note) is its icon alone, which
-    no screen reader says, and the row's own text did not say it once the ❓ / 💡 left it: the
-    tooltip and the text read aloud say it, in the Community filter's words; an unknown kind is a
-    discovery, as its icon."""
-    from types import SimpleNamespace
-    import genizah_app
-    import genizah_core
-    from PyQt6.QtWidgets import QListWidget
-    monkeypatch.setattr(icons, "_style", style)
-    monkeypatch.setattr(genizah_core, "CURRENT_LANG", lang)
-    tr = genizah_core.tr
-    kinds = ("discovery", "question", "identification", "note", "odd")
-    host = SimpleNamespace(discoveries_list=QListWidget())
-    genizah_app.GenizahGUI._populate_discoveries_list(host, [
-        {"id": n, "title": "Same title", "discovery_type": kind, "is_anonymous": True}
-        for n, kind in enumerate(kinds, 1)])
-    lst = host.discoveries_list
-    rows = [lst.item(i) for i in range(lst.count())]
-    assert [r.toolTip() for r in rows] == [tr("Discovery"), tr("Question"), tr("Identification"),
-                                           tr("Note"), tr("Discovery")]
-    for r in rows:
-        assert r.data(Qt.ItemDataRole.AccessibleTextRole) == f"{r.toolTip()}: {' '.join(r.text().split())}"
-    assert len({r.data(Qt.ItemDataRole.AccessibleTextRole) for r in rows[:4]}) == 4   # told apart
-    if lang == "he":
-        assert rows[1].toolTip() == "שאלה"
-
-
-@pytest.mark.parametrize("lang", ["en", "he"])
-def test_a_title_that_begins_with_its_kinds_word_still_has_the_kind_said(monkeypatch, lang):
-    """A title is the writer's own: "Notebook from Fustat" begins with "Note", and the kind is said
-    before it all the same ("Note: Notebook from Fustat"); only a correction's label, which begins
-    with its status word ("Pending - name"), is read as it stands."""
-    from types import SimpleNamespace
-    import genizah_app
-    import genizah_core
-    from PyQt6.QtWidgets import QListWidget
-    monkeypatch.setattr(genizah_core, "CURRENT_LANG", lang)
-    tr = genizah_core.tr
-    kinds = {"note": "Note", "question": "Question", "discovery": "Discovery"}
-    host = SimpleNamespace(discoveries_list=QListWidget())
-    genizah_app.GenizahGUI._populate_discoveries_list(host, [
-        {"id": n, "title": f"{tr(word)}book from Fustat", "discovery_type": kind, "is_anonymous": True}
-        for n, (kind, word) in enumerate(kinds.items(), 1)])
-    lst = host.discoveries_list
-    for i, word in enumerate(kinds.values()):
-        row = lst.item(i)
-        assert row.data(Qt.ItemDataRole.AccessibleTextRole) == \
-            f"{tr(word)}: {' '.join(row.text().split())}"
-    # A correction's label that begins with its status word is not said twice
-    lst2 = QListWidget()
-    item = icons.status_item("pending", f"{tr('Pending')} - reader")
-    lst2.addItem(item)
-    assert item.data(Qt.ItemDataRole.AccessibleTextRole) == f"{tr('Pending')} - reader"
-    draft = icons.status_item("draft", tr("Draft"))
-    assert draft.data(Qt.ItemDataRole.AccessibleTextRole) == tr("Draft")
-
-
-@pytest.mark.parametrize("lang", ["en", "he"])
-def test_a_pinned_posts_mark_stays_in_sight_under_a_long_title(monkeypatch, lang):
-    """The 📌 stood before the title; its word does too, so a long title cut at the row's end
-    keeps it in sight (and "[hidden]", for the admins, beside it). The tooltip says it after the
-    kind, and the text read aloud has it."""
-    from types import SimpleNamespace
-    import genizah_app
-    import genizah_core
-    from PyQt6.QtWidgets import QListWidget
-    monkeypatch.setattr(genizah_core, "CURRENT_LANG", lang)
-    tr = genizah_core.tr
-    pinned = f"[{tr('Pinned')}]"
-    host = SimpleNamespace(discoveries_list=QListWidget())
-    long_title = "A very long title about a letter from Fustat " * 4
-    genizah_app.GenizahGUI._populate_discoveries_list(host, [
-        {"id": 1, "title": long_title, "discovery_type": "question", "is_pinned": True,
-         "is_hidden": True, "is_anonymous": True},
-        {"id": 2, "title": "Short", "discovery_type": "note", "is_anonymous": True}])
-    lst = host.discoveries_list
-    first, second = lst.item(0), lst.item(1)
-    first_line = first.text().split("\n")[0]
-    assert first_line.startswith(f"{pinned} [hidden] "), first_line
-    seen = lst.fontMetrics().elidedText(first_line, lst.textElideMode(), 160)   # a narrow panel
-    assert seen.startswith(pinned) and seen != first_line, seen
-    assert first.toolTip() == f"{tr('Question')}, {tr('Pinned')}, hidden"
-    assert pinned in first.data(Qt.ItemDataRole.AccessibleTextRole)
-    assert second.text().startswith("Short") and second.toolTip() == tr("Note")   # no marks
+    spoken = Qt.ItemDataRole.AccessibleTextRole
+    assert icons.status_item("approved", "T-S 1").data(spoken) == f"{tr('Approved')}: T-S 1"
+    for status, label in (("pending", f"{tr('Pending')} - reader"), ("draft", tr("Draft"))):
+        assert icons.status_item(status, label).data(spoken) == label
 
 
 def test_the_list_star_says_whether_the_page_is_in_a_list():
@@ -1345,14 +1206,3 @@ def test_a_cards_action_buttons_stay_together_at_every_card_size(size):
     finally:
         card.close()
         pane.deleteLater()
-
-
-@pytest.mark.parametrize("hidden, name", ((False, "visibility_off"), (True, "visibility")))
-def test_a_discoverys_hide_button_draws_what_a_click_does(hidden, name):
-    """The website's icons: an eye crossed out hides, an eye shows again."""
-    from types import SimpleNamespace
-    from desktop.corrections_ui import DiscoveryDetailDialog
-    button = QPushButton()
-    DiscoveryDetailDialog._show_hide_button(SimpleNamespace(btn_hide=button, discovery=SimpleNamespace(is_hidden=hidden)))
-    assert button.text() and button.icon().name() == icons.icon(name).name()
-    button.deleteLater()

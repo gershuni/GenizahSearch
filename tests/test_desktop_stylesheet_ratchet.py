@@ -37,7 +37,9 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #: 430: the Reading Desk is drawn in the window's own theme (desktop/reading_desk_{bar,images,puzzles}.py).
 #: 391: the Search tab's chips, badges, results line and empty page take the theme's roles
 #: (desktop/search_{bars,chips,idle,results_line}.py).
-PINNED = 370
+#: 314: the Community tab is drawn in the window's own theme (desktop/community_*.py), and its eleven
+#: dialogs with their styles are gone.
+PINNED = 314
 
 
 def _files():

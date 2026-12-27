@@ -1861,8 +1861,8 @@ Share your puzzle join reconstructions with the research community and browse jo
 - Click a puzzle to open it in the Fragment Puzzle; a copy of your own is made only when you press **Save**, and the published one does not change
 
 **The rest of the Community page:**
-- **Findings** and **Questions**: press **Share a finding** or **Ask a question**, choose the manuscript, and write. Or start where you are reading: **Comment or ask**, beside the text in Browse, in a search result and in Parallels Search, and in the Joins Lab and the Fragment Puzzle, asks the other readers or shares a finding with the manuscript already filled in (from the Joins Lab with the fragments you marked as fitting, from the puzzle with all that lie on it). Each has a page of its own, with a link to send, a citation to copy, and the answers under it. A question or a finding about a manuscript is also named on its page in Browse
-- **Corrected readings**: what each reader changed in the automatic reading. Taken out words are struck through in red and the new ones are green; **Side by side** shows the two readings in full
+- **Findings** and **Questions**: press **Share a finding** or **Ask a question**, choose the manuscript, and write. Or start where you are reading: **Comment or ask**, beside the text in Browse, in a search result and in Parallels Search, and in the Joins Lab and the Fragment Puzzle, asks the other readers or shares a finding with the manuscript already filled in (from the Joins Lab with the fragments you marked as fitting, from the puzzle with all that lie on it). Each has a page of its own, with a link to send, a citation to copy, and the answers under it. **Helpful** tells the writer that the post helped you, and the more readers it helped, the higher it stands in the list. A question or a finding about a manuscript is also named on its page in Browse
+- **Corrected readings**: what each reader changed in the automatic reading. Taken out words are struck through in red and the new ones are green; **Side by side** shows the two readings in full, with a pale mark on the words that differ. **Mark the changes** takes the marks off and puts them back
 - **Joins** and **Notes** come from the Joins Lab and from the comments on manuscript pages
 - **Mine** (when you are signed in): the answers you received, the corrections of yours that were reviewed, and everything you added
 
@@ -2660,8 +2660,8 @@ def _create_hebrew_content(precision=None, band_counts=None):
 - לחצו על פאזל כדי לפתוח אותו בפאזל הקטעים; עותק משלכם נוצר רק בלחיצה על **שמור**, והפאזל שפורסם אינו משתנה
 
 **שאר עמוד הקהילה:**
-- **תגליות** ו**שאלות**: לחצו על **שיתוף תגלית** או על **שאלה לקהילה**, בחרו כתב יד וכתבו. אפשר גם להתחיל מן המקום שבו אתם קוראים: **הערה או שאלה**, ליד הטקסט בעיון, בתוצאת חיפוש ובחיפוש מקבילות, וגם במעבדת הצירופים ובפאזל הקטעים, פותח שאלה לקוראים אחרים או שיתוף תגלית, וכתב היד כבר רשום בהם (ממעבדת הצירופים עם הקטעים שסימנתם כמתאימים, ומן הפאזל עם כל הקטעים שעליו). לכל אחת עמוד משלה, עם קישור לשליחה, ציטוט להעתקה והתשובות מתחתיה. שאלה או תגלית על כתב יד מוזכרת גם בעמוד שלו בעיון
-- **תיקוני קריאה**: מה שינה כל קורא בקריאה האוטומטית. מילים שהוצאו מסומנות באדום עם קו חוצה, והמילים החדשות בירוק; **זה לצד זה** מציג את שתי הקריאות במלואן
+- **תגליות** ו**שאלות**: לחצו על **שיתוף תגלית** או על **שאלה לקהילה**, בחרו כתב יד וכתבו. אפשר גם להתחיל מן המקום שבו אתם קוראים: **הערה או שאלה**, ליד הטקסט בעיון, בתוצאת חיפוש ובחיפוש מקבילות, וגם במעבדת הצירופים ובפאזל הקטעים, פותח שאלה לקוראים אחרים או שיתוף תגלית, וכתב היד כבר רשום בהם (ממעבדת הצירופים עם הקטעים שסימנתם כמתאימים, ומן הפאזל עם כל הקטעים שעליו). לכל אחת עמוד משלה, עם קישור לשליחה, ציטוט להעתקה והתשובות מתחתיה. **מועיל** אומר לכותב שהרשומה עזרה לכם, וככל שהועילה ליותר קוראים, כך היא עולה ברשימה. שאלה או תגלית על כתב יד מוזכרת גם בעמוד שלו בעיון
+- **תיקוני קריאה**: מה שינה כל קורא בקריאה האוטומטית. מילים שהוצאו מסומנות באדום עם קו חוצה, והמילים החדשות בירוק; **זה לצד זה** מציג את שתי הקריאות במלואן, ובהן סימון עדין של המילים השונות. **סימון השינויים** מסיר את הסימון ומחזיר אותו
 - **צירופים** ו**הערות** מגיעים ממעבדת הצירופים ומן ההערות שבעמודי כתבי היד
 - **שלי** (אחרי התחברות): התשובות שקיבלתם, התיקונים שלכם שנבדקו, וכל מה שהוספתם
 

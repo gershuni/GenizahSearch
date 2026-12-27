@@ -19,6 +19,8 @@ from typing import Callable, Iterable, Optional
 
 from nicegui import background_tasks, ui
 
+from shared.community import first_change
+from shared.community_words import corrected_images, joined
 from web import community_feed as feed
 from web import community_notices as notices
 from web.auth_state import GlobalAuthState
@@ -99,17 +101,11 @@ def note_html(note: Note) -> str:
 
 def correction_html(manuscript: CorrectedManuscript) -> str:
     """One manuscript one reader corrected: its first change, and in how many places in all."""
-    compared = [feed.compared(page.original, page.corrected) for page in manuscript.pages]
-    first = next((c for c in compared if c.changes and not c.rewritten), compared[0])
-    places = [page.place for page in manuscript.pages if page.place.page]
-    images = ''
-    if len(places) == 1 or any(place.volume for place in places):
-        images = f' <span class="cm-soft">{escape("; ".join(map(image_name, places)))}</span>'
-    elif places:
-        numbers = ', '.join(str(place.page) for place in places)
-        images = f' <span class="cm-soft">{escape(tr("images"))} <bdi dir="ltr">{numbers}</bdi></span>'
+    first, places = first_change(manuscript)
+    images = corrected_images([page.place for page in manuscript.pages], tr)
+    images = f' <span class="cm-soft">{escape(images)}</span>' if images else ''
     return (f'<article class="cm-row cm-correction"><div class="cm-line">{shelfmark_html(manuscript.place)}{images}</div>'
-            f'<a class="cm-change" href="{manuscript.url}">{brief_html(first, sum(len(c.changes) for c in compared))}</a>'
+            f'<a class="cm-change" href="{manuscript.url}">{brief_html(first, places)}</a>'
             + byline_html(name_html(manuscript.author), day(manuscript.created_at),
                           f'<a href="{manuscript.url}">{escape(tr("See the changes"))}</a>') + '</article>')
 
@@ -138,11 +134,6 @@ def puzzle_html(puzzle: Puzzle) -> str:
             f'<div class="cm-names">{marks}</div>'
             + (f'<div class="cm-lead cm-whole">{text_html(puzzle.notes)}</div>' if puzzle.notes else '')
             + byline_html(escape(tr('Puzzle')), name_html(puzzle.author), day(puzzle.created_at)) + '</article>')
-
-
-def joined(community: Community) -> list:
-    """Joins and puzzles together, newest first."""
-    return sorted((*community.joins, *community.puzzles), key=lambda item: item.created_at, reverse=True)
 
 
 # --- the page --------------------------------------------------------------------------------------

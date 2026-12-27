@@ -6,7 +6,7 @@ import random
 
 import pytest
 
-from shared.text_changes import IN, OUT, SAME, Change, Fold, compare, folded
+from shared.text_changes import IN, OUT, SAME, Change, Fold, compare, folded, sides
 
 
 def _after(comparison):
@@ -89,3 +89,35 @@ def test_a_short_run_and_an_unchanged_page_are_left_whole():
     page = '\n'.join(f'שורה {n}' for n in range(5))
     assert not any(type(x) is Fold for x in folded(compare(page, page).lines))
     assert not any(type(x) is Fold for x in folded(compare(page, page.replace('0', 'x')).lines, shortest=4))
+
+
+# --- the two texts side by side ---------------------------------------------------------------------
+
+def test_each_side_marks_the_words_only_it_has():
+    before, after = sides('קנה וקגמון עם כל\nעצי לבונה', 'קנה וקנמון עם\nעצי הלבונה מר')
+    assert before == ((SAME, 'קנה '), (OUT, 'וקגמון'), (SAME, ' עם '), (OUT, 'כל'), (SAME, '\nעצי '), (OUT, 'לבונה'))
+    assert after == ((SAME, 'קנה '), (IN, 'וקנמון'), (SAME, ' עם\nעצי '), (IN, 'הלבונה מר'))
+
+
+@pytest.mark.parametrize('end', ['\n', '\r\n', '\n\n  '])
+def test_a_mark_ends_with_its_line(end):
+    before, _after_side = sides(f'א ב ג{end}ד  ה ו', 'א ו')
+    assert before == ((SAME, 'א '), (OUT, 'ב ג'), (SAME, end), (OUT, 'ד  ה'), (SAME, ' ו'))
+
+
+@pytest.mark.parametrize('before,after', [('', ''), (None, None), ('', 'א ב'), ('א ב', None), ('  א\n', 'א')])
+def test_sides_of_an_empty_text(before, after):
+    assert [''.join(p.text for p in side) for side in sides(before, after)] == [before or '', after or '']
+
+
+def test_the_sides_are_the_texts_unchanged_and_agree_with_the_comparison():
+    rng = random.Random(7)
+    words, gaps = ['א', 'בּ', 'ג[', 'ד', 'ה'], [' ', '  ', '\n', '\r\n', ' \n ', '\t']
+    for _ in range(300):
+        a, b = (''.join(rng.choice(words) + rng.choice(gaps) for _ in range(rng.randrange(12))) for _ in range(2))
+        before, after = sides(a, b)
+        assert (''.join(p.text for p in before), ''.join(p.text for p in after)) == (a, b)
+        changes = compare(a, b).changes
+        assert [w for p in before if p.kind == OUT for w in p.text.split()] == [w for c in changes for w in c.before.split()]
+        assert [w for p in after if p.kind == IN for w in p.text.split()] == [w for c in changes for w in c.after.split()]
+        assert not any('\n' in p.text for p in (*before, *after) if p.kind != SAME)

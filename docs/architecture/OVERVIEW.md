@@ -206,15 +206,21 @@ Curated pointers, not a listing.
   `joins_sentence.py`, `joins_start.py`; `web/components/joins_fragment_panel.py`, `joins_builder.py`,
   `joins_simple.py`, `joins_live.py`, `candidate_cards.py`, `candidate_grid.py`, `compare_modal.py`.
   `shared/torn_lines.py` finds the other piece from the words at the tear, in the search workers.
-- **The website's Community page.** `web/community_feed.py` reads and keeps what readers made (posts,
-  corrected readings, notes, joins, published puzzles); `web/pages/community.py` (the front page),
+- **The Community page, on the website and in the desktop.** What both follow is in `shared/community.py`
+  (posts, corrected readings, notes, joins and published puzzles read into one model, and their order),
+  `community_store.py` (every write, checked for rows that did not change), `community_words.py` and
+  `community_notices.py`. The website: `web/community_feed.py` reads and keeps; `web/pages/community.py` (the front page),
   `community_post.py` (one post, one correction), `community_share.py` (the form), `community_parts.py`;
   `web/components/readers_line.py` names a manuscript's posts on Browse. What is new for one reader:
   `web/community_notices.py`, shown in the account menu (`web/components/user_menu.py`) and under Mine;
   what they have seen is kept with the session, not in the database. Every tool's way in is the comment
   window (`web/components/comment_dialog.py`): a comment, a question or a finding. What a correction changed:
-  `shared/text_changes.py`, drawn by `web/components/changed_words.py`. The desktop tab is
-  `desktop/corrections_ui.py`.
+  `shared/text_changes.py`, drawn by `web/components/changed_words.py`. The desktop:
+  `desktop/community_tab.py` (the list and its rows), `community_panes.py` (one item, opened beside it),
+  `community_parts.py`, `community_pictures.py`, `community_actions.py` (writes, off the UI thread),
+  `community_refresh.py` (reads off the UI thread, and what was read last, for a start without a connection)
+  and `community_share.py` (Comment or ask, and the form of a post). `desktop/corrections_ui.py` holds the
+  sign-in window and a manuscript's own windows: its corrections, comments and joins.
 - **Visual Atlas** ([web/atlas_assets.py](../../web/atlas_assets.py), `web/pages/atlas.py`,
   bake-time tests under `tests/atlas_bake/`), the **browser extension** (`extension/`), the
   **public Search API** ([web/search_api.py](../../web/search_api.py),

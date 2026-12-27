@@ -368,6 +368,10 @@ def test_fork_published_join():
     # The forked doc should have a NEW id (not the original)
     assert saved_doc.id != 'j1'
 
+    # A copy that could not be saved has no id to open
+    puzzle_service.save_document.return_value = None
+    assert fork_published_join(client, 'j1', puzzle_service) is None
+
 
 # ── Test 9: resolve_author_profiles ──────────────────────────────
 

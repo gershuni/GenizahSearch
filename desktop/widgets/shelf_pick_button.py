@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """The "Pick from the shelf" button each desktop host puts beside its typed shelfmark box (shelf
 tree picker, the desktop hosts of PRs 5-7: the Reading Desk, the Puzzle, the Join Workbench, the
-Joins dialog, Share a Discovery). Browse and the Go to box have their own.
+Joins dialog, the form of a community post). Browse and the Go to box have their own.
 
 One button, one rule for all of them: shown only while the shelf tree is offered
 (``shelfmark_tree_picker.shelf_tree_service()``: ``SHELFMARK_TREE_ENABLED`` AND the file opened and

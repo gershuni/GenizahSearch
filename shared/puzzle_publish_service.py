@@ -365,6 +365,23 @@ def openable_published_document(detail: Optional[Dict]) -> Optional[PuzzleDocume
     return doc if doc.fragments else None
 
 
+def copy_of_published_join(client, join_id: str) -> Optional[PuzzleDocument]:
+    """
+    Read a published join as a new local document: a fresh UUID and the "Fork of:" title prefix.
+
+    Requests only, so any thread may call it; nothing is saved. A caller on another thread than the
+    one that owns joins.db saves the document there (``PuzzleService`` keeps one connection for one thread).
+
+    Returns:
+        The PuzzleDocument, or None when the published join is not found.
+    """
+    detail = get_published_join_detail(client, join_id)
+    if detail is None:
+        return None
+    return document_from_published_detail(
+        detail, new_id=str(uuid.uuid4()), title_prefix='Fork of: ')
+
+
 def fork_published_join(client, join_id: str, puzzle_service) -> Optional[str]:
     """
     Fork a published join into a local PuzzleDocument.
@@ -380,17 +397,11 @@ def fork_published_join(client, join_id: str, puzzle_service) -> Optional[str]:
             ``save_document``) for local persistence.
 
     Returns:
-        The new local document ID, or None when the published join is not found.
+        The new local document ID, or None when the published join is not found
+        or the copy could not be saved.
     """
-    detail = get_published_join_detail(client, join_id)
-    if detail is None:
-        return None
-
-    new_doc = document_from_published_detail(
-        detail, new_id=str(uuid.uuid4()), title_prefix='Fork of: ')
-
-    saved_id = puzzle_service.save_document(new_doc)
-    return saved_id if saved_id else new_doc.id
+    new_doc = copy_of_published_join(client, join_id)
+    return (puzzle_service.save_document(new_doc) or None) if new_doc is not None else None
 
 
 def resolve_author_profiles(client, user_ids: List[str]) -> Dict[str, str]:

@@ -11,10 +11,10 @@ Supports:
 """
 
 import logging
-import re
 import unicodedata
 import asyncio
 from nicegui import run, ui
+from shared.community_words import SHELFMARK_MENTION_PATTERN
 from web.tool_icons import tool_icon
 from web.translations import tr
 from web.auth_state import GlobalAuthState
@@ -26,8 +26,6 @@ from typing import Optional, List
 logger = logging.getLogger(__name__)
 
 
-# Pattern to match shelfmark mentions: [[shelfmark:xxx|id:yyy]]
-SHELFMARK_MENTION_PATTERN = re.compile(r'\[\[shelfmark:([^\]|]+)\|id:([^\]]+)\]\]')
 _CONTEXT_UNSET = object()
 
 

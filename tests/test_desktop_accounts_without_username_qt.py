@@ -371,19 +371,6 @@ class _LoggedIn:
         return True
 
 
-@pytest.mark.parametrize("user, expected", [
-    (_user(username=None, full_name="Hillel G"), "Hillel G"),
-    (_user(username=None), "User"),
-    (_user(username="hillel"), "hillel"),
-])
-def test_status_widget_names_the_account(user, expected):
-    widget = corrections_ui.CorrectionsStatusWidget(client=_LoggedIn(user))
-    try:
-        assert widget.user_label.text() == f"0 | {expected}"             # after the drawn star
-    finally:
-        widget.deleteLater()
-
-
 class _Label:
     def __init__(self):
         self.text = None
@@ -400,34 +387,26 @@ class _Label:
 
 class _Host:
     _update_corner_login_state = GenizahGUI._update_corner_login_state
-    _update_community_header = GenizahGUI._update_community_header
 
     def __init__(self, user):
         self.corrections_client = _LoggedIn(user)
         self.corner_login_btn = _Label()
-        self.community_user_label = _Label()
-        self.community_register_btn = _Label()
         self._logout_pending = False
 
     def _set_lists_sync_now_enabled(self, enabled):
         pass
 
 
-def test_corner_button_and_community_header_never_show_none():
+def test_the_corner_button_never_shows_none():
     host = _Host(_user(username=None))
     host._update_corner_login_state()
-    host._update_community_header()
     # Logged in, the button names the account and opens the account menu
     # (Sync lists now, Logout): with no name to show, "Account".
     assert host.corner_login_btn.text == "Account \u25be"
-    assert "None" not in host.community_user_label.text
-    assert "<b>User</b>" in host.community_user_label.text
 
     host = _Host(_user(username=None, full_name="Hillel G"))
     host._update_corner_login_state()
-    host._update_community_header()
     assert host.corner_login_btn.text == "Hillel G \u25be"
-    assert "<b>Hillel G</b>" in host.community_user_label.text
 
 
 # ---------------------------------------------------------------------------

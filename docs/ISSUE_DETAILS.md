@@ -395,7 +395,7 @@ straightforward.
 
 **Admins cannot see or un-hide another user's hidden discovery, and both apps report success** · P2 · Accounts and community · ❌ Open · opened 2026-09-25
 
-Where: `supabase_setup.sql` discoveries SELECT policy; desktop unhide_discovery
+Where: `supabase_setup.sql` discoveries SELECT policy
 
 Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 
@@ -405,6 +405,8 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 - **Notes:** The live `discoveries` SELECT policy is `is_hidden = false OR own`, with no admin case, so a hidden row is invisible to every admin: `include_hidden=True` returns nothing extra, and an admin un-hide changes 0 rows. The desktop `unhide_discovery` returns "Discovery unhidden" without checking rows. Found while checking the live policies on 2026-09-25. Fix: an admin SELECT policy on `discoveries`; then `get_feed_items` must move to the user client (its comment in `web/supabase_client.py` says so), and the desktop helper should check the returned rows.
 
 *Triage 2026-10-25:* still open. supabase_setup.sql:333-334 SELECT is 'is_hidden = false OR auth.uid() = user_id' with no admin case, and no migration adds one; desktop/supabase_corrections_client.py:2189-2190 still returns (True, 'Discovery unhidden') without checking rows. Correction to the row: web toggle_discovery_hidden (web/supabase_client.py:2138-2140) does return an error when no row changes, so only the desktop reports false success.
+
+*2026-12-25:* the desktop no longer reports it: both apps hide a post through `shared/community_store.py::hide_post`, which checks the rows, and neither offers to show a hidden post again. The policy is unchanged, so no administrator can see one.
 
 ## GS-34
 
@@ -3428,7 +3430,7 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 **Feature request: comment category and anonymous comments (both apps)** · idea · Accounts and community · ❌ Open · opened 2026-09-25
 
-Where: comments table; `web/components/comment_dialog.py`; `desktop/corrections_ui.py::CommentDialog`
+Where: comments table; `web/components/comment_dialog.py`; `desktop/community_share.py::CommentWindow`
 
 Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
