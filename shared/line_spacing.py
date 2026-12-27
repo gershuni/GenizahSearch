@@ -53,13 +53,14 @@ VERDICTS = (SIMILAR_SPACING, NO_VERDICT, NOT_MEASURED, DIFFERENT_SPACING)
 @dataclass(frozen=True)
 class SpacingMatch:
     """How a manuscript's line spacing stands to the reader's fragment's, and the two in millimetres (none
-    when it was not measured)."""
+    when it was not measured). *similar_page*: its whole page is written alike too (``shared/same_book.py``)."""
     verdict: str
     own_mm: Optional[float] = None
     other_mm: Optional[float] = None
+    similar_page: bool = False
 
 
-def _page(row: Mapping[str, Any]) -> Optional[tuple[float, float]]:
+def page_writing(row: Mapping[str, Any]) -> Optional[tuple[float, float]]:
     """(line spacing, letter height) of one measured page in millimetres; None where they are not to be relied on."""
     lines, written_cm, letters = row['lines'], row['written_height_cm'], row['letter_height_mm']
     if row['flagged'] or not lines or lines < MIN_LINES or not written_cm or not letters or letters <= 0:
@@ -77,7 +78,7 @@ def possible_spacing(mm: Any) -> Optional[float]:
 def steady_spacings(rows: Iterable[Mapping[str, Any]]) -> list[float]:
     """The line spacings, in millimetres, of a manuscript's steady pages (*rows*:
     ``FjmsService.get_line_pages_batch``), each once, from the smallest."""
-    pages = sorted(page for page in map(_page, rows) if page)
+    pages = sorted(page for page in map(page_writing, rows) if page)
 
     def agree(a: tuple[float, float], b: tuple[float, float]) -> bool:
         return b[0] <= a[0] * STEADY and max(a[1], b[1]) <= min(a[1], b[1]) * STEADY

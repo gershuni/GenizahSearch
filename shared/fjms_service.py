@@ -4209,8 +4209,9 @@ class FjmsService:
 
     def get_line_pages_batch(self, sys_ids: list[str]) -> Optional[dict[str, list[dict]]]:
         """The writing of every measured page of *sys_ids*: {AlmaId: [{lines, written_height_cm,
-        letter_height_mm, flagged}]}; a manuscript that was not measured is not in it. None when the
-        sidecar cannot be read, which is not the same. What they are good for: shared/line_spacing.py."""
+        letter_height_mm, written_width_cm, least_margin_cm, flagged}]}, the last but one the narrowest of
+        the four margins; a manuscript that was not measured is not in it. None when the sidecar cannot be
+        read, which is not the same. What they are good for: shared/line_spacing.py, shared/same_book.py."""
         if self._conn is None:
             return None
         ids, out = list(dict.fromkeys(sys_ids)), {}
@@ -4218,13 +4219,14 @@ class FjmsService:
             for i in range(0, len(ids), 500):
                 chunk = ids[i:i + 500]
                 for row in self._conn.execute(
-                        "SELECT AlmaId, Num_Lines, Written_Height_cm, Avg_Line_Height_Text_mm, "
+                        "SELECT AlmaId, Num_Lines, Written_Height_cm, Avg_Line_Height_Text_mm, Written_Width_cm, "
+                        "min(Left_Margin_cm, Right_Margin_cm, Top_Margin_cm, Bottom_Margin_cm), "
                         "Flag_DPI_High OR Flag_DPI_Low OR Flag_Negative_Margin FROM computed_measurements "
                         f"WHERE AlmaId IN ({','.join('?' * len(chunk))})", chunk):
-                    sys_id, lines, written, letters, flagged = tuple(row)
+                    sys_id, lines, written, letters, width, margin, flagged = tuple(row)
                     out.setdefault(str(sys_id), []).append(
                         {"lines": lines, "written_height_cm": written, "letter_height_mm": letters,
-                         "flagged": bool(flagged)})
+                         "written_width_cm": width, "least_margin_cm": margin, "flagged": bool(flagged)})
         except Exception as e:
             logger.error(f"FjmsService.get_line_pages_batch error: {e}")
             return None

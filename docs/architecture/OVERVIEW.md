@@ -119,7 +119,7 @@ Curated pointers, not a listing.
   The same script serves each viewer of the Joins Lab, and keeps Compare's two images at one scale.
   [shared/line_spacing.py](../../shared/line_spacing.py) compares two manuscripts by how far apart their
   lines stand (FGP's measurements in `fjms_enrichment.db`, or the reader's own of their fragment, taken on the
-  image): the lab's mark, sort and filter
+  image), and [shared/same_book.py](../../shared/same_book.py) by their whole written area: the lab's marks, sorts and filter
   ([web/components/line_spacing.py](../../web/components/line_spacing.py)).
   The Fragment Puzzle lays measured fragments at one scale
   ([web/components/puzzle_true_size.py](../../web/components/puzzle_true_size.py) with

@@ -39,7 +39,8 @@ def _order(user) -> list:
 
 
 def _run(runner, driver, spacings: dict) -> None:
-    enrichment = {sys_id: {'line_spacings': found} for sys_id, found in spacings.items()}
+    enrichment = {sys_id: {'line_spacings': found, 'whole_pages': [[mm, 3.0, 100.0, 155.0, 20.0] for mm in found]}
+                  for sys_id, found in spacings.items()}
 
     async def opened(user):
         with patch('web.pages.joins_lab._enrich_candidates', AsyncMock(side_effect=lambda ids: dict(enrichment))):
@@ -86,6 +87,14 @@ def test_marks_sort_and_filter(joins_lab_smoke_runner, monkeypatch):
         _click_element(user, _marked(user, 'joins-view-cards')[0])
         await asyncio.sleep(0.2)
 
+        assert _texts(user, 'joins-same-book') == ['Similar page: perhaps the same book']
+        [sort] = _marked(user, 'joins-order')
+        assert sort.options['book'] == 'Similar page'
+        with user._client:
+            sort.value = 'book'
+        await asyncio.sleep(0.2)
+        assert _order(user) == ['Similar', 'Different']
+
         [box] = await _more_filters(user)
         assert box.value is False
         with user._client:
@@ -99,6 +108,7 @@ def test_marks_sort_and_filter(joins_lab_smoke_runner, monkeypatch):
         _click_element(user, image)
         await asyncio.sleep(0.3)
         assert _texts(user, 'joins-spacing') == [NEAR, NEAR], 'on the result, and in Compare'
+        assert len(_texts(user, 'joins-same-book')) == 2
 
     _run(joins_lab_smoke_runner, driver, {STUB_ANCHOR_SID: [8.0], TEXT: [14.0], VS: [8.2]})
 

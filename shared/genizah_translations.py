@@ -3154,6 +3154,11 @@ TRANSLATIONS = {
     "Different": "שונה",
     "{n} mm, yours {own}": '{n} מ"מ, בקטע שלך {own}',
     "Line spacing was not measured on your fragment.": "מרחק השורות בקטע שלך לא נמדד.",
+    "Similar page: perhaps the same book": "עמוד דומה: אולי מאותו ספר",
+    "Similar page": "עמוד דומה",
+    "Same book?": "אותו ספר?",
+    "No whole page of your fragment was measured: there is no similar page to sort by.":
+        "לא נמדד עמוד שלם של הקטע שלך, ולכן אין לפי מה למיין.",
     "Measure it on the image": "למדידה בתצלום",
     "Your fragment's line spacing: {n} mm, measured by you.": 'מרחק השורות בקטע שלך: {n} מ"מ, לפי מדידה שלך.',
     "Measure again": "מדידה חוזרת",

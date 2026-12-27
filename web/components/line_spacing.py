@@ -2,9 +2,11 @@
 """The line spacing of the Joins Lab's results beside that of the reader's fragment: on the cards, in the
 table and in Compare, and what the page says of its sort and its filter; and, for a fragment FGP did not
 measure, the reader's own measurement, taken on the image (``image_scale.js``) and kept with the filters, so
-that a link and the session carry it. What is similar and what is different: ``shared/line_spacing.py``. Nothing of it is there while ``IMAGE_SCALE_ENABLED`` is off."""
+that a link and the session carry it. Beside it, the sign that a result may be from the same book. What is
+similar and what is different: ``shared/line_spacing.py``, ``shared/same_book.py``. Nothing of it is there while ``IMAGE_SCALE_ENABLED`` is off."""
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any, Callable, Optional
 
 from nicegui import ui
@@ -14,6 +16,7 @@ from shared.line_spacing import (
     DIFFERENT_SPACING, NO_VERDICT, NOT_MEASURED, SIMILAR_SPACING, SpacingMatch, compare_spacings, possible_spacing,
     steady_spacings,
 )
+from shared.same_book import similar_page, whole_pages
 from web.translations import tr
 
 _WORDS = {SIMILAR_SPACING: 'Similar line spacing', NO_VERDICT: 'Line spacing',
@@ -29,7 +32,10 @@ _MEASURE_JS = """() => {
   box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   window.imageScale.lines(box);
 }"""
-_KEY = 'line_spacings'      # in a manuscript's enrichment: its steady pages' spacings; [] when it has none
+#: What an order by similar page says where there is nothing to order by.
+NO_WHOLE_PAGE = 'No whole page of your fragment was measured: there is no similar page to sort by.'
+# In a manuscript's enrichment: its steady pages' spacings, and its whole pages' written areas; [] when it has none.
+_KEY, _PAGES = 'line_spacings', 'whole_pages'
 
 
 def _numbers(match: SpacingMatch) -> str:
@@ -55,13 +61,23 @@ def spacing_cell(match: Optional[SpacingMatch]) -> str:
     return words.get(match.verdict, '') + _numbers(match)
 
 
+def page_cell(match: Optional[SpacingMatch]) -> str:
+    """Under the table's heading "Same book?"."""
+    return tr('Similar page') if match is not None and match.similar_page else '—'
+
+
 def spacing_mark(match: Optional[SpacingMatch]) -> None:
-    """One line that says it, its icon coloured by the verdict; nothing while nothing is known."""
-    text = spacing_text(match)
-    if text:
-        with ui.element('div').classes(f'jl-spacing is-{match.verdict}').mark('joins-spacing'):
-            ui.icon('format_line_spacing').props('aria-hidden=true')
-            ui.label(text)
+    """One line that says it, its icon coloured by the verdict, and one for a similar page; nothing while
+    nothing is known."""
+    if match is None:
+        return
+    with ui.element('div').classes(f'jl-spacing is-{match.verdict}').mark('joins-spacing'):
+        ui.icon('format_line_spacing').props('aria-hidden=true')
+        ui.label(spacing_text(match))
+    if match.similar_page:
+        with ui.element('div').classes('jl-spacing is-similar').mark('joins-same-book'):
+            ui.icon('menu_book').props('aria-hidden=true')
+            ui.label(tr('Similar page: perhaps the same book'))
 
 
 def add_line_spacings(enrichment: dict, sys_ids: list, fjms: Any) -> None:
@@ -70,7 +86,8 @@ def add_line_spacings(enrichment: dict, sys_ids: list, fjms: Any) -> None:
     pages = fjms.get_line_pages_batch(sys_ids) if image_scale_enabled() else None
     if pages is not None:
         for sys_id in sys_ids:
-            enrichment.setdefault(sys_id, {})[_KEY] = steady_spacings(pages.get(sys_id, ()))
+            rows = pages.get(sys_id, ())
+            enrichment.setdefault(sys_id, {}).update({_KEY: steady_spacings(rows), _PAGES: whole_pages(rows)})
 
 
 class LineSpacings:
@@ -129,8 +146,15 @@ class LineSpacings:
         return self._of if self.on else None
 
     def _of(self, sys_id: str) -> Optional[SpacingMatch]:
-        own, theirs = self.own, self._enrichment.get(sys_id, {}).get(_KEY)
-        return compare_spacings(own, theirs, by_hand=bool(self.by_hand)) if own and theirs is not None else None
+        own, entry = self.own, self._enrichment.get(sys_id, {})
+        match = compare_spacings(own, entry[_KEY], by_hand=bool(self.by_hand)) if own and entry.get(_KEY) is not None else None
+        whole = match is not None and similar_page(self._whole_pages, entry.get(_PAGES) or ())
+        return replace(match, similar_page=True) if whole else match
+
+    @property
+    def _whole_pages(self) -> list:
+        """The fragment's own; [] when it has none, as a torn one."""
+        return self._enrichment.get(self._fragment() or '', {}).get(_PAGES) or []
 
     @property
     def draw(self) -> Optional[Callable[[str], None]]:
@@ -176,8 +200,10 @@ class LineSpacings:
         if not self.on:
             return []
         if failed or (ready and own is None):
-            return [tr(_UNREAD)] if hides or filter_state.get('order') == 'spacing' else []
+            return [tr(_UNREAD)] if hides or filter_state.get('order') in ('spacing', 'book') else []
         said: list = [self.draw_own] if own == [] or self.by_hand else []
+        if own is not None and filter_state.get('order') == 'book' and not self._whole_pages:
+            said.append(tr(NO_WHOLE_PAGE))
         if own and hides:
             hidden = count({**filter_state, 'hide_spacing': False}) - count(filter_state)
             said.append(tr('Hidden for a different line spacing: {n}').format(n=hidden))

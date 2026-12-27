@@ -146,8 +146,8 @@ def _clean_filter(f: Any) -> dict:
     q = f.get("text_q", "")
     out["text_q"] = q[:_MAX_FILTER_TEXT] if isinstance(q, str) else ""
     # Library / Domain filters (each shows only its values, or hides them) and
-    # the Sort (shared.joins_lab.order_candidates). By line spacing, and hiding those with
-    # another one, only where the lab has them.
+    # the Sort (shared.joins_lab.order_candidates). By line spacing or similar page, and
+    # hiding those with another spacing, only where the lab has them.
     for key in ("libraries", "domains"):
         vals = f.get(key)
         if isinstance(vals, list):
@@ -160,7 +160,7 @@ def _clean_filter(f: Any) -> dict:
         own = f.get("own_spacing")       # the sender's own measurement of the fragment: [sys_id, millimetres]
         if isinstance(own, (list, tuple)) and len(own) == 2 and _is_sys_id(own[0]) and possible_spacing(own[1]):
             out["own_spacing"] = [own[0], possible_spacing(own[1])]
-    elif out["order"] == "spacing":
+    elif out["order"] in ("spacing", "book"):
         out["order"] = "rank"
     return out
 

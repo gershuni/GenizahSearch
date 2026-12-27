@@ -90,6 +90,7 @@ _STYLE = '''<style>
     }
     .compare-scale { flex: none; margin-block: -8px; padding-inline: 16px; display: flex; flex-wrap: wrap; align-items: center;
         justify-content: space-between; gap: 0 20px; border-bottom: 1px solid var(--border-light); background: var(--bg-secondary); }
+    .compare-spacing { display: flex; flex-wrap: wrap; gap: 0 20px; }
     .compare-spacing .jl-spacing { margin: 0; padding-block: 4px; font-size: 0.875rem; }
     .compare-same-scale.q-btn { display: none; }
     .compare-same-scale[aria-pressed="true"] { background: rgba(255, 255, 255, 0.18) !important; }

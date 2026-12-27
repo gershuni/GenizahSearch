@@ -97,6 +97,7 @@ EXTRACTED_MODULES = [
     "shared/fgp_writing.py",             # FGP's measurements of a page's writing
     "shared/gap_letters.py",             # how many letters of a page's hand fit a gap in it
     "shared/line_spacing.py",            # how far apart the lines of two manuscripts stand
+    "shared/same_book.py",               # whether two manuscripts may be leaves of one book
     "shared/shelfmark_tree_view.py",     # shelf tree names, starts, places for both apps
     "shared/shelfmark_tree_columns.py",  # the picker columns both apps draw
     "shared/shelfmark_tree_selection.py",  # the picker's multiple choice, both apps

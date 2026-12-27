@@ -50,7 +50,7 @@ from web.services import is_oxford_manuscript, get_oxford_image_src
 from web.components.candidate_cards import (
     CardActions, MARK_WORDS, MarkBook, candidate_card, candidate_row, torn_lines_text,
 )
-from web.components.line_spacing import spacing_cell
+from web.components.line_spacing import page_cell, spacing_cell
 from web.translations import tr, get_language
 
 
@@ -402,7 +402,7 @@ def get_table_columns(text_results: bool = True, spacing: bool = False) -> list:
         column("shelfmark", "Shelfmark"), {**column("holds", "Contents"), "classes": "jl-table-holds"},
         *([column("snippet", "Snippet")] if text_results else []),
         column("material", "Material"), {**column("dimensions", "Dimensions"), "classes": "jl-table-size"},
-        *([column("spacing", "Line spacing", sortable=False)] if spacing else []),
+        *([column("spacing", "Line spacing", sortable=False), column("book", "Same book?", sortable=False)] if spacing else []),
         *([column("page", "Page"), column("score", "Score")] if text_results else []),
         column("triage", "Your marks", sortable=False),
     ]
@@ -481,7 +481,7 @@ def _make_table_rows(
             "snippet": snippet,
             "material": material,
             "dimensions": dims,
-            **({"spacing": spacing_cell(spacing_of(c.sys_id))} if spacing_of else {}),
+            **({"spacing": spacing_cell(spacing_of(c.sys_id)), "book": page_cell(spacing_of(c.sys_id))} if spacing_of else {}),
             "page": c.page if c.page is not None else "—",
             "triage": triage_glyph,
             "vs_rank": vs_rank_val if vs_rank_val is not None else 9999,
@@ -1134,7 +1134,7 @@ def candidates_toolbar(total: int, *, all_candidates: list, filter_state: dict,
                 if on_order_change is not None:
                     order_sel = ui.select(
                         {"rank": tr(look.own_order), "library": tr("Library"), "domain": tr("Domain"),
-                         **({"spacing": tr("Line spacing")} if look.spacing else {})},
+                         **({"spacing": tr("Line spacing"), "book": tr("Similar page")} if look.spacing else {})},
                         value=normalize_order(order), label=tr("Sort"),
                     ).props("dense outlined options-dense").classes("jl-bar-select").mark("joins-order")
                     order_sel.on_value_change(lambda e: on_order_change(normalize_order(e.value)))
