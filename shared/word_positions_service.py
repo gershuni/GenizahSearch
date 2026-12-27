@@ -30,10 +30,10 @@ import os
 import struct
 import threading
 import zlib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import accumulate
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Iterable, Optional
 
 from shared import data_location
 from shared.line_measure import Page, Strip, measure, strips_of
@@ -302,18 +302,54 @@ class WordPositionsService:
             out += [(provider, Fit(*numbers), reading) for reading in read[photo]]
         return out
 
+    def editions(self, sys_id: str, ie: Any, p_num: int, texts: Iterable[str]) -> list[tuple[str, Fit, Reading]]:
+        """As ``readings``, the editors': those of *texts* that have places on the page, each with its text, its
+        columns together, a word that was placed in pieces whole, and its corners in ``straightened``'s order."""
+        page = self._page(sys_id, ie, p_num) if self.is_available() else None
+        known = {text_hash(text): text for text in texts if text} if page is not None else {}
+        out: dict[tuple[str, int, str], tuple[Fit, Reading]] = {}
+        for photo, provider, *numbers in self._conn.execute(
+                "SELECT photo, provider, a, b, c, d, e, f, aspect FROM fit WHERE page = ? "
+                "ORDER BY provider, photo", (page,)).fetchall() if known else ():
+            for own, body in self._conn.execute(
+                    "SELECT text_hash, body FROM reading WHERE photo = ? AND origin = ? ORDER BY id", (photo, FGP)).fetchall():
+                if own not in known:
+                    continue
+                column = _whole_words(unpack_reading(FGP, body))
+                fit, before = out.get((provider, photo, own), (Fit(*numbers), Reading(FGP, known[own], (), ())))
+                out[provider, photo, own] = fit, replace(
+                    before, lines=before.lines + column.lines,
+                    words=before.words + tuple(replace(w, line=w.line + len(before.lines)) for w in column.words))
+        return [(provider, fit, reading) for (provider, _photo, _own), (fit, reading) in out.items()]
+
     def lines(self, sys_id: str, ie: Any, p_num: int) -> list[PageLines]:
         """The page's lines of writing on each image it may show, whatever text is shown with it, from its
         automatic reading; [] when it has none. The editors' lines do not end where the writing does
         (``line_measure.strips_of``)."""
         strips: dict[str, tuple[Fit, list[Strip]]] = {}
         for provider, fit, reading in self.readings(sys_id, ie, p_num):
-            strips.setdefault(provider, (fit, []))[1].extend(strips_of(reading, _in_widths(fit)))
+            strips.setdefault(provider, (fit, []))[1].extend(strips_of(reading, in_widths(fit)))
         found = [PageLines(provider, fit.aspect, measure(its)) for provider, (fit, its) in strips.items()]
         return [one for one in found if one.page.lines]
 
 
-def _in_widths(fit: Fit) -> Callable[[float, float], Point]:
+def _whole_words(reading: Reading) -> Reading:
+    """An edition's places, a corner of each word after another round it, as a recogniser's: top left, bottom left,
+    bottom right, top right; and the pieces of one word as one."""
+    words: list[PlacedWord] = []
+    for w in reading.words:
+        if len(w.polygon) != 4:
+            continue
+        a, d, c, b = w.polygon
+        if words and (words[-1].line, words[-1].end) == (w.line, w.start):
+            _a, _b, right, high = words[-1].polygon
+            words[-1] = PlacedWord(words[-1].start, w.end, w.line, (a, b, right, high))
+        else:
+            words.append(PlacedWord(w.start, w.end, w.line, (a, b, c, d)))
+    return replace(reading, words=tuple(words))
+
+
+def in_widths(fit: Fit) -> Callable[[float, float], Point]:
     """From the photograph's pixels to shares of the shown image's width, as long down as across."""
     def place(x: float, y: float) -> Point:
         u, v = fit.point(x, y)

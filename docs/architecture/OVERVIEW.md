@@ -122,6 +122,12 @@ Curated pointers, not a listing.
   FGP's own figures for a page without outlines
   ([web/components/line_measure.py](../../web/components/line_measure.py) with `web/static/js/line_measure.js`,
   which measures the height of the letters on the image).
+  What fits in a gap is a tool of its own, and asks for no millimetres: [shared/gap_letters.py](../../shared/gap_letters.py)
+  counts letters by the page's own hand (from the readings in `word_positions.db`, or from writing the reader marks), and
+  ([web/components/gap_tool.py](../../web/components/gap_tool.py) with `web/static/js/gap_tool.js`) has the drag, the typed
+  words (in a font of their own, `web/static/fonts/keter-aram-tsova/`) and the copies laid over the gap, which stay in the
+  reader's browser. The script repeats the module's arithmetic;
+  `tests/test_gap_tool_web.py` holds the two to the same numbers.
   [shared/bodleian_images.py](../../shared/bodleian_images.py) is the one client of the Bodleian's
   image host (GS-255): only the web server asks it, named, rate-capped and with a copy on disk;
   pages load `/api/bodleian_image/...` (`web/services.py::get_oxford_image_src`) and the desktop

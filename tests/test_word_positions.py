@@ -338,6 +338,30 @@ def test_a_pages_lines_are_measured_on_each_image(served):
     assert service.readings(PAGE[0], "IE78", 3) == []
 
 
+def test_an_editions_words_with_their_text(served):
+    """Its columns as one, a word in pieces whole, the corners in a recogniser's order; for the texts given."""
+    a, b = reading(RIGHT), reading(LEFT)
+    text, shift = a.text + "\n" + b.text, len(a.text) + 1
+
+    def down_first(w):
+        p = w.polygon                       # from the top left round it, as an edition's
+        return wp.PlacedWord(w.start, w.end, w.line, (p[0], p[3], p[2], p[1]))
+    whole = a.words[0]
+    (x0, y0), _, (x1, y1), _ = whole.polygon
+    half = (x0 + x1) / 2
+    pieces = [wp.PlacedWord(whole.start, whole.start + 1, whole.line, ((half, y0), (x1, y0), (x1, y1), (half, y1))),
+              wp.PlacedWord(whole.start + 1, whole.end, whole.line, ((x0, y0), (half, y0), (half, y1), (x0, y1)))]
+    first = wp.Reading("fgp", None, a.lines, (*pieces, *a.words[1:]))
+    second = wp.Reading("fgp", None, b.lines, tuple(wp.PlacedWord(w.start + shift, w.end + shift, w.line, w.polygon) for w in b.words))
+    service = served([(first, wps.text_hash(text)), (second, wps.text_hash(text))], {"nli": wp.Fit.same_photo(2000, 1000)})
+    [(provider, fit, got)] = service.editions(*PAGE, ["another text", "", text])
+    assert (provider, fit.aspect, got.text, len(got.lines)) == ("nli", 2.0, text, len(a.lines) + len(b.lines))
+    assert got.words[:len(a.words)] == tuple(map(down_first, a.words))
+    assert [text[w.start:w.end] for w in got.words[len(a.words):]] == [b.text[w.start:w.end] for w in b.words]
+    assert {w.line for w in got.words[len(a.words):]} == {w.line + len(a.lines) for w in b.words}
+    assert service.editions(*PAGE, ["another text"]) == [] == service.editions(PAGE[0], "IE78", 3, [text])
+
+
 def test_a_second_automatic_reading_does_not_add_lines(served):
     """Two models' readings of one photograph are of the same writing: the first counts, as for the words shown."""
     service = served([(reading(RIGHT), ""), (reading(OTHER), "")], {"nli": wp.Fit.same_photo(2000, 1000)})

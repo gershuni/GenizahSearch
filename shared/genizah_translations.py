@@ -3089,6 +3089,42 @@ TRANSLATIONS = {
     "Written area {width} cm wide, {height} cm high": 'שטח הכתיבה: רוחב {width} ס"מ, גובה {height} ס"מ',
     "Lines: Kraken, with the PP-OCRv6 model": "השורות: Kraken, במודל PP-OCRv6",
     "Measured by the Friedberg Genizah Project": "המדידות: פרויקט הגניזה של פרידברג",
+
+    # What could have stood in a gap, on Browse's image (web/components/gap_tool.py)
+    "What fits in a gap": "מה נכנס בפער",
+    "Drag across a gap, from one letter in sight to the next: about how many letters it held, counting spaces.":
+        "גוררים לרוחב הפער, מהאות הנראית שלפניו עד האות הנראית שאחריו: בערך כמה אותיות היו בו, כולל הרווחים.",
+    "Press a word for a copy of it, to lay over the gap.":
+        "לחיצה על מילה נותנת עותק שלה, להנחה על הפער.",
+    "Drag across a gap, from one letter in sight to the next: about how many letters it held, counting spaces, by the writing you marked.":
+        "גוררים לרוחב הפער, מהאות הנראית שלפניו עד האות הנראית שאחריו: בערך כמה אותיות היו בו, כולל הרווחים, לפי הכתב שסימנתם.",
+    "First mark some clear writing: drag along it, and type what is written there, or how many letters it has, counting spaces.":
+        "תחילה מסמנים קטע של כתב ברור: גוררים לאורכו, ומקלידים מה כתוב שם, או כמה אותיות יש בו, כולל הרווחים.",
+    "Drag along some clear writing, and correct the words if they were misread.":
+        "גוררים לאורך קטע של כתב ברור, ומתקנים את המילים אם לא נקראו נכון.",
+    "About {low} to {high} letters": "בערך {low} עד {high} אותיות",
+    "About {n} letters": "בערך {n} אותיות",
+    "Up to {n} letters": "עד {n} אותיות",
+    "About one letter": "בערך אות אחת",
+    "No room for a letter": "אין מקום לאות",
+    "Do these words fit?": "האם המילים האלה נכנסות?",
+    "Yes, they fit": "כן, נכנסות",
+    "Perhaps too long": "אולי ארוך מדי",
+    "Perhaps too short": "אולי קצר מדי",
+    "Too long by about {n} letters": "ארוך מדי, בערך ב-{n} אותיות",
+    "Too long by about one letter": "ארוך מדי, בערך באות אחת",
+    "Too short: room for about {n} more letters": "קצר מדי: יש מקום לעוד {n} אותיות בערך",
+    "Too short: room for about one more letter": "קצר מדי: יש מקום לעוד אות אחת בערך",
+    "What is written there": "מה כתוב שם",
+    "Copy a piece": "העתקת קטע",
+    "Measure by other writing": "מדידה לפי כתב אחר",
+    "Mark other writing": "סימון כתב אחר",
+    "Remove the mark": "הסרת הסימון",
+    "Remove the copies": "הסרת העותקים",
+    "Copy {n}: the arrow keys move it, Delete removes it": "עותק {n}: מקשי החיצים מזיזים אותו, ומקש Delete מסיר אותו",
+    "Turn the copy left": "סיבוב העותק שמאלה",
+    "Turn the copy right": "סיבוב העותק ימינה",
+    "Remove the copy": "הסרת העותק",
     "# Lines": "# שורות",
     "Show translated descriptions when available": "הצג תיאורים מתורגמים כאשר זמינים",
 

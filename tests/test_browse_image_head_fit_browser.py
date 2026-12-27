@@ -23,7 +23,7 @@ import pytest
 from web.pages import browse, browse_reading
 from web.pages.browse_toolbars import _press_js, phone_image_entries
 
-PHONE_IMAGE_MENU = phone_image_entries(measure=True)      # the longest head: the measuring tool is a switch's
+PHONE_IMAGE_MENU = phone_image_entries(measure=True, gap=True)      # both are behind switches
 _ACTIONS = ('zoom-out', 'zoom-in', 'rotate-left', 'rotate-right', 'zoom-reset', 'adjust', 'fullscreen', 'hide-image')
 
 
@@ -40,13 +40,13 @@ def _button(cls: str = '', action: str = '') -> str:
     return f'<button class="q-btn {cls}" aria-label="{action or cls}"{data}></button>'
 
 
-def _card(*, sources: int, card_width: int, bodleian: bool, adjust_open: bool, words: bool = False) -> tuple[str, str]:
+def _card(*, sources: int, card_width: int, bodleian: bool, adjust_open: bool, words: bool = False, gap: bool = False) -> tuple[str, str]:
     """The image's card, and its ⋮'s menu (Quasar draws it in the body, outside Browse's root)."""
     chips = ''.join(f'<button class="q-btn browse-source-chip">{name}</button>' + _button('browse-source-link')
                     for name in ('NLI', 'Cambridge', 'JTS')[:sources])
     links = ('<div class="bodleian" style="display:flex;gap:8px;width:170px"><span>Bodleian</span>'
              '<a href="#">This page</a><a href="#">Whole manuscript</a></div>') if bodleian else ''
-    view = ''.join(_button('', a) for a in ('rotate-left', 'rotate-right', 'zoom-reset', 'adjust', 'measure'))
+    view = ''.join(_button('', a) for a in ('rotate-left', 'rotate-right', 'zoom-reset', 'adjust', 'measure', *(['gap'] if gap else [])))
     view += _button('word-places-switch', 'word-places') if words else ''
     pair = ('<div class="browse-adjust-pair" style="display:flex;align-items:center;gap:4px">'
             '<i style="width:16px;height:16px;display:inline-block"></i>'
@@ -98,12 +98,12 @@ def browser():
 
 
 def _page(browser, *, width: int, sources: int = 2, card_width: int, bodleian: bool = False,
-          adjust_open: bool = True, reading: bool = False, words: bool = False):
+          adjust_open: bool = True, reading: bool = False, words: bool = False, gap: bool = False):
     css, script = _viewer_parts()
     root = 'browse-root browse-reading' if reading else 'browse-root'
     bar = '<div class="browse-reading-bar"></div>' if reading else ''
     page = browser.new_page(viewport={'width': width, 'height': 800})
-    card, menu = _card(sources=sources, card_width=card_width, bodleian=bodleian, adjust_open=adjust_open, words=words)
+    card, menu = _card(sources=sources, card_width=card_width, bodleian=bodleian, adjust_open=adjust_open, words=words, gap=gap)
     page.set_content(
         f'<!doctype html><html><head><meta charset="utf-8"><style>{css}</style>{browse_reading.STYLES}</head>'
         f'<body style="margin:0;font:14px sans-serif"><div class="{root}"><div class="browse-content">{bar}'
@@ -172,8 +172,18 @@ def test_the_word_places_button_comes_with_the_places_and_the_head_is_fitted_aga
     page.close()
 
 
-def test_a_wider_phone_shows_the_view_and_hide_image_and_no_menu(browser):
-    page = _page(browser, width=600, sources=1, card_width=560)
+def test_with_the_gap_tool_as_well_a_phones_head_stays_one_line_and_its_tools_in_the_menu(browser):
+    page = _page(browser, width=390, card_width=350, gap=True)
+    for full_screen in (False, True):
+        _set_full_screen(page, full_screen)
+        shown = _shown(page)
+        assert (shown['headH'] < 50, shown['view'], shown['more']) == (True, False, True), shown
+    page.close()
+
+
+@pytest.mark.parametrize('gap', [False, True])
+def test_a_wider_phone_shows_the_view_and_hide_image_and_no_menu(browser, gap):
+    page = _page(browser, width=600, sources=1, card_width=560, gap=gap)
     shown = _shown(page)
     assert shown['roomy'] and shown['headH'] < 50, shown
     assert (shown['view'], shown['hide'], shown['more']) == (True, True, False)
@@ -192,7 +202,7 @@ def test_the_tools_stay_in_the_menu_where_they_would_take_a_line_beside_other_li
 
 
 def test_each_menu_entry_presses_the_one_button_it_names(browser):
-    page = _page(browser, width=390, card_width=350)
+    page = _page(browser, width=390, card_width=350, gap=True)
     for _words, _icon, action in PHONE_IMAGE_MENU:
         sel = f'.browse-image-head .q-btn[data-action="{action}"]'
         assert page.evaluate(f'() => document.querySelectorAll({json.dumps(sel)}).length') == 1, action

@@ -78,7 +78,7 @@ def _merge_fgp_sources(sys_id: str, pgp_sources):
 
 # Promoted to web/components/typography.py.
 # Re-export the old private name so existing call sites and tests keep working unchanged.
-from web.components import image_scale, line_measure, word_positions  # the image's scale; its lines' sizes; a word's place on it
+from web.components import gap_tool, image_scale, line_measure, word_positions  # what fits in a gap; the image's scale; its lines' sizes; a word's place on it
 from web.components.typography import render_line_numbered_html as _render_line_numbered_html
 from web.verbatim import ATTR as VERBATIM_ATTR, verbatim
 from web.clipboard import copy_text_to_clipboard
@@ -1492,7 +1492,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
     ui.add_head_html(browse_reading.head_html())
     ui.add_head_html(text_size_head(text_size_now()))  # the visitor's text size (A- A+)
     ui.add_head_html(word_positions.head_html())
-    ui.add_head_html(image_scale.head_html() + line_measure.head_html())
+    ui.add_head_html(image_scale.head_html() + line_measure.head_html() + gap_tool.head_html())
 
     def update_search_error():
         """Update the inline search error display below the search bar."""
@@ -5579,7 +5579,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         adjust=lambda e: image_adjust.heard_toggle(e, _image_adjust_ref['row']),
                                         fullscreen=toggle_image_fullscreen, hide=toggle_image_panel,
                                         measure=image_scale.TOGGLE_JS if image_scale.image_scale_enabled() else None,
-                                        words_on_image=words_on_image)
+                                        words_on_image=words_on_image,
+                                        gap=gap_tool.TOGGLE_JS if gap_tool.gap_tool_enabled() else None)
 
                             # Image adjustment controls row (web/pages/browse_image_tools.py)
                             with ui.row().classes('w-full items-center gap-1.5 px-3 py-1 print-hide browse-image-adjust browse-reset-row browse-frame').style(
@@ -5635,6 +5636,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     ui.run_javascript('if(window.manuscriptViewer) setTimeout(() => window.manuscriptViewer.init(), 100); initProgressiveImages();')
                                     image_scale.show(page)
                             line_measure.row(page, _img_result)
+                            gap_tool.row(page, _img_result)
 
                             # === Image Credit/Attribution Footer ===
                             # `browse-image-credit` is a print hook. This strip is NOT

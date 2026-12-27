@@ -174,9 +174,10 @@ PHONE_IMAGE_MENU = (('Rotate Left', 'rotate_left', 'rotate-left'),
                     ('Hide image', 'hide_image', 'hide-image'))
 
 
-def phone_image_entries(measure: bool) -> tuple:
-    """The ⋮'s entries; the measuring tool's before Hide image, where the page has the tool."""
-    return (*PHONE_IMAGE_MENU[:-1], *([('Measure', 'straighten', 'measure')] if measure else []), PHONE_IMAGE_MENU[-1])
+def phone_image_entries(measure: bool, gap: bool = False) -> tuple:
+    """The ⋮'s entries; the measuring tool's and the gap tool's before Hide image, where the page has them."""
+    return (*PHONE_IMAGE_MENU[:-1], *([('Measure', 'straighten', 'measure')] if measure else []),
+            *([('What fits in a gap', 'space_bar', 'gap')] if gap else []), PHONE_IMAGE_MENU[-1])
 
 
 def _press_js(action: str) -> str:
@@ -185,7 +186,7 @@ def _press_js(action: str) -> str:
     return f'() => {{ const b = document.querySelector({sel}); if (b) b.click(); }}'
 
 
-def _phone_image_menu(on_frame: str, measure: bool = False, words_on_image: Any = None) -> None:
+def _phone_image_menu(on_frame: str, measure: bool = False, words_on_image: Any = None, gap: bool = False) -> None:
     """A phone's ⋮ on the image's head, beside full screen: rotate, reset, the adjustments and Hide image, so the head is one line and the image
     starts higher. Only where they do not fit that line: where they do, the browser marks the head
     ``data-roomy`` (``browseFitImageHead`` in Browse's page script), they are in sight and the ⋮ goes
@@ -196,7 +197,7 @@ def _phone_image_menu(on_frame: str, measure: bool = False, words_on_image: Any 
             f'{on_frame} aria-label="{tr("More actions")}" data-testid="browse-image-more"').classes(
             'browse-phone-only browse-image-more').tooltip(tr('More actions')):
         with ui.menu().classes('browse-more-menu browse-image-menu'):
-            for words, icon, action in phone_image_entries(measure):
+            for words, icon, action in phone_image_entries(measure, gap):
                 if action == 'hide-image' and words_on_image is not None:
                     words_on_image.entry()
                 extra = ' browse-image-hide-entry' if action == 'hide-image' else ''
@@ -209,7 +210,8 @@ def _phone_image_menu(on_frame: str, measure: bool = False, words_on_image: Any 
 
 
 def image_tools(*, zoom: str, zoom_js: tuple, rotate: tuple, reset: Callable, adjust: Callable,
-                fullscreen: Callable, hide: Callable, measure: Optional[str] = None, words_on_image: Any = None) -> None:
+                fullscreen: Callable, hide: Callable, measure: Optional[str] = None, words_on_image: Any = None,
+                gap: Optional[str] = None) -> None:
     """The image's tools in three groups, each wrapping whole when the pane is narrow (never a lone
     icon on a line): zoom (``zoom`` the level shown; ``zoom_js`` out, in, reset, run in the browser);
     the view (rotate, reset, the image adjustments' sliders, ``adjust``); the screen (full screen,
@@ -217,8 +219,9 @@ def image_tools(*, zoom: str, zoom_js: tuple, rotate: tuple, reset: Callable, ad
     back, the page's bar's for a page without one). On a phone the view and Hide image are in sight
     where they fit the head's one line (full screen, one source, a wider phone), and otherwise in a ⋮
     beside full screen (``_phone_image_menu``), so the head, the sources first, is one line. ``measure``:
-    the measuring tool's switch, run in the browser (``web/components/image_scale.py``); None: not offered.
-    ``words_on_image``: the page's ``word_positions.Choices``, its button beside Measure."""
+    the measuring tool's switch, run in the browser (``web/components/image_scale.py``); ``gap``: the gap
+    tool's (``web/components/gap_tool.py``); None: not offered.
+    ``words_on_image``: the page's ``word_positions.Choices``, its button beside them."""
     zoom_out_js, zoom_in_js, zoom_reset_js = zoom_js
     rotate_left, rotate_right = rotate
     on_frame = 'flat round size=sm text-color=white'
@@ -240,6 +243,9 @@ def image_tools(*, zoom: str, zoom_js: tuple, rotate: tuple, reset: Callable, ad
         if measure:
             ui.button(icon='straighten').props(f'{on_frame} aria-label="{tr("Measure")}" data-action="measure"').on(
                 'click', js_handler=measure).tooltip(tr('Measure'))
+        if gap:
+            ui.button(icon='space_bar').props(f'{on_frame} aria-label="{tr("What fits in a gap")}" data-action="gap"').on(
+                'click', js_handler=gap).tooltip(tr('What fits in a gap'))
         if words_on_image is not None:
             words_on_image.button(on_frame, 'browse-image-word-places', 'browse-image-menu')
     with ui.row().classes('items-center no-wrap browse-image-group'):
@@ -249,7 +255,7 @@ def image_tools(*, zoom: str, zoom_js: tuple, rotate: tuple, reset: Callable, ad
         ui.button(icon='hide_image', on_click=hide).props(
             f'{on_frame} aria-label="{tr("Hide image")}" data-tool="image" data-action="hide-image"'
         ).classes('browse-image-hide browse-wide-only').tooltip(tr('Hide image'))
-        _phone_image_menu(on_frame, bool(measure), words_on_image)
+        _phone_image_menu(on_frame, bool(measure), words_on_image, bool(gap))
 
 
 def text_head_groups() -> tuple:
