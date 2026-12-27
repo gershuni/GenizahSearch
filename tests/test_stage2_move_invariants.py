@@ -5,10 +5,9 @@
 ``tests/test_no_root_alias_stubs.py`` proves no consumer still names the old module. Neither sees
 these two, because both are about what a SUCCESSFUL import leaves behind:
 
-1. ``desktop/join_workbench.py`` imports Qt and ``desktop.gui_threads`` inside one module-level
-   ``try``; its handler sets ``_QT_AVAILABLE = False``, and every Qt class in the file is defined
-   under ``if _QT_AVAILABLE:``. A wrong module name there raises nothing -- the Join Workbench UI
-   simply stops existing, and importing the module still succeeds.
+1. ``desktop/join_workbench.py`` once imported Qt and ``desktop.gui_threads`` inside one module-level
+   ``try`` whose handler only set a flag: a wrong module name there raised nothing, and the Joins Lab
+   simply stopped existing. It imports them plainly now, and must keep to that.
 2. ``desktop/gui_threads.py`` reads the few-shot translation prompts out of the repository's
    ``data/`` directory. The module moved one level down on 2026-09-20, so the path had to climb
    one level further; get it wrong and field translation quietly falls back to no prompt
@@ -30,19 +29,16 @@ import pytest
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
-def test_join_workbench_qt_half_is_defined():
-    """_QT_AVAILABLE False means the guarded import failed -- including a wrong module name."""
+def test_the_joins_lab_swallows_no_failed_import_of_its_own():
+    """A wrong module name in the lab's modules must stop the import, not take the lab away in silence."""
+    import ast
     pytest.importorskip("PyQt6.QtWidgets")
     from desktop import join_workbench
 
-    assert join_workbench._QT_AVAILABLE is True, (
-        "desktop/join_workbench.py caught an ImportError in its module-level try block, so every "
-        "Qt class in the file is undefined and the Join Workbench UI is gone. With PyQt6 present "
-        "the usual cause is a stale module name in that block (it imports desktop.gui_threads)."
-    )
-    assert hasattr(join_workbench, "JoinWorkbenchDialog") or any(
-        n.startswith("JoinWorkbench") for n in vars(join_workbench)
-    ), "the Qt half of join_workbench defined no JoinWorkbench* class"
+    assert join_workbench.JoinWorkbenchWindow and not hasattr(join_workbench, "_QT_AVAILABLE")
+    for path in [REPO_ROOT / "desktop" / "join_workbench.py", *(REPO_ROOT / "desktop").glob("joins_*.py")]:
+        for node in ast.parse(path.read_text(encoding="utf-8")).body:
+            assert not isinstance(node, ast.Try), f"{path.name}:{node.lineno}: a try at the module's own level"
 
 
 def test_few_shot_data_dir_is_the_repository_data_directory():

@@ -189,7 +189,7 @@ def test_search_csv_rows_end_in_crlf(window, monkeypatch, tmp_path):  # noqa: F8
 # --- nothing writes around the helper -------------------------------------------
 
 _APP = Path(genizah_app.__file__)
-_JOINS = Path(genizah_app.__file__).parent / "desktop" / "join_workbench.py"
+_JOINS = Path(genizah_app.__file__).parent / "desktop" / "joins_pane.py"
 _LISTS = Path(genizah_app.__file__).parent / "desktop" / "list_export.py"
 
 

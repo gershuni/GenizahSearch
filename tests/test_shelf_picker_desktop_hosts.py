@@ -275,7 +275,7 @@ def test_the_puzzle_adds_a_pick_as_it_adds_a_typed_shelfmark_external_image_kept
 class _Workbench:
     def __init__(self):
         from desktop.join_workbench import JoinWorkbenchWindow
-        _bind(self, JoinWorkbenchWindow, ("_cold_start_open", "_cold_start_from_shelf", "_anchor_from"))
+        _bind(self, JoinWorkbenchWindow, ("_cold_start_open", "_cold_start_from_shelf", "_anchor_from", "_open_sid", "_shelfmark_of"))
         self.meta_mgr = _Meta({SID: "T-S AS 2.1"})
         self.coldstart_input = QLineEdit()
         self.anchors = []
@@ -292,8 +292,8 @@ def test_the_join_workbench_anchors_a_pick_as_it_anchors_a_typed_shelfmark():
     picked._cold_start_from_shelf(_sel(shelfmark="FGP's T-S AS 2.1"))
     expected = [{"display": {"id": SID, "shelfmark": "T-S AS 2.1", "img": 1}, "uid": f"{SID}_P001"}]
     assert typed.anchors == picked.anchors == expected
-    pane = _self_calls("desktop/join_workbench.py", "_build_right_pane")
-    assert "ShelfPickButton(" in pane and "self._cold_start_from_shelf" in pane
+    top = _self_calls("desktop/join_workbench.py", "_top_card")
+    assert "ShelfPickButton(self, self._cold_start_from_shelf" in top
 
 
 # -- the Joins dialog -----------------------------------------------------------------------------

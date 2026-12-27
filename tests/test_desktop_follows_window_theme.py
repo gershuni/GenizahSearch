@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """Four desktop surfaces that drew a fixed look whatever the window's theme.
 
-- The Joins Lab's query Preview box was dark (#2d2d2d) in a light window.
+- The Joins Lab writes colours into its words and marks: they are drawn anew when the window's
+  theme changes while it is open.
 - The line-number gutter was 30 px for two digits, and in right-to-left text it stayed where it
   was when its pane grew: the text was drawn under it. sip never calls a ``resizeEvent`` set on
   the instance once the widget has had a resize, and the Joins Lab adds its gutter after layout.
@@ -74,46 +75,41 @@ def _gutter_config(monkeypatch):
     monkeypatch.setattr("desktop.widgets.line_number_text_edit.save_app_config", lambda _p: None)
 
 
-# ---------- 1. The Joins Lab's query Preview box ------------------------------------------------
+# ---------- 1. The Joins Lab's marked words and its marks -----------------------------------------
 
-def _style_colours(sheet: str) -> tuple:
-    background = re.search(r"background:\s*(#[0-9a-fA-F]+)", sheet).group(1)
-    text = re.search(r"(?<![-\w])color:\s*(#[0-9a-fA-F]+)", sheet).group(1)
-    return background, text
+def _colours_in(text: str) -> set:
+    return {found.lower() for found in re.findall(r"#[0-9a-fA-F]{6}", text)}
 
 
-@pytest.mark.parametrize("dark", [False, True])
-def test_the_query_preview_box_follows_the_window(app_theme, dark):
-    from desktop.join_workbench import JoinQueryBuilder
-    app_theme(dark)
-    builder = JoinQueryBuilder(on_search=lambda: None, first_hint="hint",
-                               allow_page_position=True, allow_modes=True)
-    try:
-        background, text = _style_colours(builder._preview_edit.styleSheet())
-        assert (QColor(background).lightness() < 128) is dark, background
-        assert lists_look.contrast_ratio(QColor(background), QColor(text)) >= 4.5
-        if dark:   # the dark theme keeps the box it had
-            assert (background, text) == ("#2d2d2d", "#94a3b8")
-    finally:
-        builder.deleteLater()
-
-
-def test_the_query_preview_box_follows_a_theme_switch_while_open(app_theme):
-    """Windows can switch between light and dark while the Joins Lab is open."""
-    from desktop.join_workbench import JoinQueryBuilder
+def test_the_joins_labs_colours_follow_a_theme_switch_while_open(app_theme, monkeypatch):
+    """Windows can switch between light and dark while the Joins Lab is open: a colour written into a
+    result's words, the line of the table or the edge of a marked result is not the palette's to change."""
+    from desktop import theme
+    from desktop.joins_results import edge_of
+    from tests.joins_lab_desktop import candidate, make_pane, show
     app_theme(False)
-    builder = JoinQueryBuilder(on_search=lambda: None, first_hint="hint",
-                               allow_page_position=True, allow_modes=True)
+    pane = make_pane(monkeypatch)
     try:
-        assert _style_colours(builder._preview_edit.styleSheet())[0] == "#f1f5f9"
+        pane.wb.triage[candidate(1).sys_id] = "yes"
+        show(pane, [candidate(1, text="אבג דהו", highlight_pattern="אבג")])
+        seen = {}
+        for dark in (False, True, False):
+            app_theme(dark)
+            QApplication.processEvents()
+            card, shades = pane.cards[0], theme.shades(dark)
+            assert _colours_in(card.words.text()), card.words.text()
+            assert seen.setdefault(dark, card.words.text()) == card.words.text()
+            assert card._mark == edge_of("yes", shades)
+        assert _colours_in(seen[True]) != _colours_in(seen[False])
+        pane.set_view("table")
+        table = pane.view.table
+        table._show_texts()
+        light = table.cellWidget(0, table.TEXT).text()
         app_theme(True)
         QApplication.processEvents()
-        assert _style_colours(builder._preview_edit.styleSheet()) == ("#2d2d2d", "#94a3b8")
-        app_theme(False)
-        QApplication.processEvents()
-        assert _style_colours(builder._preview_edit.styleSheet())[0] == "#f1f5f9"
+        assert _colours_in(table.cellWidget(0, table.TEXT).text()) != _colours_in(light)
     finally:
-        builder.deleteLater()
+        pane.deleteLater()
 
 
 # ---------- 2. The line-number gutter -----------------------------------------------------------
@@ -424,3 +420,65 @@ def test_every_viewer_in_an_ordinary_window_follows_it():
     assert len(desk) == 2 and not any(always_dark(call) for call in desk)
     others = [call for call in _viewer_calls(REPO / "desktop" / "viewers.py") if not always_dark(call)]
     assert len(others) == 1          # ManuscriptViewerWidget: Browse and the Manuscript Viewer
+
+
+# ---------- 5. What a viewer says in its image's place ------------------------------------------
+
+def _written(view) -> tuple:
+    """(how many pixels high the writing on the view is, how far its middle is from the view's)."""
+    image = view.grab().toImage()
+    ground = view.backgroundBrush().color().rgb()
+    rows = [y for y in range(image.height())
+            if any(image.pixel(x, y) != ground for x in range(0, image.width(), 2))]
+    assert rows, "nothing is written"
+    return rows[-1] - rows[0] + 1, abs((rows[0] + rows[-1]) / 2 - image.height() / 2)
+
+
+@pytest.mark.parametrize("size", [(340, 260), (900, 700)])
+def test_a_viewer_says_it_has_no_image_in_letters_that_can_be_read(qapp, app_theme, size):
+    """After a large image, fitted, "No image" was drawn in that image's scale: a few pixels."""
+    from PyQt6.QtGui import QPixmap
+    from desktop.viewers import ZoomableScrollArea
+    app_theme(False)
+    fresh, used = ZoomableScrollArea(), ZoomableScrollArea()
+    try:
+        for view in (fresh, used):
+            view.resize(*size)
+            view.show()
+        large = QPixmap(2000, 2600)
+        large.fill(QColor("#c0b090"))
+        used.set_image(large)
+        used.zoom_in()
+        used.set_image(None)
+        for view in (fresh, used):
+            view.set_status_message("No image")
+        assert _written(used) == _written(fresh)
+        assert _written(used)[0] >= 12 and _written(used)[1] <= 6
+        used.zoom_in()                              # there is nothing to zoom
+        used.resize(size[0] + 60, size[1] + 40)     # the message stays, in the middle
+        assert _written(used)[0] >= 12 and _written(used)[1] <= 6
+        used.set_image(large)
+        assert used._pixmap_item.isVisible() and not used._msg_item.isVisible()
+        assert used.transform().m11() < 0.5         # and an image is fitted again
+    finally:
+        fresh.deleteLater()
+        used.deleteLater()
+
+
+def test_a_long_message_of_a_viewer_is_not_cut(qapp, app_theme):
+    from PyQt6.QtCore import QRect, Qt
+    from PyQt6.QtGui import QFontMetrics
+    from desktop.viewers import ZoomableScrollArea
+    app_theme(False)
+    view = ZoomableScrollArea()
+    try:
+        view.resize(220, 300)
+        view.show()
+        view.set_status_message("The library's image server is not answering.")
+        one = QFontMetrics(view._msg_item.font()).height()
+        needed = QFontMetrics(view._msg_item.font()).boundingRect(
+            QRect(0, 0, 204, 1000), int(Qt.TextFlag.TextWordWrap), view._msg_item.text())
+        lines = _written(view)[0] / view.devicePixelRatioF() / one
+        assert needed.height() > one and lines > 1.5
+    finally:
+        view.deleteLater()

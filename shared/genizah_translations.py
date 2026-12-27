@@ -7381,6 +7381,22 @@ TRANSLATIONS.update({
     "Shown inside {place}": "מוצג בתוך {place}",
     "Part: {part}": "חלק: {part}",
 })
+# The desktop's Joins Lab (desktop/joins_*.py): what the website's has no words for.
+TRANSLATIONS.update({
+    "Fragment:": "קטע:",
+    "Clear search": "נקה",
+    "Close the fragment, with its results and your marks": "סגירת הקטע, עם התוצאות והסימונים שלך",
+    "On a line": "בשורה אחת",
+    "On the next line": "בשורה הבאה",
+    "Which line": "באיזו שורה",
+    "The whole line": "כל השורה",
+    "It is a whole line.": "זו שורה שלמה.",
+    "A word or a few on each line. A slash between words means or.":
+        "מילה או כמה מילים בכל שורה. לוכסן בין מילים פירושו \"או\".",
+    "Work from it": "עבודה מהקטע הזה",
+    "Open a torn fragment, and look for its other piece: by what it looks like, by the words that stood at the tear, or by a search of the texts.":
+        "פתחו קטע קרוע, וחפשו את החלק החסר: לפי המראה, לפי המילים שהיו במקום הקרע, או בחיפוש בטקסטים.",
+})
 # Browse opened from a search result: the bar to the search's other results.
 TRANSLATIONS.update({
     "Search results": "תוצאות החיפוש",

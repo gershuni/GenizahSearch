@@ -18,7 +18,10 @@ The loader also:
 - keeps the disk cache under its cap (desktop/image_cache_prune.py, GS-179): a file served
   from disk is touched, so the oldest by modification time are the least recently used; a
   pass runs in the background a while after the first load and after every tenth of the cap
-  written, and never removes a file whose download is claimed here.
+  written, and never removes a file whose download is claimed here;
+- given ``instead``, asks it for another address when ``url`` does not load, and loads that: the holding
+  library's own image where the National Library's failed (shared/library_images.py). A failed load tells
+  whether a server did not answer (``not_answering``) or there is no such image.
 """
 
 import os
@@ -58,6 +61,8 @@ MEMORY_BUDGET_BYTES = 120 * 1024 * 1024
 INFLIGHT_WAIT_SECONDS = 20.0
 #: Library connections kept open for reuse.
 SESSION_POOL_SIZE = 4
+#: How many images are asked of the libraries at a time where the National Library's failed.
+_instead_slots = threading.BoundedSemaphore(SESSION_POOL_SIZE)
 
 _WIDTH_RE = re.compile(r'/full/(\d+),')
 
@@ -262,9 +267,13 @@ class ImageLoaderThread(QThread):
     image_loaded = pyqtSignal(QImage)
     load_failed = pyqtSignal()
 
-    def __init__(self, url):
+    def __init__(self, url, instead=None):
+        """``instead()``: another address, asked for on this thread when ``url`` ('' too) does not load."""
         super().__init__()
         self.url = url
+        self._instead = instead
+        self.used_instead = False       # ``url`` is now the address ``instead`` gave
+        self.not_answering = False      # a server asked for the image was down
         self._cancelled = False
         PRUNER.schedule_session_pass()
 
@@ -329,17 +338,52 @@ class ImageLoaderThread(QThread):
                 self._emit_failed()
 
     def _run(self):
-        if not self.url:
-            self._emit_failed()
+        img = self.load_now()
+        if self._cancelled:
             return
+        if img is not None:
+            self._emit_loaded(img)
+        else:
+            self._emit_failed()
+
+    def load_now(self):
+        """The image, loaded on the calling thread: ``url``'s, else the one at ``instead()``. None when
+        neither came. The National Library's other copies are its last resort then: they are large, and
+        slow to fail."""
+        first = self.url
+        img = self._load(copies=self._instead is None)
+        if img is None and self._instead is not None and self._wait_for_a_slot():
+            try:
+                address = self._instead()
+                if address and address != self.url and not self._cancelled:
+                    self.url, self.used_instead = address, True
+                    img = self._load()
+            finally:
+                _instead_slots.release()
+        if img is None and self._instead is not None and not self._cancelled:
+            self.url, self.used_instead = first, False
+            img = self._load(own=False)
+        return img
+
+    def _wait_for_a_slot(self):
+        """True with a slot held; False when cancelled first."""
+        while not self._cancelled:
+            if _instead_slots.acquire(timeout=0.2):
+                return True
+        return False
+
+    def _load(self, own=True, copies=True):
+        """The image at ``url``: from memory, the disk or its server. None when it did not come. *own*: ask its
+        own address; *copies*: ask the National Library's other copies of it."""
+        if not self.url or not (own or 'FL' in self.url):
+            return None
 
         local_path = cache_path_for(self.url)
 
         # --- CHECK MEMORY AND LOCAL CACHE ---
         img = self._from_cache(local_path)
         if img is not None:
-            self._emit_loaded(img)
-            return
+            return img
 
         # --- ANOTHER REQUEST DOWNLOADING THE SAME IMAGE? WAIT FOR IT ---
         owner, event = _claim_download(local_path)
@@ -350,21 +394,20 @@ class ImageLoaderThread(QThread):
                 if self._cancelled or waited >= INFLIGHT_WAIT_SECONDS:
                     break
             if self._cancelled:
-                return
+                return None
             img = self._from_cache(local_path)
             if img is not None:
-                self._emit_loaded(img)
-                return
+                return img
             # It failed, or never ended (its thread was terminated): download ourselves,
             # holding the claim so a later request waits for us and finds it released.
             owner, event = _claim_download(local_path, take_over=True)
         try:
-            self._download_and_emit(local_path)
+            return self._download(local_path, own, copies)
         finally:
             if owner:
                 _release_download(local_path, event)
 
-    def _download_and_emit(self, local_path):
+    def _download(self, local_path, own=True, copies=True):
         fl_match = re.search(r'FL(\d+)', self.url)
 
         # 2. Download from Network (if not in cache)
@@ -374,7 +417,9 @@ class ImageLoaderThread(QThread):
         data = None
 
         # Attempt A: Original URL
-        data = self._download_bytes(self.url, headers)
+        if own:
+            data = self._download_bytes(self.url, headers)
+        fl_match = fl_match if copies else None
 
         # Attempt B: Fallback to Rosetta stream if IIIF failed (full-res TIFF)
         if data is None and fl_match and not self._cancelled:
@@ -413,12 +458,8 @@ class ImageLoaderThread(QThread):
                 # reader may come back (or a neighbour prefetch fetched it for them).
                 if local_path:
                     _write_cache_atomically(img, local_path)
-                if not self._cancelled:
-                    self._emit_loaded(img)
-            elif not self._cancelled:
-                self._emit_failed()
-        elif not self._cancelled:
-            self._emit_failed()
+                return img
+        return None
 
     @staticmethod
     def _too_small_for_full_page(local_path, img):
@@ -450,6 +491,7 @@ class ImageLoaderThread(QThread):
         # call. A non-NLI failure must never trip the NLI breaker, so only NLI
         # hosts consult it.
         if nli and _nli_circuit_is_open():
+            self.not_answering = True
             return None
 
         # Short CONNECT timeout so a dead host fails in ~NLI_CONNECT_TIMEOUT s
@@ -500,6 +542,7 @@ class ImageLoaderThread(QThread):
                         content_type, target_url,
                     )
                     if nli:
+                        self.not_answering = True
                         _nli_record_failure(failure_type='non_image_content_type', path='desktop_image_loader')
                     return None
                 if nli:
@@ -507,22 +550,26 @@ class ImageLoaderThread(QThread):
                 return resp.content
             # Non-200 (#36 observability): log, and feed the breaker for NLI 429/5xx.
             logger.warning("Image download non-200 (%s) for %s", resp.status_code, target_url)
-            if nli:
-                if resp.status_code == 429:
-                    _nli_record_failure(failure_type='429', path='desktop_image_loader')
-                elif 500 <= resp.status_code < 600 and not nli_refused(resp):
-                    _nli_record_failure(failure_type='5xx', path='desktop_image_loader')
+            down = resp.status_code == 429 or 500 <= resp.status_code < 600 and not (nli and nli_refused(resp))
+            if down:
+                self.not_answering = True
+            if nli and down:
+                _nli_record_failure(failure_type='429' if resp.status_code == 429 else '5xx',
+                                    path='desktop_image_loader')
             return None
         except HostUnavailable as e:
             logger.debug("Image download skipped for %s: %s", target_url, e)
+            self.not_answering = True
             return None
         except requests.exceptions.Timeout as e:
             logger.warning("Image download timeout for %s: %s", target_url, e)
+            self.not_answering = True
             if nli:
                 _nli_record_failure(failure_type='timeout', path='desktop_image_loader')
             return None
         except requests.exceptions.ConnectionError as e:
             logger.warning("Image download connection error for %s: %s", target_url, e)
+            self.not_answering = True
             if nli:
                 _nli_record_failure(failure_type='connection_error', path='desktop_image_loader')
             return None

@@ -243,6 +243,7 @@ class Indexer:
 
         'first_lines' / 'last_lines': the match begins in one of the page's first EDGE_LINES written lines /
         ends in one of its last. With a place in the line as well: 'first_lines+line_start'.
+        'whole_line': the match is all there is on its line (or lines).
         """
         if not text_position:
             return True
@@ -252,6 +253,10 @@ class Indexer:
                       else content[match_obj.end():].partition('\n')[2])
             return (sum(1 for line in beyond.split('\n') if line.strip()) < EDGE_LINES
                     and Indexer._validate_position_match(content, match_obj, in_line, None, strip_brackets))
+
+        if text_position == 'whole_line':
+            return all(Indexer._validate_position_match(content, match_obj, edge, None, strip_brackets)
+                       for edge in ('line_start', 'line_end'))
 
         def _clean(s):
             return _strip_brackets(s).strip() if strip_brackets else s.strip()

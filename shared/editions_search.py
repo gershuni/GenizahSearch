@@ -410,6 +410,8 @@ def edition_position_ok(content: str, match, text_position: Optional[str],
     from shared.indexer import Indexer, in_edge_lines
     if in_edge_lines(text_position):
         return Indexer._validate_position_match(content, match, text_position, None, strip_brackets)
+    if text_position == "whole_line":
+        return all(edition_position_ok(content, match, edge, None, strip_brackets) for edge in ("line_start", "line_end"))
 
     def blank(s: str) -> bool:
         if strip_brackets:

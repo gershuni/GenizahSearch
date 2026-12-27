@@ -6,17 +6,10 @@ Pattern source: tests/test_joins_lab.py (same domain, pure-function + class-per-
 """
 
 from desktop.join_workbench import (
-    iiif_full,
-    meta_brief,
     badge_for_source,
     dedup_join_rows,
     r_sid,
     r_shelf,
-    r_title,
-    r_text,
-    r_lib,
-    _clamp_zoom,
-    _image_url_for_idx,
     normalize_join_source,
     build_known_join_rows,
     puzzle_add_targets,
@@ -42,47 +35,6 @@ def _make_result(sys_id: str, page: int = 1, **extra) -> dict:
     }
     d.update(extra)
     return d
-
-
-# ── TestIiifFull ─────────────────────────────────────────────────────────────
-
-
-class TestIiifFull:
-    """Unit tests for iiif_full() — IIIF full-resolution URL builder."""
-
-    def test_iiif_full(self):
-        """NLI base URL → appends /full/2000,/0/default.jpg."""
-        url = "https://www.nli.org.il/en/image/NNL_ALEPH001234567/FL12345678"
-        assert iiif_full(url) == url + "/full/2000,/0/default.jpg"
-
-    def test_nli_base_url_appends_path(self):
-        url = "https://nli.org.il/FL9999"
-        assert iiif_full(url) == url + "/full/2000,/0/default.jpg"
-
-    def test_direct_jpg_returned_unchanged(self):
-        """Direct .jpg URLs are returned as-is (Oxford, JTS, Cambridge pattern)."""
-        url = "https://cudl.lib.cam.ac.uk/img/1.jpg"
-        assert iiif_full(url) == url
-
-    def test_another_direct_jpg(self):
-        assert iiif_full("https://example.com/fragment/view.jpg") == "https://example.com/fragment/view.jpg"
-
-    def test_empty_returns_empty(self):
-        """Empty string returns empty string."""
-        assert iiif_full("") == ""
-
-    def test_none_returns_empty(self):
-        """None returns empty string."""
-        assert iiif_full(None) == ""
-
-    def test_custom_width(self):
-        """Custom width parameter is used in the path."""
-        url = "https://nli.org.il/FL9999"
-        assert iiif_full(url, width=400) == url + "/full/400,/0/default.jpg"
-
-    def test_custom_width_2(self):
-        url = "https://nli.org.il/FL1234"
-        assert iiif_full(url, width=800) == url + "/full/800,/0/default.jpg"
 
 
 # ── TestBadgeForSource ───────────────────────────────────────────────────────
@@ -268,153 +220,6 @@ class TestResultAccessors:
     def test_r_shelf_question_mark_last_resort(self):
         assert r_shelf({}) == "?"
 
-    def test_r_title_display(self):
-        res = _make_result("990001", title="Some Title")
-        assert r_title(res) == "Some Title"
-
-    def test_r_title_empty(self):
-        assert r_title({}) == ""
-
-    def test_r_text_full_text(self):
-        res = {"full_text": "some text"}
-        assert r_text(res) == "some text"
-
-    def test_r_text_text_fallback(self):
-        res = {"text": "fallback"}
-        assert r_text(res) == "fallback"
-
-    def test_r_text_empty(self):
-        assert r_text({}) == ""
-
-    def test_r_lib_display_library_code(self):
-        res = _make_result("990001", library_code="CUL")
-        assert r_lib(res) == "CUL"
-
-    def test_r_lib_display_library_fallback(self):
-        res = {"display": {"library": "JTS"}}
-        assert r_lib(res) == "JTS"
-
-    def test_r_lib_empty(self):
-        assert r_lib({}) == ""
-
-
-# ── TestMetaBrief ────────────────────────────────────────────────────────────
-
-
-class TestMetaBrief:
-    """Unit tests for meta_brief() — one-line anchor summary."""
-
-    def test_meta_brief(self):
-        """meta dict with library_code + 2 images + title → output contains all three."""
-        meta = {
-            "library_code": "CUL",
-            "images_nli": [{}, {}],
-            "title": "Some title",
-        }
-        result = meta_brief(meta)
-        assert "CUL" in result
-        assert "2" in result
-        assert "Some title" in result
-
-    def test_meta_brief_no_images(self):
-        """No images → image count part is omitted."""
-        meta = {"library_code": "JTS", "images_nli": [], "title": "T"}
-        result = meta_brief(meta)
-        assert "JTS" in result
-        assert "0" not in result  # "0 img" should be suppressed
-
-    def test_meta_brief_images_ext_fallback(self):
-        """images_ext used when images_nli is absent."""
-        meta = {"library_code": "Oxford", "images_ext": [{}], "title": "X"}
-        result = meta_brief(meta)
-        assert "Oxford" in result
-        assert "1" in result
-
-    def test_meta_brief_title_truncated(self):
-        """Title longer than 60 chars is truncated."""
-        long_title = "A" * 100
-        meta = {"library_code": "BL", "images_nli": [], "title": long_title}
-        result = meta_brief(meta)
-        assert "A" * 60 in result
-        assert "A" * 61 not in result
-
-    def test_meta_brief_empty(self):
-        """Empty meta → empty string (no separators)."""
-        result = meta_brief({})
-        assert result == ""
-
-
-# ── TestClampZoom ────────────────────────────────────────────────────────────
-
-
-class TestClampZoom:
-    """Unit tests for _clamp_zoom() — zoom bounds enforcement."""
-
-    def test_clamp_zoom_max(self):
-        """Values above 4.0 are clamped to 4.0."""
-        assert _clamp_zoom(5.0) == 4.0
-
-    def test_clamp_zoom_min(self):
-        """Values below 0.25 are clamped to 0.25."""
-        assert _clamp_zoom(0.1) == 0.25
-
-    def test_clamp_zoom_in_range(self):
-        """Values within [0.25, 4.0] are returned unchanged."""
-        assert _clamp_zoom(1.0) == 1.0
-        assert _clamp_zoom(2.0) == 2.0
-        assert _clamp_zoom(0.25) == 0.25
-        assert _clamp_zoom(4.0) == 4.0
-
-    def test_clamp_zoom_exact_min(self):
-        assert _clamp_zoom(0.25) == 0.25
-
-    def test_clamp_zoom_exact_max(self):
-        assert _clamp_zoom(4.0) == 4.0
-
-    def test_clamp_zoom_below_min(self):
-        assert _clamp_zoom(0.0) == 0.25
-
-    def test_clamp_zoom_above_max(self):
-        assert _clamp_zoom(100.0) == 4.0
-
-
-# ── TestImageUrlForIdx ───────────────────────────────────────────────────────
-
-
-class TestImageUrlForIdx:
-    """Unit tests for _image_url_for_idx() — index-based image URL builder."""
-
-    def test_nli_base_url_appends_iiif_path(self):
-        """NLI FL base URL → appends /full/2000,/0/default.jpg."""
-        images = [{"url": "https://x/FL1"}]
-        assert _image_url_for_idx(images, 0) == "https://x/FL1/full/2000,/0/default.jpg"
-
-    def test_direct_jpg_returned_unchanged(self):
-        """Direct .jpg URL → returned as-is (no IIIF suffix)."""
-        images = [{"url": "https://x/1.jpg"}]
-        assert _image_url_for_idx(images, 0) == "https://x/1.jpg"
-
-    def test_empty_list_returns_empty(self):
-        """Empty list → empty string."""
-        assert _image_url_for_idx([], 0) == ""
-
-    def test_out_of_range_idx_returns_empty(self):
-        """Index out of range → empty string."""
-        assert _image_url_for_idx([{"url": "u"}], 9) == ""
-
-    def test_negative_idx_returns_empty(self):
-        """Negative index → empty string."""
-        assert _image_url_for_idx([{"url": "u"}], -1) == ""
-
-    def test_valid_second_image(self):
-        """Second image in a two-image list."""
-        images = [{"url": "https://x/FL1"}, {"url": "https://x/FL2"}]
-        assert _image_url_for_idx(images, 1) == "https://x/FL2/full/2000,/0/default.jpg"
-
-    def test_custom_width(self):
-        """Custom width is passed to iiif_full."""
-        images = [{"url": "https://x/FL9"}]
-        assert _image_url_for_idx(images, 0, width=400) == "https://x/FL9/full/400,/0/default.jpg"
 
 
 # ── TestNormalizeJoinSource ──────────────────────────────────────────────────

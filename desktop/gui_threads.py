@@ -23,8 +23,7 @@ logger = get_logger(__name__)
 # Workers that were replaced or torn down while still running. A worker QThread has no
 # Qt parent, so dropping its last Python reference while run() executes destroys a
 # running QThread and aborts the process (Windows 0xC0000409). Each one is held here
-# until its finished() signal. Mutated in place only: desktop.join_workbench re-imports
-# this list by name.
+# until its finished() signal. Mutated in place only: other modules may hold it.
 _ORPHANED_WORKERS: list = []
 
 

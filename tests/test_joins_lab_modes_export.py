@@ -1,51 +1,15 @@
 # -*- coding: utf-8 -*-
-"""Desktop Joins-Lab search-mode parity + candidate xlsx export.
+"""The desktop Joins Lab's workbook: a result's row, the real workbook the rows build, and the file's name.
 
-Headless, QApplication-free coverage of the two module-level pure helpers
-(``core_mode_for_join_mode`` mode mapping + ``build_candidate_export_rows`` row
-assembly), a real workbook-build integration check (the assembled rows flow
-through the shared 4-sheet dossier builder), and source guards pinning the
-UI-level changes (the "Search options ▾" dialog removed, the mode selector +
-inline options + export wiring present).
-
-The Qt-widget construction / visibility behaviour lives in
-``test_join_workbench_construct.py`` (CI-skipped; runs locally under offscreen Qt).
+What is exported and when: tests/test_desktop_joins_pane.py.
 """
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 import desktop.join_workbench as jw
-
-_SRC = Path(jw.__file__).read_text(encoding="utf-8")
-
-
-# --------------------------------------------------------------------------- #
-# core_mode_for_join_mode — builder mode key -> core execute_search() string
-# --------------------------------------------------------------------------- #
-
-
-def test_mode_keys_order_matches_web_parity():
-    assert jw.JOINS_LAB_MODE_KEYS == ("responsa", "exact", "variants", "fuzzy", "regex")
-
-
-@pytest.mark.parametrize("mode_key,expected", [
-    ("responsa", "exact"),     # structured builder; responsa_options carries the pipeline
-    ("exact", "literal"),      # mirrors main-search idx 0
-    ("variants", "variants"),
-    ("fuzzy", "fuzzy"),
-    ("regex", "Regex"),        # core checks capital-R 'Regex'
-])
-def test_core_mode_for_join_mode(mode_key, expected):
-    assert jw.core_mode_for_join_mode(mode_key) == expected
-
-
-def test_core_mode_for_join_mode_unknown_falls_back_to_exact():
-    assert jw.core_mode_for_join_mode("nonsense") == "exact"
-    assert jw.core_mode_for_join_mode("") == "exact"
 
 
 # --------------------------------------------------------------------------- #
@@ -142,44 +106,7 @@ def test_candidate_rows_build_real_xlsx():
 
 
 # --------------------------------------------------------------------------- #
-# Source guards — UI-level changes (no QApplication needed)
-# --------------------------------------------------------------------------- #
-
-
-def test_search_options_dialog_removed():
-    assert "def _open_search_options_dialog" not in _SRC
-    assert "_btn_search_opts" not in _SRC
-
-
-def test_mode_selector_and_inline_options_wired():
-    assert "def get_mode" in _SRC
-    assert "self.mode_combo" in _SRC
-    assert "allow_modes" in _SRC
-    # inline option checkboxes replaced the dialog
-    for name in ("chk_variants", "chk_ja", "chk_flex", "chk_bidir"):
-        assert name in _SRC
-
-
-def test_anchor_builder_enables_modes_other_side_does_not():
-    # The anchor/main builder is constructed with allow_modes=True; the
-    # other-side builder keeps the default (Responsa-style only).
-    assert "allow_modes=True" in _SRC
-
-
-def test_export_wiring_present():
-    assert "def _export_xlsx" in _SRC
-    assert "build_candidate_export_rows" in _SRC
-    assert "_build_search_results_xlsx_bytes" in _SRC
-    assert 'self.btn_export' in _SRC
-
-
-def test_do_search_uses_mode_aware_core_mode():
-    # The hardcoded "exact" mode string is gone from the SearchThread call site.
-    assert "core_mode = core_mode_for_join_mode(mode_key)" in _SRC
-
-
-# --------------------------------------------------------------------------- #
-# Filename normalization + Stop-search + label/colour
+# The file's name
 # --------------------------------------------------------------------------- #
 
 
@@ -193,40 +120,3 @@ def test_do_search_uses_mode_aware_core_mode():
 ])
 def test_normalize_shelfmark_for_filename(shelf, expected):
     assert jw.normalize_shelfmark_for_filename(shelf) == expected
-
-
-def test_export_filename_uses_normalized_shelfmark():
-    assert "joins_candidates_" in _SRC
-    assert "normalize_shelfmark_for_filename" in _SRC
-    assert "joins_lab_candidates.xlsx" not in _SRC   # old default name gone
-
-
-def test_stop_search_wiring_present():
-    assert "_on_find_clicked" in _SRC
-    assert "def _stop_search" in _SRC
-    assert "cancel_flag = True" in _SRC          # cancels the running SearchThread
-    assert "_set_find_button_searching" in _SRC
-
-
-def test_find_button_is_the_main_action_with_the_danger_stop():
-    assert "theme.set_role(self.btn_find, theme.PRIMARY_ROLE)" in _SRC   # as the main Search button
-    assert "theme.set_role(self.btn_find, theme.DANGER_ROLE)" in _SRC    # Stop
-    assert "self.btn_find.setStyleSheet(" not in _SRC
-
-
-def test_cancel_renders_partial_results_and_guards_generation():
-    # The core returns PARTIAL results on cancel (catches InterruptedError), emitted
-    # normally — so _on_results must render `raw` (not discard it) and a generation
-    # guard drops stale results from a superseded search.
-    assert "def _on_results(self, raw: list, gen=None)" in _SRC
-    assert "self._search_gen" in _SRC
-    assert "_search_was_partial" in _SRC
-    # Enter routes through the Find/Stop toggle so it can't start an overlapping search.
-    assert "self._on_find_clicked," in _SRC
-
-
-def test_responsa_label_matches_main_search():
-    # The Advanced combo item uses tr("Advanced") (-> "מתקדם"), matching the main search's
-    # mode (formerly Responsa) -- NOT the prior tr("Responsa") or tr("Responsa-style").
-    assert 'self.mode_combo.addItem(tr("Advanced"))' in _SRC
-    assert 'addItem(tr("Responsa"))' not in _SRC and 'addItem(tr("Responsa-style"))' not in _SRC

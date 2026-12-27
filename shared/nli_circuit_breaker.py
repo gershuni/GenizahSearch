@@ -97,6 +97,11 @@ def is_open() -> bool:
     return opened
 
 
+def is_failing() -> bool:
+    """True while the breaker is open, or the last call that told anything of NLI failed."""
+    return _breaker.is_open() or _breaker.snapshot()['consecutive_failures'] > 0
+
+
 def retry_after() -> int:
     """Whole seconds left in the open window, 0 while the breaker is closed."""
     return _breaker.retry_after()

@@ -322,9 +322,9 @@ def test_a_file_removed_and_a_failing_host_emit_load_failed_once(monkeypatch, ca
 
 
 def test_an_unexpected_error_still_ends_with_one_signal(monkeypatch, cache_dir, pruner):
-    def boom(self, local_path):
+    def boom(self, local_path, own=True, copies=True):
         raise RuntimeError('unexpected')
-    monkeypatch.setattr(ImageLoaderThread, '_download_and_emit', boom)
+    monkeypatch.setattr(ImageLoaderThread, '_download', boom)
     loaded, failed = _signals(CUDL)
     assert loaded == [] and failed == [1]
 

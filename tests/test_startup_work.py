@@ -647,7 +647,7 @@ def test_a_worker_stopped_without_saying_so_no_longer_holds_the_builds():
 
 
 def test_the_join_lab_cross_side_search_is_user_work(monkeypatch):
-    from desktop.join_workbench import _CrossSideWorker as worker_cls
+    from desktop.joins_workers import CrossSideWorker as worker_cls
     seen = []
     monkeypatch.setattr(worker_cls, '_search', lambda self: seen.append(background_work.user_work_running()))
     worker_cls(None, [], None, {}, 'AND', None).run()

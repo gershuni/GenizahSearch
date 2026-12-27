@@ -1158,56 +1158,30 @@ def test_the_puzzles_toolbar_draws_its_icons():
         owner.deleteLater()
 
 
-def test_the_joins_lab_draws_its_icons_and_its_badges():
-    from unittest.mock import MagicMock
-    from desktop import join_workbench as jw
-    from shared.joins_lab import Candidate
-    pane = jw.JoinCandidatePane(wb=MagicMock(), executor=None)
-    cand = Candidate(sys_id="990000000000001", page=1, shelfmark="T-S 1.1", via_vs=True)
+def test_the_joins_lab_draws_its_icons_and_its_badges(monkeypatch):
+    from dataclasses import replace
+    from desktop.joins_results import badge_of
+    from joins_lab_desktop import candidate, english, make_pane, show
+    english(monkeypatch)
+    pane = make_pane(monkeypatch)
     try:
-        for button, name in ((pane.btn_vs_toggle, "compare"), (pane.btn_export, "download"),
-                             (pane._bulk_browse_btn, "auto_stories"), (pane.builder.rows[0]["gear"], "settings")):
-            assert button.icon().name() == icons.icon(name).name(), name
+        show(pane, [replace(candidate(1), via_vs=True), replace(candidate(2), via_other_side=True)])
+        assert pane.view.export.icon().name() == icons.icon("download").name()
+        assert all(not b.icon().isNull() for b in pane.view.view_buttons.values())
         assert _unnamed_icon_only(pane) == []
-        card = jw.CandidateCard(pane, cand, 0, {})
-        assert _unnamed_icon_only(card) == []
-        badge = [la for la in card.findChildren(icons.IconLabel) if la.accessibleName()]
-        assert [la.icon().name() for la in badge] == [icons.icon("compare").name()]
-        assert badge[0].toolTip() == jw.tr("visual similarity")
-        shelf = next(la for la in card.findChildren(QLabel) if la.text().startswith("T-S 1.1"))
-        assert shelf.text() == "T-S 1.1"
-        # the table: the shelfmark alone, the badge at the cell's end, and its word in the tooltip
-        other = Candidate(sys_id="990000000000002", page=1, shelfmark="T-S 2.2", via_other_side=True)
-        pane.wb.filtered = [cand, other]
-        pane.wb.triage = {}
-        pane._render_table()
-        cell = pane.table.item(1, 1)
-        assert cell.text() == "T-S 2.2" and not cell.icon().isNull()
-        assert cell.toolTip() == icons.without_icon(jw.tr("  \u21c4 other side").strip())
+        for card, name in ((pane.cards[0], "compare"), (pane.cards[1], "swap_horiz")):
+            assert _unnamed_icon_only(card) == []
+            assert badge_of(card.c)[0] == name and card.badge.toolTip()
+            assert card.badge.icon().name() == icons.icon(name).name()
+        # the table: the shelfmark alone, the badge at the cell's end, and its words in the tooltip
+        pane.set_view("table")
+        cell = pane.view.table.item(1, pane.view.table.SHELF)
+        assert cell.text() == "T-S 2" and not cell.icon().isNull() and cell.toolTip()
         option = QStyleOptionViewItem()
-        pane.table.itemDelegateForColumn(1).initStyleOption(option, pane.table.model().index(1, 1))
+        table = pane.view.table
+        table.itemDelegateForColumn(table.SHELF).initStyleOption(option, table.model().index(1, table.SHELF))
         assert option.decorationPosition == QStyleOptionViewItem.Position.Right
     finally:
         pane.deleteLater()
 
 
-@pytest.mark.parametrize("size", ("s", "m", "l", "xl"))
-def test_a_cards_action_buttons_stay_together_at_every_card_size(size):
-    from unittest.mock import MagicMock
-    from desktop import join_workbench as jw
-    from shared.joins_lab import Candidate
-    pane = jw.JoinCandidatePane(wb=MagicMock(), executor=None)
-    pane.wb._pick_callback = None
-    pane.card_size = size
-    card = jw.CandidateCard(pane, Candidate(sys_id="990000000000001", page=1, shelfmark="T-S 1.1"), 0, {})
-    try:
-        card.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
-        card.show()
-        _APP.processEvents()
-        names = [jw.tr(n) for n in ("Browse", "Puzzle", "List", "Add as Join", "Compare", "Re-anchor")]
-        row = sorted((b.geometry() for b in card.findChildren(QPushButton) if b.accessibleName() in names), key=lambda g: g.x())
-        assert len(row) == 6
-        assert {b.x() - a.right() - 1 for a, b in zip(row, row[1:])} == {2}        # as the marks above them
-    finally:
-        card.close()
-        pane.deleteLater()

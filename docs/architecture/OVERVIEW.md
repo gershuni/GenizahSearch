@@ -116,6 +116,9 @@ Curated pointers, not a listing.
   image host (GS-255): only the web server asks it, named, rate-capped and with a copy on disk;
   pages load `/api/bodleian_image/...` (`web/services.py::get_oxford_image_src`) and the desktop
   asks the website (`via_website`). A Bodleian address is only ever a link a person clicks.
+  [shared/library_images.py](../../shared/library_images.py) gives the holding library's own image of a
+  page (Cambridge, Manchester, Princeton, Penn, Oxford) for where NLI's does not load: the desktop's
+  `ImageLoaderThread(url, instead)` asks it then, in the Joins Lab.
 - **Desktop (`desktop/` and `genizah_app.py`).** The PyQt6 main window is `genizah_app.py`;
   dialogs, widgets, the result viewer, the update UI and telemetry live in `desktop/`
   ([desktop/telemetry.py](../../desktop/telemetry.py) classifies crash frames by source-file
@@ -205,7 +208,17 @@ Curated pointers, not a listing.
   (`joins_data/joins.db`), `shared/puzzle_export.py`, `shared/puzzle_image_service.py`,
   `shared/puzzle_image_ids.py` (a saved fragment's NLI image found again after NLI renumbered
   its ids), `shared/background_removal.py`; web page `web/pages/puzzle.py`; desktop
-  `desktop/puzzle.py` and `desktop/join_workbench.py`.
+  `desktop/puzzle.py`.
+- **The desktop Joins Lab.** `desktop/join_workbench.py` (the window, the fragment at work, its known
+  joins and what is kept between openings), `joins_start.py` (what it opens with), `joins_fragment_panel.py`
+  and `joins_page_pane.py` (the fragment's side; a page's image and text, with the places of its words),
+  `page_versions.py` (the "Version" list over that text, filled by the main window's own functions),
+  `joins_find.py` (the three ways to search), `joins_fill_form.py` and `joins_search_form.py` (their forms),
+  `joins_sentence.py` (what a form asks, in words and for the engine), `joins_pane.py` (running a search, the
+  results and their filters), `joins_results.py` (drawing them), `joins_filters.py`, `joins_compare.py` (side by
+  side), `joins_marks.py` (the words found in a text), `joins_workers.py` (its threads), `joins_parts.py` (its
+  buttons and boxes). The engine is [shared/joins_lab.py](../../shared/joins_lab.py) and
+  [shared/torn_lines.py](../../shared/torn_lines.py), for both apps.
 - **The website's Browse by Identification.** `web/pages/catalog_browse.py` (the page, its filters and
   its address), `catalog_start.py` (what it opens with; the choices and their numbers are
   [shared/catalog_start.py](../../shared/catalog_start.py), for both apps), `catalog_filters.py` (the chips,
@@ -482,10 +495,8 @@ the old module. Two consequences worth knowing:
 [tests/test_dependencies_declared.py](../../tests/test_dependencies_declared.py) exempts root basenames
 from its third-party check, so those moved names no longer carry that exemption; and an
 unrewritten import is now a hard `ImportError` rather than a silent second route to the same module --
-except in the two places that swallow it, both `except ImportError`
-([desktop/join_workbench.py](../../desktop/join_workbench.py) imports `desktop.gui_threads` and on
-failure sets `_QT_AVAILABLE = False`, deleting the Join Workbench UI;
-[desktop/corrections_client.py](../../desktop/corrections_client.py) imports
+except in the one place that swallows it, an `except ImportError`
+([desktop/corrections_client.py](../../desktop/corrections_client.py) imports
 `desktop.supabase_corrections_client` and on failure downgrades to the REST client),
 which is why the static sweep in
 [tests/test_no_root_alias_stubs.py](../../tests/test_no_root_alias_stubs.py) outlived the stubs.

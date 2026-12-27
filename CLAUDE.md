@@ -316,9 +316,8 @@ every session's context.
   `shared.<name>`** -- `import gui_threads` and `import genizah_translations` are now ImportErrors;
   `TRANSLATIONS` also still comes off the `genizah_core` facade.
   `tests/test_no_root_alias_stubs.py` fails any tracked file that still names one, which matters
-  because two rewritten sites sit inside `except ImportError` (`desktop/join_workbench.py` ->
-  `desktop.gui_threads`; `desktop/corrections_client.py` -> `desktop.supabase_corrections_client`)
-  and would degrade a feature silently rather than raise.
+  because one rewritten site sits inside `except ImportError` (`desktop/corrections_client.py` ->
+  `desktop.supabase_corrections_client`) and would degrade a feature silently rather than raise.
 - **LOCAL extractor is at `extraction_format_version` 4** (a maqaf, paseq or sof pasuq separates words). Libraries indexed before that need a
   manual **Re-index All**; there is no auto-flip (bulk re-extraction must never run from
   `__init__` or the UI thread).

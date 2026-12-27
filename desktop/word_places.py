@@ -31,6 +31,7 @@ from desktop.browse_bars import beside_line_numbers
 from desktop.widgets.icons import set_icon
 from desktop.word_place_mark import Options, Shown, look
 from genizah_core import tr
+from shared.library_images import page_index
 from shared.word_positions import WORD, Row, aspect_agrees, line_columns, marks_at, next_mark, standing, turned_round
 from shared.word_positions_service import (FGP, Overlay, file_is_here, get_word_positions_service, on_when_unset,
                                            word_positions_enabled)
@@ -79,21 +80,6 @@ def shown_columns(raw: str, shown: str) -> Optional[list[int]]:
             return None
     columns.append(unit)
     return columns if at == len(shown) else None
-
-
-def page_index(sys_id: str, p_num: int, images: Sequence[dict], whose: Optional[str]) -> Optional[int]:
-    """Where page *p_num* is in *images*, the list of *whose* ("nli", or a library); None when it is
-    not there, or cannot be told."""
-    if not whose or whose == "oxford":      # its list is the whole part's: a place in it is no page
-        return None
-    if whose == "cambridge":
-        from shared.nli_crossref_service import resolve_cambridge_canvas_for_page
-        at = (resolve_cambridge_canvas_for_page(sys_id, p_num - 1, images) or {}).get("canvas_index")
-    else:
-        at = p_num - 1
-    if at is None or not 0 <= at < len(images) or images[at].get("is_nli_fallback"):
-        return None
-    return at
 
 
 def shown_provider(viewer: Any, sys_id: str, p_num: int) -> Optional[str]:

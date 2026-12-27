@@ -715,7 +715,7 @@ def crash_telemetry_state(monkeypatch):
 # process: some EARLIER file always held a module-global app, so
 # `instance() is None` was False and the broken branch never executed.
 # Per-file gui processes removed the donor app and exposed it -- measured:
-# test_join_workbench_rotate.py and test_local_ceiling_enforcement.py abort
+# test_local_ceiling_enforcement.py (and a Joins Lab file since replaced) aborted
 # when run alone, on both platforms, at the first pixmap.
 #
 # Fix at the class level, not per file: before any gui-marked test, create

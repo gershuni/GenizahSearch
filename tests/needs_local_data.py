@@ -48,8 +48,6 @@ CI_UNCOLLECTED = (
     "test_local_optout_persistence.py",
     "test_recovery_scan_runs_cleanup.py",
     "test_disk_headroom.py",
-    # Join Lab widget construction smoke tests (QWidget build).
-    "test_join_workbench_construct.py",
     # PdfImageController + PdfRenderWorker QThread.
     "test_pdf_image_controller.py",
     "test_pdf_page_renderer.py",

@@ -528,8 +528,9 @@ def test_the_other_search_and_submit_buttons_are_the_main_action():
         return (ROOT / path).read_text(encoding="utf-8").count(text)
 
     assert count("desktop/settings_dialogs.py", "theme.set_role(btn_search, theme.PRIMARY_ROLE)") == 1
-    assert count("desktop/join_workbench.py", "theme.set_role(self.btn_find, theme.PRIMARY_ROLE)") == 2
-    assert count("desktop/join_workbench.py", "theme.set_role(self.btn_find, theme.DANGER_ROLE)") == 1
+    assert count("desktop/joins_parts.py", "theme.set_role(button, theme.PRIMARY_ROLE)") == 1       # main_button
+    assert count("desktop/joins_find.py", 'main_button(tr("Find"), "search", self.press_find)') == 2
+    assert count("desktop/joins_find.py", "theme.set_role(self.stop_button, theme.DANGER_ROLE)") == 1
     for name, times in (("self.btn_submit", 2), ("self.btn_create", 1)):
         assert count("desktop/corrections_ui.py", f"theme.set_role({name}, theme.PRIMARY_ROLE)") == times, name
     app_src = (ROOT / "genizah_app.py").read_text(encoding="utf-8")

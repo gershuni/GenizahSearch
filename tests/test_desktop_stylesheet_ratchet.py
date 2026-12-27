@@ -29,7 +29,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #: 475: the five notification bars' 19 style strings became one InfoBar (desktop/widgets/info_bar.py).
 #: 474: the version in the main window's corner went, and its style with it.
 #: 471: the Viewer's Edit is Exit Edit in the danger role (desktop/result_dialog.py, two), and Visual
-#: Similarity the toggle role (desktop/join_workbench.py).
+#: Similarity the toggle role (the Joins Lab, desktop/join_workbench.py then).
 #: 460 with the text size's eleven fewer: styles that held only a font size went (theme.follow_text_size).
 #: 457: three more that held only a font size, in the Search and Browse toolbars.
 #: 456: Browse's two ways out of edit mode are one.
@@ -40,7 +40,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #: 314: the Community tab is drawn in the window's own theme (desktop/community_*.py), and its eleven
 #: dialogs with their styles are gone.
 #: 313: the Parallels Search results had boxes of their own, on which a tick could not be seen.
-PINNED = 313
+#: 278: the Joins Lab is rebuilt from the theme's roles and named colours (desktop/joins_*.py).
+PINNED = 278
 
 
 def _files():

@@ -1,34 +1,21 @@
 # -*- coding: utf-8 -*-
-"""Static AST guard: every tr() call in desktop/join_workbench.py has a corresponding
-key in genizah_translations.TRANSLATIONS, AND the host strings are
-translated and tr()-wrapped in the host files (genizah_app.py / result_dialog.py).
+"""Every string of the desktop Joins Lab is bilingual, and so are the ones that lead to it.
 
-Invariant: all strings in the workbench are bilingual from the first line.
-Two checks in one file:
-
-1. Full-module check on desktop/join_workbench.py (new module — full-file scan is correct).
-2. Scoped check on the host additions in genizah_app.py / result_dialog.py:
-   rather than scanning those huge host files
-   wholesale (hundreds of pre-existing tr() calls), assert ONLY the specific
-   NEW keys both resolve in TRANSLATIONS AND appear as tr("<key>") in at least one
-   host file.  The wrapped-in-source assertion is conditionally active — it only fires
-   when at least one host file already contains the tr("Find joins") call; until then
-   the assertion is skipped (xfail).
-
-Pattern source: tests/test_pgp_filter_cascade.py AST scanner.
+1. Every tr() of the lab's modules (desktop/join_workbench.py and desktop/joins_*.py) has its key in
+   genizah_translations.TRANSLATIONS, and no file is left out.
+2. The words of the buttons elsewhere that open it: in TRANSLATIONS, and tr()-wrapped in the host files
+   (genizah_app.py / desktop/result_dialog.py / desktop/corrections_ui.py). Only those keys: the host files hold
+   hundreds of older tr() calls.
 """
 import ast
 import pathlib
 
-import pytest
+DESKTOP = pathlib.Path(__file__).parent.parent / "desktop"
+LAB = [DESKTOP / "join_workbench.py", *sorted(DESKTOP.glob("joins_*.py"))]
 
-TARGET = pathlib.Path(__file__).parent.parent / "desktop" / "join_workbench.py"
-
-# The user-facing keys in the host files
-# (genizah_app.py / desktop/result_dialog.py).  Scoped to these
-# keys — NOT a full-file scan, because the host files contain hundreds of
-# pre-existing tr() strings.
-PHASE_107_HOST_KEYS = ["Find joins"]
+#: The words that lead to the lab, and the file each stands in.
+HOST_KEYS = {"Find joins": ("genizah_app.py", "desktop/result_dialog.py"),
+             "find joins in joins lab": ("desktop/corrections_ui.py",)}
 
 
 def _extract_tr_keys(source: str) -> list:
@@ -48,123 +35,35 @@ def _extract_tr_keys(source: str) -> list:
     return keys
 
 
-# ── Check 1: full-module scan on join_workbench.py ───────────────────────────
+def test_the_labs_files_are_all_read():
+    names = {path.stem for path in LAB}
+    assert {"join_workbench", "joins_pane", "joins_find", "joins_fill_form", "joins_search_form", "joins_results", "joins_filters",
+            "joins_compare", "joins_fragment_panel", "joins_page_pane", "joins_start", "joins_parts", "joins_sentence"} <= names
 
 
-def test_all_tr_keys_in_translations():
-    """Every tr() key in desktop/join_workbench.py must be in TRANSLATIONS."""
+def test_every_string_of_the_lab_is_translated():
     from shared.genizah_translations import TRANSLATIONS
-
-    source = TARGET.read_text(encoding="utf-8")
-    keys = _extract_tr_keys(source)
-    missing = [
-        (key, lineno)
-        for key, lineno in keys
-        if key not in TRANSLATIONS
-    ]
-    assert not missing, (
-        "tr() keys in desktop/join_workbench.py not in TRANSLATIONS:\n"
-        + "\n".join(f"  {key!r} (line {lineno})" for key, lineno in missing)
-        + "\n\nFix: add the key to genizah_translations.TRANSLATIONS "
-        "(use TRANSLATIONS.update({...}) at the end)."
-    )
+    missing = [f"{path.name}:{lineno} {key!r}" for path in LAB
+               for key, lineno in _extract_tr_keys(path.read_text(encoding="utf-8")) if key not in TRANSLATIONS]
+    assert not missing, "tr() keys that TRANSLATIONS does not have:\n" + "\n".join(missing)
 
 
-def test_target_file_exists():
-    """Guard against the file being accidentally removed."""
-    assert TARGET.exists(), f"desktop/join_workbench.py not found at {TARGET}"
-
-
-# ── Check 2: scoped host-key assertions ────────────────────────────
-
-
-def test_host_keys_in_translations():
-    """Every host key is present in TRANSLATIONS.
-
-    This assertion runs unconditionally: the translations hold every host key
-    (including 'Find joins').
-    """
+def test_the_words_kept_in_tables_are_translated():
+    """The names of buttons and ticks that stand in a table and are translated when they are drawn."""
+    from desktop import joins_fill_form, joins_pane, joins_parts, joins_start
     from shared.genizah_translations import TRANSLATIONS
-
-    missing_tr = [k for k in PHASE_107_HOST_KEYS if k not in TRANSLATIONS]
-    assert not missing_tr, (
-        f"Host keys absent from TRANSLATIONS: {missing_tr}\n"
-        "Fix: add to the TRANSLATIONS.update block in genizah_translations.py."
-    )
-
-
-# Visual-similarity keys (eye tooltip / hint+empty / link tooltip).
-# These are CALLED by desktop/join_workbench.py (eye tooltip, hint, empty msg) and by
-# corrections_ui.py (link tooltip) — corrections_ui.py is not AST-scanned, so this guard
-# pins the link-tooltip key too.
-GAP_ROUND_3_KEYS = [
-    "visual similarity",
-    "Turn off Visual Similarity to see more results",
-    "No look-alikes match this search — turn off Visual Similarity to see all results",
-    "find joins in joins lab",
-]
+    words = {word for _value, word in joins_parts.MarkButtons.MARKS}
+    words |= {name for _side, name in joins_fill_form.SIDES}
+    words |= {word for _key, name, tip in joins_fill_form.OPTIONS for word in (name, tip)}
+    words |= {note for _shelf, _sid, note in joins_start.EXAMPLES}
+    words |= set(joins_pane.ORDER_NAMES.values()) | set(joins_fill_form.EDGES.values())
+    assert sorted(word for word in words if word not in TRANSLATIONS) == []
 
 
-def test_gap_round_3_keys_in_translations():
-    """Every visual-similarity key resolves in TRANSLATIONS."""
+def test_the_buttons_that_open_the_lab_are_translated():
     from shared.genizah_translations import TRANSLATIONS
-    missing = [k for k in GAP_ROUND_3_KEYS if k not in TRANSLATIONS]
-    assert not missing, (
-        f"Visual-similarity keys absent from TRANSLATIONS: {missing}\n"
-        "Fix: add to the TRANSLATIONS.update block in genizah_translations.py."
-    )
-
-
-def test_host_keys_translated_and_wrapped():
-    """Host strings are tr()-wrapped in genizah_app.py /
-    desktop/result_dialog.py.
-
-    This test is conditionally active: it only enforces the tr()-wrap once at
-    least one host file already contains tr("Find joins"). Until the call exists,
-    the assertion is skipped with xfail so CI stays green.
-
-    Implementation: check whether the host files already contain the tr("Find joins")
-    call; if not, mark the test as xfail(strict=False); it turns into a pass once the
-    call exists.
-    """
-    from shared.genizah_translations import TRANSLATIONS
-
-    hosts = [
-        pathlib.Path(__file__).parent.parent / "genizah_app.py",
-        pathlib.Path(__file__).parent.parent / "desktop" / "result_dialog.py",
-    ]
-    # Read all host-file source that exists
-    host_src = "\n".join(
-        p.read_text(encoding="utf-8") for p in hosts if p.exists()
-    )
-
-    # Check whether the tr() calls exist yet
-    any_host_wrapped = any(
-        f'tr("{k}")' in host_src or f"tr('{k}')" in host_src
-        for k in PHASE_107_HOST_KEYS
-    )
-
-    if not any_host_wrapped:
-        # The host tr() calls do not exist yet — skip softly.
-        # This xfail becomes an xpass once tr("Find joins") is wired.
-        pytest.xfail(
-            "tr('Find joins') has not yet been added to genizah_app.py / "
-            "result_dialog.py — expected; this assertion self-activates once it is."
-        )
-
-    # Keys must be in TRANSLATIONS (already checked above, double-check here)
-    missing_tr = [k for k in PHASE_107_HOST_KEYS if k not in TRANSLATIONS]
-    assert not missing_tr, (
-        f"Host keys absent from TRANSLATIONS: {missing_tr}"
-    )
-
-    # Every PHASE_107_HOST_KEYS key must appear as tr("<key>") in at least one host
-    unwrapped = [
-        k for k in PHASE_107_HOST_KEYS
-        if f'tr("{k}")' not in host_src and f"tr('{k}')" not in host_src
-    ]
-    assert not unwrapped, (
-        f"Host strings not tr()-wrapped in genizah_app.py / result_dialog.py: "
-        f"{unwrapped}\n"
-        "Fix: wrap each string with tr() in the host files."
-    )
+    for key, files in HOST_KEYS.items():
+        assert key in TRANSLATIONS, key
+        for name in files:
+            source = (DESKTOP.parent / name).read_text(encoding="utf-8")
+            assert f'tr("{key}")' in source or f"tr('{key}')" in source, (key, name)

@@ -225,6 +225,29 @@ DESKTOP_MODULES = [
     "desktop/data_move_window.py",
     # asking for a move in Settings: the folder's questions, the confirmation, written at exit.
     "desktop/data_move_ask.py",
+    # the Joins Lab's small pieces: labels, buttons, drop-downs, boxes of words, cards, pictures.
+    "desktop/joins_parts.py",
+    # the lab's searches in words: a line in the Advanced syntax, the sentence that says it (no Qt).
+    "desktop/joins_sentence.py",
+    # what a result of the lab shows of its text, and which words it marks (no Qt).
+    "desktop/joins_marks.py",
+    # "Search the texts": simple or line by line, the leaf's other side, the options.
+    "desktop/joins_search_form.py",
+    # "Fill in the missing words": the fragment's lines, with a place to write at every tear.
+    "desktop/joins_fill_form.py",
+    # The rest of the lab: what works in the background, the three ways to look, the list of results with
+    # its filters, the fragment at work, one page's image and text, Compare, and the start page.
+    "desktop/joins_workers.py",
+    "desktop/joins_find.py",
+    "desktop/joins_filters.py",
+    "desktop/joins_results.py",
+    "desktop/joins_pane.py",
+    "desktop/joins_page_pane.py",
+    "desktop/joins_fragment_panel.py",
+    "desktop/joins_compare.py",
+    "desktop/joins_start.py",
+    # the "Version" list over a page's text outside Browse and the Manuscript Viewer: the lab's.
+    "desktop/page_versions.py",
 ]
 
 # Compound statement types whose bodies run at import time

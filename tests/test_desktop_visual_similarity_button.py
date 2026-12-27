@@ -242,14 +242,17 @@ def test_browse_click_names_a_manuscript_the_catalogue_does_not_know_by_its_numb
     assert browse.opened[0][0]["display"]["shelfmark"] == WITH
 
 
-def test_the_click_lands_in_the_real_joins_lab_with_its_toggle_on(browse, database, monkeypatch):
+def test_the_click_lands_in_the_real_joins_lab_on_its_look_alikes(browse, database, monkeypatch):
     """The whole way: the button, the real `open_joins_workbench`, the real Joins Lab. Only the
-    lab's loaders are held back (the anchor's images, its known joins, the cards), so that no
-    worker starts; the toggle and the look-alikes it lists are the lab's own."""
-    from desktop import join_workbench as jw
-    monkeypatch.setattr(jw.JoinWorkbenchWindow, "_start_anchor_load", lambda self, gen, page, initial=False: None)
-    monkeypatch.setattr(jw.JoinWorkbenchWindow, "_reload_known_joins", lambda self, gen: None)
-    monkeypatch.setattr(jw.JoinCandidatePane, "_maybe_assemble", lambda self: None)
+    lab's loaders are held back (the fragment's page and details, its known joins, the results'
+    pictures and sizes), so that no worker starts; the way and the look-alikes it lists are the lab's own."""
+    from desktop import join_workbench as jw, joins_page_pane, joins_pane
+    monkeypatch.setattr(jw.JoinWorkbenchWindow, "_reload_known_joins", lambda self, gen=None: None)
+    monkeypatch.setattr(jw.JoinWorkbenchWindow, "_read_details", lambda self: None)
+    monkeypatch.setattr(joins_page_pane.PagePane, "_read", lambda self, *a, **k: None)
+    monkeypatch.setattr(joins_pane.JoinCandidatePane, "_find_pictures", lambda self, wanted: None)
+    monkeypatch.setattr(joins_pane.JoinCandidatePane, "read_text", lambda self, sid, page, done: None)
+    monkeypatch.setattr(joins_pane.JoinCandidatePane, "_start_enrich", lambda self, *a, **k: None)
     del browse.open_joins_workbench                  # the real method again
     browse.meta_mgr = MagicMock(csv_bank={})
     browse.meta_mgr.get_meta_for_id.return_value = ("T-S 12.123", "")
@@ -258,16 +261,17 @@ def test_the_click_lands_in_the_real_joins_lab_with_its_toggle_on(browse, databa
     browse._emit_feature_opened = lambda **kw: events.append(kw)
     try:
         _show(browse, WITH)
-        # Find joins first: the lab opens on the manuscript with the toggle off, so it is the
-        # click below, not the lab, that turns it on.
+        # Find joins first: the lab opens on the manuscript in the way last used, so it is the
+        # click below, not the lab, that goes to the look-alikes.
         browse._browse_open_join_workbench()
         lab = browse._join_workbench
         pane = lab._candidate_pane
-        assert lab._anchor_sid == WITH and pane.btn_vs_toggle.isEnabled()
-        assert not pane.btn_vs_toggle.isChecked() and not pane._vs_on
+        assert lab._anchor_sid == WITH and pane.find.ways["look"].isEnabled()
+        pane.find.choose("text")
+        assert pane.find.way == "text"
         browse.btn_b_lookalikes.click()
         assert browse._join_workbench is lab and lab._anchor_sid == WITH
-        assert pane.btn_vs_toggle.isChecked() and pane._vs_on
+        assert pane.find.way == "look" and pane.find.ways["look"].isChecked()
         assert [c.sys_id for c in pane._vs_cands] == ["201", "202", "203"]
         assert events == [{"feature_name": "joins_lab"}, {"dialog_name": "visual_similarity"}]
     finally:

@@ -3889,7 +3889,7 @@ browser image URLs refresh.
 
 **Collecting the Joins Lab compare-details Qt test makes the Responsa refusal tests fail** · P3 · Build, CI and tests · ❌ Open · opened 2026-10-30
 
-Where: `tests/test_join_workbench_compare_details_qt.py` (the polluter); `tests/test_responsa_api_refusal.py`, `tests/test_responsa_refusal_surfaces.py`, `tests/test_responsa_star_crossings.py` (the victims)
+Where: the Joins Lab's old compare-details test (the polluter, since replaced by `tests/test_desktop_joins_compare.py`); `tests/test_responsa_api_refusal.py`, `tests/test_responsa_refusal_surfaces.py`, `tests/test_responsa_star_crossings.py` (the victims)
 
 Found in the v9.12.0 release pre-flight. In one pytest process, `test_responsa_api_refusal.py` with
 `test_join_workbench_compare_details_qt.py` fails `test_the_api_answers_a_refused_query_with_its_code` (an
@@ -3899,6 +3899,9 @@ so the local pre-flight showed 8 Responsa failures (9 on a rerun with the five f
 release: on a clean checkout of `master-main` before it (6645240d) the same pair fails the same way. Fix sketch:
 find what the Joins Lab module leaves behind at import or in a fixture (a QApplication or event loop, a patched
 clock or `asyncio` policy) and scope it to its own tests, then pin the pair in one test run.
+
+2026-12-25: that test file went with the old desktop Joins Lab. The file that took its place passes in one process
+with each of the three Responsa files, so the row can be closed; what the old file left behind was never found.
 
 ## GS-282
 

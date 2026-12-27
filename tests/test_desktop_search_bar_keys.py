@@ -173,43 +173,33 @@ def _tab_from(host, start, presses):
     return seen
 
 
-def _line_widgets(entry):
-    row = entry["widget"].layout()
-    info, add_or = row.itemAt(0).widget(), row.itemAt(2).widget()
-    return info, add_or
-
-
 @pytest.mark.parametrize("lang_code", ["en", "he"])
-def test_joins_lab_line_tabs_into_its_word_box_first(lang_code, monkeypatch):
+def test_joins_lab_line_tabs_through_its_own_controls(lang_code, monkeypatch):
     """Rows are added after the controls under them, so Tab reached a line's word
-    box last, after + Add Line, the options and the preview."""
-    monkeypatch.setattr(genizah_core, "CURRENT_LANG", lang_code)
-    from desktop.join_workbench import JoinQueryBuilder
-    b = JoinQueryBuilder(on_search=lambda: None, first_hint="hint", allow_page_position=True)
+    box last, after + Add a line and the options."""
+    from desktop.joins_search_form import LinesCard
+    from tests.joins_lab_desktop import english
+    english(monkeypatch, lang_code)
+    card = LinesCard()
     if lang_code == "he":
-        b.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
-    entry = b.rows[0]
-    info, add_or = _line_widgets(entry)
-    box = entry["boxes"][0]["edit"]
-    seen = _tab_from(b, info, 2)
-    b.hide()
-    assert seen == [info, box, add_or]
+        card.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+    line = card.lines[0]
+    seen = _tab_from(card, line.box, 3)
+    card.hide()
+    assert seen == [line.box, line.place, line.options, card.more]
 
 
-def test_joins_lab_or_box_and_new_line_follow_in_order():
-    from desktop.join_workbench import JoinQueryBuilder
-    b = JoinQueryBuilder(on_search=lambda: None, first_hint="hint", allow_page_position=True)
-    first = b.rows[0]
-    b.add_or_box(first)
-    second = b.add_row()
-    box1, or_box = first["boxes"][0]["edit"], first["boxes"][1]["edit"]
-    seen = _tab_from(b, box1, 1)
-    assert seen[1] is or_box, "Tab from a word box skipped its OR alternative"
-    # The first line's last control (×) leads into the second line, not to the end.
-    seen = _tab_from(b, first["rm"], 2)
-    b.hide()
-    info2, _ = _line_widgets(second)
-    assert seen[1] is info2 and seen[2] is second["boxes"][0]["edit"]
+def test_joins_lab_new_line_follows_the_one_before_it(monkeypatch):
+    from desktop.joins_search_form import LinesCard
+    from tests.joins_lab_desktop import english
+    english(monkeypatch)
+    card = LinesCard()
+    second = card.add()
+    first = card.lines[0]
+    # The first line's last control (its x) leads into the second line, not to the end.
+    seen = _tab_from(card, first.away, 5)
+    card.hide()
+    assert seen == [first.away, second.gap, second.box, second.place, second.options, second.away]
 
 
 @pytest.mark.parametrize("key", [Qt.Key.Key_Return, Qt.Key.Key_Enter])

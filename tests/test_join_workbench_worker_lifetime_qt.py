@@ -2,7 +2,7 @@
 """Joins Lab workers: a replaced worker is kept until its QThread finishes, and what it
 still emits reaches nobody.
 
-Real JoinWorkbenchWindow / JoinCandidatePane / CandidateCard methods on real QThreads.
+The real JoinWorkbenchWindow, results pane, page pane and Compare on real QThreads.
 The only fakes are the workers' run() bodies (a gate or a sleep instead of the network,
 Tantivy or a sidecar database) and the app services the window reads.
 
@@ -17,8 +17,8 @@ import re
 import sys
 import threading
 import time
-import types
 import weakref
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
@@ -28,15 +28,17 @@ pytestmark = pytest.mark.gui  # real QThreads + a real window: gui bucket only
 from PyQt6.QtCore import QCoreApplication, QThread, pyqtSignal  # noqa: E402
 from PyQt6.QtGui import QImage  # noqa: E402
 from PyQt6.QtTest import QTest  # noqa: E402
-from PyQt6.QtWidgets import QApplication, QLabel, QTextBrowser  # noqa: E402
+from PyQt6.QtWidgets import QApplication  # noqa: E402
 
 APP = QApplication.instance() or QApplication(sys.argv)
 
 import desktop.gui_threads as gt  # noqa: E402
 import desktop.join_workbench as jw  # noqa: E402
+from desktop import joins_compare, joins_page_pane, joins_pane, page_versions  # noqa: E402
 from desktop.image_loader import ImageLoaderThread  # noqa: E402
+from desktop.joins_results import PER_PAGE  # noqa: E402
+from joins_lab_desktop import candidate, english, opened, show, sid  # noqa: E402
 
-SID = "990000000010205171"
 KEEP = []            # every Lab worker a test created, held until it has finished
 GATES = []           # every gate a test created; all are opened at teardown
 WINDOWS = []
@@ -44,9 +46,12 @@ DOWNLOADS = []       # URLs a real ImageLoaderThread tried to download (must sta
 _LEFTOVER = []       # threads still running after the teardown wait (never cleared)
 GATE = threading.Event()
 
-_LAB_THREADS = ("ImageLoaderThread", "ThumbResolver", "_PageTextWorker",
-                "_AnchorLoadWorker", "_KnownJoinsLoadWorker", "ThumbBatchWorker")
-_ORIG = {name: getattr(jw, name) for name in _LAB_THREADS}
+#: The lab's threads, by the module that starts them, and whether a test runs them for real.
+_LAB_THREADS = ((jw, "_KnownJoinsLoadWorker", False), (jw, "ThumbBatchWorker", False), (jw, "DetailsReader", False),
+                (jw, "PictureFinder", False), (joins_compare, "DetailsReader", False), (joins_pane, "PictureFinder", True),
+                (joins_page_pane, "PageReader", True), (page_versions, "PageSources", False),
+                (page_versions, "CorrectionsReader", False))
+_ORIG = {(module.__name__, name): getattr(module, name) for module, name, _real in _LAB_THREADS}
 
 
 def _gate():
@@ -71,19 +76,27 @@ def _kept(w):
     return any(x is w for x in _orphans())
 
 
-def _recording(base, quiet=False):
-    """base, recorded in KEEP. quiet: run() does nothing (no network, no sidecar db)."""
+def _recording(base, run=None):
+    """base, recorded in KEEP. *run*: another run() (no network, no sidecar db)."""
     class Recording(base):
         def __init__(self, *a, **k):
             super().__init__(*a, **k)
             KEEP.append(self)
 
-        if quiet:
-            def run(self):
-                pass
-
+    if run is not None:
+        Recording.run = run
     Recording.__name__ = base.__name__
     return Recording
+
+
+def _busy(_self):
+    """A run() that waits for the gate."""
+    GATE.wait(10)
+
+
+def _worker(monkeypatch, module, name, run):
+    """The worker *name* of *module*, running *run* instead."""
+    monkeypatch.setattr(module, name, _recording(_ORIG[(module.__name__, name)], run))
 
 
 @pytest.fixture(autouse=True)
@@ -105,18 +118,28 @@ def _private_state(monkeypatch, tmp_path):
 def fresh_orphans(monkeypatch, _private_state):
     """A private keeper list per test; at teardown every gate opens and this test's own
     threads are waited for (bounded) before anything they belong to is dropped."""
+    import shared.fjms_service as fjms
+    import shared.visual_similarity_service as vs
+
+    def no_file():
+        raise RuntimeError("no catalogue file in this test")
+    english(monkeypatch)
+    monkeypatch.setattr(fjms, "get_fjms_service", no_file)
+    monkeypatch.setattr(vs, "get_vs_service", lambda: SimpleNamespace(is_available=lambda: False))
+    monkeypatch.setattr(jw, "load_app_config", lambda: {})
+    monkeypatch.setattr(joins_page_pane, "load_app_config", lambda: {})
+    monkeypatch.setattr(joins_page_pane, "get_volumes_for_sys_id", lambda _sid: [])
+    monkeypatch.setattr(jw.browse_bars, "recent_entries", lambda _app, _skip: [])
     monkeypatch.setattr(gt, "_ORPHANED_WORKERS", [], raising=False)
     errors = []
     monkeypatch.setattr(sys, "excepthook", lambda *a: errors.append(a))
     monkeypatch.setattr(ImageLoaderThread, "_download_bytes",
                         lambda self, url, headers: DOWNLOADS.append(url))
-    monkeypatch.setattr(jw, "ImageLoaderThread", _recording(_ORIG["ImageLoaderThread"]))
-    monkeypatch.setattr(jw, "ThumbResolver", _recording(_ORIG["ThumbResolver"]))
-    monkeypatch.setattr(jw, "_PageTextWorker", _recording(_ORIG["_PageTextWorker"]))
-    monkeypatch.setattr(jw, "_AnchorLoadWorker", _recording(_ORIG["_AnchorLoadWorker"]))
-    monkeypatch.setattr(jw, "_KnownJoinsLoadWorker",
-                        _recording(_ORIG["_KnownJoinsLoadWorker"], quiet=True))
-    monkeypatch.setattr(jw, "ThumbBatchWorker", _recording(_ORIG["ThumbBatchWorker"], quiet=True))
+    for module, name, real in _LAB_THREADS:
+        _worker(monkeypatch, module, name, None if real else lambda self: None)
+    for module in (jw, joins_pane, joins_page_pane):
+        monkeypatch.setattr(module, "ImageLoaderThread", GatedLoader)
+    monkeypatch.setattr(GatedLoader, "delays", {})
     GATE.clear()
     GATES[:] = [GATE]
     DOWNLOADS.clear()
@@ -148,14 +171,24 @@ def fresh_orphans(monkeypatch, _private_state):
 # --- fakes -------------------------------------------------------------------------
 
 class FakeMeta:
-    def get_thumbnail(self, sid, size=None):
-        return f"https://h.invalid/iiif/FL{sid[-6:]}/full/320,/0/default.jpg"
+    """A catalogue whose every page has an image; the fragment at work has *images*."""
 
-    def enrich_metadata(self, sid):
-        return {"images": []}
+    csv_bank = {}
 
-    def get_meta_for_id(self, sid):
+    def __init__(self, images=()):
+        self.images = [{"url": url} if url else {} for url in images]
+
+    def enrich_metadata(self, _sid):
+        return {"images": self.images}
+
+    def get_meta_for_id(self, _sid):
         return ("T-S 1", "")
+
+    def parse_full_id_components(self, header):
+        return {"fl_id": header}
+
+    def _resolve_thumbnail(self, images):
+        return f"https://h.invalid/iiif/{images[0]}/full/400,/0/default.jpg"
 
 
 class FakeSearcher:
@@ -164,13 +197,40 @@ class FakeSearcher:
     def __init__(self, delays=None):
         self.delays = delays or {}
 
-    def get_browse_page(self, sid, p=None, **kw):
+    def get_browse_page(self, sys_id, p=None, **kw):
         d = self.delays.get(p, 0.0)
         if d == "gate":
             GATE.wait(10)
+        elif d:
+            time.sleep(d)
+        return {"text": f"TEXT OF FOLIO {p}", "total_pages": 3, "full_header": f"FL{sys_id[-6:]}{p}"}
+
+
+class GatedLoader(ImageLoaderThread):
+    """A download: waits for GATE, or sleeps delays[url-part] seconds. Like the real
+    loader, a cancel() that arrives before the download returns yields load_failed.
+    The image is 10 x its folio number wide (8 px when the URL names no folio)."""
+    delays = {}
+
+    def __init__(self, url, instead=None):
+        super().__init__(url)
+        KEEP.append(self)
+
+    def run(self):
+        if not self.url:                    # no address: the library's own is asked for, and there is none here
+            self.load_failed.emit()
+            return
+        d = next((v for k, v in self.delays.items() if k in self.url), None)
+        if d is None:
+            GATE.wait(10)
         else:
             time.sleep(d)
-        return {"text": f"TEXT OF FOLIO {p}", "total_pages": 3}
+        if self._cancelled:
+            self.load_failed.emit()
+            return
+        m = re.search(r"/p(\d+)\.jpg", self.url)
+        self.image_loaded.emit(QImage(10 * int(m.group(1)) if m else 8, 8,
+                                      QImage.Format.Format_RGB32))
 
 
 def _window(searcher=None, meta=None):
@@ -183,41 +243,8 @@ def _window(searcher=None, meta=None):
     return wb
 
 
-def _candidates(n, prefix="99"):
-    from shared.joins_lab import normalize_candidate
-    out = []
-    for i in range(n):
-        sid = f"{prefix}{i:016d}"
-        out.append(normalize_candidate({
-            "display": {"id": sid, "shelfmark": f"T-S {i}", "title": "",
-                        "library_code": "CUL", "img": 1},
-            "uid": f"{sid}_P0001", "full_text": "x",
-        }))
-    return out
-
-
-class GatedLoader(_ORIG["ImageLoaderThread"]):
-    """A download: waits for GATE, or sleeps delays[url-part] seconds. Like the real
-    loader, a cancel() that arrives before the download returns yields load_failed.
-    The image is 10 x its folio number wide (8 px when the URL names no folio)."""
-    delays = {}
-
-    def __init__(self, url):
-        super().__init__(url)
-        KEEP.append(self)
-
-    def run(self):
-        d = next((v for k, v in self.delays.items() if k in self.url), None)
-        if d is None:
-            GATE.wait(10)
-        else:
-            time.sleep(d)
-        if self._cancelled:
-            self.load_failed.emit()
-            return
-        m = re.search(r"/p(\d+)\.jpg", self.url)
-        self.image_loaded.emit(QImage(10 * int(m.group(1)) if m else 8, 8,
-                                      QImage.Format.Format_RGB32))
+def _results(wb, first=1, count=PER_PAGE):
+    show(wb._candidate_pane, [candidate(n) for n in range(first, first + count)])
 
 
 def _pump_until(pred, timeout=5.0, what="condition"):
@@ -237,415 +264,290 @@ def _running(kind):
     return [w for w in KEEP if isinstance(w, kind) and _alive(w)]
 
 
-def _has_pix(label):
-    pm = label.pixmap()
-    return pm is not None and not pm.isNull()
+def _with_pictures(wb):
+    return sum(card.img.pixmap() is not None for card in wb._candidate_pane.cards.values())
 
 
-def _unreferenced(workers, wb):
-    """Running workers held by neither the keeper nor one of the window's loader lists."""
-    held = list(wb._img_threads) + list(getattr(wb, "_grid_img_threads", []))
-    return [w for w in workers
-            if _alive(w) and not _kept(w) and not any(h is w for h in held)]
+def _wait_for_loaders(count=PER_PAGE):
+    _pump_until(lambda: len(_running(GatedLoader)) == count, what=f"{count} picture loaders")
+    return _running(GatedLoader)
 
 
-def _anchor(wb, urls):
-    wb._anchor_sid = SID
-    wb._anchor_images = [{"url": u} if u else {} for u in urls]
-    wb._anchor_idx = 0
+ROWS = [{"other_sid": sid(8), "other_shelf": "T-S OLD", "source": "user"}]
+NEW_ROWS = [{"other_sid": sid(9), "other_shelf": "T-S NEW", "source": "user"}]
 
 
 # --- lifetime: a replaced running worker must stay referenced until it finishes -----
 
-def test_page_turn_keeps_the_running_thumbnail_loaders(monkeypatch):
-    monkeypatch.setattr(jw, "ImageLoaderThread", GatedLoader)
+def test_a_turned_page_of_results_keeps_the_running_picture_loaders():
     wb = _window()
-    pane = wb._candidate_pane
-    wb.filtered = _candidates(2 * jw._PER_PAGE)
-    pane.render_results()
-    _pump_until(lambda: len(_running(GatedLoader)) == jw._PER_PAGE, what="20 thumbnail loaders")
-    first_page = _running(GatedLoader)
-    pane._next_page()                                   # the real page turn
-    assert _unreferenced(first_page, wb) == []
+    _results(wb, count=2 * PER_PAGE)
+    first_page = _wait_for_loaders()
+    wb._candidate_pane._next_page()                     # the real page turn
+    assert all(_alive(w) and _kept(w) for w in first_page)
+    assert not any(w is held for w in first_page for held in wb._grid_img_threads), "a retired loader is still listed"
 
 
-def test_page_turn_keeps_a_running_pool_loader(monkeypatch):
-    """A card folio flip or Compare image loads through the 5-slot pool, not the grid
-    list: a page turn while it loads must keep that loader too."""
-    monkeypatch.setattr(jw, "ImageLoaderThread", GatedLoader)
-    monkeypatch.setattr(GatedLoader, "delays", {"/320,/": 0.0})   # thumbnails load at once
-    wb = _window()
-    pane = wb._candidate_pane
-    wb.filtered = _candidates(2 * jw._PER_PAGE)
-    pane.render_results()
-    _pump_until(lambda: sum(_has_pix(c.img) for c in pane.cards.values()) == jw._PER_PAGE,
-                what="the page's thumbnails")
-    _pump_until(lambda: not _running(GatedLoader), what="the thumbnail loaders to finish")
-    wb._enqueue_image(QLabel("loading…"), "https://h.invalid/POOLX/full/400,/0/default.jpg")
-    pool = [w for w in _running(GatedLoader) if "/POOLX/" in w.url]
-    assert len(pool) == 1, "the pool image did not start"
-    pane._next_page()                                   # the real page turn
-    assert _alive(pool[0]) and _kept(pool[0]), "the running pool loader was dropped"
-    wb._cancel_images()
-    assert wb._img_threads == [] and getattr(wb, "_grid_img_threads", []) == [], (
-        "a retired loader is still listed")
-
-
-def test_page_turn_keeps_the_running_vs_card_text_workers(monkeypatch):
-    """A visually-similar card with no text fetches its first page on render; the page
-    turn deletes the card, so the card must not be what holds that worker."""
-    import dataclasses
-
-    monkeypatch.setattr(jw, "ImageLoaderThread", GatedLoader)
-    wb = _window(FakeSearcher({1: "gate"}))
-    pane = wb._candidate_pane
-    wb.filtered = [dataclasses.replace(c, via_vs=True, full_text="")
-                   for c in _candidates(2 * jw._PER_PAGE)]
-    pane.render_results()
-    first = _running(_ORIG["_PageTextWorker"])
-    assert len(first) == jw._PER_PAGE, f"{len(first)} card text workers started"
-    cards = list(pane.cards.values())
-    pane._next_page()
-    for w in first:
-        assert _alive(w) and _kept(w), "a running card text worker was dropped"
-        assert not any(v is w for card in cards for v in vars(card).values()), (
-            "a card still holds its text worker")
-
-
-def test_page_turn_keeps_the_running_thumb_resolver():
+def test_a_turned_page_of_results_keeps_the_running_finder(monkeypatch):
     started = threading.Event()
 
     class SlowMeta(FakeMeta):
-        def get_thumbnail(self, sid, size=None):
+        def _resolve_thumbnail(self, _images):
             started.set()
             GATE.wait(10)
             return ""
 
     wb = _window(meta=SlowMeta())
-    pane = wb._candidate_pane
-    wb.filtered = _candidates(2 * jw._PER_PAGE)
-    pane.render_results()
-    first = pane._resolver
+    _results(wb, count=2 * PER_PAGE)
+    finders = list(wb._candidate_pane._finders)
     assert started.wait(3)
-    pane._next_page()
-    assert _alive(first) and _kept(first)
+    first = next(w for w in finders if _alive(w))
+    wb._candidate_pane._next_page()
+    assert _alive(first) and _kept(first) and first not in wb._candidate_pane._finders
 
 
-def test_a_retired_resolver_delivers_nothing_to_the_new_cards(monkeypatch):
-    """The resolver slot carries no token: only the disconnect stops a result the old
-    resolver already queued from starting an old thumbnail on a new card."""
-    started_urls = []
-
-    class UrlLoader(GatedLoader):
-        def __init__(self, url):
-            super().__init__(url)
-            started_urls.append(url)
-
+def test_a_retired_finder_delivers_nothing_to_the_new_results(monkeypatch):
+    """Its addresses go by a result's place in the list: only the disconnect stops one
+    it already queued from putting an old picture on a new result."""
     old_gate = _gate()
 
-    class UrlMeta(FakeMeta):
-        def get_thumbnail(self, sid, size=None):
-            if sid.startswith("99"):
-                old_gate.wait(10)
-                return f"https://h.invalid/iiif/FL{sid[-6:]}/full/320,/0/OLD.jpg"
-            GATE.wait(10)                                  # the new resolver stays busy
-            return f"https://h.invalid/iiif/FL{sid[-6:]}/full/320,/0/NEW.jpg"
+    class OldThenNew(FakeMeta):
+        def _resolve_thumbnail(self, images):
+            old_gate.wait(10)
+            return f"https://h.invalid/iiif/{images[0]}/full/400,/0/default.jpg"
 
-    monkeypatch.setattr(jw, "ImageLoaderThread", UrlLoader)
-    wb = _window(meta=UrlMeta())
+    wb = _window(meta=OldThenNew())
     pane = wb._candidate_pane
-    wb.filtered = _candidates(jw._PER_PAGE)               # sids 99...
+    pane.results = wb.filtered = [candidate(n) for n in range(1, 4)]
     pane.render_results()
-    r1 = pane._resolver
+    pane.view.draw_all()
+    old = list(pane._finders)
     old_gate.set()
-    assert r1.wait(5000)                                  # its 20 results are QUEUED, not delivered
-    wb.filtered = _candidates(jw._PER_PAGE, prefix="88")  # a filter change: a new page-0 list
-    started_urls.clear()
-    pane.render_results()                                 # re-render page 0 (same card indexes)
-    _pump(300)
-    assert [u for u in started_urls if u.endswith("OLD.jpg")] == []
-    assert r1.receivers(r1.resolved) == 0
+    assert all(w.wait(5000) for w in old)               # their results are QUEUED, not delivered
+    KEEP[:] = [w for w in KEEP if not isinstance(w, GatedLoader)]
+    wb.filtered = [candidate(n) for n in range(101, 104)]
+    pane.render_results()                               # the same places, other results
+    pane.view.draw_all()
+    _wait_for_loaders(3)
+    loaders = [w for w in KEEP if isinstance(w, GatedLoader)]
+    assert len(loaders) == 3 and all(re.search(r"/FL00010[123]1/", w.url) for w in loaders), [w.url for w in loaders]
+    assert all(w.receivers(w.resolved) == 0 for w in old)
 
 
-def test_a_replaced_known_joins_worker_delivers_nothing_within_one_anchor(monkeypatch):
-    """_on_add_as_join reloads the known joins under the SAME generation, so the gen
-    check cannot drop the old worker's rows; only the disconnect does."""
-    rows1 = [{"other_sid": "990000000000000001", "other_shelf": "T-S OLD", "source": "user"}]
-    rows2 = [{"other_sid": "990000000000000002", "other_shelf": "T-S NEW", "source": "user"}]
-    k1_gate = _gate()
-    plan = [(k1_gate, rows1), (None, rows2)]
+def test_a_turned_leaf_keeps_the_running_reader_and_image_loader():
+    wb = _window(FakeSearcher({2: "gate", 3: "gate"}), FakeMeta(["https://h/p1.jpg", "https://h/p2.jpg", "https://h/p3.jpg"]))
+    wb.set_anchor(opened(1))
+    pages = wb._panel.pages
+    _pump_until(lambda: pages.images, what="the fragment's images")
+    pages.step(1)
+    first_text, first_image = pages._reader, pages._loader
+    pages.step(1)
+    assert _alive(first_text) and _kept(first_text)
+    assert _alive(first_image) and _kept(first_image)
 
-    class Joins(_ORIG["_KnownJoinsLoadWorker"]):
-        def __init__(self, *a):
-            super().__init__(*a)
-            KEEP.append(self)
-            self._gate_rows = plan.pop(0)
 
-        def run(self):
-            g, rows = self._gate_rows
-            if g is not None:
-                g.wait(10)
-            self.done.emit(self._gen, rows)
+def test_another_fragment_keeps_what_was_read_of_the_last(monkeypatch):
+    """Its page, its details, its known joins and the pictures of those."""
+    for name in ("_KnownJoinsLoadWorker", "DetailsReader", "ThumbBatchWorker"):
+        _worker(monkeypatch, jw, name, _busy)
+    wb = _window(FakeSearcher({1: "gate"}))
+    wb.set_anchor(opened(1))
+    joins = wb._known_joins_worker
+    wb._on_known_joins_loaded(wb._gen, ROWS)
+    first = [wb._panel.pages._reader, wb._details, wb._thumb_worker, joins]
+    wb.set_anchor(opened(2))
+    for w in first:
+        assert _alive(w) and _kept(w), type(w).__name__
 
-    monkeypatch.setattr(jw, "_KnownJoinsLoadWorker", Joins)
+
+def test_the_known_joins_read_again_keep_the_running_reader(monkeypatch):
+    """The window that adds a join has closed, possibly while the previous reading still
+    runs: the fragment, and so the generation, is the same, and only the disconnect
+    drops the old rows."""
+    first_gate, runs = _gate(), []
+
+    def run(self):
+        runs.append(self)
+        if len(runs) == 1:
+            first_gate.wait(10)
+            self.done.emit(self._gen, ROWS)
+        else:
+            self.done.emit(self._gen, NEW_ROWS)
+    _worker(monkeypatch, jw, "_KnownJoinsLoadWorker", run)
     wb = _window()
-    built = []
-    orig_build = wb._build_join_row
-    monkeypatch.setattr(wb, "_build_join_row",
-                        lambda row: (built.append(row["other_shelf"]), orig_build(row))[1])
-    wb._anchor_sid = SID
-    wb._anchor_res = {"display": {"id": SID, "shelfmark": "T-S 1"}, "uid": SID}
-    wb._reload_known_joins(wb._gen)
-    k1 = wb._known_joins_worker
-    k1_gate.set()
-    assert k1.wait(5000)                                  # done(gen, rows1) is queued
-    wb._reload_known_joins(wb._gen)                       # same generation
-    _pump_until(lambda: built, what="the new rows")
+    listed = []
+    show_known = wb._show_known
+    monkeypatch.setattr(wb, "_show_known", lambda rows: (listed.append([row["other_shelf"] for row in rows]), show_known(rows)))
+    wb.set_anchor(opened(1))
+    first = wb._known_joins_worker
+    _pump_until(lambda: runs, what="the first reading")
+    wb._reload_known_joins(wb._gen)                     # same generation
+    assert wb._known_joins_worker is not first and _alive(first) and _kept(first)
+    first_gate.set()
+    assert first.wait(5000)
+    _pump_until(lambda: ["T-S NEW"] in listed, what="the new rows")
     _pump(200)
-    assert built == ["T-S NEW"]
-    assert k1.receivers(k1.done) == 0
+    assert ["T-S OLD"] not in listed and first.receivers(first.done) == 0
 
 
-def test_a_replaced_thumb_batch_delivers_nothing_to_the_new_rows(monkeypatch):
-    """Thumbnail results are matched to rows by index under one generation: only the
-    disconnect keeps the previous batch's picture off the new row 0."""
-    t1_gate = _gate()
-    batches = []
+def test_a_replaced_batch_of_pictures_delivers_nothing_to_the_new_rows(monkeypatch):
+    """The known joins' pictures go by place under one generation: only the disconnect
+    keeps the previous batch's picture off the new row 0."""
+    t1_gate, batches = _gate(), []
 
-    class Thumbs(_ORIG["ThumbBatchWorker"]):
-        def __init__(self, *a):
-            super().__init__(*a)
-            KEEP.append(self)
-            batches.append(self)
-            self._first = len(batches) == 1
-
-        def run(self):
-            if self._first:
-                t1_gate.wait(10)
-                img = QImage(77, 33, QImage.Format.Format_RGB32)
-                img.fill(0xFFFF0000)
-                self.resolved.emit(self._gen, 0, img)
-            else:
-                GATE.wait(10)                             # the new batch stays busy
-
-    monkeypatch.setattr(jw, "ThumbBatchWorker", Thumbs)
+    def run(self):
+        batches.append(self)
+        if len(batches) == 1:
+            t1_gate.wait(10)
+            img = QImage(77, 33, QImage.Format.Format_RGB32)
+            img.fill(0xFFFF0000)
+            self.resolved.emit(self._gen, 0, img, False)
+        else:
+            GATE.wait(10)                               # the new batch stays busy
+    _worker(monkeypatch, jw, "ThumbBatchWorker", run)
     wb = _window()
-    rows1 = [{"other_sid": "990000000000000001", "other_shelf": "T-S OLD", "source": "user"}]
-    rows2 = [{"other_sid": "990000000000000002", "other_shelf": "T-S NEW", "source": "user"}]
-    wb._on_known_joins_loaded(wb._gen, rows1)
-    t1 = batches[0]
+    wb.set_anchor(opened(1))
+    wb._on_known_joins_loaded(wb._gen, ROWS)
+    t1 = wb._thumb_worker
     t1_gate.set()
-    assert t1.wait(5000)                                  # resolved(gen, 0, img_old) is queued
-    wb._on_known_joins_loaded(wb._gen, rows2)             # same generation: batch t2 starts
+    assert t1.wait(5000)                                # resolved(gen, 0, the old one) is queued
+    wb._on_known_joins_loaded(wb._gen, NEW_ROWS)        # same generation: another batch
     _pump(300)
-    assert len(batches) == 2
-    assert not _has_pix(wb._join_thumb_labels[0]), "the old batch's picture reached the new row"
+    assert wb._panel.known.rows[0].picture.pixmap() is None, "the old batch's picture reached the new row"
     assert t1.receivers(t1.resolved) == 0
 
 
-def test_an_empty_known_joins_reload_cuts_the_running_thumb_batch(monkeypatch):
-    """A reload that leaves no rows starts no batch, but must still retire the old one."""
-    class GatedThumbs(_ORIG["ThumbBatchWorker"]):
-        def __init__(self, *a):
-            super().__init__(*a)
-            KEEP.append(self)
-
-        def run(self):
-            GATE.wait(10)
-
-    monkeypatch.setattr(jw, "ThumbBatchWorker", GatedThumbs)
+@pytest.mark.parametrize("rows", [[], NEW_ROWS], ids=["none left", "others"])
+def test_a_new_list_of_joins_keeps_the_running_batch(monkeypatch, rows):
+    """One that leaves no rows starts no batch, but must still retire the old one."""
+    _worker(monkeypatch, jw, "ThumbBatchWorker", _busy)
     wb = _window()
-    rows = [{"other_sid": SID, "other_shelf": "T-S 9", "source": "user"}]
-    wb._on_known_joins_loaded(wb._gen, rows)
+    wb.set_anchor(opened(1))
+    wb._on_known_joins_loaded(wb._gen, ROWS)
     first = wb._thumb_worker
-    wb._on_known_joins_loaded(wb._gen, [])            # same generation, no rows left
-    assert _alive(first) and _kept(first), "the running thumbnail batch was dropped"
+    wb._on_known_joins_loaded(wb._gen, rows)            # same generation
+    assert _alive(first) and _kept(first), "the running batch was dropped"
     assert first.receivers(first.resolved) == 0, "the old batch is still connected"
 
 
-def test_folio_change_keeps_the_running_text_worker_and_image_loader(monkeypatch):
-    monkeypatch.setattr(jw, "ImageLoaderThread", GatedLoader)
-    wb = _window(FakeSearcher({2: "gate", 3: "gate"}))
-    _anchor(wb, ["https://h/p1.jpg", "https://h/p2.jpg", "https://h/p3.jpg"])
-    wb._folio_next()
-    first_text, first_img = wb._page_text_worker, wb._img_loader
-    wb._folio_next()
-    assert _alive(first_text) and _kept(first_text)
-    assert _alive(first_img) and _kept(first_img)
-
-
-def test_reanchor_keeps_the_running_anchor_and_known_joins_workers(monkeypatch):
-    class GatedAnchor(_ORIG["_AnchorLoadWorker"]):
-        def __init__(self, *a):
-            super().__init__(*a)
-            KEEP.append(self)
-
-        def run(self):
-            GATE.wait(10)
-            self.done.emit(self._gen, {"images": [], "text": "", "meta": {}})
-
-    class GatedJoins(_ORIG["_KnownJoinsLoadWorker"]):
-        def __init__(self, *a):
-            super().__init__(*a)
-            KEEP.append(self)
-
-        def run(self):
-            GATE.wait(10)
-            self.done.emit(self._gen, [])
-
-    monkeypatch.setattr(jw, "_AnchorLoadWorker", GatedAnchor)
-    monkeypatch.setattr(jw, "_KnownJoinsLoadWorker", GatedJoins)
+def test_a_results_own_page_turned_twice_loads_the_last_picture_alone(monkeypatch):
+    monkeypatch.setattr(GatedLoader, "delays", {"0000011/": 0.0, "0000012/": 0.3, "0000013/": 0.0})
     wb = _window()
-    res = {"display": {"id": SID, "shelfmark": "T-S 1", "img": 1}, "uid": SID}
-    wb.set_anchor(res)
-    first_anchor, first_joins = wb._anchor_worker, wb._known_joins_worker
-    wb.set_anchor(dict(res, display={"id": SID[:-1] + "2", "shelfmark": "T-S 2", "img": 1}))
-    for w in (first_anchor, first_joins):
-        assert _alive(w) and _kept(w)
+    _results(wb, count=1)
+    card = wb._candidate_pane.cards[0]
+    card._folio_next_btn.click()
+    _pump(100)
+    card._folio_next_btn.click()
+    _pump_until(lambda: card.img.pixmap() is not None, what="the picture of page 3")
+    shown = card.img.pixmap().cacheKey()
+    _pump_until(lambda: not _running(GatedLoader), what="the loaders to finish")
+    _pump(100)
+    assert card.img.pixmap().cacheKey() == shown, "the picture of an earlier page took its place"
 
 
-def test_a_same_anchor_reload_keeps_the_running_known_joins_worker(monkeypatch):
-    """_on_add_as_join reloads the known joins without re-anchoring, possibly while the
-    previous load still runs."""
-    class GatedJoins(_ORIG["_KnownJoinsLoadWorker"]):
-        def __init__(self, *a):
-            super().__init__(*a)
-            KEEP.append(self)
-
-        def run(self):
-            GATE.wait(10)
-            self.done.emit(self._gen, [])
-
-    monkeypatch.setattr(jw, "_KnownJoinsLoadWorker", GatedJoins)
-    wb = _window()
-    wb._anchor_sid = SID
-    wb._anchor_res = {"display": {"id": SID, "shelfmark": "T-S 1"}, "uid": SID}
-    wb._reload_known_joins(wb._gen)
-    first = wb._known_joins_worker
-    wb._reload_known_joins(wb._gen)                       # same generation
-    assert wb._known_joins_worker is not first
-    assert _alive(first) and _kept(first), "the running known-joins worker was dropped"
-    assert first.receivers(first.done) == 0
-
-
-def test_new_known_joins_rows_keep_the_running_thumb_batch(monkeypatch):
-    class GatedThumbs(_ORIG["ThumbBatchWorker"]):
-        def __init__(self, *a):
-            super().__init__(*a)
-            KEEP.append(self)
-
-        def run(self):
-            GATE.wait(10)
-
-    monkeypatch.setattr(jw, "ThumbBatchWorker", GatedThumbs)
-    wb = _window()
-    rows = [{"other_sid": SID, "other_shelf": "T-S 9", "source": "user"}]
-    wb._on_known_joins_loaded(wb._gen, rows)
-    first = wb._thumb_worker
-    wb._on_known_joins_loaded(wb._gen, rows)          # _on_add_as_join's reload, same gen
-    assert _alive(first) and _kept(first)
-
-
-def test_card_folio_flip_keeps_the_running_card_text_worker(monkeypatch):
-    monkeypatch.setattr(jw, "ImageLoaderThread", GatedLoader)
-    wb = _window(FakeSearcher({2: "gate", 3: "gate"}))
-    pane = wb._candidate_pane
-    wb.filtered = _candidates(3)
-    pane.render_results()
-    card = pane.cards[0]
-    card._card_folio_next()
-    card._card_folio_next()
-    texts = [w for w in KEEP if isinstance(w, _ORIG["_PageTextWorker"]) and w.sid == card.sid]
-    assert [w.p for w in texts] == [2, 3]
-    for w in texts:
-        assert _alive(w) and _kept(w), f"the page-{w.p} text worker was dropped"
-        assert not any(v is w for v in vars(card).values()), "the card still holds its worker"
-
-
-def test_a_closed_lab_shows_its_thumbnails_when_reopened(monkeypatch):
+def test_a_closed_lab_shows_its_pictures_when_reopened():
     """Closing the Lab only hides it (open_join_workbench shows the same window again),
-    so the thumbnails still loading must not be cancelled by the close."""
-    monkeypatch.setattr(jw, "ImageLoaderThread", GatedLoader)
+    so the pictures still loading must not be cancelled by the close."""
     wb = _window()
     wb.show()
-    pane = wb._candidate_pane
-    wb.filtered = _candidates(jw._PER_PAGE)
-    pane.render_results()
-    _pump_until(lambda: len(_running(GatedLoader)) == jw._PER_PAGE, what="20 thumbnail loaders")
+    wb.set_anchor(opened(1))
+    _results(wb)
+    _wait_for_loaders()
     wb.close()
     GATE.set()
     _pump_until(lambda: not _running(GatedLoader), what="the loaders to finish")
     _pump(100)
     wb.show()
-    filled = sum(_has_pix(c.img) for c in pane.cards.values())
-    assert filled == jw._PER_PAGE, f"{filled} of {jw._PER_PAGE} cards have their thumbnail"
+    assert _with_pictures(wb) == PER_PAGE
 
 
-def test_a_compare_image_requested_while_thumbnails_load_starts_at_once(monkeypatch):
-    """Grid thumbnails still all start at once (throughput unchanged), but they no longer
-    fill the 5-slot pool: a card flip or Compare image does not wait behind them."""
-    monkeypatch.setattr(jw, "ImageLoaderThread", GatedLoader)
-    monkeypatch.setattr(GatedLoader, "delays", {"/POOL/": 0.0})
+def test_closing_keeps_the_running_searches(monkeypatch):
+    """The window waits for none of them: it is only hidden, and the program's exit has
+    its own step."""
+    from desktop.joins_workers import CrossSideWorker, FillThread
+
+    monkeypatch.setattr(joins_pane, "FillThread", _recording(FillThread, _busy))
+    monkeypatch.setattr(joins_pane, "CrossSideWorker", _recording(CrossSideWorker, _busy))
     wb = _window()
+    wb.set_anchor(opened(1))
     pane = wb._candidate_pane
-    wb.filtered = _candidates(jw._PER_PAGE)
-    pane.render_results()
-    _pump_until(lambda: len(_running(GatedLoader)) == jw._PER_PAGE, what="20 thumbnail loaders")
-    lbl = QLabel("loading…")
-    wb._enqueue_image(lbl, "https://h.invalid/POOL/full/400,/0/default.jpg")
-    assert wb._img_queue == [], "the pool image was queued behind the page's thumbnails"
-    _pump_until(lambda: _has_pix(lbl), timeout=2.0, what="the pool image")
-    assert len(_running(GatedLoader)) == jw._PER_PAGE, "the thumbnails finished early"
-    GATE.set()
-    _pump_until(lambda: not _running(GatedLoader), what="the thumbnails to finish")
-    _pump(100)
-    assert sum(_has_pix(c.img) for c in pane.cards.values()) == jw._PER_PAGE
-    assert wb._img_queue == []
+    pane.start_search(SimpleNamespace(way="fill", hits=(), query="", sentence="", other=None, places=("p",), fill={}))
+    search = pane._search_thread
+    cross = pane._cross_worker = joins_pane.CrossSideWorker(None, [], None, {}, "AND", None)
+    cross.start()
+    began = time.monotonic()
+    wb.close()
+    assert time.monotonic() - began < 1.0
+    for w in (search, cross):
+        assert _alive(w) and _kept(w), type(w).__name__
+    assert search.cancel_flag and search.receivers(search.results_signal) == 0 and cross.receivers(cross.done) == 0
 
 
-# --- late results: an earlier folio must never replace the current one ---------------
+def test_an_image_of_compare_does_not_wait_for_the_results_pictures(monkeypatch):
+    monkeypatch.setattr(GatedLoader, "delays", {"/p1.jpg": 0.0})
+    wb = _window(meta=FakeMeta(["https://h/p1.jpg"]))
+    wb.set_anchor(opened(1))
+    _results(wb)
+    _pump_until(lambda: len(_running(GatedLoader)) >= PER_PAGE, what="the results' pictures")
+    wb._candidate_pane.open_compare(0)
+    window = wb._candidate_pane._compare
+    _pump_until(lambda: window.found.pages._full is not None and window.anchor.pages._full is not None, timeout=2.0, what="Compare's images")
+    assert len(_running(GatedLoader)) == PER_PAGE, "the results' pictures finished early"
 
-def test_late_text_of_an_earlier_folio_does_not_replace_the_current_one():
+
+def test_compare_turned_and_closed_keeps_what_it_was_reading(monkeypatch):
+    _worker(monkeypatch, joins_compare, "DetailsReader", _busy)
+    wb = _window(FakeSearcher({1: "gate"}))
+    wb.set_anchor(opened(1))
+    _results(wb, count=3)
+    pane = wb._candidate_pane
+    pane.open_compare(0)
+    window = pane._compare
+    first = [window.found.pages._reader, window.found._reader]
+    window.step(1)
+    second = [window.found.pages._reader, window.found._reader, window.anchor.pages._reader, window.anchor._reader]
+    window.close()
+    for w in first + second:
+        assert _alive(w) and _kept(w), type(w).__name__
+    assert pane._compare is None or pane._compare is not window or not window.isVisible()
+
+
+# --- late results: an earlier page must never replace the current one ----------------
+
+def test_late_text_of_an_earlier_page_does_not_replace_the_current_one():
     wb = _window(FakeSearcher({2: 0.4, 3: 0.02}))
-    _anchor(wb, [None, None, None])                   # no image threads in this test
-    wb._folio_next()
+    wb.set_anchor(opened(1))
+    pages = wb._panel.pages
+    _pump_until(lambda: pages.pages == 3, what="the first page")
+    pages.step(1)
     QTest.qWait(50)
-    wb._folio_next()
-    _pump_until(lambda: not _running(_ORIG["_PageTextWorker"]), what="the text workers")
+    pages.step(1)
+    _pump_until(lambda: not _running(_ORIG[(joins_page_pane.__name__, "PageReader")]), what="the readers")
     _pump(100)
-    text = wb.anchor_text_browser.toPlainText()
-    assert wb._anchor_idx == 2
-    assert "TEXT OF FOLIO 3" in text and "TEXT OF FOLIO 2" not in text, text
+    text = pages.browser.toPlainText()
+    assert pages.page == 3 and "TEXT OF FOLIO 3" in text and "TEXT OF FOLIO 2" not in text, text
 
 
 @pytest.mark.parametrize("third", ["https://h/p3.jpg", None], ids=["p3", "no-image"])
-def test_late_image_of_an_earlier_folio_does_not_replace_the_current_one(monkeypatch, third):
-    monkeypatch.setattr(jw, "ImageLoaderThread", GatedLoader)
-    monkeypatch.setattr(GatedLoader, "delays", {"/p2.jpg": 0.4, "/p3.jpg": 0.02})
-    wb = _window()
-    _anchor(wb, ["https://h/p1.jpg", "https://h/p2.jpg", third])
-    wb._folio_next()
+def test_late_image_of_an_earlier_page_does_not_replace_the_current_one(monkeypatch, third):
+    monkeypatch.setattr(GatedLoader, "delays", {"/p1.jpg": 0.0, "/p2.jpg": 0.4, "/p3.jpg": 0.02})
+    wb = _window(meta=FakeMeta(["https://h/p1.jpg", "https://h/p2.jpg", third]))
+    wb.set_anchor(opened(1))
+    pages = wb._panel.pages
+    _pump_until(lambda: pages._full is not None, what="the first image")
+    pages.step(1)
     QTest.qWait(50)
-    wb._folio_next()
+    pages.step(1)
     _pump_until(lambda: not _running(GatedLoader), what="the image loaders")
     _pump(100)
-    label = wb.anchor_img_label
-    got = None if wb._anchor_full_pix is None else wb._anchor_full_pix.width()
-    if third:
-        assert (wb._anchor_idx, got) == (2, 30)
-        assert _has_pix(label) and label.text() != jw.tr("No image"), (
-            "an earlier folio's late result replaced folio 3's image")
-    else:
-        assert (wb._anchor_idx, got) == (2, None)
-        assert label.text() == jw.tr("No image") and not _has_pix(label), (
-            "an earlier folio's image landed under a folio that has none")
+    assert pages.page == 3
+    assert (None if pages._full is None else pages._full.width()) == (30 if third else None)
 
 
 # --- no cycle: a released worker is freed without the cycle collector ----------------
 
 class _GatedQThread(QThread):
     done = pyqtSignal(object, int)
-    enriched = pyqtSignal(dict)
 
     def __init__(self, gate):
         super().__init__()
@@ -658,82 +560,70 @@ class _GatedQThread(QThread):
         self._gate.wait(10)
 
 
-def _start_kept(kind, gate, monkeypatch):
-    """Start one gated worker and hand it to the retention path under test.
-    Returns (worker, reaped) where reaped() says the path has released it."""
-    if kind == "keeper":
-        w = _GatedQThread(gate)
-        w.start()
-        jw._keep_until_finished(w)
-        wref = weakref.ref(w)
-        lists = (_orphans(), jw._ORPHANED_WORKERS)
-        return w, lambda: not any(x is wref() for lst in lists for x in lst)
-    if kind in ("cross", "enrich"):
-        pane = jw.JoinCandidatePane
-
-        class Stub:
-            _reap_enrich_worker = pane._reap_enrich_worker
-            _reap_retired = getattr(pane, "_reap_retired", None)
-
-        s = Stub()
-        s._retired_workers = []
-        s._on_enriched = lambda d: None
-        s._on_cross_done = lambda r: None
-        s._cross_gen = 0
-        w = _GatedQThread(gate)
-        w.start()
-        if kind == "cross":
-            s._cross_worker = w
-            pane._retire_cross_worker(s)
-        else:
-            s._enrich_worker = w
-            pane._retire_enrich_worker(s)
-        assert len(s._retired_workers) == 1
-        return w, lambda: s._retired_workers == []
-    # CompareDialog's page-text worker, through the real _load_pane_page_text
-    created = []
-
-    class GatedPageText(_ORIG["_PageTextWorker"]):
-        def __init__(self, *a):
-            super().__init__(*a)
-            created.append(weakref.ref(self))
-
-        def run(self):
-            gate.wait(10)
-
-    monkeypatch.setattr(jw, "_PageTextWorker", GatedPageText)
-
-    class CompareStub:
-        _reap_pane_text_worker = jw.CompareDialog._reap_pane_text_worker
-
-    s = CompareStub()
-    s.wb = types.SimpleNamespace(_gen=0, searcher=FakeSearcher())
-    s._keep_widget = QTextBrowser()
-    pane_dict = {"sys_id": SID, "txt": s._keep_widget, "page": 1}
-    jw.CompareDialog._load_pane_page_text(s, pane_dict, None)
-    assert len(created) == 1 and len(s._pane_text_workers) == 1
-    w = created[0]()
-    return w, lambda: s._pane_text_workers == []
-
-
-@pytest.mark.parametrize("kind", ["keeper", "cross", "enrich", "compare"])
-def test_a_kept_worker_is_freed_without_the_cycle_collector(kind, monkeypatch):
+@pytest.mark.parametrize("retired", [False, True], ids=["kept", "retired"])
+def test_a_kept_worker_is_freed_without_the_cycle_collector(retired):
     """A slot that holds the worker (a default argument or closure) forms worker -> slot
     -> worker: the released worker then lives until the cyclic GC runs, on whatever
-    thread triggers it. Released by a weak reference (the keeper) or by id (the Lab's
-    reap slots), the last reference drops in the finished slot."""
+    thread triggers it. Released by a weak reference, the last reference drops in the
+    finished slot."""
     gate = _gate()
     gc.collect()
     gc.disable()
     try:
-        w, reaped = _start_kept(kind, gate, monkeypatch)
+        w = _GatedQThread(gate)
+        if retired:
+            w.done.connect(lambda *_what: None)
+        w.start()
+        if retired:
+            gt._retire_worker(w, "done")
+        else:
+            gt._keep_until_finished(w)
         ref = weakref.ref(w)
+        assert _kept(w)
         del w
         gate.set()
-        _pump_until(lambda: ref() is None or ref().isFinished(), what="the worker to finish")
-        _pump_until(reaped, what="the retention path to release the worker")
+        _pump_until(lambda: not _orphans(), what="the keeper to release the worker")
         _pump(50)
-        assert ref() is None, f"{kind}: the released worker is alive until gc.collect()"
+        assert ref() is None, "the released worker is alive until gc.collect()"
+    finally:
+        gc.enable()
+
+
+@pytest.mark.parametrize("part", ["reader", "loader", "finder"])
+def test_the_labs_own_worker_is_freed_without_the_cycle_collector(monkeypatch, part):
+    """Through the lab's own slots: none holds the worker it is connected to."""
+    made = []
+
+    def remember(base):
+        class Remembered(base):
+            def __init__(self, *a, **k):
+                super().__init__(*a, **k)
+                made.append(weakref.ref(self))
+        return Remembered
+    monkeypatch.setattr(GatedLoader, "delays", {"/p": 0.05})
+    monkeypatch.setattr(joins_page_pane, "PageReader", remember(_ORIG[(joins_page_pane.__name__, "PageReader")]))
+    monkeypatch.setattr(joins_pane, "PictureFinder", remember(_ORIG[(joins_pane.__name__, "PictureFinder")]))
+    wb = _window(FakeSearcher({2: 0.05, 3: 0.05}), FakeMeta(["https://h/p1.jpg", "https://h/p2.jpg", "https://h/p3.jpg"]))
+    wb.set_anchor(opened(1))
+    pages = wb._panel.pages
+    _pump_until(lambda: pages._full is not None, what="the first page")
+    gc.collect()
+    made.clear()
+    gc.disable()
+    try:
+        if part == "finder":
+            wb._candidate_pane._find_pictures([(0, sid(1), 1)])
+            wb._cancel_images()
+        else:
+            pages.step(1)
+            if part == "loader":
+                made[:] = [weakref.ref(pages._loader)]
+                KEEP.remove(pages._loader)
+            pages.step(1)
+        ref = made[0]
+        _pump_until(lambda: ref() is None or not _alive(ref()), what="the worker to finish")
+        _pump(100)
+        assert ref() is None, f"the {part} given up is alive until gc.collect()"
     finally:
         gc.enable()
 
@@ -747,9 +637,8 @@ def test_a_finished_worker_is_released_at_once():
     w = _GatedQThread(gate)
     w.start()
     assert w.wait(5000)
-    jw._keep_until_finished(w)
-    lists = (_orphans(), jw._ORPHANED_WORKERS)
-    assert not any(x is w for lst in lists for x in lst), "a finished worker was kept"
+    gt._keep_until_finished(w)
+    assert not _kept(w), "a finished worker was kept"
 
 
 class _FakeSignal:
@@ -779,12 +668,12 @@ def test_a_late_release_never_drops_a_worker_kept_since():
     try:
         for _ in range(50):
             early = _FakeWorker(running=False)      # in its finish step
-            jw._keep_until_finished(early)
+            gt._keep_until_finished(early)
             late_release = early.finished.slots[0]  # its finished() is still queued
             early_id = id(early)
             del early
             newer = _FakeWorker(running=True)
-            jw._keep_until_finished(newer)
+            gt._keep_until_finished(newer)
             if id(newer) == early_id:
                 break
             newer._running = False

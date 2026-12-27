@@ -516,7 +516,7 @@ def _candidates(places: list, query_of: Callable, phrase_of: Callable, pages: An
 def search(engine: Any, places: Any, variants: bool = False, exclude_sys_id: Optional[str] = None,
            max_rows: int = MAX_ROWS, progress_callback: Optional[Callable] = None,
            preview_callback: Optional[Callable] = None, also: Any = None, prefixes: bool = False,
-           suffixes: bool = False, gap: int = 0) -> list[dict]:
+           suffixes: bool = False, gap: int = 0, restrict_sys_ids: Any = None) -> list[dict]:
     """The pages that could hold the missing words, the best fit first: the engine's result rows, each with
     ``torn``: ``{'places': how many it has, 'of', 'sides', 'lines' (shown_lines), 'back'}``.
 
@@ -524,6 +524,7 @@ def search(engine: Any, places: Any, variants: bool = False, exclude_sys_id: Opt
     of what was read comes back. *preview_callback(rows)*: the best so far, while the search runs.
     *also*: manuscripts (the fragments that look alike) all of whose pages with two of the places are read,
     however common the words; the best page of each comes back too, after the *max_rows* best.
+    *restrict_sys_ids*: manuscripts that alone are searched, each as those of *also* are.
     *prefixes*, *suffixes*, *gap*: see the module's own text."""
     import tantivy
 
@@ -547,7 +548,7 @@ def search(engine: Any, places: Any, variants: bool = False, exclude_sys_id: Opt
         return tantivy.Query.phrase_query(schema, content, words, slop=gap * (len(words) - 1))
 
     pages = engine.index.parse_query('scope:page', ['content'])
-    also = {str(s) for s in also or ()}
+    also = {str(s) for s in restrict_sys_ids or also or ()}
     theirs = engine._restriction_query(also, pages_only=True) if also else None
     kept: set[tuple] = set()            # (back, uid) of the pages of *also* that fit
     groups = []
@@ -555,8 +556,10 @@ def search(engine: Any, places: Any, variants: bool = False, exclude_sys_id: Opt
         group = _terms(engine, [p for p in wanted if p.back == back], variants, query_of, pages, prefixes, suffixes)
         if group:
             asked = _candidates(group, query_of, phrase_of, pages)
-            found = engine.searcher.search(asked, PAGES_READ, count=True)
-            hits = [(address, False) for _score, address in found.hits]
+            hits, there_are = [], 0
+            if not restrict_sys_ids:
+                found = engine.searcher.search(asked, PAGES_READ, count=True)
+                hits, there_are = [(address, False) for _score, address in found.hits], found.count
             if theirs is not None:      # read first: they are few, and a stop then loses none of them
                 must = tantivy.Occur.Must
                 own = [a for _s, a in engine.searcher.search(
@@ -565,8 +568,8 @@ def search(engine: Any, places: Any, variants: bool = False, exclude_sys_id: Opt
                 hits = [(a, True) for a in own] + [
                     (a, False) for a, _own in hits if (a.segment_ord, a.doc) not in read_already]
             groups.append((back, group, hits))
-            if found.count > PAGES_READ:
-                LOGGER.info('Torn lines: %d pages have two places, the best %d are read', found.count, PAGES_READ)
+            if there_are > PAGES_READ:
+                LOGGER.info('Torn lines: %d pages have two places, the best %d are read', there_are, PAGES_READ)
     of = len(wanted)
     in_all = sum(len(hits) for _b, _g, hits in groups)
     best: dict[tuple, tuple] = {}       # (back, uid) -> (score, header, source, text, fit)

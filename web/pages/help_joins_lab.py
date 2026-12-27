@@ -23,7 +23,7 @@ Your fragment has three tabs: **Image**, **Text** and **Known joins**, the joins
 **2. Fill in the missing words** is for when you can guess what was written at the tear: a verse, a prayer, a formula in a deed.
 
 - Mark where the fragment is torn: left, right, top, bottom, or several of these.
-- Write the missing words beside its lines. If a line breaks off after ברוך אתה יי אלהינו, write מלך העולם in the box on its left.
+- Write the missing words beside its lines. If a line breaks off after ברוך אתה יי אלהינו, write מלך העולם in the box on its left. In the desktop app, the lines are those of the version chosen under the image.
 - Two words in each of three or four lines work best. They need not be beside exactly the right line.
 - The closest fit comes first, and each result says how many of your places it has.
 - If your fragment has the first or the last line of its page, say so beside that line: **This is the page's first line**, **This is the page's last line**. The words are then looked for only at about the same height on the page.
@@ -69,7 +69,7 @@ The first results appear while the search is still running. **Stop** ends it and
 **2. השלמת המילים החסרות** מתאימה כשאפשר לנחש מה היה כתוב במקום הקרע: פסוק, תפילה או נוסח של שטר.
 
 - סמנו איפה הקטע קרוע: צד שמאל, צד ימין, למעלה, למטה, או כמה מהם יחד.
-- כתבו את המילים החסרות ליד השורות. אם שורה נקטעת אחרי ברוך אתה יי אלהינו, כתבו מלך העולם בתיבה שמשמאלה.
+- כתבו את המילים החסרות ליד השורות. אם שורה נקטעת אחרי ברוך אתה יי אלהינו, כתבו מלך העולם בתיבה שמשמאלה. בתוכנה, אלה השורות של הגרסה שנבחרה מתחת לתמונה.
 - הכי טוב לכתוב שתי מילים בכל אחת משלוש או ארבע שורות. הן לא חייבות להיות בדיוק ליד השורה הנכונה.
 - ההתאמה הקרובה ביותר מופיעה ראשונה, ובכל תוצאה כתוב כמה מהמקומות שמילאתם נמצאו בה.
 - אם השורה הראשונה או האחרונה של העמוד נמצאת בקטע שלכם, סמנו זאת ליד השורה: **זו השורה הראשונה בעמוד**, **זו השורה האחרונה בעמוד**. החיפוש יהיה רק באותו גובה בעמוד, פחות או יותר.

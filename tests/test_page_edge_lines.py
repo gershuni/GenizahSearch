@@ -24,6 +24,8 @@ MANUSCRIPTS = {
     "990404": [("inside", _page(1, f"{X} {A} {B}")), ("bracket", _page(0, f"[{A}] {B}"))],
     "990405": [("over1", _page(7, A)), ("over2", f"{B}\n" + _page(3, X))],      # a match over the page's end is neither
     "990406": [("short1", "קטן"), ("short2", "דף")],          # two pages of one line: as one text, its first two lines
+    "990407": [("alone", f"{X} גשם\nגשם טל"), ("later", f"גשם טל {X}\n{X} גשם טל\n{X}\n{X}\n[גשם] טל"),
+               ("longer", f"גשם טל {X}\n{X} גשם טל"), ("one", f"גשם {X}\nגשם"), ("near", f"גשס טל\n{X}")],
 }
 
 
@@ -68,6 +70,14 @@ def test_with_a_place_in_the_line(eng):
     assert _found(eng, f"{A} {B}", "last_lines+line_end") == {"twice"}
 
 
+@pytest.mark.parametrize("mode, near", [("literal", set()), ("fuzzy", {"near"})])
+def test_words_that_are_a_whole_line(eng, mode, near):
+    """Neither a line that only starts with them nor one that only ends with them."""
+    assert _found(eng, "גשם טל", "whole_line", mode) == {"alone", "later"} | near
+    assert _found(eng, "גשם טל", "first_lines+whole_line", mode) == {"alone"} | near
+    assert _found(eng, "גשם", "whole_line", mode) == {"one"}
+
+
 @pytest.mark.parametrize("query, first, last", [
     (f"{A} {B}", FIRST, LAST), (f"#{A}", FIRST, LAST | {"over1"}), (f"|{A} {B}", FIRST - {"inside"}, LAST - {"twice"})])
 def test_words_with_signs_and_lines_of_words(eng, query, first, last):
@@ -89,6 +99,8 @@ def test_an_edition_is_read_so_too():
     text = _page(2)
     match = re.search(A, text)
     assert edition_position_ok(text, match, "first_lines") and not edition_position_ok(text, match, "last_lines")
+    for line, whole in ((f"{A} {B}.", True), (f"{A} {B} {X}", False), (f"{X} {A} {B}", False)):
+        assert edition_position_ok(line, re.search(f"{A} {B}", line), "whole_line") is whole
 
 
 def test_the_other_places_are_not_these():

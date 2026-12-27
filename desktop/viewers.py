@@ -104,6 +104,25 @@ def image_ground_colors(widget, always_dark: bool = False) -> tuple:
     return _IMAGE_GROUND_LIGHT
 
 
+class _Message(QGraphicsSimpleTextItem):
+    """What a view says in its image's place: in the middle of the view, over as many lines as it needs, and
+    in the program's own text size."""
+
+    def __init__(self, view):
+        super().__init__()
+        self._view = view
+
+    def boundingRect(self):
+        room = self._view.viewport().size()
+        return QRectF(0, 0, room.width(), room.height())
+
+    def paint(self, painter, _option, _widget=None):
+        painter.setFont(self.font())
+        painter.setPen(self.brush().color())
+        painter.drawText(self.boundingRect().adjusted(8, 8, -8, -8),
+                         int(Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap), self.text())
+
+
 class ZoomableScrollArea(QGraphicsView):
     """A GraphicsView that supports hand-panning and wheel-zooming.
 
@@ -133,9 +152,8 @@ class ZoomableScrollArea(QGraphicsView):
         self._pixmap_item.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
         self.scene.addItem(self._pixmap_item)
 
-        self._msg_item = QGraphicsSimpleTextItem()
-        font = QFont("Arial", 16)
-        self._msg_item.setFont(font)
+        self._msg_item = _Message(self)
+        self._msg_item.setVisible(False)
         self.scene.addItem(self._msg_item)
         self._paint_ground()
 
@@ -274,19 +292,22 @@ class ZoomableScrollArea(QGraphicsView):
             return
         self._pixmap_item.setVisible(False)
         self._msg_item.setText(text)
+        self._msg_item.setFont(QFont("Arial", round(theme.text_pt(7))))      # 16 pt in the usual size
         self._msg_item.setVisible(True)
         self._update_text_pos()
 
-    def _update_text_pos(self):
-        if sip.isdeleted(self._msg_item):
-            return
-        if not self._msg_item.isVisible(): return
+    def _says(self):
+        """A message is in the image's place."""
+        return not sip.isdeleted(self._msg_item) and self._msg_item.isVisible()
 
-        # Simple center in view
-        # We need to map viewport center to scene
-        center = self.mapToScene(self.viewport().rect().center())
-        brect = self._msg_item.boundingRect()
-        self._msg_item.setPos(center.x() - brect.width()/2, center.y() - brect.height()/2)
+    def _update_text_pos(self):
+        """The message over the whole view, at the size of its letters: the last image was fitted, and in its
+        scale "No image" could hardly be read."""
+        if self._says():
+            self._msg_item.prepareGeometryChange()
+            self.resetTransform()
+            self.setSceneRect(self._msg_item.boundingRect())
+            self.viewport().update()
 
     def set_rotation(self, angle: float):
         """Set absolute rotation (degrees clockwise) and update view."""
@@ -321,6 +342,8 @@ class ZoomableScrollArea(QGraphicsView):
         self._apply_zoom(0.8)
 
     def _apply_zoom(self, factor):
+        if self._says():
+            return
         current_scale = self.transform().m11()
         new_scale = current_scale * factor
 
@@ -334,10 +357,10 @@ class ZoomableScrollArea(QGraphicsView):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        if self._auto_fit_enabled:
-            self._apply_fit_to_viewport()
-        else:
+        if self._says():
             self._update_text_pos()
+        elif self._auto_fit_enabled:
+            self._apply_fit_to_viewport()
 
     def _apply_fit_to_viewport(self):
         if not self._pixmap or self._pixmap.isNull():
@@ -685,6 +708,12 @@ class FullscreenImageWindow(QMainWindow):
             if b or c or g != 100 or inv:
                 self._scroll_area.set_adjustments(
                     brightness=b, contrast=c, gamma=g / 100.0, invert=inv)
+        self._update_page_label()
+
+    def set_no_image(self, text):
+        """The page turned to has no image: *text* in its place, never the last page's."""
+        self._scroll_area.set_image(None)
+        self._scroll_area.set_status_message(text)
         self._update_page_label()
 
     def keyPressEvent(self, event):

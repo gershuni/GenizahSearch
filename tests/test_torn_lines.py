@@ -169,6 +169,19 @@ def test_the_look_alikes_that_fit_come_too_however_low(eng, monkeypatch):
     assert _found(eng, *places, also=['990203', '990202']) == _found(eng, *places)
 
 
+def test_only_the_manuscripts_asked_for_are_searched(eng, monkeypatch):
+    """All their pages, whatever is on the others: with one page read, theirs is not crowded out."""
+    from shared import torn_lines
+    places = [_place('left', 0, 'כתב ספר'), _place('left', 1, 'שלח מכתב')]
+    told = []
+    assert _found(eng, *places, restrict_sys_ids={'990203', '990205'},
+                  progress_callback=lambda *a: told.append(a)) == ['ends']
+    assert told[-1] == (1, 1)                                           # and no other page is read
+    monkeypatch.setattr(torn_lines, 'PAGES_READ', 1)
+    assert _found(eng, *places, restrict_sys_ids={'990203'}, also=['990202']) == ['ends']
+    assert _found(eng, *places, restrict_sys_ids={'990205'}) == []
+
+
 def test_a_look_alike_with_many_pages_brings_its_best(eng):
     """Two pages of one manuscript fit below the first row: one comes back."""
     places = [_place('left', 0, 'זרע חטה'), _place('left', 1, 'קצר שעורה')]

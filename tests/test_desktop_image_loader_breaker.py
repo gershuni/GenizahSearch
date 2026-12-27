@@ -393,11 +393,9 @@ class TestSourceGuards:
         assert "nli_image_get" in src
         assert "_nli_circuit_is_open" in src
 
-    def test_join_workbench_thumb_breaker_wired(self):
-        src = self._src("desktop/join_workbench.py")
-        assert "verify=False" not in src, (
-            "join_workbench thumb fetch must route TLS via shared nli_fetch policy"
-        )
-        assert "nli_image_get" in src
-        assert "is_nli_host" in src
-        assert "join_workbench_thumb" in src
+    def test_the_joins_lab_downloads_no_picture_itself(self):
+        """Its pictures come through ImageLoaderThread, which has the breaker and the TLS policy."""
+        for rel in ("desktop/join_workbench.py", "desktop/joins_pane.py", "desktop/joins_page_pane.py", "desktop/joins_workers.py"):
+            src = self._src(rel)
+            assert "verify=False" not in src and "requests" not in src, rel
+        assert "ImageLoaderThread(" in self._src("desktop/join_workbench.py")

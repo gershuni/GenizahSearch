@@ -136,6 +136,7 @@ EXTRACTED_MODULES = [
     "shared/whats_new_history.py",       # What's New in every version
     "shared/whats_new_data.py",          # its entries
     "shared/bodleian_images.py",         # the one client of the Bodleian's image host (GS-255)
+    "shared/library_images.py",          # a library's own image of a page, where NLI's does not load
     "shared/exclusion_service.py",
     "shared/export_dossier.py",
     "shared/export_utils.py",

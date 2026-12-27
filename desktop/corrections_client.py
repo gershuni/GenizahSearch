@@ -737,9 +737,11 @@ class CorrectionsClient:
     def get_corrections_for_document(
         self,
         document_id: str,
-        include_drafts: bool = False
+        include_drafts: bool = False,
+        ie_id: Optional[str] = None
     ) -> List[Correction]:
-        """Get all approved corrections for a document"""
+        """Get all approved corrections for a document. *ie_id*, the volume, as the Supabase client takes it: this
+        server knows no volumes, so the corrections of them all are given."""
         try:
             data = self._request(
                 'GET',

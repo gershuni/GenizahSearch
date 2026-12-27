@@ -747,73 +747,88 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
 
     <div class="section">
     <h2 id="joins-lab">Joins Lab</h2>
-    <p>The <b>Joins Lab</b> is a dedicated workspace for hunting <b>physical joins</b> — fragments that were
-    once part of the same leaf or codex and are now scattered across collections. You pin one fragment as the
-    <b>anchor</b>, then search for and triage candidate fragments against it, side by side.</p>
+    <p>The <b>Joins Lab</b> helps you find the other piece of a torn leaf, or more leaves of the same manuscript. You
+    start from one fragment, and it stays beside you while you look for the rest.</p>
 
-    <h4>Opening the Joins Lab</h4>
+    <h4>Opening it and choosing your fragment</h4>
     <ul>
         <li>The <b>Joins Lab</b> button at the top of the window, or <b>Joins Lab</b> in the &#9776; menu (in the side menu, when the menu is at the side).</li>
-        <li>The <b>Find joins</b> button on the <b>Browse by Shelfmark</b> tab.</li>
-        <li>From any search result or Browse page — an action opens the Lab anchored on that page.</li>
+        <li>The <b>Find joins</b> button on the <b>Browse by Shelfmark</b> tab, or a search result: the lab opens on that fragment.</li>
+        <li>In the lab itself, type a shelfmark at the top and press <b>Open</b>, or choose a fragment with
+        <b>Recently Viewed</b>, <b>Pick from the shelf</b> or <b>Choose from my lists</b>. With no fragment open, the lab offers a
+        few torn fragments to try it on.</li>
     </ul>
-    <p>The window is <b>modeless</b>: it stays open alongside the main window, and you can re-anchor it on a new
-    fragment at any time without closing it.</p>
+    <p>The lab is a window of its own, and stays open beside the main one.</p>
 
-    <h4>The anchor (left pane)</h4>
-    <p>The pinned fragment — its shelfmark, brief metadata, and page image. Use the folio arrows to page through
-    the anchor's images, and zoom in to inspect the script. <b>Known joins</b> for the anchor (saved by you or by
-    the community) are listed in a collapsible section.</p>
+    <h4>Your fragment</h4>
+    <p>Its image and its text stand one over the other at the side of the window, under <b>Image and text</b>. The arrows
+    under the image go to its other pages, and the buttons beside them enlarge the image, turn it and adjust it.
+    <b>Words on image</b> shows where a word of the text is on the image
+    (<a href="#automatic-transcriptions">more about it</a>). The list above the text has the page's versions, as in
+    <b>Browse by Shelfmark</b>: scholarly editions, translations, the automatic transcriptions and readers' corrections. A page
+    with a scholarly edition opens on it. <b>Known joins</b> lists the joins already recorded for
+    the fragment; tick some of them and press <b>Add selected to puzzle</b> to see them together.</p>
 
-    <h4>Building a query (right pane)</h4>
-    <p>Build a line-by-line query describing the text you expect on the joining fragment:</p>
+    <h4>Three ways to find the other piece</h4>
+    <p><b>1.</b> <b>Visual similarity</b> shows fragments suggested by their images, the most similar first.</p>
+    <p class="box">The suggestions come from a computer algorithm that went over about half of the Genizah fragments.
+    They should not be taken as complete: a fragment that is not suggested may still join yours.</p>
+    <p><b>2.</b> <b>Fill in the missing words</b> is for when you can guess what was written at the tear: a verse, a prayer,
+    a formula in a deed.</p>
     <ul>
-        <li><b>Mode</b> — <b>Advanced</b> (the structured line-by-line builder described here) or <b>Exact</b> / <b>Variants</b> / <b>Fuzzy</b> / <b>Regex</b> (a single free-text query, as in the main search).</li>
-        <li><b>+ Add Line</b> — add another manuscript line, and set how many lines to skip before it
-        (0 = the very next line).</li>
-        <li><b>+ or</b> — add an alternative word that may appear instead on the same line.</li>
-        <li><b>Line options (⚙)</b> — per-line modifiers: negation (−), plene/defective spelling (%),
-        prefixes (<code dir="ltr">#_</code>), suffixes (<code dir="ltr">_#</code>), wildcards (<code dir="ltr">*</code>),
-        and "⊢ starts line" / "⊣ ends line" position anchors.</li>
-        <li><b>Search options</b> — global toggles: <i>Variants</i>, <i>Judeo-Arabic</i>, <i>Flex Spacing</i> and
-        <i>Bidirectional</i>.</li>
-        <li><b>Position</b> — restrict a line to the start or end of the page text.</li>
-        <li><b>Other side of the leaf (p ±1)</b> — also require or include text on the adjacent page;
-        <b>Narrow</b> keeps only candidates whose adjacent page also matches, <b>Widen</b> adds adjacent pages
-        as extra candidates.</li>
-        <li><b>Visual Similarity</b> — show only fragments that look alike, optionally combined with a text query.</li>
+        <li>Under <b>Where is it torn?</b> mark the side: left, right, top, bottom, or several of these.</li>
+        <li>Write the missing words beside the lines. If a line breaks off after <bdi>ברוך אתה יי אלהינו</bdi>, write
+        <bdi>מלך העולם</bdi> in the box on its left.</li>
+        <li>Two words in each of three or four lines work best. They need not be beside exactly the right line.</li>
+        <li>The lines are always MiDRASH-v0.8's, whichever version you read above.</li>
+        <li>The closest fit comes first, and each result says how many of your places it has.</li>
+        <li>If your fragment has the first or the last line of its page, say so beside that line:
+        <b>This is the page's first line</b>, <b>This is the page's last line</b>. The words are then looked for only at about
+        the same height on the page.</li>
+        <li><b>The other side of the leaf too</b> adds the lines of the leaf's other page.</li>
+        <li><b>Spelling may differ</b> finds other spellings as well. <b>Prefixes</b> and <b>Suffixes</b> find each word with a
+        grammatical prefix or suffix too. <b>Gap between words</b> lets up to 3 other words stand between two words typed
+        beside one line.</li>
     </ul>
-    <p class="box"><span class="highlight">⚠ About visual similarity:</span> the visual-similarity index covers
-    only about <b>half of the Genizah</b>, and the algorithm is not conclusive — so it can miss real matches.
-    <b>Do not assume that a fragment absent from the visual-similarity results is not a join.</b> Use visual
-    similarity to surface candidates, never to rule a fragment out.</p>
-    <p>Click <b>Find Candidates</b> to run the query.</p>
-
-    <h4>Triaging candidates</h4>
-    <p>Candidates appear as cards with their image and metadata. For each one you can:</p>
+    <p><b>3.</b> <b>Search the texts</b> looks for words you expect in the other piece.</p>
     <ul>
-        <li>Mark <b>Yes</b> / <b>Maybe</b> / <b>No</b> to triage it, then filter the list by triage state.</li>
-        <li><b>Browse</b> — open the candidate in the Browse view.</li>
-        <li><b>Compare</b> — view it side by side with the anchor.</li>
-        <li><b>Re-anchor</b> — make the candidate the new anchor and keep hunting from there.</li>
-        <li><b>Add as Join</b> — record a confirmed join between the candidate and the anchor.</li>
-        <li><b>Add to Puzzle</b> — send the candidate, together with the anchor, to the Fragment Puzzle for
-        visual reassembly.</li>
-        <li><b>Add to list</b> — save it to one of your lists.</li>
+        <li><b>Simple search</b> is one box. <b>Matching</b> says how the words are matched: <b>Exact</b>, <b>Variants</b>, <b>Fuzzy</b>
+        or <b>Regex</b>. <b>Place on the page</b> can keep the search to the first or the last lines of a page.</li>
+        <li><b>Line by line</b> looks for several lines that stand near each other. For each line, choose whether the words
+        start it, end it or stand anywhere in it, and how far it is from the line before. A slash between words means
+        "or". <b>Options</b> beside a line allows other spellings, prefixes, suffixes and more. A sentence under the form
+        says what will be found.</li>
+        <li>With <b>The other side of the leaf too</b> you describe the leaf's other page as well. <b>Narrow</b> keeps only pages
+        whose other side fits too. <b>Widen</b> adds pages found by their other side alone.</li>
     </ul>
-    <p><b>Browse results</b> (the <b>Browse results ▶</b> button on the results toolbar) opens a compare window
-    that steps through the filtered candidates <b>one at a time</b>, each shown side by side with the anchor —
-    the fastest way to review a long candidate list. If exactly one candidate is selected it opens there;
-    otherwise it starts at the first result. This complements the per-card <b>Compare</b> action, which opens a
-    single candidate against the anchor.</p>
-    <p>A <b>⚠ size mismatch</b> note flags candidates whose physical dimensions differ from the anchor's, so you
-    can spot unlikely joins at a glance. Use <b>Filter ▾</b> to narrow candidates by shelfmark, text or title,
-    by library and domain, by triage state, or by <b>Manuscript features</b> (the same window as on Browse by
-    Identification: material, size, script, period and more, checked per manuscript); <b>match material</b> and
-    <b>width ±2 cm of anchor</b> fill the features in from the anchor. Switch to a compact <b>Table view</b> when
-    you have many results.
-    <b>⬇ Export XLSX</b> exports the checked candidates (or all shown, if none are checked) to an Excel workbook.
-    <b>Clear</b> resets the anchor, query, candidates and triage state, and clears the text, Manuscript features and triage filters.</p>
+    <p class="box"><b>Tip: the start and the end of a line.</b> Write <code dir="ltr">|</code> before a word that starts a
+    line, or after a word that ends one. Hebrew runs from right to left, so when the left side of your fragment is
+    missing, the other piece's lines start at the tear. When the right side is missing, they end there. In
+    <b>Fill in the missing words</b> the <code dir="ltr">|</code> is exact: only lines that start or end with those very
+    words are found. Without it, words close to the tear are found too.</p>
+
+    <h4>Going through the results</h4>
+    <p>The first results appear while the search is still running. <b>Stop</b> ends it and keeps what was found. The form
+    folds into one line; <b>Change the search</b> opens it again. Each of the three ways keeps its own results: go from one
+    to another and back, and they are still there.</p>
+    <ul>
+        <li><b>Compare</b> shows a result side by side with your fragment, with the words found marked. The arrow keys &larr;
+        and &rarr; go to the previous or the next result.</li>
+        <li><b>Fits</b>, <b>Maybe</b> and <b>No</b> are your own marks. They stay from one search to the next.</li>
+        <li><b>Browse</b> opens the fragment in Browse by Shelfmark, <b>List</b> adds it to a list, and <b>Puzzle</b> opens both
+        fragments in the Fragment Puzzle. <b>Add a join</b> records the two as a join, and <b>Work from it</b> makes the
+        result the fragment you look from.</li>
+        <li><b>Library</b>, <b>Domain</b> and <b>Your marks</b> narrow the results. <b>More filters…</b> looks for a shelfmark, a title or a
+        word in them, and has <b>Manuscript features</b> (material, size, script, period and more, as on Browse by
+        Identification), with the material and the width of your own fragment ready to press.</li>
+        <li><b>Only visual similarity suggestions</b> keeps the results that are also suggested by their images.</li>
+        <li><b>Image and text</b>, <b>Images</b> and <b>Table</b> are three ways to see the results. The two buttons beside them
+        make the images smaller or larger.</li>
+        <li>Tick several results to mark them together, or to add them to a list or to the Puzzle.</li>
+        <li><b>Export</b> saves the ticked results, or all of them when none is ticked, as an Excel workbook.</li>
+    </ul>
+    <p><b>Clear search</b> clears what you typed and what it found, and keeps the fragment and your marks. <b>Start over</b>, in
+    the bar at the top, closes the fragment with its results and your marks, and goes back to the start page.</p>
     </div>
 
     <div class="section">
@@ -1789,67 +1804,78 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
 
     <div class="section">
     <h2 id="joins-lab">מעבדת צירופים</h2>
-    <p><b>מעבדת הצירופים</b> היא סביבת עבודה ייעודית לאיתור <b>צירופים פיזיים</b> — קטעים שהיו בעבר חלק מאותו
-    דף או כרך, וכיום מפוזרים בין אוספים שונים. אתם מקבעים קטע אחד כ<b>עוגן</b>, ואז מחפשים קטעים מועמדים
-    וממיינים אותם מולו, זה לצד זה.</p>
+    <p><b>מעבדת הצירופים</b> עוזרת למצוא את החלק החסר של דף קרוע, או דפים נוספים מאותו כתב יד. מתחילים מקטע אחד,
+    והוא נשאר לצידכם בזמן שאתם מחפשים את השאר.</p>
 
-    <h4>כיצד לפתוח את מעבדת הצירופים</h4>
+    <h4>פתיחת המעבדה ובחירת הקטע</h4>
     <ul>
         <li>כפתור <b>מעבדת צירופים</b> בראש החלון, או <b>מעבדת צירופים</b> בתפריט &#9776; (בתפריט הצד, כשהתפריט בצד).</li>
-        <li>כפתור <b>מצא צירופים</b> בלשונית <b>עיון לפי מספר מדף</b>.</li>
-        <li>מכל תוצאת חיפוש או עמוד עיון — פעולה הפותחת את המעבדה כשהיא מעוגנת על אותו עמוד.</li>
+        <li>כפתור <b>מצא צירופים</b> בלשונית <b>עיון לפי מספר מדף</b>, או תוצאת חיפוש: המעבדה נפתחת על אותו קטע.</li>
+        <li>במעבדה עצמה: הקלידו מספר מדף למעלה ולחצו <b>פתח</b>, או בחרו קטע דרך <b>נצפו לאחרונה</b>,
+        <b>בחירה מהמדף</b> או <b>בחירה מהרשימות שלי</b>. כשאין קטע פתוח, המעבדה מציעה כמה קטעים קרועים לדוגמה.</li>
     </ul>
-    <p>החלון אינו מודאלי: הוא נשאר פתוח לצד החלון הראשי, ותוכלו לעגן אותו מחדש על קטע חדש בכל עת בלי
-    לסגור אותו.</p>
+    <p>המעבדה היא חלון בפני עצמו, והיא נשארת פתוחה לצד החלון הראשי.</p>
 
-    <h4>העוגן (פאנל ימני)</h4>
-    <p>הקטע המקובע — סימן המדף שלו, מטא-נתונים תמציתיים, ותמונת העמוד. השתמשו בחצי הדפדוף כדי לעבור בין
-    תמונות העוגן, והגדילו כדי לבחון את הכתב. <b>צירופים ידועים</b> לעוגן (ששמרתם אתם או הקהילה) מופיעים
-    בקטע מתקפל.</p>
+    <h4>הקטע שלכם</h4>
+    <p>התמונה והטקסט שלו מופיעים זה מעל זה בצד החלון, תחת <b>תמונה וטקסט</b>. החיצים שמתחת לתמונה עוברים לעמודים
+    האחרים שלו, והכפתורים שלידם מגדילים את התמונה, מסובבים ומכווננים אותה. <b>מילים בתמונה</b> מראה היכן בתמונה נמצאת
+    מילה מהטקסט (<a href="#automatic-transcriptions">עוד על כך</a>). ברשימה שמעל הטקסט בוחרים גרסה, כמו
+    ב<b>עיון לפי מספר מדף</b>: מהדורה מדעית, תרגום, תעתיק אוטומטי או תיקון של קוראים. עמוד שיש לו מהדורה מדעית נפתח עליה. ב<b>צירופים ידועים</b> מופיעים הצירופים שכבר נרשמו לקטע; סמנו
+    כמה מהם ולחצו <b>הוסף נבחרים לפאזל</b> כדי לראות אותם יחד.</p>
 
-    <h4>בניית שאילתה (פאנל שמאלי)</h4>
-    <p>בנו שאילתה שורה-אחר-שורה המתארת את הטקסט שאתם מצפים למצוא בקטע המצורף:</p>
+    <h4>שלוש דרכים למצוא את החלק החסר</h4>
+    <p><b>1.</b> <b>דמיון חזותי</b> מציג קטעים שהוצעו לפי התמונות שלהם, הדומים ביותר תחילה.</p>
+    <p class="box">ההצעות מגיעות מאלגוריתם ממוחשב שעבר על כמחצית מקטעי הגניזה. אין לראות אותן כמקיפות: גם קטע שלא הוצע
+    עשוי להצטרף לקטע שלכם.</p>
+    <p><b>2.</b> <b>השלמת המילים החסרות</b> מתאימה כשאפשר לנחש מה היה כתוב במקום הקרע: פסוק, תפילה או נוסח של שטר.</p>
     <ul>
-        <li><b>מצב</b> — <b>מתקדם</b> (בונה השורות המובנה המתואר כאן) או <b>מדויק</b> / <b>וריאנטים</b> / <b>מקורב</b> / <b>ביטוי רגולרי</b> (שאילתת טקסט חופשי אחת, כמו בחיפוש הראשי).</li>
-        <li><b>+ הוסף שורה</b> — הוסיפו שורת כתב יד נוספת, וקבעו כמה שורות לדלג לפניה (0 = השורה הבאה מיד).</li>
-        <li><b>+ או</b> — הוסיפו מילה חלופית שעשויה להופיע במקומה באותה שורה.</li>
-        <li><b>אפשרויות שורה (⚙)</b> — שינויים לכל שורה: שלילה (−), כתיב מלא/חסר (%),
-        תחיליות (<code dir="ltr">#_</code>), סיומות (<code dir="ltr">_#</code>), תווים כלליים (<code dir="ltr">*</code>),
-        ועוגני מיקום "⊢ מתחיל שורה" / "⊣ מסיים שורה".</li>
-        <li><b>אפשרויות חיפוש</b> — מתגים גלובליים: <i>וריאנטים</i>, <i>ערבית-יהודית</i>, <i>ריווח גמיש</i> ו<i>דו-כיווני</i>.</li>
-        <li><b>מיקום</b> — הגבילו שורה לתחילת טקסט העמוד או לסופו.</li>
-        <li><b>הצד השני של הדף (p ±1)</b> — דרשו או כללו גם טקסט בעמוד שמנגד;
-        <b>צמצום</b> משאיר רק מועמדים שגם העמוד הסמוך שלהם תואם, <b>הרחבה</b> מוסיפה עמודים סמוכים כמועמדים נוספים.</li>
-        <li><b>דמיון חזותי</b> — הציגו רק קטעים הדומים חזותית, אפשר בשילוב עם שאילתת טקסט.</li>
+        <li>ליד <b>איפה הוא קרוע?</b> סמנו את הצד: שמאל, ימין, למעלה, למטה, או כמה מהם יחד.</li>
+        <li>כתבו את המילים החסרות ליד השורות. אם שורה נקטעת אחרי ברוך אתה יי אלהינו, כתבו מלך העולם בתיבה שמשמאלה.</li>
+        <li>הכי טוב לכתוב שתי מילים בכל אחת משלוש או ארבע שורות. הן לא חייבות להיות בדיוק ליד השורה הנכונה.</li>
+        <li>השורות הן תמיד של <bdi dir="ltr">MiDRASH-v0.8</bdi>, גם אם בחרתם גרסה אחרת לקריאה.</li>
+        <li>ההתאמה הקרובה ביותר מופיעה ראשונה, ובכל תוצאה כתוב כמה מהמקומות שמילאתם נמצאו בה.</li>
+        <li>אם השורה הראשונה או האחרונה של העמוד נמצאת בקטע שלכם, סמנו זאת ליד השורה:
+        <b>זו השורה הראשונה בעמוד</b>, <b>זו השורה האחרונה בעמוד</b>. החיפוש יהיה רק באותו גובה בעמוד, פחות או
+        יותר.</li>
+        <li><b>גם בצד השני של הדף</b> מוסיף את השורות של העמוד השני של הדף.</li>
+        <li><b>גם בכתיב אחר</b> מוצא גם כתיבים אחרים. <b>קידומות</b> ו<b>סיומות</b> מוצאות כל מילה גם עם קידומת או סיומת
+        דקדוקית. <b>פער בין מילים</b> מאפשר עד 3 מילים אחרות בין שתי מילים שנכתבו ליד אותה שורה.</li>
     </ul>
-    <p class="box"><span class="highlight">⚠ על אודות הדמיון החזותי:</span> מאגר הדמיון החזותי מכסה כיום רק
-    כמחצית מן הגניזה, והאלגוריתם אינו חד-משמעי — ולכן הוא עלול להחמיץ התאמות אמיתיות.
-    <b>אין להסיק שקטע שאינו מופיע בתוצאות הדמיון החזותי אינו צירוף.</b> השתמשו בדמיון החזותי כדי להעלות
-    מועמדים, ולעולם לא כדי לפסול קטע.</p>
-    <p>לחצו <b>מצא מועמדים</b> כדי להריץ את השאילתה.</p>
-
-    <h4>מיון מועמדים</h4>
-    <p>המועמדים מופיעים ככרטיסים עם תמונה ומטא-נתונים. עבור כל אחד תוכלו:</p>
+    <p><b>3.</b> <b>חיפוש בטקסטים</b> מחפש מילים שאתם מצפים למצוא בחלק החסר.</p>
     <ul>
-        <li>לסמן <b>כן</b> / <b>אולי</b> / <b>לא</b> למיון, ואחר כך לסנן את הרשימה לפי מצב המיון.</li>
-        <li><b>עיין</b> — פתחו את המועמד בתצוגת העיון.</li>
-        <li><b>השווה</b> — הציגו אותו זה לצד זה עם העוגן.</li>
-        <li><b>עגן מחדש</b> — הפכו את המועמד לעוגן החדש והמשיכו לחפש ממנו.</li>
-        <li><b>הוסף כצירוף</b> — תעדו צירוף מאושר בין המועמד לעוגן.</li>
-        <li><b>הוסף לפאזל</b> — שלחו את המועמד, יחד עם העוגן, אל פאזל הקטעים להרכבה חזותית.</li>
-        <li><b>הוסף לרשימה</b> — שמרו אותו לאחת הרשימות שלכם.</li>
+        <li><b>חיפוש פשוט</b> הוא תיבה אחת. ב<b>התאמה</b> בוחרים איך המילים מושוות: <b>מדויק</b>, <b>וריאנטים</b>, <b>מקורב</b> או
+        <b>ביטוי רגולרי</b>. ב<b>מיקום בעמוד</b> אפשר להגביל את החיפוש לשורות הראשונות או האחרונות של העמוד.</li>
+        <li><b>שורה אחר שורה</b> מחפש כמה שורות שנמצאות זו ליד זו. בכל שורה בחרו אם המילים בתחילתה, בסופה או בכל מקום בה,
+        ומה המרחק שלה מהשורה הקודמת. לוכסן בין מילים פירושו "או". <b>אפשרויות</b> ליד השורה מאפשר גם כתיב אחר, קידומות,
+        סיומות ועוד. משפט מתחת לטופס אומר מה יימצא.</li>
+        <li>עם <b>גם בצד השני של הדף</b> מתארים גם את העמוד השני של הדף. <b>צמצום</b> משאיר רק עמודים שגם הצד השני
+        שלהם מתאים. <b>הרחבה</b> מוסיפה עמודים שנמצאו לפי הצד השני בלבד.</li>
     </ul>
-    <p><b>עיין בתוצאות</b> (כפתור <b>◀ עיין בתוצאות</b> בסרגל התוצאות) פותח חלון השוואה העובר על המועמדים
-    המסוננים <b>אחד-אחד</b>, כל אחד מוצג זה לצד זה עם העוגן — הדרך המהירה ביותר לסקור רשימת מועמדים ארוכה.
-    אם נבחר מועמד יחיד, החלון נפתח עליו; אחרת הוא מתחיל מן התוצאה הראשונה. זאת בנוסף לפעולת <b>השווה</b>
-    שבכל כרטיס, הפותחת מועמד יחיד מול העוגן.</p>
-    <p>הערת <b>⚠ אי-התאמת גודל</b> מסמנת מועמדים שמידותיהם הפיזיות שונות מאלו של העוגן, כדי שתוכלו לזהות
-    במהירות צירופים בלתי-סבירים. השתמשו ב<b>סנן ▾</b> לצמצום המועמדים לפי סימן מדף, טקסט או כותרת, לפי
-    ספרייה ותחום, לפי מצב מיון, או לפי <b>מאפייני כתב היד</b> (אותו חלון כמו בעיון לפי זיהוי: חומר, מידות,
-    כתב, תקופה ועוד, נבדקים לפי כתב היד); <b>התאם חומר</b> ו<b>רוחב ±2 ס"מ מהעוגן</b> ממלאים את המאפיינים לפי
-    העוגן. עברו ל<b>תצוגת טבלה</b> קומפקטית כשיש הרבה תוצאות. <b>⬇ ייצוא XLSX</b> מייצא את
-    המועמדים המסומנים (או את כל המוצגים, אם לא סומן אף אחד) לחוברת Excel. <b>נקה הכל</b> מאפס את העוגן,
-    השאילתה, המועמדים ומצב המיון, ומנקה את מסנני הטקסט, מאפייני כתב היד והמיון.</p>
+    <p class="box"><b>טיפ: תחילת שורה וסוף שורה.</b> כתבו <code dir="ltr">|</code> לפני מילה שפותחת שורה, או אחרי מילה
+    שסוגרת שורה. כשחסר הצד השמאלי של הקטע שלכם, השורות של החלק החסר מתחילות במקום הקרע. כשחסר הצד הימני, הן מסתיימות
+    בו. ב<b>השלמת המילים החסרות</b> הסימן <code dir="ltr">|</code> מדויק: נמצאות רק שורות שנפתחות או נסגרות בדיוק
+    במילים האלה. בלי הסימן נמצאות גם מילים שקרובות לקרע.</p>
+
+    <h4>מעבר על התוצאות</h4>
+    <p>התוצאות הראשונות מופיעות עוד בזמן החיפוש. <b>עצור</b> מפסיק את החיפוש ומשאיר את מה שנמצא. הטופס מתקפל לשורה אחת,
+    ו<b>שינוי החיפוש</b> פותח אותו שוב. לכל אחת משלוש הדרכים תוצאות משלה: אפשר לעבור מאחת לאחרת ולחזור, והן נשארות.</p>
+    <ul>
+        <li><b>השוואה</b> מציגה תוצאה זה לצד זה עם הקטע שלכם, והמילים שנמצאו מסומנות. מקשי החיצים &larr; ו־&rarr; עוברים
+        לתוצאה הבאה או הקודמת.</li>
+        <li><b>מתאים</b>, <b>אולי</b> ו<b>לא</b> הם הסימונים שלכם. הם נשמרים מחיפוש לחיפוש.</li>
+        <li><b>עיון</b> פותח את הקטע בעיון לפי מספר מדף, <b>רשימה</b> מוסיף אותו לרשימה, ו<b>פאזל</b> פותח את שני הקטעים בפאזל
+        הקטעים. <b>הוספת צירוף</b> רושמת את השניים כצירוף, ו<b>עבודה מהקטע הזה</b> הופכת את התוצאה לקטע שמחפשים ממנו.</li>
+        <li><b>ספרייה</b>, <b>תחום</b> ו<b>הסימונים שלך</b> מצמצמים את התוצאות. ב<b>סינונים נוספים…</b> מחפשים בהן מספר מדף, כותרת או
+        מילה, ובוחרים <b>מאפייני כתב היד</b> (חומר, מידות, כתב, תקופה ועוד, כמו בעיון לפי זיהוי); החומר והרוחב של
+        הקטע שלכם מוכנים שם ללחיצה.</li>
+        <li><b>רק הצעות דמיון חזותי</b> משאיר את התוצאות שהוצעו גם לפי התמונות.</li>
+        <li><b>תמונה וטקסט</b>, <b>תמונות</b> ו<b>טבלה</b> הן שלוש דרכים להציג את התוצאות. שני הכפתורים שלידן מקטינים ומגדילים
+        את התמונות.</li>
+        <li>סמנו כמה תוצאות כדי לתת להן סימון אחד יחד, או כדי להוסיף אותן לרשימה או לפאזל.</li>
+        <li><b>ייצוא</b> שומר את התוצאות המסומנות, או את כולן אם לא סומנה אף אחת, בחוברת Excel.</li>
+    </ul>
+    <p><b>נקה</b> מוחק את מה שכתבתם ואת מה שנמצא, ומשאיר את הקטע ואת הסימונים. <b>התחל מחדש</b>, בסרגל שלמעלה, סוגר את
+    הקטע עם התוצאות והסימונים וחוזר לדף הפתיחה.</p>
     </div>
 
     <div class="section">

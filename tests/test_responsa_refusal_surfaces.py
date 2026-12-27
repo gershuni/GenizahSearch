@@ -60,10 +60,10 @@ def test_the_web_full_text_highlight_matches_before_escaping():
 
 @pytest.mark.gui
 def test_the_desktop_other_side_worker_reports_the_refusal():
-    from desktop.join_workbench import _CrossSideWorker
+    from desktop.joins_workers import CrossSideWorker
     from shared.joins_lab import BuilderRow, SideQuery, normalize_candidate
     base = [normalize_candidate({'display': {'id': '990000000010205171', 'img': 3}, 'uid': 'u', 'full_text': ''})]
-    worker = _CrossSideWorker(_RefusingSearcher(), base, SideQuery(rows=(BuilderRow(term='*'),)), {}, 'AND', None)
+    worker = CrossSideWorker(_RefusingSearcher(), base, SideQuery(rows=(BuilderRow(term='*'),)), {}, 'AND', None)
     refused, done = [], []
     worker.refused.connect(refused.append)
     worker.done.connect(done.append)
@@ -81,27 +81,23 @@ def _stale_rows(n=3):
 
 
 @pytest.mark.gui
-def test_a_refused_desktop_search_clears_the_previous_candidates():
+def test_a_refused_desktop_search_clears_the_previous_candidates(monkeypatch):
     import sys
-    from unittest.mock import MagicMock
 
     from PyQt6.QtWidgets import QApplication
     QApplication.instance() or QApplication(sys.argv)
-    from desktop.join_workbench import JoinCandidatePane
-    from shared.joins_lab import normalize_candidate
-    wb = MagicMock()
-    wb.meta_mgr = None          # no ThumbResolver thread
-    wb._pick_callback = None
-    wb.triage = {}
-    wb.filtered = []
-    pane = JoinCandidatePane(wb=wb, executor=None)
-    pane.results = [normalize_candidate(r) for r in _stale_rows()]
-    pane.apply_filters()
+    from desktop.joins_sentence import Ask
+    from tests.joins_lab_desktop import english, make_pane
+    english(monkeypatch)
+    pane = make_pane(monkeypatch)
+    pane.find.choose('text')
+    pane.start_search(Ask(way='search', query='first', sentence='first'))
+    pane._on_results(_stale_rows(), pane._search_gen)
     assert len(pane.wb.filtered) == 3 and pane.cards
-    pane._search_gen = 7
-    pane._on_search_error('refused', 7)
+    pane.start_search(Ask(way='search', query='*', sentence='*'))
+    pane._on_search_error('refused', pane._search_gen)
     assert pane.results == [] and pane.wb.filtered == [] and not pane.cards
-    assert pane.status.text() == 'refused'
+    assert pane.view.said_nothing() == 'refused'
 
 
 def test_a_refused_web_search_does_not_bring_the_previous_cards_back(server, monkeypatch):  # noqa: F811

@@ -1515,6 +1515,7 @@ _POSITION_FIELDS = {
     'end': 'content_tail',
     'line_start': 'line_starts',
     'line_end': 'line_ends',
+    'whole_line': 'line_starts',        # its first word; _accept holds the match to both ends
 }
 
 
@@ -4468,15 +4469,16 @@ class SearchEngine:
 
     def search_torn_lines(self, places, variants=False, exclude_sys_id=None, max_rows=100,
                           progress_callback=None, preview_callback=None, also=None,
-                          prefixes=False, suffixes=False, gap=0):
+                          prefixes=False, suffixes=False, gap=0, restrict_sys_ids=None):
         """The pages that could be the other piece of a torn leaf, the best fit first
         (shared/torn_lines.py): *places* are the words that stood at the tear, place by place;
         *also*: manuscripts read whatever their rank (the fragments that look alike); *prefixes*, *suffixes*:
-        a word counts with them too; *gap*: how many other words may stand between two of a place."""
+        a word counts with them too; *gap*: how many other words may stand between two of a place;
+        *restrict_sys_ids*: the manuscripts that alone are searched."""
         from shared.torn_lines import search
         return search(self, places, variants=variants, exclude_sys_id=exclude_sys_id, max_rows=max_rows,
                       progress_callback=progress_callback, preview_callback=preview_callback, also=also,
-                      prefixes=prefixes, suffixes=suffixes, gap=gap)
+                      prefixes=prefixes, suffixes=suffixes, gap=gap, restrict_sys_ids=restrict_sys_ids)
 
     def metadata_search_ids(self, query_str, mode, restrict_sys_ids=None, near_spellings=False):
         """The manuscripts a Title/Shelfmark search is for: the sys_ids
@@ -5187,7 +5189,7 @@ class SearchEngine:
                 # open (close) some line, and most pages were never read (`ברוך אתה` at a
                 # line's start, 2026-12-24: 787 pages of 3,606). They are looked up as with no
                 # position, and _accept keeps the matches that stand where they were asked for.
-                if text_position in ('line_start', 'line_end') and len(terms) > 1 and mode in _WHOLE_WORD_MODES:
+                if text_position in ('line_start', 'line_end', 'whole_line') and len(terms) > 1 and mode in _WHOLE_WORD_MODES:
                     _in_position_field = False
                 # Compute each word's variants once (the query asks for 200, the regex
                 # for 8,000: both are cuts of the one cached list). Fuzzy uses no

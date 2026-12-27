@@ -1,11 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Desktop Joins Lab: Library and Domain filters (several values each, shown only
-or hidden; Domain the FJMS tree; each counting what the other filters keep), the
-Filter dialog's checklists (Select All / None, live counts), the chips row of
-active filters, the Sort control, and the library · domain line on each card.
+"""Desktop Joins Lab: the Library and Domain filters (several values each, shown only or hidden; Domain the
+FJMS tree; each counting what the other filters keep), their lists to tick beside the filters' names, the chips
+of the filters that are on, the Sort control, and the library, domain and size on each result.
 
-Real JoinCandidatePane / CandidateCard / _EnrichWorker code under a QApplication;
-the window is a MagicMock with no metadata manager, so no thumbnail thread starts.
+The real results pane under a QApplication, on a stand-in window (joins_lab_desktop.py): no thread starts.
 """
 from __future__ import annotations
 
@@ -14,65 +12,43 @@ from unittest.mock import MagicMock
 
 import pytest
 
-try:
-    from PyQt6.QtWidgets import QApplication, QLabel
+pytest.importorskip("PyQt6.QtWidgets")
+from PyQt6.QtCore import Qt  # noqa: E402
+from PyQt6.QtWidgets import QApplication, QLabel  # noqa: E402
 
-    _app = QApplication.instance() or QApplication(sys.argv)
-    QT_AVAILABLE = True
-except ImportError:
-    QT_AVAILABLE = False
+from joins_lab_desktop import candidate, chips, english, make_pane, show, shown, sid  # noqa: E402
 
-pytestmark = [
-    pytest.mark.skipif(not QT_AVAILABLE, reason="PyQt6 not available"),
-    pytest.mark.gui,   # imports PyQt6: gui bucket only
-]
+_app = QApplication.instance() or QApplication(sys.argv)
+pytestmark = pytest.mark.gui   # imports PyQt6: gui bucket only
 
-# (sys_id, library, domain, domain_heb) in the search's order
-ROWS = [
-    ("990000000000000001", "JTS", "Liturgy", "ליטורגיה"),
-    ("990000000000000002", "CUL", "Bible", "מקרא"),
-    ("990000000000000003", "JTS", "Bible", "מקרא"),
-    ("990000000000000004", "CUL", None, None),
-]
+# (library, domain, domain_heb) in the search's order
+ROWS = [("JTS", "Liturgy", "ליטורגיה"), ("CUL", "Bible", "מקרא"), ("JTS", "Bible", "מקרא"), ("CUL", None, None)]
 
 
-def _candidates():
-    from shared.joins_lab import normalize_candidate
-    return [normalize_candidate({
-        "display": {"id": sid, "shelfmark": f"T-S {i}", "title": "",
-                    "library_code": lib, "img": 1},
-        "uid": f"{sid}_P0001", "full_text": "x",
-    }) for i, (sid, lib, _d, _h) in enumerate(ROWS)]
+@pytest.fixture(autouse=True)
+def in_english(monkeypatch):
+    english(monkeypatch)
 
 
-def _enrich(cands):
-    by_sid = {sid: (d, h) for sid, _l, d, h in ROWS}
-    out = {}
-    for c in cands:
-        d, h = by_sid[c.sys_id]
-        out[c.key] = {"domain": d, "domain_heb": h} if d else {}
+@pytest.fixture
+def pane(monkeypatch):
+    out = make_pane(monkeypatch)
+    found = [candidate(n, library=library) for n, (library, _d, _h) in enumerate(ROWS, 1)]
+    show(out, found, {c.key: {"domain": domain, "domain_heb": hebrew} if domain else {}
+                      for c, (_l, domain, hebrew) in zip(found, ROWS)})
     return out
 
 
-def _pane():
-    from desktop.join_workbench import JoinCandidatePane
-
-    wb = MagicMock()
-    wb.meta_mgr = None          # no ThumbResolver thread
-    wb._pick_callback = None
-    wb.triage = {}
-    pane = JoinCandidatePane(wb=wb, executor=None)
-    pane.results = _candidates()
-    pane._on_enriched(_enrich(pane.results))
-    return pane
-
-
-def _sids(pane):
-    return [c.sys_id[-1] for c in pane.wb.filtered]
-
-
-def _items(combo):
-    return [(combo.itemText(i), combo.itemData(i)) for i in range(combo.count())]
+@pytest.fixture
+def nested(monkeypatch):
+    """Two Rabbinic Literature fragments (CUL: Aggadic Midrashim, JTS: Midrash) and a Piyyut one (JTS), with
+    their places in the domain tree."""
+    from shared.joins_lab import primary_domain
+    out = make_pane(monkeypatch)
+    found = [candidate(n, library=library) for n, library in ((1, "CUL"), (2, "JTS"), (3, "JTS"))]
+    show(out, found, {c.key: primary_domain([{"domain": name}])
+                      for c, name in zip(found, ("Aggadic Midrashim", "Midrash", "Piyyut"))})
+    return out
 
 
 def _choose(pane, key, *values, mode="show_only"):
@@ -82,382 +58,243 @@ def _choose(pane, key, *values, mode="show_only"):
 
 
 def _rows(pane):
-    """The Library and Domain options as the Filter dialog would list them."""
+    """The Library and Domain values as their lists would have them."""
     return pane._facet_rows(pane._filter_spec())
 
 
-def _nested_pane():
-    """Two Rabbinic Literature fragments (CUL: Aggadic Midrashim, JTS: Midrash) and
-    a Piyyut one (JTS), with their places in the domain tree."""
-    from shared.joins_lab import primary_domain
-    pane = _pane()
-    pane.results = pane.results[:3]
-    domains = ["Aggadic Midrashim", "Midrash", "Piyyut"]
-    libs = ["CUL", "JTS", "JTS"]
-    for c, lib in zip(pane.results, libs):
-        object.__setattr__(c, "library_code", lib)
-    pane._on_enriched({c.key: primary_domain([{"domain": d}])
-                       for c, d in zip(pane.results, domains)})
-    return pane
-
-
-def _checklist(tree):
-    """A dialog checklist as (text, value, check state, depth), each before its branch."""
-    from PyQt6.QtCore import Qt
+def _list(drop):
+    """A filter's list as (text, value, check state, depth), each before its branch."""
+    from desktop.joins_filters import tree_items
     out = []
-
-    def _walk(item, depth):
-        out.append((item.text(0), item.data(0, Qt.ItemDataRole.UserRole),
-                    item.checkState(0).name, depth))
-        for i in range(item.childCount()):
-            _walk(item.child(i), depth + 1)
-
-    for i in range(tree.topLevelItemCount()):
-        _walk(tree.topLevelItem(i), 0)
+    for item in tree_items(drop.checklist):
+        depth, above = 0, item.parent()
+        while above is not None:
+            depth, above = depth + 1, above.parent()
+        out.append((item.text(0), item.data(0, Qt.ItemDataRole.UserRole), item.checkState(0).name, depth))
     return out
 
 
-def _dialog_parts(dlg, label):
-    """The Filter dialog's checklist and Show only / Hide choice for *label*."""
-    from PyQt6.QtWidgets import QComboBox, QTreeWidget
-    [tree] = [w for w in dlg.findChildren(QTreeWidget) if w.accessibleName() == label]
-    [mode] = [c for c in dlg.findChildren(QComboBox) if c.accessibleName() == label]
-    return tree, mode
-
-
-def _dialog_button(dlg, text, facet=None):
-    """A dialog button by its text; with *facet* ("Library" / "Domain"), that
-    checklist's Select All / None (named for it, for screen readers too)."""
-    from PyQt6.QtWidgets import QPushButton
-    buttons = [b for b in dlg.findChildren(QPushButton) if b.text() == text]
-    if facet is not None:
-        buttons = [b for b in buttons if b.accessibleName() == f"{facet}: {text}"]
-    [btn] = buttons
-    return btn
-
-
-def _set_check(tree, value, state):
-    from PyQt6.QtCore import Qt
-    from desktop.join_workbench import _tree_items
-    [item] = [i for i in _tree_items(tree) if i.data(0, Qt.ItemDataRole.UserRole) == value]
+def _tick(drop, value, state="Checked"):
+    from desktop.joins_filters import tree_items
+    [item] = [i for i in tree_items(drop.checklist) if i.data(0, Qt.ItemDataRole.UserRole) == value]
     item.setCheckState(0, getattr(Qt.CheckState, state))
 
 
-def _open_dialog(pane, monkeypatch, drive):
-    """Open the Filter dialog with *drive(dlg)* in place of its event loop."""
-    import desktop.join_workbench as jw
-    monkeypatch.setattr(jw.QDialog, "exec", lambda dlg: (drive(dlg), 1)[1])
-    pane._open_filter_dialog()
+def _open(drop):
+    drop.menu().aboutToShow.emit()
+    return drop
 
 
-# --- Options, counts and filters -----------------------------------------------
+# -- values, counts and filters -------------------------------------------------------------------------
 
-def test_options_carry_counts_and_the_search_order_stays(monkeypatch):
-    import desktop.join_workbench as jw
-    pane = _pane()
-    libs, doms = _rows(pane)
-    assert libs == [("CUL", "CUL", 2, 0), ("JTS", "JTS", 2, 0)]
-    assert doms == [("Bible", "Bible", 2, 0), ("Liturgy", "Liturgy", 1, 0)]
-    assert _sids(pane) == ["1", "2", "3", "4"]
-    # In the Hebrew UI the labels are Hebrew; the value stays English
-    monkeypatch.setattr(jw, "CURRENT_LANG", "he")
-    _libs, doms = _rows(pane)
-    assert [(v, label) for v, label, _n, _d in doms] == [("Bible", "מקרא"), ("Liturgy", "ליטורגיה")]
+def test_values_carry_counts_and_the_search_order_stays(pane, monkeypatch):
+    libraries, domains = _rows(pane)
+    assert libraries == [("CUL", "CUL", 2, 0), ("JTS", "JTS", 2, 0)]
+    assert domains == [("Bible", "Bible", 2, 0), ("Liturgy", "Liturgy", 1, 0)]
+    assert shown(pane) == [1, 2, 3, 4]
+    # In Hebrew the names are Hebrew; the value stays English
+    english(monkeypatch, "he")
+    _libraries, domains = _rows(pane)
+    assert [(value, label) for value, label, _n, _d in domains] == [("Bible", "מקרא"), ("Liturgy", "ליטורגיה")]
 
 
-def test_library_and_domain_filters():
-    pane = _pane()
+def test_library_and_domain_filters(pane):
     _choose(pane, "libraries", "JTS")
-    assert _sids(pane) == ["1", "3"]
+    assert shown(pane) == [1, 3]
     _choose(pane, "domains", "Bible")
-    assert _sids(pane) == ["3"]
+    assert shown(pane) == [3]
 
 
-def test_several_libraries_or_domains_are_shown_only():
-    pane = _pane()
+def test_several_libraries_or_domains_are_shown_only(pane):
     _choose(pane, "libraries", "CUL", "JTS")
-    assert _sids(pane) == ["1", "2", "3", "4"]
+    assert shown(pane) == [1, 2, 3, 4]
     _choose(pane, "libraries")
     _choose(pane, "domains", "Bible", "Liturgy")
-    assert _sids(pane) == ["1", "2", "3"]               # 4 has no domain
+    assert shown(pane) == [1, 2, 3]                         # 4 has no domain
 
 
-def test_hidden_libraries_and_domains_are_left_out():
-    pane = _pane()
+def test_hidden_libraries_and_domains_are_left_out(pane):
     _choose(pane, "libraries", "JTS", mode="hide")
-    assert _sids(pane) == ["2", "4"]
-    _choose(pane, "domains", "Bible", mode="hide")      # both filters at once
-    assert _sids(pane) == ["4"]                          # no domain: not hidden
-    _choose(pane, "libraries", mode="hide")              # nothing chosen: all
-    assert _sids(pane) == ["1", "4"]
+    assert shown(pane) == [2, 4]
+    _choose(pane, "domains", "Bible", mode="hide")          # both filters at once
+    assert shown(pane) == [4]                               # no domain: not hidden
+    _choose(pane, "libraries", mode="hide")                 # nothing chosen: all
+    assert shown(pane) == [1, 4]
 
 
-def test_each_filter_counts_what_the_other_filters_keep():
-    pane = _pane()
+def test_each_filter_counts_what_the_other_filters_keep(pane):
     _choose(pane, "domains", "Bible")
-    libs, doms = _rows(pane)
-    assert [(v, n) for v, _l, n, _d in libs] == [("CUL", 1), ("JTS", 1)]
-    assert [(v, n) for v, _l, n, _d in doms] == [("Bible", 2), ("Liturgy", 1)]   # its own
+    libraries, domains = _rows(pane)
+    assert [(v, n) for v, _l, n, _d in libraries] == [("CUL", 1), ("JTS", 1)]
+    assert [(v, n) for v, _l, n, _d in domains] == [("Bible", 2), ("Liturgy", 1)]       # its own
     _choose(pane, "libraries", "JTS", mode="hide")
-    _libs, doms = _rows(pane)
-    assert [(v, n) for v, _l, n, _d in doms] == [("Bible", 1), ("Liturgy", 0)]
-    pane.wb.triage = {"990000000000000002": "yes"}
-    pane.tri_filter.setCurrentIndex(1)                   # the other filters count too
-    libs, _doms = _rows(pane)
-    assert [(v, n) for v, _l, n, _d in libs] == [("CUL", 1), ("JTS", 0)]
+    assert [(v, n) for v, _l, n, _d in _rows(pane)[1]] == [("Bible", 1), ("Liturgy", 0)]
+    pane.wb.triage[sid(2)] = "yes"
+    pane.view.marks.choose(1)                               # the other filters count too
+    assert [(v, n) for v, _l, n, _d in _rows(pane)[0]] == [("CUL", 1), ("JTS", 0)]
 
 
-def test_domains_are_the_fjms_tree_and_a_parent_takes_its_branch():
-    pane = _nested_pane()
-    _libs, doms = _rows(pane)
-    assert doms == [
+def test_domains_are_the_fjms_tree_and_a_parent_takes_its_branch(nested):
+    assert _rows(nested)[1] == [
         ("Rabbinic Literature", "Rabbinic Literature", 2, 0), ("Midrash", "Midrash", 2, 1),
         ("Aggadic Midrashim", "Aggadic Midrashim", 1, 2),
-        ("Piyut and its Interpretation", "Piyut and its Interpretation", 1, 0),
-        ("Piyyut", "Piyyut", 1, 1)]
-    _choose(pane, "domains", "Rabbinic Literature")
-    assert _sids(pane) == ["1", "2"]
-    _choose(pane, "domains", "Midrash", mode="hide")
-    assert _sids(pane) == ["3"]
+        ("Piyut and its Interpretation", "Piyut and its Interpretation", 1, 0), ("Piyyut", "Piyyut", 1, 1)]
+    _choose(nested, "domains", "Rabbinic Literature")
+    assert shown(nested) == [1, 2]
+    _choose(nested, "domains", "Midrash", mode="hide")
+    assert shown(nested) == [3]
 
 
-def test_a_choice_no_longer_among_the_results_is_dropped():
-    pane = _pane()
+def test_a_choice_no_longer_among_the_results_is_dropped(pane):
     _choose(pane, "libraries", "CUL", "JTS", mode="hide")
     _choose(pane, "domains", "Bible", "Liturgy", mode="hide")
-    pane.results = [c for c in pane.results if c.sys_id[-1] != "1"]     # Liturgy gone
-    pane._on_enriched(_enrich(pane.results))
-    assert pane.facet_chosen["domains"] == {"Bible"}
-    assert pane.facet_mode["domains"] == "hide"
-    pane.results = [c for c in pane.results if c.library_code == "CUL"]  # JTS gone
-    pane._on_enriched(_enrich(pane.results))
+    pane.results = pane.results[1:]                         # Liturgy gone
+    pane._on_enriched({})
+    assert pane.facet_chosen["domains"] == {"Bible"} and pane.facet_mode["domains"] == "hide"
+    pane.results = [c for c in pane.results if c.library_code == "CUL"]
+    pane._on_enriched({})
     assert pane.facet_chosen["libraries"] == {"CUL"}
-    assert _sids(pane) == []
+    assert shown(pane) == []
 
 
-# --- The Filter dialog -----------------------------------------------------------
+# -- the lists beside the names ----------------------------------------------------------------------------
 
-def test_the_dialog_lists_libraries_and_the_domain_tree(monkeypatch):
-    pane = _nested_pane()
-    pane.facet_chosen["domains"] = {"Rabbinic Literature"}
-    seen = {}
-
-    def drive(dlg):
-        lib, _mode = _dialog_parts(dlg, "Library")
-        dom, _mode = _dialog_parts(dlg, "Domain")
-        seen["lib"], seen["dom"] = _checklist(lib), _checklist(dom)
-        seen["decorated"] = (lib.rootIsDecorated(), dom.rootIsDecorated())
-
-    _open_dialog(pane, monkeypatch, drive)
-    assert seen["lib"] == [("CUL (1)", "CUL", "Unchecked", 0), ("JTS (1)", "JTS", "Unchecked", 0)]
-    assert seen["dom"] == [                     # a chosen parent comes with its branch
-        ("Rabbinic Literature (2)", "Rabbinic Literature", "Checked", 0),
-        ("Midrash (2)", "Midrash", "Checked", 1),
+def test_a_list_has_the_values_and_the_domain_tree(nested):
+    nested.facet_chosen["domains"] = {"Rabbinic Literature"}
+    library, domain = _open(nested.view.library), _open(nested.view.domain)
+    assert _list(library) == [("CUL (1)", "CUL", "Unchecked", 0), ("JTS (1)", "JTS", "Unchecked", 0)]
+    assert _list(domain) == [                               # a chosen parent comes with its branch
+        ("Rabbinic Literature (2)", "Rabbinic Literature", "Checked", 0), ("Midrash (2)", "Midrash", "Checked", 1),
         ("Aggadic Midrashim (1)", "Aggadic Midrashim", "Checked", 2),
         ("Piyut and its Interpretation (1)", "Piyut and its Interpretation", "Unchecked", 0),
         ("Piyyut (1)", "Piyyut", "Unchecked", 1)]
-    assert seen["decorated"] == (False, True)   # Library is a plain list
+    # Library is a plain list
+    assert (library.checklist.rootIsDecorated(), domain.checklist.rootIsDecorated()) == (False, True)
 
 
-def test_the_dialog_counts_follow_its_choices_before_apply(monkeypatch):
-    """Checking a domain in the dialog updates the library counts at once, and the
-    other way round; a parent checked takes its branch; Apply keeps the choice."""
-    pane = _nested_pane()
-    seen = {}
+def test_a_tick_filters_at_once_and_the_name_says_how_many(nested):
+    library, domain = nested.view.library, _open(nested.view.domain)
+    _tick(domain, "Piyut and its Interpretation")
+    assert _list(domain)[-1][2] == "Checked"                # the branch came along
+    domain.take()                                           # what the timer calls
+    assert shown(nested) == [3]
+    assert nested.facet_chosen["domains"] == {"Piyut and its Interpretation", "Piyyut"}
+    assert domain.text().startswith("Domain (1)")           # a parent stands for its branch
+    assert [text for text, *_ in _list(_open(library))] == ["CUL (0)", "JTS (1)"]
 
-    def drive(dlg):
-        lib, lib_mode = _dialog_parts(dlg, "Library")
-        dom, _dom_mode = _dialog_parts(dlg, "Domain")
-        _set_check(dom, "Piyut and its Interpretation", "Checked")
-        seen["piyyut"] = _checklist(dom)[-1][2]                # the branch came along
-        seen["lib_after_domain"] = [t for t, *_ in _checklist(lib)]
-        _set_check(lib, "CUL", "Checked")
-        lib_mode.setCurrentIndex(lib_mode.findData("hide"))
-        seen["dom_after_library"] = [t for t, *_ in _checklist(dom)]
-        _dialog_button(dlg, "Apply").click()
-
-    _open_dialog(pane, monkeypatch, drive)
-    assert seen["piyyut"] == "Checked"
-    assert seen["lib_after_domain"] == ["CUL (0)", "JTS (1)"]
-    assert seen["dom_after_library"] == [
-        "Rabbinic Literature (1)", "Midrash (1)", "Aggadic Midrashim (0)",
-        "Piyut and its Interpretation (1)", "Piyyut (1)"]
-    assert pane.facet_chosen == {"libraries": {"CUL"},
-                                 "domains": {"Piyut and its Interpretation", "Piyyut"}}
-    assert pane.facet_mode == {"libraries": "hide", "domains": "show_only"}
-    assert _sids(pane) == ["3"]
+    _tick(library, "JTS")
+    library.mode.setCurrentIndex(library.mode.findData("hide"))
+    library.take()
+    assert nested.facet_mode == {"libraries": "hide", "domains": "show_only"} and shown(nested) == []
 
 
-def test_select_all_and_none_and_reset(monkeypatch):
-    pane = _nested_pane()
-    pane.facet_chosen["libraries"] = {"CUL"}
-    pane.facet_mode["libraries"] = "hide"
-    seen = {}
-
-    def drive(dlg):
-        lib, lib_mode = _dialog_parts(dlg, "Library")
-        dom, dom_mode = _dialog_parts(dlg, "Domain")
-        _dialog_button(dlg, "Select All", facet="Domain").click()
-        seen["all"] = {state for _t, _v, state, _d in _checklist(dom)}
-        _dialog_button(dlg, "Select None", facet="Domain").click()
-        seen["none"] = {state for _t, _v, state, _d in _checklist(dom)}
-        _dialog_button(dlg, "Select All", facet="Library").click()
-        seen["lib_all"] = {state for _t, _v, state, _d in _checklist(lib)}
-        _dialog_button(dlg, "Reset").click()
-        seen["reset"] = ({state for _t, _v, state, _d in _checklist(lib)},
-                         lib_mode.currentData())
-        _dialog_button(dlg, "Apply").click()
-
-    _open_dialog(pane, monkeypatch, drive)
-    assert seen["all"] == {"Checked"} and seen["none"] == {"Unchecked"}
-    assert seen["lib_all"] == {"Checked"}
-    assert seen["reset"] == ({"Unchecked"}, "show_only")
-    assert pane.facet_chosen == {"libraries": set(), "domains": set()}
-    assert _sids(pane) == ["1", "2", "3"]
+def test_a_branch_ticked_is_one_change_to_the_results(nested, monkeypatch):
+    """A parent ticked changes its branch an item at a time; the results follow once."""
+    calls = []
+    monkeypatch.setattr(nested, "apply_filters", lambda: calls.append(1))
+    domain = _open(nested.view.domain)
+    assert calls == []                                      # opening the list changes nothing
+    _tick(domain, "Rabbinic Literature")
+    for _ in range(20):
+        QApplication.processEvents()
+    assert calls == [1]
 
 
-def test_the_dialog_drops_a_choice_the_new_results_lack(monkeypatch):
-    """New results can come while the dialog is open; Apply keeps the checked
-    values still among them."""
-    pane = _pane()
-
-    def drive(dlg):
-        lib, _lib_mode = _dialog_parts(dlg, "Library")
-        dom, dom_mode = _dialog_parts(dlg, "Domain")
-        _set_check(lib, "JTS", "Checked")
-        _set_check(dom, "Liturgy", "Checked")
-        _set_check(dom, "Bible", "Checked")
-        dom_mode.setCurrentIndex(dom_mode.findData("hide"))
-        pane.results = [c for c in pane.results if c.sys_id[-1] in "14"]   # no Bible
-        pane._on_enriched(_enrich(pane.results))
-        _dialog_button(dlg, "Apply").click()
-
-    _open_dialog(pane, monkeypatch, drive)
-    assert pane.facet_chosen == {"libraries": {"JTS"}, "domains": {"Liturgy"}}
-    assert _sids(pane) == []
+def test_select_all_and_none(nested):
+    domain = _open(nested.view.domain)
+    domain.all.click()
+    assert {state for _t, _v, state, _d in _list(domain)} == {"Checked"}
+    domain.none.click()
+    assert {state for _t, _v, state, _d in _list(domain)} == {"Unchecked"}
+    # Named for their list, for screen readers
+    assert (domain.all.accessibleName(), domain.none.accessibleName()) == ("Domain: Select All", "Domain: Select None")
 
 
-# --- The chips row of active filters ----------------------------------------------
+# -- the chips of the filters that are on ----------------------------------------------------------------------
 
-def _chip_texts(pane):
-    from PyQt6.QtWidgets import QPushButton
-    layout = pane._chips_layout
-    return [layout.itemAt(i).widget().text() for i in range(layout.count())
-            if isinstance(layout.itemAt(i).widget(), QPushButton)]
+def test_the_chips_name_every_filter_and_each_clears_its_own(nested):
+    view = nested.view
+    assert view.chips.isHidden() and view.more.text() == "More filters…"
+    nested.facet_chosen["domains"] = {"Rabbinic Literature", "Midrash", "Piyyut"}
+    nested.facet_mode["domains"] = "hide"
+    nested.facet_chosen["libraries"] = {"JTS"}
+    view.marks.set_value(1)
+    nested.filter_in.setText("T-S")
+    nested.apply_filters()
+    assert not view.chips.isHidden()
+    assert [chip.text() for chip in chips(nested)] == [
+        "Text: T-S  ×", "Library: JTS  ×",
+        "Domain · Hiding: Piyyut, Rabbinic Literature  ×",      # Midrash: under its parent
+        "Your marks: Fits  ×", "Clear all"]
+    assert view.more.text() == "More filters… (1)"              # the others say theirs beside their names
+    assert view.library.text().startswith("Library (1)")
 
+    chips(nested)[1].click()                                    # the Library chip
+    assert nested.facet_chosen["libraries"] == set()
+    assert [chip.text().split(":")[0] for chip in chips(nested)] == ["Text", "Domain · Hiding", "Your marks", "Clear all"]
 
-def test_the_chips_row_names_every_filter_and_each_chip_clears_its_own():
-    pane = _nested_pane()
-    assert not pane._chips_widget.isVisibleTo(pane) and pane.btn_filter.text() == "Filter ▾"
-    pane.facet_chosen["domains"] = {"Rabbinic Literature", "Midrash", "Piyyut"}
-    pane.facet_mode["domains"] = "hide"
-    pane.facet_chosen["libraries"] = {"JTS"}
-    pane.tri_filter.setCurrentIndex(1)
-    pane.apply_filters()
-    assert pane._chips_widget.isVisibleTo(pane)
-    assert _chip_texts(pane) == [
-        "Library: JTS  ×",
-        "Domain · Hiding: Piyyut, Rabbinic Literature  ×",   # Midrash: under its parent
-        "Triage: Y — kept  ×",
-        "Clear all"]
-    assert pane.btn_filter.text() == "Filter (3) ▾"
-
-    layout = pane._chips_layout
-    layout.itemAt(0).widget().click()                         # the Library chip
-    assert pane.facet_chosen["libraries"] == set()
-    assert _chip_texts(pane)[0].startswith("Domain")
-    assert pane.btn_filter.text() == "Filter (2) ▾"
-
-    [clear_all] = [layout.itemAt(i).widget() for i in range(layout.count())
-                   if layout.itemAt(i).widget().text() == "Clear all"]
-    clear_all.click()
-    assert pane.facet_chosen == {"libraries": set(), "domains": set()}
-    assert pane.facet_mode["domains"] == "show_only" and pane.tri_filter.currentIndex() == 0
-    assert not pane._chips_widget.isVisibleTo(pane) and pane.btn_filter.text() == "Filter ▾"
-    assert _sids(pane) == ["1", "2", "3"]
+    chips(nested)[-1].click()
+    assert nested.facet_chosen == {"libraries": set(), "domains": set()}
+    assert nested.facet_mode["domains"] == "show_only" and view.marks.value() == 0 and nested.filter_in.text() == ""
+    assert view.chips.isHidden() and shown(nested) == [1, 2, 3]
 
 
-def test_a_long_choice_is_shortened_on_its_chip_and_whole_in_its_tooltip():
-    pane = _pane()
-    pane.filter_in.setText("T-S")
-    _choose(pane, "domains", "Bible", "Liturgy", "Law")      # Law is not in the results
-    chip = pane._chips_layout.itemAt(1).widget()
+def test_a_long_choice_is_shortened_on_its_chip_and_whole_in_its_tooltip(pane):
+    _choose(pane, "domains", "Bible", "Liturgy", "Law")         # Law is not in the results
+    [chip] = chips(pane)                                        # one filter: no "Clear all" beside it
     assert chip.text() == "Domain: Bible, Law +1  ×"
     assert chip.toolTip() == "Domain: Bible, Law, Liturgy"
-    assert pane._chips_layout.itemAt(0).widget().text() == "Text: T-S  ×"
 
 
-# --- Cards, enrichment, session, Clear -----------------------------------------------
+# -- the order, and what a result says ------------------------------------------------------------------------------
 
-def test_sort_groups_and_keeps_the_search_order_within_a_group():
-    pane = _pane()
-    pane.order_combo.setCurrentIndex(pane.order_combo.findData("library"))
-    assert _sids(pane) == ["2", "4", "1", "3"]          # CUL then JTS
-    pane.order_combo.setCurrentIndex(pane.order_combo.findData("domain"))
-    order = _sids(pane)
-    assert order[-1] == "4"                              # no domain: last
-    assert order.index("2") < order.index("3")           # one domain keeps its order
-    pane.order_combo.setCurrentIndex(pane.order_combo.findData("rank"))
-    assert _sids(pane) == ["1", "2", "3", "4"]
-
-
-def test_card_shows_library_and_domain():
-    pane = _pane()
-    texts = [lbl.text() for lbl in pane.cards[0].findChildren(QLabel)]
-    assert any(t.startswith("JTS  ·  ") for t in texts), texts
-    texts = [lbl.text() for lbl in pane.cards[3].findChildren(QLabel)]
-    assert "CUL" in texts, texts                         # no domain: library only
+def test_sort_groups_and_keeps_the_search_order_within_a_group(pane):
+    order = pane.view.order
+    order.setCurrentIndex(order.findData("library"))
+    assert shown(pane) == [2, 4, 1, 3]                          # CUL then JTS
+    order.setCurrentIndex(order.findData("domain"))
+    assert shown(pane)[-1] == 4                                 # no domain: last
+    assert shown(pane).index(2) < shown(pane).index(3)          # one domain keeps its order
+    order.setCurrentIndex(order.findData("rank"))
+    assert shown(pane) == [1, 2, 3, 4]
 
 
-def test_enrich_worker_adds_the_first_domain_and_its_place_in_the_tree():
-    from desktop.join_workbench import _EnrichWorker
-    cands = _candidates()
-    svc = MagicMock()
-    svc.get_measurement_summaries_batch.return_value = {}
-    svc.get_domains_for_sys_ids.return_value = {
-        ROWS[0][0]: [{"domain": "Midrash", "domain_heb": "מדרש"}, {"domain": "Law"}],
-    }
-    svc.get_domain_hierarchy.return_value = {
-        "Rabbinic Literature": {"parent_domain_heb": "ספרות חז\"ל", "children": []}}
-    worker = _EnrichWorker(svc, cands, {})
+def test_a_result_shows_its_library_domain_and_size(pane):
+    pane._enrich[pane.results[0].key].update(width_cm=13.192, height_cm=18.4)
+    pane.render_results()
+    said = [getattr(label, "full_text", label.text()) for label in pane.cards[0].findChildren(QLabel)]
+    assert any("JTS" in text and "Liturgy" in text and "13.2×18.4" in text for text in said), said
+    said = [getattr(label, "full_text", label.text()) for label in pane.cards[3].findChildren(QLabel)]
+    assert any("CUL" in text and "·" not in text for text in said), said          # no domain: the library alone
+
+
+def test_the_worker_reads_the_first_domain_its_place_in_the_tree_and_the_size():
+    from desktop.joins_workers import EnrichWorker
+    found = [candidate(1), candidate(2)]
+    service = MagicMock()
+    service.get_measurement_summaries_batch.return_value = {sid(2): {"width_cm": 9.5, "material": "Paper"}}
+    service.get_domains_for_sys_ids.return_value = {
+        sid(1): [{"domain": "Midrash", "domain_heb": "מדרש"}, {"domain": "Law"}]}
+    service.get_domain_hierarchy.return_value = {"Rabbinic Literature": {"parent_domain_heb": "ספרות חז\"ל", "children": []}}
+    worker = EnrichWorker(service, found)
     got = []
     worker.enriched.connect(got.append)
-    worker.run()                                         # synchronously, no thread
-    out = got[0]
-    assert out[cands[0].key]["domain"] == "Midrash"
-    assert out[cands[0].key]["domain_heb"] == "מדרש"
-    assert out[cands[0].key]["domain_path"] == [
-        ["Rabbinic Literature", "Rabbinic Literature", "ספרות חז\"ל"],
-        ["Midrash", "Midrash", "מדרש"]]
-    assert "domain" not in out[cands[1].key]
+    worker.run()                                                # on this thread
+    first, second = got[0][found[0].key], got[0][found[1].key]
+    assert (first["domain"], first["domain_heb"], first["width_cm"]) == ("Midrash", "מדרש", None)
+    assert first["domain_path"] == [["Rabbinic Literature", "Rabbinic Literature", "ספרות חז\"ל"],
+                                    ["Midrash", "Midrash", "מדרש"]]
+    assert "domain" not in second and (second["width_cm"], second["material"]) == (9.5, "Paper")
 
 
-def test_the_session_keeps_the_sort():
-    from desktop.join_workbench import JoinWorkbenchWindow
-    win = JoinWorkbenchWindow(parent=None, app=MagicMock())
-    try:
-        pane = win._candidate_pane
-        pane.order_combo.setCurrentIndex(pane.order_combo.findData("domain"))
-        state = win.to_state()
-        assert state["order"] == "domain"
-        pane.order_combo.setCurrentIndex(0)
-        win.restore_state({**state, "anchor": {}})
-        assert pane.order_combo.currentData() == "domain"
-        win.restore_state({**state, "anchor": {}, "order": "nonsense"})
-        assert pane.order_combo.currentData() == "rank"
-    finally:
-        win.close()
-
-
-def test_clear_resets_library_domain_and_sort():
-    """Clear resets the Lab: a Library/Domain choice or a Sort must not narrow or
-    group the next search."""
-    pane = _pane()
-    _choose(pane, "libraries", "JTS", mode="hide")
-    _choose(pane, "domains", "Bible", mode="hide")
-    pane.order_combo.setCurrentIndex(pane.order_combo.findData("domain"))
-    pane._clear_lab()
-    assert pane.facet_chosen == {"libraries": set(), "domains": set()}
-    assert pane.facet_mode == {"libraries": "show_only", "domains": "show_only"}
-    assert pane.order_combo.currentData() == "rank"
-    assert not pane._chips_widget.isVisibleTo(pane)
+def test_the_worker_gives_what_it_could_read_when_the_catalogue_fails():
+    from desktop.joins_workers import EnrichWorker
+    service = MagicMock()
+    service.get_measurement_summaries_batch.side_effect = RuntimeError("broken")
+    service.get_domains_for_sys_ids.return_value = {sid(1): [{"domain": "Law"}]}
+    service.get_domain_hierarchy.return_value = {}
+    worker = EnrichWorker(service, [candidate(1)])
+    got = []
+    worker.enriched.connect(got.append)
+    worker.run()
+    assert got[0][candidate(1).key]["domain"] == "Law"

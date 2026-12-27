@@ -224,38 +224,23 @@ class TestResolveExternalImagesObservability:
         assert 'event-loop thread' not in joined
 
 
-# ─── #42 / #43 — desktop join_workbench viewer polish (source-level) ─────────────
-# GUI construction segfaults headless on Windows (see memory
-# feedback_full_suite_testing_windows); assert against the source instead.
+# ─── #42 / #43 — the desktop Joins Lab's images ──────────────────────────────────
+# Assert against the source: this file runs without a window.
 
 import pathlib  # noqa: E402
 
-_JW_SRC = (
-    pathlib.Path(__file__).resolve().parent.parent / 'desktop' / 'join_workbench.py'
-).read_text(encoding='utf-8')
+_DESKTOP = pathlib.Path(__file__).resolve().parent.parent / 'desktop'
 
 
 class TestDesktopViewerPolishSource:
-    def test_compare_pane_has_zoom_percent_label(self):
-        """#42: the Compare pane builds a zoom-% label wired into the pane dict."""
-        assert '"zoom_lbl": zoom_lbl' in _JW_SRC
-        # The label is updated to a percentage on render.
-        assert 'zoom_lbl.setText(f"{int(round(z * 100))}%")' in _JW_SRC
+    def test_the_labs_images_have_the_programs_own_tools(self):
+        """#42: Compare's two sides and the fragment's panel show their image through the one page
+        pane, under the zoom and turning buttons of the Reading Desk."""
+        assert 'image_tools(self.scroll_area)' in (_DESKTOP / 'joins_page_pane.py').read_text(encoding='utf-8')
+        for name in ('joins_compare.py', 'joins_fragment_panel.py'):
+            assert 'PagePane(' in (_DESKTOP / name).read_text(encoding='utf-8'), name
 
-    def test_zoom_label_updated_in_render_pane_image(self):
-        """#42: render path keeps the zoom-% label in sync on each zoom change."""
-        idx = _JW_SRC.index('def _render_pane_image')
-        body = _JW_SRC[idx:idx + 1200]
-        assert 'zoom_lbl' in body and 'setText' in body
-
-    def test_candidate_card_has_animated_loading_placeholder(self):
-        """#43: candidate card runs a QTimer-driven animated loading placeholder."""
-        assert '_loading_timer' in _JW_SRC
-        assert 'def _tick_loading_anim' in _JW_SRC
-        assert 'def _start_loading_anim' in _JW_SRC
-        # Animation reuses the existing tr("loading…") key (no new untranslated key).
-        assert 'base = tr("loading…")' in _JW_SRC
-
-    def test_qtimer_imported(self):
-        """#43: QTimer must be imported for the animator to construct."""
-        assert 'QTimer' in _JW_SRC
+    def test_a_result_says_its_picture_is_loading(self):
+        """#43: until its picture comes, a result says so in words; and when none comes, that."""
+        assert 'self.img.say(tr("loading…"))' in (_DESKTOP / 'joins_results.py').read_text(encoding='utf-8')
+        assert 'tr("No image")' in (_DESKTOP / 'joins_parts.py').read_text(encoding='utf-8')
