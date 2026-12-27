@@ -3058,6 +3058,21 @@ TRANSLATIONS = {
     "Text: the arrow keys show each word on the image": "הטקסט: מקשי החיצים מראים כל מילה בתמונה",
     "Word places: Friedberg Genizah Project": "מקום המילים: פרויקט הגניזה של פרידברג",
     "Word places: Kraken, with the PP-OCRv6 model": "מקום המילים: Kraken, במודל PP-OCRv6",
+
+    # The scale bar and the measuring tool on Browse's image (web/components/image_scale.py)
+    "Measure": "מדידה",
+    "Drag between two points on the image: the distance, and the angle to the horizontal.":
+        "גוררים בין שתי נקודות בתמונה: המרחק ביניהן, והזווית לקו האופקי.",
+    "The scale of this photograph is not known. A drag between two points shows the angle to the horizontal.":
+        "אין נתון קנה מידה לתצלום הזה. גרירה בין שתי נקודות מראה את הזווית לקו האופקי.",
+    "Drag along a known length on the ruler in the photograph, and type that length.":
+        "גוררים לאורך קטע ידוע על הסרגל שבתצלום, ומקלידים את אורכו.",
+    "The scale was set by hand, for this photograph only.": "קנה המידה נקבע ידנית, לתצלום הזה בלבד.",
+    "Set the scale by hand": "כיול ידני",
+    "Length in cm": 'אורך בס"מ',
+    "Scale: {length}": "קנה מידה: {length}",
+    "Scale: FGP measurements": "קנה מידה: מדידות FGP",
+    "Scale: set by hand": "קנה מידה: כיול ידני",
     "# Lines": "# שורות",
     "Show translated descriptions when available": "הצג תיאורים מתורגמים כאשר זמינים",
 

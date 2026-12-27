@@ -326,6 +326,38 @@ class NliCrossrefService:
             logger.error(f"NliCrossrefService.get_images error for {sys_id}: {e}")
             return []
 
+    def get_photo(self, fgp_image_number: str) -> Optional[dict]:
+        """One FGP photograph by its number (``fgp_image_number_id``): {library, shelfmark,
+        image_name}. None when there is none, or the sidecar cannot be read."""
+        if self._conn is None or not fgp_image_number:
+            return None
+        try:
+            row = self._conn.execute(
+                "SELECT LibraryAbbrev, Shelfmark, ImageName FROM nli_images "
+                "WHERE FGPImageNumberId = ? LIMIT 1",
+                (str(fgp_image_number),),
+            ).fetchone()
+            return {"library": row["LibraryAbbrev"], "shelfmark": row["Shelfmark"],
+                    "image_name": row["ImageName"]} if row else None
+        except Exception as e:
+            logger.error(f"NliCrossrefService.get_photo error for {fgp_image_number}: {e}")
+            return None
+
+    def get_photo_number(self, shelfmark: str, image_name: str) -> str:
+        """The number of the FGP photograph *image_name* of *shelfmark*, or ''."""
+        if self._conn is None or not shelfmark or not image_name:
+            return ""
+        try:
+            row = self._conn.execute(
+                "SELECT FGPImageNumberId FROM nli_images "
+                "WHERE Shelfmark = ? AND ImageName = ? AND FGPImageNumberId != '' LIMIT 1",
+                (shelfmark, image_name),
+            ).fetchone()
+            return str(row["FGPImageNumberId"]) if row else ""
+        except Exception as e:
+            logger.error(f"NliCrossrefService.get_photo_number error for {shelfmark}: {e}")
+            return ""
+
     def get_images_batch(self, sys_ids: list[str]) -> dict[str, list[dict]]:
         """
         Get image records for multiple manuscripts in batch.

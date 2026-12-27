@@ -92,6 +92,7 @@ EXTRACTED_MODULES = [
     "shared/shelfmark_tree_service.py",  # shelf tree sidecar reader
     "shared/word_positions.py",  # a transcription's words matched to their places on the photograph
     "shared/word_positions_service.py",  # word positions sidecar reader
+    "shared/image_scale.py",             # the size of a photograph in millimetres, for a scale on it
     "shared/shelfmark_tree_view.py",     # shelf tree names, starts, places for both apps
     "shared/shelfmark_tree_columns.py",  # the picker columns both apps draw
     "shared/shelfmark_tree_selection.py",  # the picker's multiple choice, both apps

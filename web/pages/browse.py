@@ -78,7 +78,7 @@ def _merge_fgp_sources(sys_id: str, pgp_sources):
 
 # Promoted to web/components/typography.py.
 # Re-export the old private name so existing call sites and tests keep working unchanged.
-from web.components import word_positions  # a word's place on the image
+from web.components import image_scale, word_positions  # the image's scale; a word's place on it
 from web.components.typography import render_line_numbered_html as _render_line_numbered_html
 from web.verbatim import ATTR as VERBATIM_ATTR, verbatim
 from web.clipboard import copy_text_to_clipboard
@@ -1490,6 +1490,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
     ui.add_head_html(browse_reading.head_html())
     ui.add_head_html(text_size_head(text_size_now()))  # the visitor's text size (A- A+)
     ui.add_head_html(word_positions.head_html())
+    ui.add_head_html(image_scale.head_html())
 
     def update_search_error():
         """Update the inline search error display below the search bar."""
@@ -5573,7 +5574,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         zoom=f'{zoom_percent(state.zoom_level)}%', zoom_js=(ZOOM_OUT_JS, ZOOM_IN_JS, ZOOM_RESET_JS),
                                         rotate=(rotate_left, rotate_right), reset=zoom_reset,
                                         adjust=lambda e: image_adjust.heard_toggle(e, _image_adjust_ref['row']),
-                                        fullscreen=toggle_image_fullscreen, hide=toggle_image_panel)
+                                        fullscreen=toggle_image_fullscreen, hide=toggle_image_panel,
+                                        measure=image_scale.TOGGLE_JS if image_scale.image_scale_enabled() else None)
 
                             # Image adjustment controls row (web/pages/browse_image_tools.py)
                             with ui.row().classes('w-full items-center gap-1.5 px-3 py-1 print-hide browse-image-adjust browse-reset-row browse-frame').style(
@@ -5583,6 +5585,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             _image_adjust_ref['row'] = _image_adjust_row
                             if state.adjust_open:
                                 _image_adjust_row.classes(add='is-open')
+                            image_scale.row()
 
                             # Image display area - using div instead of scroll_area for drag support
                             with ui.element('div').classes('image-container w-full').style(
@@ -5612,6 +5615,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         src="{_thumb_url}"
                                         data-full-src="{_full_url}"
                                         class="zoomable-image"
+                                        {image_scale.image_attr(page)}
                                         style="transform: translate(0px, 0px) rotate({state.rotation}deg) scale({state.zoom_level}); cursor: grab;"
                                         data-zoom-seq="{int(state.zoom_seq)}"
                                         draggable="false"
@@ -5625,6 +5629,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     '''
                                     ui.html(img_html, sanitize=False)
                                     ui.run_javascript('if(window.manuscriptViewer) setTimeout(() => window.manuscriptViewer.init(), 100); initProgressiveImages();')
+                                    image_scale.show(page)
 
                             # === Image Credit/Attribution Footer ===
                             # `browse-image-credit` is a print hook. This strip is NOT
@@ -5711,6 +5716,9 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         # text: the catalogue's credits quote "Ktiv" (shown by the fallback script).
                                         _credit_label.props['data-credit-oxford'] = _credit_ox_text
                                         _credit_label.props['data-credit-nli'] = _credit_nli_text
+                                    image_scale.credit()
+                            else:
+                                image_scale.credit()
                             # NLI could not answer for this manuscript, so its catalogue
                             # record and image list came from the copies kept on disk
                             # (shared/nli_metadata_store.py): say so quietly, with their date.

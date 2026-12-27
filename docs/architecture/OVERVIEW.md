@@ -112,6 +112,10 @@ Curated pointers, not a listing.
   [desktop/word_place_mark.py](../../desktop/word_place_mark.py)); the desktop does the same where the pane has
   several texts and images, on the Reading Desk and in All pages
   ([desktop/word_places_views.py](../../desktop/word_places_views.py)).
+  [shared/image_scale.py](../../shared/image_scale.py) says how many millimetres a page's photograph
+  covers (FGP's measurements in `fjms_enrichment.db`, joined through `nli_crossref.db`), where they were
+  found reliable; Browse draws a scale bar and measures with it
+  ([web/components/image_scale.py](../../web/components/image_scale.py) with `web/static/js/image_scale.js`).
   [shared/bodleian_images.py](../../shared/bodleian_images.py) is the one client of the Bodleian's
   image host (GS-255): only the web server asks it, named, rate-capped and with a copy on disk;
   pages load `/api/bodleian_image/...` (`web/services.py::get_oxford_image_src`) and the desktop

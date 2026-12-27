@@ -4167,6 +4167,28 @@ class FjmsService:
 
         return result
 
+    def get_photo_measurements(self, fgp: str) -> Optional[dict]:
+        """One FGP photograph (``fgp``: 'C' and its number): its size in pixels, and every page
+        FGP measured on it, flagged ones too: {width_px, height_px, measured: [{dpi,
+        page_width_cm, page_height_cm, flag_high, flag_low}]}. None when it is not there, or the
+        sidecar cannot be read. What the numbers are good for: shared/image_scale.py."""
+        if self._conn is None or not fgp:
+            return None
+        try:
+            size = self._conn.execute(
+                "SELECT PixelWidth, PixelHeight FROM extra_info WHERE FGP = ?", (fgp,)).fetchone()
+            if size is None:
+                return None
+            rows = self._conn.execute(
+                "SELECT DisplayDPI, Page_Width_cm, Page_Height_cm, Flag_DPI_High, Flag_DPI_Low "
+                "FROM computed_measurements WHERE FGP = ?", (fgp,)).fetchall()
+            names = ("dpi", "page_width_cm", "page_height_cm", "flag_high", "flag_low")
+            return {"width_px": size[0], "height_px": size[1],
+                    "measured": [dict(zip(names, tuple(row))) for row in rows]}
+        except Exception as e:
+            logger.error(f"FjmsService.get_photo_measurements error for {fgp}: {e}")
+            return None
+
     def get_measurement_summaries_batch(self, sys_ids: list[str]) -> dict[str, dict]:
         """Batch fetch measurement summaries for post-search filtering.
 

@@ -2,7 +2,7 @@
 """Browse's image tools where there is room, in a real browser: Chromium
 through Python's Playwright, skipped where it is missing. The page carries Browse's own styles and
 page script (``web.pages.browse.VIEWER_STYLES``) and the reading mode's styles, and plays the image's
-card: its head (the sources or the Bodleian's links, full screen's page arrows, zoom, the view's four
+card: its head (the sources or the Bodleian's links, full screen's page arrows, zoom, the view's five
 tools, full screen, Hide image and the ⋮), the ⋮'s menu with its real entries, and the adjustments'
 row.
 
@@ -21,8 +21,9 @@ import re
 import pytest
 
 from web.pages import browse, browse_reading
-from web.pages.browse_toolbars import PHONE_IMAGE_MENU, _press_js
+from web.pages.browse_toolbars import _press_js, phone_image_entries
 
+PHONE_IMAGE_MENU = phone_image_entries(measure=True)      # the longest head: the measuring tool is a switch's
 _ACTIONS = ('zoom-out', 'zoom-in', 'rotate-left', 'rotate-right', 'zoom-reset', 'adjust', 'fullscreen', 'hide-image')
 
 
@@ -45,7 +46,7 @@ def _card(*, sources: int, card_width: int, bodleian: bool, adjust_open: bool) -
                     for name in ('NLI', 'Cambridge', 'JTS')[:sources])
     links = ('<div class="bodleian" style="display:flex;gap:8px;width:170px"><span>Bodleian</span>'
              '<a href="#">This page</a><a href="#">Whole manuscript</a></div>') if bodleian else ''
-    view = ''.join(_button('', a) for a in ('rotate-left', 'rotate-right', 'zoom-reset', 'adjust'))
+    view = ''.join(_button('', a) for a in ('rotate-left', 'rotate-right', 'zoom-reset', 'adjust', 'measure'))
     pair = ('<div class="browse-adjust-pair" style="display:flex;align-items:center;gap:4px">'
             '<i style="width:16px;height:16px;display:inline-block"></i>'
             '<div class="q-slider" style="width:80px;height:20px"></div></div>')
