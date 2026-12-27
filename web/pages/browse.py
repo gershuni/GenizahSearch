@@ -656,6 +656,7 @@ VIEWER_STYLES = '''
     /* The site's icon set: tools are drawn (web/tool_icons.py), every other icon is the outlined
        face, as in the side menu. The star keeps the filled face: filled says "in a list". */
     :is(.browse-root, .browse-menu-item) .q-icon.material-icons { font-family: 'Material Icons Outlined'; }
+    .browse-image-menu .browse-menu-item .q-item__section--main { white-space: nowrap; }
     :is(.browse-root, .browse-menu-item).browse-star-filled .q-icon.material-icons,
     .browse-root .browse-star-filled .q-icon.material-icons { font-family: 'Material Icons'; }
 
@@ -917,9 +918,10 @@ VIEWER_STYLES = '''
         }
         new MutationObserver(watch).observe(document.documentElement, {childList: true, subtree: true});
         watch();
-        if (document.fonts && document.fonts.ready) document.fonts.ready.then(function() {
-            document.querySelectorAll(boxes).forEach(window.browseFitImageHead);
-        });
+        function again() { document.querySelectorAll(boxes).forEach(window.browseFitImageHead); }
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(again);
+        // the word places' button comes and goes with the page's places
+        new MutationObserver(again).observe(document.documentElement, {attributes: true, attributeFilter: ['data-word-places']});
     })();
 </script>
 <svg style="position:absolute;width:0;height:0"><filter id="gamma-main"><feComponentTransfer><feFuncR type="gamma" amplitude="1" exponent="1.0"/><feFuncG type="gamma" amplitude="1" exponent="1.0"/><feFuncB type="gamma" amplitude="1" exponent="1.0"/></feComponentTransfer></filter></svg>
@@ -4922,6 +4924,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                     source_user_override=state.source_user_override,
                 )
                 img_url = _img_result['img_url']
+                words_on_image = word_positions.Choices(ui.context.client)     # its button is by the text and by the image
                 fl_digits = _img_result.get('katz_fl_id') or fl_digits
                 has_image = _img_result['has_image']
                 state.active_source = _img_result['active_source']
@@ -5575,7 +5578,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         rotate=(rotate_left, rotate_right), reset=zoom_reset,
                                         adjust=lambda e: image_adjust.heard_toggle(e, _image_adjust_ref['row']),
                                         fullscreen=toggle_image_fullscreen, hide=toggle_image_panel,
-                                        measure=image_scale.TOGGLE_JS if image_scale.image_scale_enabled() else None)
+                                        measure=image_scale.TOGGLE_JS if image_scale.image_scale_enabled() else None,
+                                        words_on_image=words_on_image)
 
                             # Image adjustment controls row (web/pages/browse_image_tools.py)
                             with ui.row().classes('w-full items-center gap-1.5 px-3 py-1 print-hide browse-image-adjust browse-reset-row browse-frame').style(
@@ -5946,7 +5950,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             # pane's words are looked up; unmarked, a click on
                             # a word does nothing.
                             blau_lookup_on = dictionaries.mark_pane(text_container)
-                            word_places = word_positions.WordPlaces(page, _img_result, text_container)
+                            word_places = word_positions.WordPlaces(page, _img_result, text_container, choices=words_on_image)
                             # 'translation': the text shown is a translation (the chooser's version_info),
                             # which a browser may translate; a transcription it must leave alone.
                             current_text = {'value': page.text, 'translation': False}

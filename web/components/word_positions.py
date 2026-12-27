@@ -55,6 +55,7 @@ _STYLE = '''<style>
     }
     .word-places-lens.is-corner { border-radius: 6px; box-shadow: 0 0 0 1px #e58abf, 0 2px 12px rgba(0, 0, 0, 0.5); }
     html:not([data-word-places]) .word-places-switch { display: none !important; }
+    .word-places-switch.q-btn.is-off .q-icon { opacity: 0.5; }
     ::highlight(word-place) { background-color: #ffd84d; color: #111827; }
     .word-places-pane:focus-visible { outline: 2px solid var(--primary, #2563eb); outline-offset: -2px; }
     #word-places-peek {
@@ -118,11 +119,102 @@ def credit(overlays: list[Overlay]) -> str:
                      + [tr('Word places: Kraken, with the PP-OCRv6 model')] * kraken)
 
 
+class Choices:
+    """Whether words are shown on the image, and how: one button with a menu, which Browse has by the text and
+    among the image's tools (on a phone, an entry of their ⋮). A choice made in one menu shows in the others.
+    Nothing is drawn while the feature is off."""
+
+    def __init__(self, client: Any):
+        self.on = bool(safe_user_get(SETTING, True))
+        self.look = Look.of(safe_user_get(LOOK_SETTING, None))
+        self._client = client
+        self._buttons: list[Any] = []
+        self._tips: list[Any] = []
+        self._menus: list[dict[str, Any]] = []
+
+    def button(self, props: str, testid: str, menu_classes: str = '') -> None:
+        if not word_positions_enabled():
+            return
+        name = tr('Words on image')
+        button = ui.button(icon='highlight_alt').props(
+            f'{props} aria-label="{name}" aria-haspopup=true data-testid="{testid}"').classes('word-places-switch')
+        self._buttons.append(button)
+        with button:
+            self._tips.append(ui.tooltip(name).style('white-space: pre-line'))
+            self._menu(menu_classes)
+        self._draw()
+
+    def entry(self) -> None:
+        """The line of a phone's menu: the same choices, in a menu of its own."""
+        if not word_positions_enabled():
+            return
+        with ui.menu_item(auto_close=False).classes('browse-menu-item word-places-switch').props(
+                'aria-haspopup=true data-image-entry="word-places"'):
+            with ui.item_section().props('avatar').classes('browse-menu-icon'):
+                ui.icon('highlight_alt', size='20px')
+            ui.item_section(tr('Words on image'))
+            self._menu('browse-image-menu')
+
+    def _menu(self, classes: str) -> None:
+        with ui.menu().classes(classes), ui.column().classes('q-pa-md gap-2'):
+            on = ui.checkbox(tr('Show words on the image'), value=self.on,
+                             on_change=lambda e: self._set(on=e.value)).props('dense')
+            with ui.column().classes('gap-2 w-full').bind_visibility_from(on, 'value'):
+                ui.label(tr('How a word is shown on the image')).classes('text-xs')
+                where = ui.radio({ENLARGE_NO: tr('Do not enlarge'),
+                                  ENLARGE_WORD: tr('Enlarge the word where it stands'),
+                                  ENLARGE_CORNER: tr('Enlarge it in a corner of the image')}, value=self.look.enlarge,
+                                 on_change=lambda e: self._set(enlarge=e.value)).props('dense')
+                ui.label(tr('How many times larger'))
+                zoom = ui.slider(min=ZOOM_LEAST, max=ZOOM_MOST, step=ZOOM_STEP, value=self.look.zoom,
+                                 on_change=lambda e: self._set(zoom=e.value)).props(
+                    f'label snap markers aria-label="{tr("How many times larger")}"').classes('w-full')
+                zoom.bind_enabled_from(where, 'value', lambda v: v != ENLARGE_NO)
+                line = ui.checkbox(tr('A light band along the line'), value=self.look.line,
+                                   on_change=lambda e: self._set(line=e.value)).props('dense')
+        self._menus.append({'on': on, 'enlarge': where, 'zoom': zoom, 'line': line})
+
+    def _set(self, on: Optional[bool] = None, **look: Any) -> None:
+        now, chosen = self.on if on is None else bool(on), Look.of({**self.look.saved(), **look})
+        if (now, chosen) == (self.on, self.look):        # another menu, brought to the choice just made
+            return
+        if now != self.on:
+            self.on = now
+            safe_user_set(SETTING, now)
+            self.run(f'window.wordPositions && window.wordPositions.setOn({json.dumps(now)})')
+        if chosen != self.look:
+            self.look = chosen
+            safe_user_set(LOOK_SETTING, chosen.saved())
+            self.run(f'window.wordPositions && window.wordPositions.setLook({json.dumps(chosen.saved())})')
+        self._draw()
+
+    def _draw(self) -> None:
+        for button in self._buttons:
+            button.classes(add='' if self.on else 'is-off', remove='is-off' if self.on else '')
+        for menu in self._menus:
+            for name, value in {'on': self.on, **self.look.saved()}.items():
+                if menu[name].value != value:
+                    menu[name].value = value
+
+    def say(self, overlays: list[Overlay]) -> None:
+        """Whose work the page's places are, in the buttons' tooltips."""
+        for tip in self._tips:
+            tip.set_text(f'{tr("Words on image")}\n{credit(overlays)}')
+
+    def run(self, js: str) -> None:
+        try:
+            self._client.run_javascript(js)
+        except Exception as exc:  # the reader left: an aid never stops the page
+            logger.debug('word places not sent: %s', exc)
+
+
 class WordPlaces:
     """The places of one drawn text pane. Every method does nothing while the feature is off."""
 
-    def __init__(self, page: Any, resolved: dict[str, Any], pane: Any, where: Optional[dict[str, str]] = None):
-        """*pane*: what holds the text; *where*: the image beside it (``QUICK_VIEW``), Browse's with none."""
+    def __init__(self, page: Any, resolved: dict[str, Any], pane: Any, where: Optional[dict[str, str]] = None,
+                 choices: Optional[Choices] = None):
+        """*pane*: what holds the text; *where*: the image beside it (``QUICK_VIEW``), Browse's with none;
+        *choices*: the page's, when the image's tools have their button too."""
         self._page = (page.sys_id, page.volume_ie, page.p_num)
         self._of = page
         self._pane = pane
@@ -130,10 +222,7 @@ class WordPlaces:
         self._text = ''
         self._client = pane.client
         self._asked = 0
-        self._button: Any = None
-        self._tip: Any = None
-        self._on = bool(safe_user_get(SETTING, True))
-        self._look = Look.of(safe_user_get(LOOK_SETTING, None))
+        self._choices = choices or Choices(pane.client)
         self._live = word_positions_enabled()
         if self._live:
             self._image = page_image(page, resolved)
@@ -142,53 +231,8 @@ class WordPlaces:
                 ui.element('div').props('id=word-places-said aria-live=polite')
 
     def switch(self) -> None:
-        """The switch by the text's tools: in sight only while the page's image has places."""
-        if not self._live:
-            return
-        self._button = ui.button(icon='highlight_alt', on_click=self._toggle).props(
-            f'flat round dense aria-label="{tr("Show words on the image")}" data-testid="browse-word-places" data-tour=word-places').classes('word-places-switch')
-        with self._button:
-            self._tip = ui.tooltip('').style('white-space: pre-line')
-        self._draw_switch()
-        self._options()
-
-    def _options(self) -> None:
-        """The button beside the switch: how a word is shown on the image."""
-        name = tr('How a word is shown on the image')
-        with ui.button(icon='tune').props(f'flat round dense color=grey aria-label="{name}" aria-haspopup=true '
-                                          'data-testid="browse-word-places-look"').classes('word-places-switch'):
-            ui.tooltip(name)
-            with ui.menu(), ui.column().classes('q-pa-md gap-2'):
-                where = ui.radio({ENLARGE_NO: tr('Do not enlarge'),
-                                  ENLARGE_WORD: tr('Enlarge the word where it stands'),
-                                  ENLARGE_CORNER: tr('Enlarge it in a corner of the image')}, value=self._look.enlarge,
-                                 on_change=lambda e: self._keep(enlarge=e.value)).props('dense')
-                ui.label(tr('How many times larger'))
-                ui.slider(min=ZOOM_LEAST, max=ZOOM_MOST, step=ZOOM_STEP, value=self._look.zoom,
-                          on_change=lambda e: self._keep(zoom=e.value)).props(
-                    f'label snap markers aria-label="{tr("How many times larger")}"').classes('w-full').bind_enabled_from(where, 'value', lambda v: v != ENLARGE_NO)
-                ui.checkbox(tr('A light band along the line'), value=self._look.line,
-                            on_change=lambda e: self._keep(line=e.value)).props('dense')
-
-    def _keep(self, **choice: Any) -> None:
-        self._look = Look.of({**self._look.saved(), **choice})
-        safe_user_set(LOOK_SETTING, self._look.saved())
-        self._run(f'window.wordPositions && window.wordPositions.setLook({json.dumps(self._look.saved())})')
-
-    def _draw_switch(self) -> None:
-        self._button.props(f'color={"primary" if self._on else "grey"} aria-pressed={"true" if self._on else "false"}')
-
-    def _toggle(self) -> None:
-        self._on = not self._on
-        safe_user_set(SETTING, self._on)
-        self._draw_switch()
-        self._run(f'window.wordPositions && window.wordPositions.setOn({json.dumps(self._on)})')
-
-    def _run(self, js: str) -> None:
-        try:
-            self._client.run_javascript(js)
-        except Exception as exc:  # the reader left: an aid never stops the page
-            logger.debug('word places not sent: %s', exc)
+        """The button by the text's tools: in sight only while the page's image has places."""
+        self._choices.button('flat round dense data-tour=word-places', 'browse-word-places')
 
     def show(self, text: Optional[str]) -> None:
         """The pane shows *text* now."""
@@ -208,7 +252,7 @@ class WordPlaces:
         """No places, until a text is shown."""
         if self._live:
             self._asked += 1
-            self._run('window.wordPositions && window.wordPositions.clear()')
+            self._choices.run('window.wordPositions && window.wordPositions.clear()')
 
     async def _find(self, asked: int, text: str) -> None:
         sys_id, volume_ie, p_num = self._page
@@ -224,15 +268,14 @@ class WordPlaces:
             places = payload(text, overlays, self._image)
             if places is not None:
                 self._pane.props(f'tabindex=0 role=group aria-label="{tr("Text: the arrow keys show each word on the image")}"')
-                if self._tip is not None:
-                    self._tip.set_text(f'{tr("Show words on the image")}\n{credit(overlays)}')
+                self._choices.say(overlays)
             else:
                 self._pane.props(remove='tabindex role aria-label')
         if places is not None:
             if self._where:
                 places['where'] = self._where
             data = json.dumps(places, ensure_ascii=False, separators=(',', ':'))
-            self._run('(function go(n) { if (window.wordPositions) { '
-                      f'window.wordPositions.setLook({json.dumps(self._look.saved())}); '
-                      f'window.wordPositions.setOn({json.dumps(self._on)}); window.wordPositions.show({data}); '
+            self._choices.run('(function go(n) { if (window.wordPositions) { '
+                      f'window.wordPositions.setLook({json.dumps(self._choices.look.saved())}); '
+                      f'window.wordPositions.setOn({json.dumps(self._choices.on)}); window.wordPositions.show({data}); '
                       '} else if (n) setTimeout(function () { go(n - 1); }, 100); })(30)')

@@ -478,9 +478,16 @@
     S.layers[layer].appendChild(path);
   }
 
+  // While a tool that measures on the image is on (image_scale.js, and the one that fills a gap) no word is
+  // enlarged: the lens would cover what is measured.
+  var MEASURING = ['data-image-scale-on', 'data-gap-tool-on'];
+  function measuring() { return MEASURING.some(function (one) { return document.documentElement.getAttribute(one) === 'yes'; }); }
+  new MutationObserver(function () { if (S.active.length) draw(); }).observe(
+    document.documentElement, { attributes: true, attributeFilter: MEASURING });
+
   // The marked words on the image, as the reader chose.
   function draw() {
-    var drawn = {};
+    var drawn = {}, enlarged = measuring() ? 'no' : S.look.enlarge;
     S.layers.forEach(function (svg) { svg.replaceChildren(); });
     dropLens();
     if (!S.active.length || !S.layers.length || !S.img.offsetWidth) return;      // a phone's other tab: no size
@@ -490,9 +497,9 @@
       if (!m || drawn[m.key]) return;
       drawn[m.key] = true;
       if (S.look.line) shape(0, m.word ? bandOf(m) : pathOf(m.p), 'is-band');
-      if (S.look.enlarge === 'word' && !S.lens && enlarge(m)) return;
+      if (enlarged === 'word' && !S.lens && enlarge(m)) return;
       shape(1, pathOf(m.p), m.word ? 'is-word' : 'is-line');
-      if (S.look.enlarge === 'corner' && !S.lens) corner(m);
+      if (enlarged === 'corner' && !S.lens) corner(m);
     });
   }
 

@@ -57,7 +57,7 @@ def test_the_website_names_each_label_and_only_while_it_is_served(lang, monkeypa
     for text in NEWS:
         assert f'**{label(text, lang)}**' in drawn[1], text
     assert 'Gemini 3.8 Flash' in drawn[1]
-    for text in (*LOOK, "Show words on the image"):
+    for text in (*LOOK, "Words on image", "Show words on the image"):
         assert f'**{label(text, lang)}**' in bullet, text
 
 

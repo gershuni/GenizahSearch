@@ -40,13 +40,14 @@ def _button(cls: str = '', action: str = '') -> str:
     return f'<button class="q-btn {cls}" aria-label="{action or cls}"{data}></button>'
 
 
-def _card(*, sources: int, card_width: int, bodleian: bool, adjust_open: bool) -> tuple[str, str]:
+def _card(*, sources: int, card_width: int, bodleian: bool, adjust_open: bool, words: bool = False) -> tuple[str, str]:
     """The image's card, and its ⋮'s menu (Quasar draws it in the body, outside Browse's root)."""
     chips = ''.join(f'<button class="q-btn browse-source-chip">{name}</button>' + _button('browse-source-link')
                     for name in ('NLI', 'Cambridge', 'JTS')[:sources])
     links = ('<div class="bodleian" style="display:flex;gap:8px;width:170px"><span>Bodleian</span>'
              '<a href="#">This page</a><a href="#">Whole manuscript</a></div>') if bodleian else ''
     view = ''.join(_button('', a) for a in ('rotate-left', 'rotate-right', 'zoom-reset', 'adjust', 'measure'))
+    view += _button('word-places-switch', 'word-places') if words else ''
     pair = ('<div class="browse-adjust-pair" style="display:flex;align-items:center;gap:4px">'
             '<i style="width:16px;height:16px;display:inline-block"></i>'
             '<div class="q-slider" style="width:80px;height:20px"></div></div>')
@@ -97,12 +98,12 @@ def browser():
 
 
 def _page(browser, *, width: int, sources: int = 2, card_width: int, bodleian: bool = False,
-          adjust_open: bool = True, reading: bool = False):
+          adjust_open: bool = True, reading: bool = False, words: bool = False):
     css, script = _viewer_parts()
     root = 'browse-root browse-reading' if reading else 'browse-root'
     bar = '<div class="browse-reading-bar"></div>' if reading else ''
     page = browser.new_page(viewport={'width': width, 'height': 800})
-    card, menu = _card(sources=sources, card_width=card_width, bodleian=bodleian, adjust_open=adjust_open)
+    card, menu = _card(sources=sources, card_width=card_width, bodleian=bodleian, adjust_open=adjust_open, words=words)
     page.set_content(
         f'<!doctype html><html><head><meta charset="utf-8"><style>{css}</style>{browse_reading.STYLES}</head>'
         f'<body style="margin:0;font:14px sans-serif"><div class="{root}"><div class="browse-content">{bar}'
@@ -154,6 +155,20 @@ def test_a_phone_with_two_sources_keeps_the_view_in_its_menu_and_full_screen_sho
     _set_full_screen(page, False)
     shown = _shown(page)
     assert (shown['roomy'], shown['view'], shown['more']) == (False, False, True), shown
+    page.close()
+
+
+def test_the_word_places_button_comes_with_the_places_and_the_head_is_fitted_again(browser):
+    """In sight only while the page's words have places (word_positions.js marks the page): the tools then have
+    one more button, and in a narrow phone's full screen go back to the ⋮, on one line either way."""
+    page = _page(browser, width=390, card_width=350, words=True)
+    page.add_style_tag(content='html:not([data-word-places]) .word-places-switch { display: none !important; }')
+    _set_full_screen(page, True)
+    for places, roomy in ((False, True), (True, False), (False, True)):
+        page.evaluate(f"() => document.documentElement.toggleAttribute('data-word-places', {json.dumps(places)})")
+        page.wait_for_timeout(100)
+        shown = _shown(page)
+        assert (shown['roomy'], shown['more']) == (roomy, not roomy) and shown['headH'] < 50, (places, shown)
     page.close()
 
 

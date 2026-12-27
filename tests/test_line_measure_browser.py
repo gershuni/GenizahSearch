@@ -445,3 +445,36 @@ def test_it_is_not_printed(open_page):
     press(tab, 1)
     tab.emulate_media(media='print')
     assert tab.evaluate('() => getComputedStyle(document.querySelector(".line-measure")).display') == 'none'
+
+
+@pytest.mark.parametrize('enlarged', ['word', 'corner'])
+def test_no_word_is_enlarged_while_measure_is_on(open_page, enlarged):
+    """The enlarged word would cover the line to be measured: it goes, its outline stays, and it is back after."""
+    tab = open_page(measuring=False)
+    tab.evaluate('''([image, look]) => {
+        const text = document.createElement('div');
+        text.className = 'browse-print-text-body'; text.innerHTML = '<div class="transcription-text">אבגד הוזח</div>';
+        document.body.append(text);
+        const at = [2000, 1300, 2000, 2000, 3200, 2000, 3200, 1300];
+        window.wordPositions.setLook(look); window.wordPositions.setOn(true);
+        window.wordPositions.show({ image, images: { nli: { aspect: 1.33333, marks: [[0, 0, 4, 0, at]] } }, lines: [9], peek: '' });
+    }''', [IMAGE, {'enlarge': enlarged, 'zoom': 2.5, 'line': True}])
+    tab.wait_for_function("() => document.documentElement.hasAttribute('data-word-places')")
+    drawn = "() => [document.querySelectorAll('.word-places-lens').length, document.querySelectorAll('.word-places path').length > 0]"
+    first = tab.evaluate('''() => { const r = document.createRange(), n = document.querySelector('.transcription-text').firstChild;
+        r.setStart(n, 1); r.setEnd(n, 2); const b = r.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }''')
+    tab.mouse.move(*first)
+    assert tab.evaluate(drawn) == [1, True]
+    toggle = "() => document.querySelector('[data-action=\"measure\"]').click()"      # the pointer stays on the word
+    tab.evaluate(toggle)
+    tab.wait_for_timeout(100)
+    assert tab.evaluate(drawn) == [0, True]
+    tab.mouse.move(first[0] + 1, first[1])
+    assert tab.evaluate(drawn) == [0, True]
+    tab.evaluate(toggle)
+    tab.wait_for_timeout(100)
+    assert tab.evaluate(drawn) == [1, True]
+    for on, shown in (('yes', 0), ('no', 1)):          # the tool that says what fits in a gap marks the page so
+        tab.evaluate("(on) => document.documentElement.setAttribute('data-gap-tool-on', on)", on)
+        tab.wait_for_timeout(100)
+        assert tab.evaluate(drawn) == [shown, True]
