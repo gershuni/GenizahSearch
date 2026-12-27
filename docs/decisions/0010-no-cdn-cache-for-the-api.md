@@ -47,7 +47,7 @@ cookie.
 | `/api/capabilities`, `/api/chatgpt/capabilities` | GET | no, but reports live flags, limits and concurrency that change without a restart | at most a short lifetime; cheap anyway |
 | `/api/chatgpt/manuscript-details` | GET | snapshot paging; page budget differs for MCP | never (already `no-store`) |
 | `/api/openapi.json`, `/api/docs`, `/api/redoc`, `/api/chatgpt/openapi.json`, `/api/chatgpt/privacy` | GET | no | safe; negligible value |
-| `/api/fl_ids/{id}`, `/api/oxford_images/{id}`, `/api/oxford_image_url/{id}`, `/api/puzzle_folios/{id}`, `/api/visual_suggestions/{id}`, `/api/visual_suggestions/version` | GET | no | safe in principle; called by the site's own pages, not by API clients |
+| `/api/fl_ids/{id}`, `/api/oxford_images/{id}`, `/api/oxford_image_url/{id}`, `/api/puzzle_folios/{id}`, `/api/puzzle_photo_size/{id}`, `/api/visual_suggestions/{id}`, `/api/visual_suggestions/version` | GET | no | safe in principle; called by the site's own pages, not by API clients |
 | `/api/oxford_debug`, `/api/browse_debug/{id}` | GET | no | debug output; not cached. Removed 2026-12-05: nothing called them |
 | `/api/visual_suggestions/batch_check`, `/api/puzzle_process`, `/api/puzzle_export` | POST | the puzzle routes are per visitor | never |
 | `/api/puzzle_image` | GET | a signed-out upload is served only to its own browser (`web/puzzle_image_access.py`) | never |

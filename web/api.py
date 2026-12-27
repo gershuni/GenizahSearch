@@ -2387,6 +2387,13 @@ def init_api_routes(app_override=None):
                     for i, fid in enumerate(fl_ids)]
         return folios_of_last_resort(ext_data)
 
+    @target_app.get('/api/puzzle_photo_size/{sys_id}')
+    def puzzle_photo_size(sys_id: str, fl_id: str = '', provider: str = '', page: int = 0):
+        """How many millimetres the photograph covers that the puzzle canvas asks for, named as
+        its loader names it: an NLI image id, or a place in another library's list."""
+        from web.components.puzzle_true_size import answer
+        return answer(sys_id, fl_id, provider, page, fl_ids_of=fetch_fl_ids_from_nli, images_of=_ensure_images_ext)
+
     # === Puzzle Export
     # Saved joins are read and written only by the Fragment Puzzle page,
     # through web/saved_joins.py (kept per visitor); there are no document

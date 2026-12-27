@@ -353,6 +353,7 @@ def document_from_published_detail(detail: Dict, *, new_id: Optional[str] = None
         notes=detail.get('notes', '') or '',
         join_type=fj.get('join_type', 'physical') if isinstance(fj, dict) else 'physical',
         fragments=fragments,
+        same_scale=isinstance(fj, dict) and fj.get('same_scale') is True,
     )
 
 

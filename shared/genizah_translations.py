@@ -3125,6 +3125,20 @@ TRANSLATIONS = {
     "Turn the copy left": "סיבוב העותק שמאלה",
     "Turn the copy right": "סיבוב העותק ימינה",
     "Remove the copy": "הסרת העותק",
+    # The Fragment Puzzle at true size (web/components/puzzle_true_size.py)
+    "Size not known": "גודל לא ידוע",
+    "Not at true size": "לא בגודל אמיתי",
+    "True size": "גודל אמיתי",
+    "Not all fragments are at one scale: a fit may mislead.": "לא כל הקטעים באותו קנה מידה, וההתאמה ביניהם עלולה להטעות.",
+    "Brought to true size": "הותאם לגודל אמיתי",
+    "Same scale": "אותו קנה מידה",
+    "On: resizing one fragment resizes them all, and they stay at one scale. Off: each is resized alone.":
+        "פועל: שינוי הגודל של קטע אחד משנה את כולם, והם נשארים באותו קנה מידה. כבוי: כל קטע משנה גודל לבדו.",
+    "Brought to one scale.": "הקטעים הובאו לאותו קנה מידה.",
+    "Size not known, left as they are: {n}": "גודל לא ידוע, לא שונו: {n}",
+    "No fragment here has a known size, so there is nothing to align by.": "לאף קטע כאן אין גודל ידוע, ולכן אין לפי מה להשוות.",
+    "All were resized together.": "כל הקטעים שינו גודל יחד.",
+
     "# Lines": "# שורות",
     "Show translated descriptions when available": "הצג תיאורים מתורגמים כאשר זמינים",
 

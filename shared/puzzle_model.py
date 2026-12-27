@@ -192,10 +192,14 @@ class PuzzleDocument:
     fragments: List[PuzzleFragment] = field(default_factory=list)
     created_at: str = field(default_factory=lambda: datetime.now().isoformat())
     updated_at: str = field(default_factory=lambda: datetime.now().isoformat())
+    same_scale: bool = False     # the website's "Same scale": its fragments are resized together
 
     def to_json(self) -> str:
-        """Serialize to JSON string."""
-        return json.dumps(asdict(self), ensure_ascii=False)
+        """Serialize to JSON string (``same_scale`` only when it is on)."""
+        data = asdict(self)
+        if not self.same_scale:
+            del data['same_scale']
+        return json.dumps(data, ensure_ascii=False)
 
     @classmethod
     def from_json(cls, json_str: str) -> 'PuzzleDocument':

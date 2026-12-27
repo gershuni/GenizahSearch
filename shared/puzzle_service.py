@@ -148,7 +148,7 @@ class PuzzleService:
                 key TEXT PRIMARY KEY,
                 value TEXT
             );
-            INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_version', '3');
+            INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_version', '4');
 
             CREATE TABLE IF NOT EXISTS join_documents (
                 id TEXT PRIMARY KEY,
@@ -188,6 +188,11 @@ class PuzzleService:
             "CREATE INDEX IF NOT EXISTS idx_join_documents_owner "
             "ON join_documents(owner_key, updated_at DESC)"
         )
+
+        # Schema migration to v4: add same_scale column (PuzzleDocument.same_scale). An older app
+        # reads and writes the file without it.
+        if self._add_column_if_missing('same_scale', 'INTEGER NOT NULL DEFAULT 0'):
+            logger.info("PuzzleService: migrated schema to v4 (added same_scale)")
         self._conn.commit()
 
     def _has_column(self, column: str) -> bool:
@@ -296,11 +301,11 @@ class PuzzleService:
                 self._conn.execute(
                     """INSERT OR REPLACE INTO join_documents
                        (id, title, notes, join_type, fragments_json, thumbnail_b64,
-                        created_at, updated_at, owner_key)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                        created_at, updated_at, owner_key, same_scale)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (doc.id, doc.title, doc.notes, doc.join_type,
                      fragments_json, thumbnail_b64, doc.created_at, doc.updated_at,
-                     row_owner)
+                     row_owner, int(doc.same_scale))
                 )
                 # Rebuild fragment index
                 self._conn.execute(
@@ -370,7 +375,8 @@ class PuzzleService:
                 join_type=row['join_type'],
                 fragments=fragments,
                 created_at=row['created_at'],
-                updated_at=row['updated_at']
+                updated_at=row['updated_at'],
+                same_scale=bool(row['same_scale'])
             )
         except Exception as e:
             logger.error("PuzzleService.load_document failed: %s", e)

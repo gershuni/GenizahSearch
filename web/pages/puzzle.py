@@ -15,7 +15,9 @@ import json
 from nicegui import ui, app, run
 from web import io_bound_result
 from web.client_guard import client_gone
+from web.components import puzzle_true_size
 from web.components.shelf_pick import shelf_pick_button
+from shared.image_scale import image_scale_enabled
 from shared.shelfmark_tree_limits import PUZZLE_MAX_ITEMS, limit_for, refusal_message
 from web.components.shelfmark_picker import items_from_options, open_shelfmark_picker
 from web.translations import tr, get_language
@@ -843,6 +845,7 @@ window.puzzleCanvas = {
 
                     self.canvas.add(img);
                     self.fragments[key] = img;
+                    if (self.trueSize) self.trueSize.placed(img, result, (scale || 1.0) === 1.0 && !posOrigin && !centerOrigin);
                     self.canvas.setActiveObject(img);
                     self.canvas.requestRenderAll();
                     self._syncSelection();
@@ -1395,6 +1398,7 @@ window.puzzleCanvas = {
         // fragment stays on the canvas as it was.
         var img = this._buildFragmentImage(htmlImg, options);
         if (crop) img.set(crop);
+        if (this.trueSize) this.trueSize.swapped(old, img, result);
         var pt = (typeof fabric.Point === 'function')
             ? new fabric.Point(center.x, center.y)
             : { x: center.x, y: center.y };
@@ -2177,6 +2181,7 @@ window.puzzleCanvas = {
             canvas.requestRenderAll();
         }
         if (!drawn) return 'failed';
+        if (this.trueSize) drawn = this.trueSize.withBar(drawn, multiplier);
 
         // Banner (the same three rows as the desktop export).
         var W = drawn.width;
@@ -2813,6 +2818,8 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
     _indicator_text = 'תוסף פעיל' if is_he else 'Extension active'
     _install_text = 'התקינו את התוסף' if is_he else 'Install Extension'
     ui.add_body_html(f'<script>if(window.puzzleCanvas){{window.puzzleCanvas._bannerTexts={json.dumps({"banner": _banner_text, "indicator": _indicator_text, "install": _install_text})};}}</script>')
+    if true_size := puzzle_true_size.body_html():
+        ui.add_body_html(true_size)
 
     # Track fragment metadata (Python-side)
     # NOTE: app.storage.tab requires client connection, so start empty
@@ -2844,6 +2851,8 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
         'url_add_live': bool(initial_add),
         'url_doc_live': bool(initial_doc),
     }
+
+    same_scale = puzzle_true_size.SameScale(lambda: schedule_auto_save())   # the toolbar's switch
 
     # Fragment key -> futures a confirm of the shelf picker waits on: the canvas's
     # puzzle-add-result says whether the image drew (on_puzzle_add_result resolves them).
@@ -3138,6 +3147,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
             logger.info("puzzle auto-save: empty canvas not written over draft %s", doc_id)
             return
         doc.fragments = fragments
+        doc.same_scale = same_scale.on
         doc.title = title_input.value or doc.title
         doc.notes = notes_input.value or ''
         from datetime import datetime
@@ -3287,6 +3297,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
                     title=save_title.value or suggested_title,
                     notes=save_notes.value or '',
                     fragments=fragments,
+                    same_scale=same_scale.on,
                 )
                 saved_id = await io_bound_result.io_bound(lambda: _save_doc_with_thumbnail(joins, doc, fragments))
                 # INTERRUPTED (cancelled, or the app is stopping) is no answer, not
@@ -3388,6 +3399,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
 
         doc_state['current_doc_id'] = doc.id if owned else None
         doc_state['has_unsaved_changes'] = not owned
+        same_scale.open(doc.same_scale)
 
         # Set loading guard to prevent auto-save from overwriting
         # a partially-loaded document with a subset of fragments.
@@ -3508,6 +3520,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
         doc_state['edited_while_loading'] = False
         doc_state['details'] = ('', '')
         doc_state['pending_crops'] = {}
+        same_scale.open(puzzle_true_size.image_scale_enabled())
         title_input.value = ''
         notes_input.value = ''
         fragments_label.text = ''
@@ -3703,6 +3716,12 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
         # The browser could not read its canvas (a picture shown straight from
         # a library, without background removal): compose it here.
         fragments = await build_fragments_list()
+        scale = None
+        if image_scale_enabled():
+            try:
+                scale = await ui.run_javascript(puzzle_true_size.SCALE_JS, timeout=5.0)
+            except Exception as e:
+                logger.warning("puzzle export: no scale: %s", e)
 
         def _do_export():
             from shared.puzzle_export import compose_puzzle_export, add_metadata_banner
@@ -3712,7 +3731,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
             result = compose_puzzle_export(fragments, img_svc, export_size=3000, margin=20)
             if result is None:
                 return None
-            result = add_metadata_banner(result, fragments, app_variant='web')
+            result = add_metadata_banner(puzzle_true_size.add_scale_bar(result, scale), fragments, app_variant='web')
             buf = io.BytesIO()
             result.save(buf, 'PNG')
             return buf.getvalue()
@@ -4498,6 +4517,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
                 )
                 schedule_auto_save()
             scale_slider.on('update:model-value', on_scale_change)
+            same_scale.draw()
 
             ui.separator().props('vertical').style('height: 20px')
 
@@ -4632,6 +4652,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
             """Handle Fabric.js object:modified -- trigger auto-save for saved documents."""
             schedule_auto_save()
         canvas_wrap.on('puzzle-object-modified', on_puzzle_object_modified)
+        canvas_wrap.on('puzzle-same-scale', lambda e: same_scale.told(_parse_puzzle_event_args(e.args)))
 
         async def on_puzzle_add_result(e):
             """Handle 'puzzle-add-result' event: promote pending fragment to puzzle_meta on success."""
@@ -4900,6 +4921,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
         saved_meta = await _tab_found_again(saved_meta, has_canvas)
         if saved_meta is None:
             return
+        same_scale.reopen(app.storage.tab, saved_meta)
         # Populate outer puzzle_meta so callbacks can find existing fragments
         if saved_meta and isinstance(saved_meta, dict):
             puzzle_meta.update(saved_meta)
