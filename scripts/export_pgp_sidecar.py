@@ -26,6 +26,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from dotenv import load_dotenv
+from postgrest.exceptions import APIError
 from supabase import create_client
 
 # 1.1.0 (2026-09-22): documents.doc_relation is carried across (it had been dropped
@@ -705,6 +706,30 @@ def create_meta(cursor, doc_count, source_count, footnote_count, frag_count, sup
     print(f"\n  Meta table created (version {VERSION}, {len(entries)} keys)")
 
 
+# PostgreSQL's query_canceled, which is how a statement timeout arrives.
+STATEMENT_TIMEOUT_CODE = "57014"
+# Seconds to wait before asking for a row count again after a statement timeout.
+COUNT_RETRY_PAUSES = (5, 15, 30)
+
+
+def count_rows(client, table):
+    """Supabase's exact row count for `table`, asked again after a statement timeout.
+
+    The count follows the export's read of all four tables, and on 2026-12-26 the first one
+    (documents, just rewritten by the import) timed out on two runs out of two, then took half
+    a second a minute later. Only a timeout is asked again: any other error, and a timeout
+    after the last pause, is raised, so a count that never comes still fails the export.
+    """
+    for pause in COUNT_RETRY_PAUSES + (None,):
+        try:
+            return client.table(table).select("*", count="exact").limit(0).execute().count or 0
+        except APIError as exc:
+            if exc.code != STATEMENT_TIMEOUT_CODE or pause is None:
+                raise
+            print(f"  {table}: the row count timed out; asking again in {pause}s")
+            time.sleep(pause)
+
+
 def validate_export(client, conn):
     """Validate pgp.db matches Supabase row counts and JSON round-trips.
 
@@ -715,8 +740,7 @@ def validate_export(client, conn):
 
     # Row count validation
     for table in ["documents", "document_sources", "document_footnotes", "document_fragments"]:
-        resp = client.table(table).select("*", count="exact").limit(0).execute()
-        supabase_count = resp.count or 0
+        supabase_count = count_rows(client, table)
 
         sqlite_count = conn.execute(
             f"SELECT COUNT(*) FROM {table}"
@@ -919,6 +943,7 @@ def build_sidecar(client, target_dir, supabase_url, allow_shrink=False):
             print(f"\nVALIDATION FAILED with {len(errors)} error(s):")
             for err in errors:
                 print(f"  {err}")
+            cursor.close()  # an open cursor keeps the file open: Windows will not remove it
             conn.close()
             if build_path.exists():
                 os.remove(build_path)
@@ -958,7 +983,10 @@ def build_sidecar(client, target_dir, supabase_url, allow_shrink=False):
         return 0
 
     except Exception:
+        # The cursor too: its last executemany() keeps the file open after conn.close(), and
+        # Windows then refused the removal below, whose error replaced the real one.
         try:
+            cursor.close()
             conn.close()
         except Exception:
             pass

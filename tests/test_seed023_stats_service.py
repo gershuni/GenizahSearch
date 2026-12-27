@@ -23,7 +23,9 @@ _EXPECTED = {
     # 2026-10-28 rebuild (the Yerushalmi team's Word files add 4 manuscripts).
     # 33,050 -> 33,129 on the 2026-11-26 PGP refresh (upstream 8879d566): PGP editions
     # now reach 7,501 manuscripts (was 7,415), 79 of them not already counted from FGP.
-    "scholarly_transcriptions": 33_129,
+    # 33,129 -> 33,190 on the 2026-12-26 PGP refresh (upstream be851097): PGP editions
+    # now reach 7,568 manuscripts, 61 of them not already counted from FGP.
+    "scholarly_transcriptions": 33_190,
     "automatic_transcriptions": 232_450,
 }
 

@@ -20,6 +20,7 @@ import pathlib
 import sqlite3
 
 import pytest
+from postgrest.exceptions import APIError
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCRIPT_PATH = REPO_ROOT / "scripts" / "export_pgp_sidecar.py"
@@ -347,3 +348,73 @@ def test_the_shrink_override_is_wired_in(exporter, tmp_path):
         assert conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 1
     finally:
         conn.close()
+
+
+# ── the row counts at the end ─────────────────────────────────────────────────
+
+class _TimesOut(FakeSupabase):
+    """The first `failures` row counts end in `code`, as PostgREST reports it."""
+
+    def __init__(self, failures, code="57014"):
+        super().__init__()
+        self.failures = failures
+        self.code = code
+        self.asked = 0
+
+    def table(self, name):
+        outer, query = self, super().table(name)
+        plain = query.select
+
+        def select(*args, count=None, **kwargs):
+            if count:
+                outer.asked += 1
+                if outer.asked <= outer.failures:
+                    raise APIError({"message": "canceling statement due to statement timeout",
+                                    "code": outer.code, "hint": None, "details": None})
+            return plain(*args, **kwargs)
+
+        query.select = select
+        return query
+
+
+@pytest.fixture
+def pauses(exporter, monkeypatch):
+    taken = []
+    monkeypatch.setattr(exporter.time, "sleep", taken.append)
+    return taken
+
+
+def test_a_count_that_times_out_is_asked_again(exporter, tmp_path, pauses):
+    """Both exports of 2026-12-26 read every row and were thrown away over the first count."""
+    client = _TimesOut(failures=2)
+    assert exporter.build_sidecar(client, tmp_path, "https://example.supabase.co") == 0
+    assert pauses == list(exporter.COUNT_RETRY_PAUSES[:2])
+    assert client.asked == 2 + 4  # two refusals, then one answer per table
+    assert (tmp_path / "pgp.db").exists()
+
+
+def test_a_count_that_never_comes_still_fails_the_export(exporter, tmp_path, pauses):
+    """With the database's own error, and nothing left behind: on Windows a cursor still open
+    kept pgp.db.new from being removed, and that refusal was raised in its place."""
+    with pytest.raises(APIError) as caught:
+        exporter.build_sidecar(_TimesOut(failures=99), tmp_path, "https://example.supabase.co")
+    assert caught.value.code == "57014"
+    assert pauses == list(exporter.COUNT_RETRY_PAUSES)
+    assert not (tmp_path / "pgp.db").exists()
+    assert not (tmp_path / "pgp.db.new").exists()
+
+
+def test_any_other_error_from_a_count_is_not_asked_again(exporter, tmp_path, pauses):
+    with pytest.raises(APIError):
+        exporter.build_sidecar(_TimesOut(failures=1, code="42501"), tmp_path,
+                               "https://example.supabase.co")
+    assert pauses == []
+
+
+def test_a_wrong_count_after_a_timeout_still_fails(exporter, tmp_path, pauses, monkeypatch):
+    honest = exporter.count_rows
+    monkeypatch.setattr(exporter, "count_rows", lambda c, table: honest(c, table) + 1)
+    with pytest.raises(SystemExit):
+        exporter.build_sidecar(_TimesOut(failures=1), tmp_path, "https://example.supabase.co")
+    assert not (tmp_path / "pgp.db").exists()
+    assert not (tmp_path / "pgp.db.new").exists()
