@@ -784,7 +784,10 @@ def test_joins_lab_an_other_side_search_past_its_time_limit_says_so(server, monk
         calls.append(args[:1])
         if len(calls) > 1:              # the other side's search: past its time limit
             release.wait(5)
-        return []
+            return []
+        # A page of this side: where there is none, the other side is not searched.
+        return [{'display': {'id': '990000000010205171', 'shelfmark': 'T-S 1', 'title': '', 'library_code': 'CUL',
+                             'img': 3}, 'uid': '990000000010205171_P0003', 'full_text': ''}]
     monkeypatch.setattr(WebSearchExecutor, 'execute_search', search)
     shown = {}
 

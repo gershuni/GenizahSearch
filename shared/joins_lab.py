@@ -369,7 +369,10 @@ def apply_cross_side(
     Runs query B through the injected SearchExecutor, builds a b_set of (sys_id, page)
     pairs, then applies AND/OR logic to filter/extend the base Candidate list.
 
-    AND: returns only base candidates whose (sys_id, page±1) appears in b_set.
+    AND: returns only base candidates whose (sys_id, page±1) appears in b_set. Query B is
+    asked of the base's own manuscripts alone: the engine reads a set number of pages at
+    most, and for a common word over the whole corpus the base's pages were often not
+    among them.
     OR:  returns base candidates plus synthesized neighbor Candidates for each b_set
          page whose adjacent page is not already represented.
 
@@ -387,6 +390,10 @@ def apply_cross_side(
 
     Returns MergeResult(candidates=tuple, note=str).
     """
+    of_base = {c.sys_id for c in base if c.sys_id} if combine == "AND" else None
+    if of_base is not None and not of_base:
+        return MergeResult(candidates=(), note="B matched 0 pages")
+
     # 1) Run query B through the engine → b_set of (sid, page)
     try:
         bres = (
@@ -396,6 +403,7 @@ def apply_cross_side(
                 0,
                 progress_callback=progress_callback,
                 responsa_options=b_responsa_options,
+                restrict_sys_ids=of_base,
                 text_position=text_position,
                 corpus_scope="genizah",
             )

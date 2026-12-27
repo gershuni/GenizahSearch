@@ -24,6 +24,7 @@ import os
 import re
 import sqlite3
 import threading
+from bisect import bisect_left
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
 
 from shared.dictionary_switch import OFF, ON, read_switch
@@ -59,6 +60,8 @@ _CUT_BREAK_RE = re.compile(r"^(?:%s)\b[ \t]*|[ \t]*\b(?:%s)$" % (
 #: the points and accents, and the reader's own marks of doubt and erasure.
 _IN_WORD_CHARS = "\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7?|^%{}"
 _IN_WORD = f"[{_IN_WORD_CHARS}]*"
+_IN_WORD_RE, _SPACE_AND_IN_WORD_RE = re.compile(_IN_WORD), re.compile(rf"[\s{_IN_WORD_CHARS}]*")
+_LETTER_RE, _NOT_LETTERS_RE = re.compile(r"\w"), re.compile(r"\W*")
 _POINTED_RE = re.compile("[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7]")
 _BETWEEN_WORDS = r"(?:[\s\u05be/?|^%{}])+"
 
@@ -361,34 +364,94 @@ def as_written(snippet: str, text: str) -> str:
     """*snippet* (search text, the hit between ``*``) as *text* has it: with its points and accents,
     and the breaks as they are marked there. The snippet itself where *text* does not hold it,
     or has no points."""
-    if not has_points(text):
+    if "*" not in snippet or not has_points(text):
         return snippet
-    source, marks, stars = "", [], 0
-    for char in snippet:
-        if char == "*":
-            source += r"\W*()" if stars % 2 == 0 else f"{_IN_WORD}()"
-            stars += 1
-            marks.append("*")
-        elif char == "\u2026":      # a break: what the search left out there, a restoration too
-            source += r"(\W*(?:[\s\S]{0,200}?\W)??)"
-            marks.append(char)
-        elif re.match(r"\w", char):
-            source += r"\W*" + re.escape(char)
-    m = re.search(source + _IN_WORD, text) if stars else None
-    if m is None:
+    parts = snippet.split("\u2026")         # a break: what the search left out there, a restoration too
+    pieces = [_NOT_LETTERS_RE.sub("", part) for part in parts]
+    places = [m.start() for m in _LETTER_RE.finditer(text)]
+    found = _letters_of(pieces, _NOT_LETTERS_RE.sub("", text), places)
+    if found is None:
         return snippet
+    first, starts = found
+    begin = cursor = places[first - 1] + 1 if first else 0
+    marks, stars, at_letter = [], 0, iter(starts)
+    for n, part in enumerate(parts):
+        letter = next(at_letter) if pieces[n] else None
+        if n:
+            left_from, cursor = cursor, _NOT_LETTERS_RE.match(text, cursor).end()
+            if letter is not None and places[letter] > cursor:      # words the search does not have
+                cursor = places[letter - 1] + 2
+            marks.append(("\u2026", left_from, cursor))
+        for char in part:
+            if char == "*":
+                cursor = (_IN_WORD_RE if stars % 2 else _NOT_LETTERS_RE).match(text, cursor).end()
+                stars += 1
+                marks.append(("*", cursor, cursor))
+            elif _LETTER_RE.match(char):
+                cursor, letter = places[letter] + 1, letter + 1
+    end = _IN_WORD_RE.match(text, cursor).end()
     # a window cut inside a word starts on a letter, not on the point of the one before it
-    at = m.start() + re.match(rf"[\s{_IN_WORD_CHARS}]*", m.group()).end()
+    at = _SPACE_AND_IN_WORD_RE.match(text, begin, end).end()
     out = ""
-    for i, mark in enumerate(marks, start=1):
-        out += text[at:m.start(i)].replace("*", " ")
-        at = max(at, m.end(i))
+    for mark, start, stop in marks:
+        out += text[at:start].replace("*", " ")
         if mark == "*":
             out += mark
         else:
-            left_out = m.group(i)
-            out += left_out.replace("*", " ") if len(left_out) <= 40 else " \u2026 "
-    return (out + text[at:m.end()].replace("*", " ")).replace("\n", " \u2016 ")
+            out += text[max(at, start):stop].replace("*", " ") if stop - start <= 40 else " \u2026 "
+        at = max(at, stop)
+    return (out + text[at:end].replace("*", " ")).replace("\n", " \u2016 ")
+
+
+#: The most characters a break of a snippet stands for.
+_LEFT_OUT = 200
+
+
+def _letters_of(pieces: Sequence[str], held: str, places: Sequence[int]) -> Optional[tuple]:
+    """Where the *pieces* of a snippet, cut at its breaks, are in a text: *held* its letters alone, *places*
+    where each stands. ``(first letter, [each piece's first letter])``, None where they are not there.
+
+    A piece follows the one before it at once, or at the head of a word up to ``_LEFT_OUT`` characters on;
+    the nearest that lets the rest follow. Each piece is tried once at each letter: a pattern with these
+    gaps tries every combination of them, for hours, and nothing else in the program can run meanwhile."""
+    wanted = [piece for piece in pieces if piece]
+    if not wanted or any(piece not in held for piece in wanted):
+        return None
+    dead = set()
+
+    def heads(piece: str, after: int):
+        at = held.find(piece, after)
+        while at != -1 and (at == after or places[at - 1] + 1 - places[after] <= _LEFT_OUT):
+            if at == after or places[at] > places[at - 1] + 1:
+                yield at
+            at = held.find(piece, at + 1)
+
+    def rest(n: int, after: int) -> Optional[list]:
+        if n == len(wanted):
+            return []
+        if (n, after) not in dead:
+            for at in heads(wanted[n], after):
+                more = rest(n + 1, at + len(wanted[n]))
+                if more is not None:
+                    return [at] + more
+            dead.add((n, after))
+        return None
+
+    best, at = None, held.find(wanted[0])
+    while at != -1:
+        more = rest(1, at + len(wanted[0]))
+        if more is not None:
+            if pieces[0]:
+                return at, [at] + more
+            # It begins with a break: as far back as one reaches.
+            heads_a_word = at > 0 and places[at] > places[at - 1] + 1
+            first = bisect_left(places, places[at - 1] + 1 - _LEFT_OUT) if heads_a_word else at
+            if best is None or first < best[0]:
+                best = first, [at] + more
+            if heads_a_word:
+                break
+        at = held.find(wanted[0], at + 1)
+    return best
 
 
 def result_text(row: Dict[str, Any]) -> Optional[str]:

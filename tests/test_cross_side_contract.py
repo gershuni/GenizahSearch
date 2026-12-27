@@ -62,6 +62,37 @@ def test_key_stays_two_tuple_without_volume_ie():
 
 
 # ---------------------------------------------------------------------------
+# Narrow asks the other side of the manuscripts found; Widen asks the corpus
+# ---------------------------------------------------------------------------
+
+class _Capped(_FakeExec):
+    """An engine that reads the first pages of its index and no more."""
+
+    def execute_search(self, query_str, mode, gap, **kwargs):
+        rows = super().execute_search(query_str, mode, gap, **kwargs)
+        only = kwargs.get("restrict_sys_ids")
+        return [row for row in rows if only is None or row["display"]["id"] in only][:2]
+
+
+def test_narrow_finds_a_page_past_the_engines_limit():
+    ex = _Capped([_res("X", 1), _res("Y", 1), _res("Z", 1), _res("A", 4)])
+    base = [normalize_candidate(_res("A", 3)), normalize_candidate(_res("B", 3))]
+    assert [c.key for c in apply_cross_side(ex, base, "q", {}, "AND").candidates] == [("A", 3)]
+    assert ex.exec_kwargs["restrict_sys_ids"] == {"A", "B"}
+
+
+def test_widen_asks_the_whole_corpus():
+    ex = _FakeExec([])
+    apply_cross_side(ex, [normalize_candidate(_res("A", 3))], "q", {}, "OR")
+    assert ex.exec_kwargs["restrict_sys_ids"] is None
+
+
+def test_narrow_of_nothing_searches_nothing():
+    ex = _FakeExec([_res("A", 4)])
+    assert apply_cross_side(ex, [], "q", {}, "AND").candidates == () and ex.exec_kwargs is None
+
+
+# ---------------------------------------------------------------------------
 # total_pages<=0 + volume_ie forwarding
 # ---------------------------------------------------------------------------
 
@@ -103,7 +134,7 @@ def test_progress_callback_forwarded_to_execute_search():
         return None
 
     ex = _FakeExec([])
-    apply_cross_side(ex, [], "q", {}, "AND", progress_callback=sentinel)
+    apply_cross_side(ex, [normalize_candidate(_res("A", 3))], "q", {}, "AND", progress_callback=sentinel)
     assert ex.exec_kwargs is not None
     assert ex.exec_kwargs.get("progress_callback") is sentinel
 
@@ -111,5 +142,5 @@ def test_progress_callback_forwarded_to_execute_search():
 def test_other_side_text_position_forwarded():
     # The other side now has its OWN Text Position; apply_cross_side forwards it.
     ex = _FakeExec([])
-    apply_cross_side(ex, [], "q", {}, "AND", text_position="line_start")
+    apply_cross_side(ex, [normalize_candidate(_res("A", 3))], "q", {}, "AND", text_position="line_start")
     assert ex.exec_kwargs.get("text_position") == "line_start"

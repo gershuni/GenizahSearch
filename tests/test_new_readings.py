@@ -4,6 +4,7 @@ a page, and the real engine over two small indexes."""
 import json
 import shutil
 import sqlite3
+import time
 
 import pytest
 
@@ -294,6 +295,26 @@ def test_the_card_shows_the_snippet_as_the_page_has_it(served):
     assert nr.as_written("*אחר* לגמרי", "שלום") == "*אחר* לגמרי"       # not there: as it was found
     kept = _compact_search_result_row(row)
     assert (kept[0] if isinstance(kept, tuple) else kept)["snippet"] == row["snippet_shown"]
+
+
+def test_a_snippet_with_many_breaks_is_answered_at_once():
+    """Where the page does not hold it, a pattern with a gap for each break tried every combination, for hours,
+    and the desktop froze."""
+    page = "\n".join("[....]הִשָּׁבְעָה לִּי\n[....] עַל־רֹאשׁ הַמִּ[....]\nמה {(א)} וַיְהִי" for _ in range(60))
+    snippet = "‖ … השבעה לי … ‖ … על־ראש המ … ‖ *מה* ויהי … ‖ … השבעה לי … על־ראש המ … עמו את"
+    begun = time.monotonic()
+    assert nr.as_written(snippet, page) == snippet                      # the page has an א the search text left out
+    held = nr.as_written(snippet.replace("עמו את", "מה").replace("*מה* ויהי", "*מה* א ויהי"), page)
+    assert held.startswith("[....]הִשָּׁבְעָה לִּי ‖ [....] עַל־רֹאשׁ הַמִּ[....]") and "*מה* {(א)} וַיְהִי" in held
+    assert time.monotonic() - begun < 5
+
+
+def test_a_break_reaches_the_nearest_word_that_lets_the_rest_follow():
+    assert nr.as_written("*גד* … בא", "גָּד הלך בא") == "*גָּד* הלך בא"
+    assert nr.as_written("*גד* … בא אל", "גָּד כבא בא עם בא אל") == "*גָּד* כבא בא עם בא אל"     # at a word's head
+    far = "*גד* … בא"
+    assert nr.as_written(far, "גָּד " + "לא " * 30 + "בא") == "*גָּד* …  בא".replace("…  ", "… ")
+    assert nr.as_written(far, "גָּד " + "לא " * 90 + "בא") == far        # farther than a break reaches
 
 
 def test_the_page_opens_on_the_text_the_search_found():
