@@ -12,7 +12,9 @@
  * worked out from the scales it holds.
  *
  * "Same scale" is a switch, on the page's toolbar. Turned on, it brings the measured fragments to the
- * canvas's scale, each where it stands; while it is on, one that is resized takes all the others with it.
+ * canvas's scale, each where it stands; while it is on, one that is resized takes all the others with it. One of
+ * a saved puzzle whose picture comes only then is taken along as it comes, and as long as it has not come the
+ * others are saved as they stood without it (getState's *opened*), so that it still fits them.
  * Turned off it changes nothing, and each is resized alone. The page keeps it with the puzzle: *open* is the
  * page saying how it is, *same* the reader turning it, and 'puzzle-same-scale' tells the page of a turn made
  * here.
@@ -28,6 +30,7 @@
   var LENGTHS = [1, 2, 5, 10, 20, 50, 100];     // what a bar may stand for, in millimetres
   var PATIENCE = 4000;                          // how long a loaded picture waits for its size, in milliseconds
   var UNDO_FOR = 15000;
+  var LEAST_OF_ALL = 0.01, MOST_OF_ALL = 20;    // a fragment's scale, as far as it goes with another that is resized
   var SLIDE = 1500;                             // steps of the slider this near are one resize, in milliseconds
 
   // ---- pure parts (tests/js/puzzle_true_size_check.js) ----
@@ -61,6 +64,14 @@
     return best;
   }
 
+  // The factor fragments at these scales are all resized by, for the one the reader asks (*by*): none is
+  // brought past where a saved puzzle can still hold it, and be drawn.
+  function together(by, scales) {
+    var least = Math.max.apply(null, scales.map(function (one) { return Math.min(1, LEAST_OF_ALL / one); }));
+    var most = Math.min.apply(null, scales.map(function (one) { return Math.max(1, MOST_OF_ALL / one); }));
+    return Math.max(least, Math.min(most, by));
+  }
+
   // The address that says what the picture asked for covers. It names the image as the canvas's loader
   // does: another library's by its place, NLI's by its id.
   function askFor(flId, meta, key) {
@@ -78,7 +89,7 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { widthOf: widthOf, barFor: barFor, lengthText: lengthText, commonOf: commonOf, askFor: askFor, isAsked: isAsked };
+    module.exports = { widthOf: widthOf, barFor: barFor, lengthText: lengthText, commonOf: commonOf, together: together, askFor: askFor, isAsked: isAsked };
   }
   if (typeof window === 'undefined' || !window.puzzleCanvas) return;
 
@@ -92,6 +103,7 @@
   var perMm = null, watched = null, undo = null, box = null, sizes = {};
   var same = true, grip = null;             // the switch; what the resize now under way began from
   var quiet = false;                        // the reader closed the line of a common resize
+  var moved = null;                         // all the common resizes since the puzzle was opened, as one
 
   function sizeOf(address) {
     if (!address) return Promise.resolve(null);
@@ -183,10 +195,11 @@
   }
 
   // The others are resized as the one held was: by the same factor, about the same point of the canvas,
-  // so that what was laid together stays together.
+  // so that what was laid together stays together. Where one of them can go no further, all stop (letGo).
   function follow() {
     if (!same) return;
-    var was = grip.held, at = was.o.getCenterPoint(), by = was.o.scaleX / was.x;
+    var was = grip.held, at = was.o.getCenterPoint();
+    var by = together(was.o.scaleX / was.x, grip.others.concat(was).map(function (one) { return Math.abs(one.x); }));
     grip.by = by;
     grip.dx = at.x - by * was.cx;
     grip.dy = at.y - by * was.cy;
@@ -200,12 +213,31 @@
     });
   }
 
+  // Where a common resize takes a point: to by * point + (dx, dy). Those since the puzzle was opened, as one.
+  function moves() {
+    if (!moved || moved.of !== pc._generation) moved = { by: 1, dx: 0, dy: 0, of: pc._generation };
+    return moved;
+  }
+
+  function isMoved(so) { return so.by !== 1 || !!so.dx || !!so.dy; }          // larger about one and smaller about another: a shift
+
+  function move(by, dx, dy) {
+    var so = moves();
+    moved = { by: by * so.by, dx: by * so.dx + dx, dy: by * so.dy + dy, of: so.of };
+  }
+
   // The resize is over. *steps*: it came from the slider, whose steps are one resize while they follow closely.
   function letGo(steps) {
     var did = grip, before = undo;
     grip = null;
     undo = null;
-    if (!did.by || !did.others.length) return;
+    if (!did.by) return;
+    if (!alike(did.held.o.scaleX, did.held.x * did.by, 1e-9)) {         // it went further than the others can
+      resize(did.held.o, did.held.x * did.by, did.held.y * did.by);
+      pc._syncSelection();
+    }
+    move(did.by, did.dx, did.dy);
+    if (!did.others.length) return;                 // the others' pictures have not come, or there are none
     if (steps && before && before.steps && before.held === did.held.o && Date.now() < before.steps + SLIDE) {
       did.dx += did.by * before.dx;
       did.dy += did.by * before.dy;
@@ -215,6 +247,7 @@
              holds: function () { return true; },
              take: function () {
                spread(fragments().map(placeOf), 1 / did.by, -did.dx / did.by, -did.dy / did.by);
+               move(1 / did.by, -did.dx / did.by, -did.dy / did.by);
                perMm = perMm && perMm / did.by;
              } };
     fade();
@@ -230,6 +263,17 @@
     if (!grip) return;
     follow();
     letGo(true);
+  };
+
+  var read = pc.getState;
+  pc.getState = function () {
+    var state = JSON.parse(read.call(this)), so = moves();
+    if (isMoved(so)) Object.keys(state).forEach(function (key) {
+      var one = state[key];
+      one.opened = { centerX: (one.centerX - so.dx) / so.by, centerY: (one.centerY - so.dy) / so.by,
+                     scaleX: one.scaleX / so.by, scaleY: one.scaleY / so.by };
+    });
+    return JSON.stringify(state);
   };
 
   // What the fragment's picture covers is taken: *take* gives it its scale, through *set*. A size that comes
@@ -256,7 +300,11 @@
     watch();
     if (!fragments().some(function (one) { return one !== o && one._lastMmPerPx; })) perMm = null;
     o._kept = !isNew;
-    if (isNew && undo && undo.held) undo = null;       // it had no part in the resize of all
+    if (isNew) { if (undo && undo.held) undo = null; }                 // it had no part in the resize of all
+    else if (isMoved(moves())) {
+      var so = o._moved = moves(), at = o.getCenterPoint();
+      resize(o, o.scaleX * so.by, o.scaleY * so.by, new fabric.Point(at.x * so.by + so.dx, at.y * so.by + so.dy));
+    }
     measure(o, result, function (before, set) {
       if (!isNew) { takeScaleOfKept(); return; }
       if (perMm) set(perMm * o._mmPerPx, perMm * o._mmPerPx);

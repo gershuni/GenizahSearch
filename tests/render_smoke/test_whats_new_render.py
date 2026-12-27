@@ -613,7 +613,10 @@ def test_filtering_the_rows_a_tour_found_does_not_make_them_the_readers_last_sea
                 engine.go.set()
             await asyncio.sleep(2)
             if not back:
+                # The export files are another request's: the reader's own rows till they act, then the page's.
+                exported = [(_storage(user).get('export_search_payload') or {}).get('query')]
                 _the_reader_acts(user)
+                assert [*exported, _storage(user)['export_search_payload']['query']] == [None, 'כדת משה וישראל']
             resets = [e for e in _elements(user) if 'Reset' in str(e.props.get('label') or getattr(e, 'text', '') or '')
                       and e._event_listeners]
             for reset in resets:

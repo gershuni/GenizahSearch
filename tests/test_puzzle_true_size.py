@@ -16,6 +16,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from PIL import Image
 
+import shared.puzzle_true_size
 import web.api as api
 from shared.genizah_translations import TRANSLATIONS
 from shared.image_scale import PhotoSize
@@ -46,14 +47,14 @@ class Photographs:
 def photographs(monkeypatch):
     import shared.nli_crossref_service as crossref
     monkeypatch.setattr(crossref, 'get_nli_crossref_service', lambda **_: Photographs())
-    monkeypatch.setattr(puzzle_true_size, 'page_photo_size',
+    monkeypatch.setattr(shared.puzzle_true_size, 'page_photo_size',
                         lambda sys_id, page, count, **_: PhotoSize(10.0 * page, 20.0 * page))
 
 
 IDS = ['FL11', 'FL22', 'FL33', 'FL44']
 
 
-def _ask(fl_id='', provider='', page=0, ids=IDS, images=IDS, sys_id=SYS_ID):
+def _ask(fl_id='', provider='', page=0, ids=IDS, images=({}, {}, {}, {}), sys_id=SYS_ID):
     return puzzle_true_size.answer(sys_id, fl_id, provider, page, fl_ids_of=lambda _: ids, images_of=lambda _: images)
 
 
@@ -69,11 +70,25 @@ def test_the_size_is_of_the_photograph_at_the_images_place(photographs):
     dict(fl_id=''), dict(provider='jts', page=4), dict(provider='jts', page=-1),
     dict(fl_id='11', ids=IDS[:3]),                      # not one image to a photograph
     dict(fl_id='11', ids=IDS * 2),
-    dict(provider='jts', page=0, images=IDS + ['cover']),
+    dict(provider='jts', page=0, images=[{}] * 5),
     dict(fl_id='11', sys_id='990000000020205171'),      # no photographs of it
 ])
 def test_no_size_where_the_photograph_is_not_certain(photographs, ask):
     assert _ask(**ask) == {'size': None}
+
+
+def test_an_image_of_another_leafs_place_has_no_size(photographs, monkeypatch):
+    """Manchester's list is in the order of the names, leaf 10 before leaf 2; Cambridge's may begin with a cover."""
+    def folios(_self, _sys_id):
+        return [{'fgp_image_number_id': str(n), 'image_source_name': f'L{n}', 'folio_label': f'{n}r'} for n in (1, 2, 9, 10)]
+    monkeypatch.setattr(Photographs, 'get_folio_images', folios)
+    monkeypatch.setattr(Photographs, 'get_manchester_luna_id', lambda _self, name: name, raising=False)
+    monkeypatch.setattr(Photographs, 'is_available', lambda _self: True, raising=False)
+    by_name = [{'url': f'https://h/l{n}'} for n in (1, 10, 2, 9)]
+    sizes = [_ask(provider='manchester', page=page, images=by_name)['size'] for page in range(4)]
+    assert sizes == [{'w': 10.0, 'h': 20.0}, None, None, None]
+    covered = [{'folio_num': leaf, 'folio_side': 'r'} for leaf in (None, 1, 2, 9)]
+    assert [_ask(provider='cambridge', page=page, images=covered)['size'] for page in range(4)] == [None] * 4
 
 
 def test_no_size_from_another_librarys_list_of_several_volumes(photographs, monkeypatch):
@@ -84,7 +99,7 @@ def test_no_size_from_another_librarys_list_of_several_volumes(photographs, monk
 
 def test_a_list_that_did_not_come_is_asked_for_again(photographs, monkeypatch):
     assert _ask('11', ids=[]) == {'size': None, 'again': True}
-    monkeypatch.setattr(puzzle_true_size, 'page_photo_size', lambda *_a, **_k: 1 / 0)
+    monkeypatch.setattr(shared.puzzle_true_size, 'page_photo_size', lambda *_a, **_k: 1 / 0)
     assert _ask('11') == {'size': None, 'again': True}
 
 
@@ -176,7 +191,7 @@ def test_no_bar_without_a_scale(scale):
 
 def test_the_two_bars_have_the_same_lengths():
     js = (ROOT / 'web/static/js/puzzle_true_size.js').read_text(encoding='utf-8')
-    assert tuple(json.loads(re.search(r'LENGTHS = (\[.*?\]);', js).group(1))) == puzzle_true_size.BAR_LENGTHS
+    assert tuple(json.loads(re.search(r'LENGTHS = (\[.*?\]);', js).group(1))) == shared.puzzle_true_size.BAR_LENGTHS
 
 
 # --- the script ---------------------------------------------------------------------------

@@ -48,7 +48,7 @@ from desktop.widgets.icons import describe_version, set_icon, status_icon, witho
 from desktop.image_loader import ImageLoaderThread
 from desktop.marks_legend import make_marks_legend_button, sync_marks_legend_button
 from desktop.visual_similarity_button import VisualSimilarityButton, shelfmark_of
-from desktop import edit_mode, readings_view, startup_tips, word_places
+from desktop import edit_mode, image_scale, readings_view, startup_tips, word_places
 from desktop import passage_cues_view as _pcv  # marked words (*word*): their highlight
 from desktop.widgets.flow_layout import FlowWidget
 from desktop.widgets.overflow_row import (
@@ -87,11 +87,12 @@ def _saved_text_pt():
 def _cached_meta_needs_enrichment(meta_mgr, sys_id, cached_meta) -> bool:
     """Refresh partial metadata and library links or images resolved by obsolete rules."""
     from shared.cudl_identity import entry_decision_stale
-    from shared.nli_crossref_service import katz_cache_needs_refresh
+    from shared.nli_crossref_service import katz_cache_needs_refresh, manchester_cache_needs_refresh
     # The decision of THIS entry -- the one the dialog would show -- not a re-read.
     return (not cached_meta or 'marc' not in cached_meta
             or entry_decision_stale(meta_mgr, cached_meta)
             or katz_cache_needs_refresh(sys_id, cached_meta)
+            or manchester_cache_needs_refresh(sys_id, cached_meta)
             or bodleian_cache_needs_refresh(meta_mgr, sys_id, cached_meta))
 
 class _ReadingTextSize(QObject):
@@ -1066,6 +1067,7 @@ class ResultDialog(QDialog):
         ext_layout.addWidget(self.txt_ext_meta)
         ext_layout.addWidget(self.ms_viewer, 1)
         self.rd_word_places = word_places.viewer_places(self, ms_find_row)
+        image_scale.dialog_scale(self)
 
         self.main_splitter.addWidget(self.external_pane)
         # The text toggle follows the image pane, whichever of the many code paths

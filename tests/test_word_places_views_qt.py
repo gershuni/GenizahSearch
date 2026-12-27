@@ -419,6 +419,6 @@ def test_the_switch_beside_the_line_numbers_serves_the_desk(two):
     w, places, _service = two
     reading_desk_bar.offer(w)
     assert places.button.isVisible()
-    places.button.click()
+    places.options.menu().actions()[0].trigger()
     _event(w.browse_text.viewport(), QEvent.Type.MouseMove, _over(places, 0))
     assert not _marked(places)

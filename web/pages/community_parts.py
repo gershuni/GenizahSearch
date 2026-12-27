@@ -75,7 +75,11 @@ def image_name(place: Place) -> str:
     return words.image_name(place, tr)
 
 
-def picture_url(place: Place, width: int = 400) -> str:
+#: Within ``web/api.py``'s SMALL_IMAGE_WIDTH: where NLI does not give the image, another library's comes.
+CARD_PICTURE = 320
+
+
+def picture_url(place: Place, width: int = CARD_PICTURE) -> str:
     if not CORPUS_SYS_ID_RE.fullmatch(place.sys_id or ''):
         return ''
     url = build_thumbnail_url(place.sys_id, place.page, place.shelfmark, describe(place.sys_id)[2], width) or ''
@@ -84,7 +88,7 @@ def picture_url(place: Place, width: int = 400) -> str:
     return url
 
 
-def picture_html(place: Place, classes: str = '', width: int = 400, eager: bool = False) -> str:
+def picture_html(place: Place, classes: str = '', width: int = CARD_PICTURE, eager: bool = False) -> str:
     """The manuscript's picture; its place stays empty where there is none."""
     url = picture_url(place, width)
     if not url:

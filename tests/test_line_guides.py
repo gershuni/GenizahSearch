@@ -10,8 +10,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from shared.line_guides import line_ends
+from shared.line_guides import End, comes_to, goes_to, line_ends, turned_round
 from shared.word_positions_service import PageLines
+from tests.js_calls import answers
 from tests.test_line_measure import box, page_of, turned, words
 from web.components import image_scale, line_guides
 
@@ -128,3 +129,51 @@ def test_the_switch_needs_the_scale_and_the_lines(monkeypatch, scale, places, th
     monkeypatch.setattr(line_guides, 'get_word_positions_service', lambda: SimpleNamespace(is_available=lambda: places))
     assert bool(line_guides.switch_html()) is there
     assert ('word_positions.js' in line_guides.head_html()) is there
+
+
+# ---- the desktop draws them itself, and across into the other image (desktop/joins_line_guides.py) ----
+
+def test_both_apps_draw_them_on_alike():
+    """An image of 800 by 600, zoomed and turned about the middle of its view; the ends in shares of its width."""
+    import math
+    import re
+    aspect, wide, high = 800 / 600, 500, 400
+    ends = [End(0.1, 0.2, -1.0, 0.0), End(0.9, 0.5, 0.96, 0.28), End(0.4, 0.7, 0.0, 1.0)]
+    for turn, zoom, x, y in ((0, 1, 250, 200), (90, 0.4, 250, 200), (180, 2.5, 30, -90), (12, 0.7, 260, 180)):
+        cos, sin = zoom * math.cos(math.radians(turn)), zoom * math.sin(math.radians(turn))
+        view = {'x': x, 'y': y, 'w': 800, 'h': 600, 'a': cos, 'b': sin, 'c': -sin, 'd': cos}
+
+        def there(across, down):                                # a place in shares of the width, in the view
+            px, py = (across - 0.5) * 800, down * 800 - 300
+            return x + cos * px - sin * py, y + sin * px + cos * py
+        [path] = answers('image_scale.js', [('guidesPath', [view, [[e.x, e.y, e.dx, e.dy] for e in ends], wide, high])])
+        theirs = [float(n) for n in re.findall(r'-?[\d.]+', path)]
+        ours = []
+        for e in ends:
+            start = there(e.x, e.y)
+            to = goes_to(start, there(e.x + e.dx, e.y + e.dy), wide, high)
+            assert not (0 <= to[0] <= wide and 0 <= to[1] <= high), 'it is drawn past the edge'
+            ours += [*start, *to]
+        assert ours == pytest.approx(theirs, abs=0.06)          # the path is written to a tenth of a pixel
+    [turned_there] = answers('image_scale.js', [('turnedRound', [[[e.x, e.y, e.dx, e.dy] for e in ends], aspect])])
+    assert [[e.x, e.y, e.dx, e.dy] for e in turned_round(ends, aspect)] == [pytest.approx(one) for one in turned_there]
+
+
+def test_a_line_goes_on_until_it_comes_to_the_other_pages_writing():
+    # The other page's lines end at its right edge, which slopes, and go on to the right.
+    ends = [((100.0 + 10 * n, 50.0 * n), (110.0 + 10 * n, 50.0 * n)) for n in range(4)]
+    assert comes_to((300, 50), (290, 50), ends) == pytest.approx((110, 50)), 'it meets one of them'
+    assert comes_to((300, 75), (290, 75), ends) == pytest.approx((115, 75)), 'or comes between two'
+    assert comes_to((300, -80), (290, -80), ends) == pytest.approx((100, -80)), 'above them all'
+    assert comes_to((300, 400), (290, 400), ends) == pytest.approx((130, 400)), 'under them all'
+    x, y = comes_to((300, 100), (290, 95), ends)                # it slopes
+    assert y == pytest.approx(100 - (300 - x) / 2) and x == pytest.approx(100 + 10 * y / 50)
+
+
+def test_a_line_that_goes_the_other_way_or_past_comes_to_nothing():
+    ends = [((100.0, 50.0 * n), (110.0, 50.0 * n)) for n in range(4)]
+    assert comes_to((300, 50), (310, 50), ends) is None         # away from it
+    assert comes_to((50, 50), (40, 50), ends) is None           # it is behind
+    assert comes_to((300, 50), (290, 50), [((100, 50), (90, 50))]) is None      # the page's other side
+    assert comes_to((300, 50), (290, 50), []) is None and comes_to((300, 50), (300, 50), ends) is None
+    assert comes_to((300, 90), (290, 90), ends[:1]) == pytest.approx((100, 90))     # a page of one line

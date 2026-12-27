@@ -23,6 +23,7 @@ def main(lang: str, menu: str, folder: str) -> dict:
         with open(os.path.join(folder, name), "wb") as out:
             pickle.dump(value, out)
     os.environ["GENIZAH_INDEX_DIR"] = folder
+    os.environ["IMAGE_SCALE_ENABLED"] = os.environ["GAP_TOOL_ENABLED"] = "1"        # their controls are not made otherwise
 
     import genizah_app
     from PyQt6 import sip
@@ -31,6 +32,7 @@ def main(lang: str, menu: str, folder: str) -> dict:
     from PyQt6.QtWidgets import QApplication, QComboBox, QLabel, QPushButton
 
     from desktop import show_me
+    from desktop.qthread_exit import destroy_windows
     from shared.config import Config
     from shared.whats_new_stops import DESKTOP
 
@@ -38,8 +40,10 @@ def main(lang: str, menu: str, folder: str) -> dict:
     app = QApplication.instance() or QApplication([])
     app.setStyle("Fusion")
     genizah_app.GenizahGUI.start_background_init = lambda self: None       # no index, no network
+    genizah_app.GenizahGUI._catalog_start_async_refresh = lambda self, *_a, **_kw: None     # there is no catalogue: a list that failed
     window = genizah_app.GenizahGUI()
     window.set_results_loading(False)           # what the end of the loading does
+    window._catalog_tree_loaded = True          # no catalogue: no subjects are on their way
     window._emit_feature_opened = lambda **_kw: None
     window.resize(1280, 720)
     window.show()
@@ -111,7 +115,10 @@ def main(lang: str, menu: str, folder: str) -> dict:
         window.browse_word_places.button.show()     # as for a page whose words have places: there is no data here
         window.browse_version_combo.setEnabled(True)    # and one with a second version
 
-    for state, act in (("results", search), ("page", open_manuscript)):
+    def choose_a_subject():
+        window._catalog_place.setCurrentIndex(1)    # what a list that came does
+
+    for state, act in (("results", search), ("page", open_manuscript), ("list", choose_a_subject)):
         stops = [stop for stop in DESKTOP if stop.state == state]
         news._begin(stops)
         look()
@@ -121,7 +128,7 @@ def main(lang: str, menu: str, folder: str) -> dict:
         act()
         QTest.qWait(3 * show_me.FOLLOW_MS)
         look()
-        kept = field.hasFocus()
+        kept = field.hasFocus() or state == "list"        # there the press is what leaves the page
         result["done"][state] = {"told": told, "kept_focus": kept, "strip": news.strip.isVisible(), "stops": {}}
         for stop in stops:
             control = news._place.control()
@@ -165,6 +172,13 @@ def main(lang: str, menu: str, folder: str) -> dict:
     seen["replaced"] = window.current_browse_sid
     news.finish()
     seen["put_back"] = [window.current_browse_sid, window.current_browse_p, window.tabs.currentWidget() is window.lists_tab, list(recent)]
+    window._browse_open_field("sys_id", theirs)                     # and on the first page of its second volume
+    window.current_browse_volume_ie = "IE22"
+    window.browse_version_combo.setEnabled(False)
+    news._begin([stop_of["improved-transcriptions"]])
+    seen["other_volume"] = [window.current_browse_sid, window.current_browse_volume_ie]
+    news.finish()
+    seen["other_volume"] += [window.current_browse_sid, window.current_browse_volume_ie]
     new, seen["after_show_me"] = stop_of["improved-transcriptions"], []
     for first, begun_on in ((new, theirs), (None, "990000000000000002")):   # "Show me", and later a tour
         window._browse_open_field("sys_id", begun_on)
@@ -193,8 +207,11 @@ def main(lang: str, menu: str, folder: str) -> dict:
     seen["typed"] = [list(ran), window.query_input.text(), news.strip.lbl_msg.text()]
     news.finish()
     window.query_input.clear()
+    regex = 4
+    window.mode_combo.setCurrentIndex(regex)                        # a mode that would not find these words
     news._begin([stop_of["results-line"]])
     seen["searching"] = [list(ran), news.strip.lbl_msg.text(), window._current_search_run["emitted"]]
+    seen["modes"] = [window.mode_combo.currentIndex()]
     window.is_searching = False
     search()
     QTest.qWait(3 * tour_examples.LOOK_MS)
@@ -203,8 +220,59 @@ def main(lang: str, menu: str, folder: str) -> dict:
     window._add_regular_search_to_history()                         # the same words, searched by the user
     seen["again"] = list(saved)
     news.finish()
+    seen["modes"].append(window.mode_combo.currentIndex())
+    window.mode_combo.setCurrentIndex(0)
     window.query_input.clear()
     window.start_search, window.last_results, window.searcher = kept_start, [], None
+
+    # A list of Browse by Identification, once the subjects have come; the next stop's is the page to choose in
+    from desktop import catalog_browse
+    from PyQt6.QtWidgets import QTreeWidgetItem
+    listings, tree = [], window.catalog_domain_tree
+
+    def say_list(*_a, **_kw):                                       # a list that came
+        catalog_browse.show_filters(window)
+        catalog_browse.say_found(window, 1, 2, 2)
+        listings.append(catalog_browse.filters_of(window))
+    window._catalog_start_async_refresh, window.searcher = say_list, SimpleNamespace()
+    kept_last, last = [], {"filters": {"library": ["CUL"]}, "label": "CUL", "lang": lang}
+    from desktop import catalog_start
+    catalog_start.genizah_core.save_app_config, kept_save = (lambda new: kept_last.append(new)), catalog_start.genizah_core.save_app_config
+    tree.clear()
+    window._catalog_failed = window._catalog_whole = False
+    catalog_browse.set_filters(window, {})
+    del listings[:]
+    news._begin([stop_of["identification-list"], stop_of["identification-start"]])
+    seen["no_catalogue"] = [list(listings), news.strip.lbl_msg.text()]
+    news.finish()
+    tree.addTopLevelItem(QTreeWidgetItem(["Loading...", ""]))
+    news._begin([stop_of["identification-list"], stop_of["identification-start"]])
+    seen["subjects_come"] = [list(listings), news.strip.lbl_msg.text()]
+    tree.clear()
+    letters = QTreeWidgetItem(["Letters", "3"])
+    letters.setData(0, Qt.ItemDataRole.UserRole, "Letters")
+    tree.addTopLevelItem(letters)
+    QTest.qWait(3 * tour_examples.LOOK_MS)
+    look()
+    seen["listed"] = [ring.isVisible(), news.strip.lbl_msg.text(), list(listings), list(kept_last)]
+    news.strip.btn_next.click()
+    look()
+    seen["start_again"] = [ring.isVisible(), catalog_browse.filters_of(window)]
+    news.finish()
+    news._begin([stop_of["identification-list"]], first=stop_of["identification-list"])     # "Show me"
+    news.finish()
+    news._begin([stop_of["icons"]])                                 # a later tour leaves the list it opened
+    news.finish()
+    seen["list_kept"] = catalog_browse.filters_of(window)
+    catalog_browse.set_filters(window, last["filters"])             # the user's own is not touched
+    seen["own_kept"] = [one["catalog_last_list"]["filters"] for one in kept_last if "catalog_last_list" in one]
+    news._begin([stop_of["identification-list"]])
+    news.finish()
+    seen["own_list"] = catalog_browse.filters_of(window)
+    catalog_start.genizah_core.save_app_config = kept_save
+    catalog_browse.set_filters(window, {})
+    window.searcher = None
+    del window._catalog_start_async_refresh
     result["examples"] = seen
 
     # The five notices, all asked for at once, the last first
@@ -270,6 +338,9 @@ def main(lang: str, menu: str, folder: str) -> dict:
     away = window.tabs.currentIndex() != window.tabs.indexOf(window.search_tab)
     window.close()
     result["closed_on_its_tab"] = away and window.tabs.currentWidget() is window.search_tab
+    # As the program ends: left to Python, the window's parts go in no order, and Qt may crash on one.
+    genizah_app.settle_running_threads()
+    destroy_windows()
     return result
 
 

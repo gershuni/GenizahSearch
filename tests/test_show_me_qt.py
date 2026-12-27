@@ -241,6 +241,13 @@ def test_a_tip_rings_as_the_tour_does(window):
     assert ring.isVisible() and ring._leave.interval() == show_me.TIP_MS
     show_me.run_tip(window, 'tab:browse_tab')
     assert window.tabs.currentWidget() is window.browse_tab
+    # a button on the window itself: over whatever tab is open
+    window.corner = QPushButton("corner", window)
+    window.corner.setGeometry(5, 5, 60, 30)
+    window.corner.show()
+    ring.leave()
+    show_me.run_tip(window, 'window:corner')
+    assert ring.isVisible() and window.tabs.currentWidget() is window.browse_tab
 
 
 def test_a_switch_between_light_and_dark_needs_nothing_of_the_ring(window, monkeypatch):

@@ -17,8 +17,8 @@ What is ringed is what the reader sees (``where``):
 * the More button for a control that did not fit its row;
 * the side menu's own entry for a corner button, while the menu is at the side;
 * a table's headings for a table: what can be done with it starts there;
-* the way there, for a control that waits for a search's results or a manuscript: the search box, or
-  Browse's Go to box, until there are some;
+* the way there, for a control that waits for a search's results, a manuscript or a list of them: the
+  search box, Browse's Go to box, or the page where a subject is chosen, until there are some;
 * nothing for a control that is disabled. ``why_not`` is what to say of it.
 """
 from __future__ import annotations
@@ -35,12 +35,13 @@ from genizah_core import tr
 
 #: The tab each kind of place is in, as the window's attribute.
 TABS = {'search': 'search_tab', 'responsa': 'search_tab', 'composition': 'composition_tab',
-        'browse': 'browse_tab', 'catalog': 'catalog_browse_tab', 'lists': 'lists_tab'}
+        'browse': 'browse_tab', 'catalog': 'catalog_browse_tab', 'lists': 'lists_tab', 'community': 'community_tab'}
 #: Places on the window itself, over every tab.
 WINDOW = 'window'
 #: The side menu's entry for each corner button that has one.
 SIDE_ENTRIES = {'corner_text_larger_btn': 'nav_text_larger_btn', 'corner_settings_btn': 'nav_settings_btn',
-                'corner_shortcuts_btn': 'nav_shortcuts_btn', 'corner_sections_btn': 'nav_go_to_btn'}
+                'corner_shortcuts_btn': 'nav_shortcuts_btn', 'corner_sections_btn': 'nav_go_to_btn',
+                'corner_joins_btn': 'nav_joins_btn', 'corner_puzzle_btn': 'nav_puzzle_btn'}
 
 #: How often a ring looks where its control is, and how long a tip's ring stays, in ms.
 FOLLOW_MS = 100
@@ -53,13 +54,14 @@ LEAST_SEEN = 6
 
 #: What a control may wait for (a stop's ``state``): what is said while that is missing, and the
 #: control that brings it.
-OPEN_FIRST = {'page': "Open a manuscript to see this.", 'results': "Run a search to see this."}
-WAY_THERE = {'page': 'browse_go_box', 'results': 'query_input'}
-#: What is said of a control that waits for neither: it is out of sight, or it is there but off.
+OPEN_FIRST = {'page': "Open a manuscript to see this.", 'results': "Run a search to see this.",
+              'list': "Choose a subject to see this."}
+WAY_THERE = {'page': 'browse_go_box', 'results': 'query_input', 'list': '_catalog_start'}
+#: What is said of a control that waits for none of them: it is out of sight, or it is there but off.
 NOT_IN_SIGHT = "This is not on the screen right now."
 NOT_NOW = "This cannot be used right now."
 #: The tips' places that wait for a search's results.
-WITH_RESULTS = ('results_table', 'search_within_btn', 'btn_exp_xlsx')
+WITH_RESULTS = ('results_table', 'search_within_btn', 'btn_exp_xlsx', 'matched_in_combo')
 
 
 def _gone(widget) -> bool:
@@ -79,6 +81,9 @@ class Place:
         if self.state == 'page':
             return not (getattr(self._window, 'current_browse_sid', None)
                         or getattr(self._window, 'browse_reading_desk_active', False))
+        if self.state == 'list':        # Browse by Identification, until something is chosen in it
+            start = getattr(self._window, WAY_THERE['list'], None)
+            return not _gone(start) and not start.isHidden()
         # A search empties the results it had: until it ends, the answer is the one before it.
         if self.state == 'results' and not getattr(self._window, 'is_searching', False):
             self._no_results = not getattr(self._window, 'last_results', None)
@@ -262,7 +267,8 @@ def open_place(window, action: str, state: str = '') -> Place | None:
 
 def _point(window, action: str) -> None:
     kind, _, name = action.partition(':')
-    waits = 'results' if name in WITH_RESULTS else 'page' if kind == 'browse' and name != WAY_THERE['page'] else ''
+    waits = ('results' if name in WITH_RESULTS else 'page' if kind == 'browse' and name != WAY_THERE['page']
+             else 'list' if name == '_catalog_views' else '')
     place = open_place(window, action, waits)
     if place is not None:
         ring_of(window).point_at(place, TIP_MS)
@@ -284,6 +290,8 @@ def run_tip(window, action: str | None) -> None:
             _point(window, action)
         else:
             window._set_active_tab(getattr(window, TABS[kind]))
+    elif kind == WINDOW:
+        _point(window, action)
     elif kind == 'tab':
         window._set_active_tab(getattr(window, target))
     elif kind == 'help':

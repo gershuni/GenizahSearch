@@ -51,7 +51,7 @@ OFFER_DAYS = 30
 PREVIEW_ENV = 'GENIZAH_WHATS_NEW_PREVIEW'
 
 #: What must be on the screen for a stop's control to exist.
-STATES = ('', 'page', 'results', 'account')
+STATES = ('', 'page', 'results', 'list', 'account')
 
 
 @dataclass(frozen=True)
@@ -70,6 +70,7 @@ AREAS = {
     'parallels': Area('Parallels Search', 'parallels'),
     'identification': Area('Browse by Identification', 'identification'),
     'joins': Area('Joins Lab', 'joins'),
+    'puzzle': Area('Fragment Puzzle', 'puzzle'),
     'lists': Area('My Lists', 'lists'),
     'community': Area('Community', 'community'),
     'computed': Area('Computed Identifications', 'computed'),
@@ -119,6 +120,9 @@ class Stop:
     was: Optional[tuple[str, str]] = None
     #: For the main item of a release: what its card in What's New has besides.
     main: Optional[MainItem] = None
+    #: The controls marked as new for a while (``shared/new_controls.py``). Web: names in ``data-tour`` (the
+    #: stop's own ``key``) or ``data-new``. Desktop: attributes of the windows that have them.
+    mark: tuple[str, ...] = ()
 
 
 def in_language(pair: Optional[tuple[str, str]], lang: str) -> str:
@@ -412,6 +416,8 @@ def problems(app: str, source: Sequence[Stop], versions: Iterable[str], gates: I
             out.append(f'{where}: no area {stop.area!r}')
         if stop.needs not in gates:
             out.append(f'{where}: no readiness check {stop.needs!r}')
+        if not all(re.match(r'^\w+$' if app == 'desktop' else _SLUG_RE, name) for name in stop.mark):
+            out.append(f'{where}: a marked control has no such name')
         if stop.state not in STATES:
             out.append(f'{where}: no state {stop.state!r}')
         if app == 'web' and not stop.show.startswith('/'):

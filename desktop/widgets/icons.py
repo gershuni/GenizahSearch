@@ -82,13 +82,13 @@ EMOJI_OF = {
     "add_link": "\U0001F517", "anchor": "\u2693", "swap_horiz": "\u21C4", "sync_alt": "\u21C4",
     "compare_arrows": "\u21C4", "thumb_up": "\U0001F44D", "thumb_down": "\U0001F44E",
     "lock": "\U0001F512", "print": "\U0001F5A8\uFE0F", "note_add": "\U0001F4C4", "publish": "\U0001F310",
-    "crop": "\u2702", "palette": "\U0001F3A8", "flip_to_front": "\u2B06", "flip_to_back": "\u2B07",
+    "crop": "\u2702", "crop_rotate": "\u27F3", "palette": "\U0001F3A8", "flip_to_front": "\u2B06", "flip_to_back": "\u2B07",
     "download": "\u2B07", "refresh": "\u21BB", "sell": "\U0001F3F7", "warning": "\u26A0",
-    "highlight_alt": "\u25AD", "brightness_6": "\u2600", "contrast": "\u25D0", "arrow_downward": "\u25BC",
+    "highlight_alt": "\u25AD", "format_line_spacing": "\u2195", "brightness_6": "\u2600", "contrast": "\u25D0", "arrow_downward": "\u25BC",
     # Marks hold the page arrows to the side they point to: alone, right to left, they are mirrored.
     "chevron_left": "\u200E\u2039\u200E", "chevron_right": "\u200E\u203A\u200E",
     "skip_previous": "\u25C0", "skip_next": "\u25B6", "zoom_out": "\u2212", "zoom_in": "+",
-    "expand_less": "\u25B4", "expand_more": "\u25BE",
+    "expand_less": "\u25B4", "expand_more": "\u25BE", "space_bar": "\u2423",
 }
 #: A correction's status, as an icon and its own colour (the website's: version_selector.py,
 #: corrections.py); none for the ink. Anything else is an empty circle.

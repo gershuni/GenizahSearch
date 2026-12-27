@@ -21,6 +21,7 @@ pytestmark = pytest.mark.gui   # imports PyQt6: gui bucket only
 @pytest.fixture(autouse=True)
 def in_english(monkeypatch):
     english(monkeypatch)
+    monkeypatch.delenv("IMAGE_SCALE_ENABLED", raising=False)        # with it: test_desktop_joins_measures.py
 
 
 @pytest.fixture
@@ -141,12 +142,13 @@ def test_a_double_press_opens_compare_but_not_on_a_button_or_the_box(pane, monke
 
 def test_a_results_pages_turn_with_its_picture_and_its_text(pane):
     read = []
-    pane.read_text = lambda sys_id, page, done: read.append((sys_id, page, done))
+    pane.read_text = lambda sys_id, page, done, _volume: read.append((sys_id, page, done))
     show(pane, [candidate(1, page=2, text="הדף הראשון")])
     card, finders = pane.cards[0], pane.made["PictureFinder"]
     before = len(finders)
     card._folio_next_btn.click()
-    assert (finders[-1].args[2], len(finders)) == ([(0, sid(1), 3)], before + 1)
+    assert (finders[-1].args[2], len(finders)) == ([(0, sid(1), 3, "")], before + 1)
+    assert "הדף הראשון" not in card.words.text()                    # that is page 2's
     card._folio_next_btn.click()
     assert [(s, page) for s, page, _done in read] == [(sid(1), 3), (sid(1), 4)]
     read[1][2]("עמוד ארבע")
@@ -154,9 +156,20 @@ def test_a_results_pages_turn_with_its_picture_and_its_text(pane):
     assert "עמוד ארבע" in card.words.text() and card._folio_lbl.full_text.strip("\u2066\u2069") == "4"
 
 
+def test_a_result_of_a_later_volume_turns_within_it(pane, monkeypatch):
+    from desktop import joins_workers
+    monkeypatch.setattr(joins_workers, "get_volumes_for_sys_id", lambda _sid: ["two", "of them"])
+    read = []
+    pane.read_text = lambda *what: read.append(what[:2] + what[3:])
+    show(pane, [candidate(1, page=2, uid="IE2_P000002_FL22")])
+    assert pane.made["PictureFinder"][-1].args[2] == [(0, sid(1), 2, "IE2")]
+    pane.cards[0]._folio_next_btn.click()
+    assert pane.made["PictureFinder"][-1].args[2] == [(0, sid(1), 3, "IE2")] and read == [(sid(1), 3, "IE2")]
+
+
 def test_a_look_alike_has_its_text_read_when_it_is_drawn_and_never_all_of_them(pane):
     read = []
-    pane.read_text = lambda sys_id, page, done: read.append((sys_id, page, done))
+    pane.read_text = lambda sys_id, page, done, _volume: read.append((sys_id, page, done))
     show(pane, [look_alike(n) for n in range(1, 41)])
     read.clear()
     pane.render_results()
@@ -242,6 +255,15 @@ def test_the_pictures_stand_side_by_side_by_the_room(pane):
     pane.resize(1500, 600)
     QApplication.processEvents()
     assert 1 < narrow < pane.view._across
+
+
+@pytest.mark.parametrize("view", ["rows", "pictures"])
+def test_a_card_says_the_material_too(pane, view):
+    pane.view_mode = view
+    found = candidate(1)
+    show(pane, [found], {found.key: {"domain": "Bible", "width_cm": 13.2, "height_cm": 18.4, "material": "Parchment"}})
+    about = pane.cards[0].about()
+    assert about.index("Bible") < about.index("13.2×18.4") < about.index("Parchment")
 
 
 # -- the table --------------------------------------------------------------------------------------------------

@@ -128,31 +128,35 @@ def open_browse_js(sys_id: Any) -> str:
 def apply_crop_js(key: Any, crop: Mapping[str, Any]) -> str:
     """Crops the drawn fragment ``key`` as ``crop`` (a pending crop) says and puts it back
     where it was: at ``centerX``/``centerY`` (a tab restore keeps the centre) or else with
-    the cropped image's top left at ``x``/``y`` (a saved document)."""
+    the cropped image's top left at ``x``/``y`` (a saved document, whose numbers may count the image at
+    another width: ``_countedBy``, see the canvas's ``addFragment``)."""
     if 'centerX' in crop:
         center_x = js_number(crop.get('centerX'))
         center_y = js_number(crop.get('centerY'))
     else:
-        center_x = f"{js_number(crop.get('x'))} + obj.width / 2"
-        center_y = f"{js_number(crop.get('y'))} + obj.height / 2"
+        center_x = f"{js_number(crop.get('x'))} + obj.width / by / 2"
+        center_y = f"{js_number(crop.get('y'))} + obj.height / by / 2"
     return f'''
         var obj = window.puzzleCanvas.fragments[{js_string(key)}];
         if (obj) {{
             obj._originalWidth = obj._originalWidth || obj.width;
             obj._originalHeight = obj._originalHeight || obj.height;
+            var by = obj._countedBy || 1;
             var cropX = {js_number(crop.get('cropX'))};
             var cropY = {js_number(crop.get('cropY'))};
             var cropRight = {js_number(crop.get('crop_right'))};
             var cropBottom = {js_number(crop.get('crop_bottom'))};
             obj.set({{
-                cropX: cropX,
-                cropY: cropY,
-                width: obj._originalWidth - cropX - cropRight,
-                height: obj._originalHeight - cropY - cropBottom
+                cropX: Math.round(cropX * by),
+                cropY: Math.round(cropY * by),
+                width: obj._originalWidth - Math.round(cropX * by) - Math.round(cropRight * by),
+                height: obj._originalHeight - Math.round(cropY * by) - Math.round(cropBottom * by)
             }});
             if (typeof obj.setPositionByOrigin === 'function') {{
                 var centerX = {center_x};
                 var centerY = {center_y};
+                var so = obj._moved;            // resized with the rest while its picture was on its way
+                if (so) {{ centerX = centerX * so.by + so.dx; centerY = centerY * so.by + so.dy; }}
                 var pt = (typeof fabric.Point === 'function')
                     ? new fabric.Point(centerX, centerY)
                     : {{ x: centerX, y: centerY }};

@@ -21,7 +21,7 @@ from shared.image_scale import image_scale_enabled
 from shared.shelfmark_tree_limits import PUZZLE_MAX_ITEMS, limit_for, refusal_message
 from web.components.shelfmark_picker import items_from_options, open_shelfmark_picker
 from web.translations import tr, get_language
-from web.puzzle_folios import folios_of_last_resort, library_folios
+from web.puzzle_folios import folios_of_last_resort, library_folios, place_of_page
 from web.puzzle_js import (
     add_fragment_js, apply_crop_js, fragment_fl_id_js, navigate_folio_js, open_browse_js,
     puzzle_ext_image_url, puzzle_image_url, reload_fragment_js, select_fragment_js,
@@ -800,7 +800,10 @@ window.puzzleCanvas = {
                 console.log('Image loaded:', key, htmlImg.naturalWidth, 'x', htmlImg.naturalHeight);
                 try {
                     self._removePlaceholder(key);
-                    var effectiveScale = scale || 1.0;
+                    // A saved place, scale and crop count the pixels of the image where it was saved, and
+                    // the desktop app has another library's at another width (shared/puzzle_model.py::count_on).
+                    var countedBy = (posOrigin && m.image_width) ? htmlImg.naturalWidth / m.image_width : 1;
+                    var effectiveScale = (scale || 1.0) / countedBy;
                     if (effectiveScale === 1.0 && self.canvas && !posOrigin && !centerOrigin) {
                         var cw = self.canvas.getWidth();
                         var ch = self.canvas.getHeight();
@@ -825,11 +828,12 @@ window.puzzleCanvas = {
                         perPixelTargetFind: true,
                         _fragmentKey: key,
                         _imageUrl: result.url,
+                        _countedBy: countedBy,
                         _fragmentMeta: meta ? Object.assign({}, meta) : null
                     });
                     if (posOrigin && typeof img.setPositionByOrigin === 'function') {
-                        var centerX = x + (img.width || htmlImg.naturalWidth || 0) / 2;
-                        var centerY = y + (img.height || htmlImg.naturalHeight || 0) / 2;
+                        var centerX = x + (img.width || htmlImg.naturalWidth || 0) / countedBy / 2;
+                        var centerY = y + (img.height || htmlImg.naturalHeight || 0) / countedBy / 2;
                         var pt = (typeof fabric.Point === 'function')
                             ? new fabric.Point(centerX, centerY)
                             : { x: centerX, y: centerY };
@@ -1943,26 +1947,34 @@ window.puzzleCanvas = {
         var stateObj = {};
         for (var key in this.fragments) {
             var obj = this.fragments[key];
+            var el = (typeof obj.getElement === 'function') ? obj.getElement() : null;
             var center = (typeof obj.getCenterPoint === 'function')
                 ? obj.getCenterPoint()
                 : {
                     x: (obj.left || 0) + ((obj.width || 0) * (obj.scaleX || 1) / 2),
                     y: (obj.top || 0) + ((obj.height || 0) * (obj.scaleY || 1) / 2)
                 };
+            var own = obj;
+            if (obj.group) {
+                // Selected with others, its numbers are within the selection: those it has on the canvas.
+                var whole = fabric.util.qrDecompose(obj.calcTransformMatrix());
+                own = { angle: whole.angle, scaleX: whole.scaleX, scaleY: Math.abs(whole.scaleY), flipY: whole.scaleY < 0 };
+            }
             stateObj[key] = {
                 x: obj.left,
                 y: obj.top,
                 centerX: center.x,
                 centerY: center.y,
-                rotation: obj.angle || 0,
-                scaleX: obj.scaleX || 1,
-                scaleY: obj.scaleY || 1,
-                flipH: !!obj.flipX,
-                flipV: !!obj.flipY,
+                rotation: own.angle || 0,
+                scaleX: own.scaleX || 1,
+                scaleY: own.scaleY || 1,
+                flipH: !!own.flipX,
+                flipV: !!own.flipY,
                 naturalWidth: obj.width || 800,
                 naturalHeight: obj.height || 800,
                 unscaledWidth: obj.width || 800,
                 unscaledHeight: obj.height || 800,
+                imageWidth: (el && (el.naturalWidth || el.width)) || 0,
             };
         }
         return JSON.stringify(stateObj);
@@ -2566,12 +2578,27 @@ def _resolve_folios(sys_id: str, suffix: int = 1) -> list:
     return folios_of_last_resort(meta_data)
 
 
+def _folios_and_place(sys_id: str, suffix: int, page: int) -> tuple[list, int]:
+    """``_resolve_folios``, and where a page of Browse's is in it (``place_of_page``). BLOCKING."""
+    folios = _resolve_folios(sys_id, suffix)
+    return folios, place_of_page(state.meta_mgr, sys_id, page, folios)
+
+
+def _beside_missing(state: dict) -> dict:
+    """The canvas's state to be kept beside a saved fragment that is not drawn: as the others stood without the
+    resizes of all together, which that one did not go through (web/static/js/puzzle_true_size.js)."""
+    return {key: {**one, **(one.get('opened') or {})} for key, one in state.items()}
+
+
 def _refresh_image_ids(fragments, browser_key=None) -> int:
     """Give saved fragments whose NLI id NLI no longer knows the id at their page now
-    (shared/puzzle_image_ids.py, GS-318). BLOCKING: run it off the event loop, with the
-    visitor's ``browser_key`` read on it (their own cached images count). The number changed."""
+    (shared/puzzle_image_ids.py, GS-318), and those with Manchester's image its place in the list now.
+    BLOCKING: run it off the event loop, with the visitor's ``browser_key`` read on it (their own
+    cached images count). The number changed."""
+    from shared.library_images import places_now
     from shared.puzzle_image_ids import refresh_fragment_ids
-    return len(refresh_fragment_ids(fragments, state.searcher, browser_key=browser_key))
+    fragments = list(fragments)
+    return len(places_now(fragments)) + len(refresh_fragment_ids(fragments, state.searcher, browser_key=browser_key))
 
 
 async def _found_again(fragments) -> int:
@@ -2986,6 +3013,8 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
             crop_data = {}
 
         stored = stored or {}
+        if stored and any(key not in state_data for key in puzzle_meta):
+            state_data = _beside_missing(state_data)
         tab_state = None
         fragments = []
         for key, meta in puzzle_meta.items():
@@ -3056,6 +3085,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
                 image_url=meta.get('image_url', ''),
                 external_provider=meta.get('external_provider', ''),
                 page_index=meta.get('page_index', -1),
+                image_width=int(spatial.get('imageWidth') or 0) if meta.get('external_provider') else 0,
             )
             fragments.append(frag)
         return fragments
@@ -3440,7 +3470,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
                     'fl_id': '', 'threshold': threshold, 'size': 800,
                     'processed': ext_processed, 'sys_id': frag.sys_id, 'is_cul': ext_is_cul,
                     'external_provider': ext_provider, 'page_index': page_idx,
-                    'image_url': frag_image_url
+                    'image_url': frag_image_url, 'image_width': frag.image_width,
                 }
             else:
                 # Unknown — try puzzle_image anyway (may fail gracefully)
@@ -5090,7 +5120,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
             same_canvas = startup_canvas
             if not same_canvas():
                 return  # the visitor opened something else while the page was starting
-            folios = await run.io_bound(_resolve_folios, add_sys_id, add_suffix)
+            folios, page_index = await run.io_bound(_folios_and_place, add_sys_id, add_suffix, page_index)
             if not same_canvas():
                 return  # another document was opened meanwhile: not added to it
             if folios:
@@ -5416,9 +5446,9 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
             previous = app.storage.tab.get('puzzle_state')
             if previous:
                 previous = json.loads(previous) if isinstance(previous, str) else previous
-                for key in puzzle_meta:
-                    if key not in state and key in previous:
-                        state[key] = previous[key]
+                kept = {key: previous[key] for key in puzzle_meta if key not in state and key in previous}
+                if kept:
+                    state = {**_beside_missing(state), **kept}
             app.storage.tab['puzzle_state'] = json.dumps(state)
         except Exception:
             pass  # Page may not be active or JS not ready

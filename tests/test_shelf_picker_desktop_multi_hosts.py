@@ -783,6 +783,7 @@ def test_the_desk_fetches_unknown_image_lists_before_the_room_is_checked(app, sv
 
 _STALE_TESTS = ("shared.cudl_identity.entry_decision_stale",                # another item's Cambridge images
                 "shared.nli_crossref_service.katz_cache_needs_refresh",     # a Katz entry due a refresh
+                "shared.nli_crossref_service.manchester_cache_needs_refresh",   # a Manchester list in another order
                 "shared.codicological.bodleian_cache_needs_refresh")        # an Oxford entry due a refresh
 
 

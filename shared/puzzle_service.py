@@ -30,7 +30,7 @@ import threading
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from shared.puzzle_model import PuzzleDocument, fragments_from_dicts
+from shared.puzzle_model import PuzzleDocument, fragments_from_dicts, fragments_to_dicts
 
 logger = logging.getLogger(__name__)
 
@@ -255,21 +255,7 @@ class PuzzleService:
         if not self.is_available():
             return None
 
-        fragments_json = json.dumps(
-            [{'sys_id': f.sys_id, 'folio_label': f.folio_label, 'fl_id': f.fl_id,
-              'shelfmark': f.shelfmark,
-              'x': f.x, 'y': f.y, 'rotation': f.rotation, 'scale': f.scale,
-              'flip_h': f.flip_h, 'flip_v': f.flip_v,
-              'bg_removal_threshold': f.bg_removal_threshold,
-              'crop_top': f.crop_top, 'crop_bottom': f.crop_bottom,
-              'crop_left': f.crop_left, 'crop_right': f.crop_right,
-              'processed': f.processed,
-              'image_url': getattr(f, 'image_url', ''),
-              'external_provider': getattr(f, 'external_provider', ''),
-              'page_index': getattr(f, 'page_index', -1)}
-             for f in doc.fragments],
-            ensure_ascii=False
-        )
+        fragments_json = json.dumps(fragments_to_dicts(doc.fragments), ensure_ascii=False)
 
         with self._write_lock:
             try:

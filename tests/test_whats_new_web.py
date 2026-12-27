@@ -306,6 +306,20 @@ def test_a_gate_is_the_things_own_predicate(monkeypatch, gate, target, served):
         assert whats_new.ready(gate) is answer
 
 
+@pytest.mark.parametrize('scale, words, puzzle, told', [
+    (True, True, True, (True, True)), (True, True, False, (True, False)),
+    (True, False, True, (False, False)), (False, True, True, (False, False)),
+])
+def test_measuring_is_announced_with_all_its_stops_tell_of(monkeypatch, scale, words, puzzle, told):
+    """The lines of writing need their places, and the Puzzle its page."""
+    monkeypatch.setattr('shared.image_scale.image_scale_enabled', lambda: scale)
+    monkeypatch.setattr(whats_new, '_word_positions', lambda: words)
+    monkeypatch.setattr('web.feature_flags.WEB_PUZZLE_ENABLED', puzzle)
+    assert (whats_new.ready('image_scale'), whats_new.ready('puzzle_scale')) == told
+    needs = {stop.key: stop.needs for stop in whats_new_stops.WEB}
+    assert [needs[key] for key in ('measure', 'joins-measures', 'puzzle-true-size')] == ['image_scale', 'image_scale', 'puzzle_scale']
+
+
 def test_what_only_editors_are_served_is_not_announced(monkeypatch):
     asked = []
     monkeypatch.setattr('web.editions_assets.translations_served_to', lambda editor: bool(asked.append(editor)) or editor)
@@ -456,7 +470,8 @@ def test_every_stops_control_is_marked_in_the_code():
     (whats_new.STATE_KEY, False), (safe_storage._SESSION_UUID_KEY, False), ('current_page', False),
     # What one page hands to the next must reach it.
     ('parallels_text_handoff', False), ('reading_desk_handoff', False), ('incoming_filters', False),
-    ('puzzle_staging', False), ('joins_lab_pending', False),
+    # What waits for another tab, and the rows its export files are made of.
+    ('puzzle_staging', True), ('joins_lab_pending', True), ('export_search_payload', True), ('export_parallels_payload', True),
 ])
 def test_what_a_tour_page_keeps_to_itself(key, trace):
     assert whats_new.is_trace(key) is trace
@@ -485,6 +500,34 @@ def test_a_tour_page_neither_reads_nor_changes_what_the_reader_left(monkeypatch)
         assert stored['browse_position'] == 'their next'
     finally:
         request_contextvar.reset(token)
+
+
+@pytest.mark.parametrize('acts', [False, True])
+def test_a_tours_search_is_exported_only_once_the_page_is_the_readers(monkeypatch, acts):
+    """The export files are made by another request, from the last rows stored: another tab's, while the
+    tour's page only shows its own example."""
+    from nicegui.storage import request_contextvar
+
+    from web import export_state
+
+    stored = {'joins_lab_pending': 'waits for its sign-in'}
+    monkeypatch.setattr(safe_storage, 'app', SimpleNamespace(storage=SimpleNamespace(user=stored)))
+
+    def search(query):
+        export_state.set_search_export([{'uid': query, 'sys_id': '990001112220205171'}], query, 'exact', 0, None)
+
+    search('theirs')
+    token = request_contextvar.set(SimpleNamespace(scope={}))
+    try:
+        safe_storage.keep_on_page(whats_new.is_trace)
+        search('the example')
+        assert safe_storage.safe_user_pop('joins_lab_pending') is None
+        if acts:
+            whats_new.give_back()
+    finally:
+        request_contextvar.reset(token)
+    assert export_state.get_search_export()['query'] == ('the example' if acts else 'theirs')
+    assert stored['joins_lab_pending'] == 'waits for its sign-in'
 
 
 # --- a signed-out reader --------------------------------------------------------------------

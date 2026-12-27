@@ -317,7 +317,7 @@ def test_canvas_positions_are_kept_in_the_tab(image_service, monkeypatch):
     # After the restore (0.5 s after load), as the real 30 s interval always is.
     monkeypatch.setattr(puzzle_page, 'STATE_SAVE_INTERVAL_S', 1.5)
     undrawn = '990000000000002,2v'
-    drawn = {KEY: {'x': 321, 'y': 123, 'rotation': 15, 'scaleX': 0.5, 'scaleY': 0.5}}
+    drawn = {KEY: {'x': 321, 'y': 123, 'rotation': 15, 'scaleX': 0.5, 'scaleY': 0.5, 'opened': {'scaleX': 0.25}}}
 
     async def driver(user):
         # What the browser's canvas reports: only the fragment it could draw.
@@ -349,5 +349,6 @@ def test_canvas_positions_are_kept_in_the_tab(image_service, monkeypatch):
         state = json.loads(saved)
         assert state[KEY]['x'] == 321 and state[KEY]['rotation'] == 15
         assert state.get(undrawn, {}).get('rotation') == 90, state
+        assert state[KEY]['scaleX'] == 0.25                 # beside it: before all were resized without it
 
     _run(driver)

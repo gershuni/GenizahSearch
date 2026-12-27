@@ -10,6 +10,7 @@ as the window connects it), the sign-out (_refresh_community_panels) and the wor
 with only its QMainWindow half built. The corrections client is the real one, its cache under tmp_path; its database
 is tests/community_fakes.py's, which records the thread of each request and holds it until the test lets it answer.
 """
+import json
 import sys
 import threading
 import time
@@ -144,6 +145,18 @@ def test_the_answer_is_kept_without_the_name_behind_an_anonymous_post(window, cl
     assert private['user'] == ME
     assert [row['content'] for row in private['rows']['comments']] == ['for my eyes']
     assert [row['id'] for row in private['rows']['corrections']] == [5]
+
+
+def test_a_sign_out_forgets_whose_an_anonymous_post_was(window, client, db):
+    """The file is there for whoever uses the computer next."""
+    window.tabs.setCurrentIndex(1)
+    assert answered(window)
+    assert ME in client.cache_file.read_text(encoding='utf-8')
+    client.current_user = None
+    window._refresh_community_panels(cached_only=True)
+    assert answered(window)
+    posts = json.loads(client.cache_file.read_text(encoding='utf-8'))[PUBLIC]['rows']['discoveries']
+    assert {row['title']: row['user_id'] for row in posts} == {'Fresh find': OTHER, 'A secret': None, 'My own': None}
 
 
 def test_what_was_kept_by_the_earlier_tab_is_forgotten(window, client, db):

@@ -52,6 +52,16 @@ for (const [one, w, h] of [[said, 1000, 800], [said, 800, 800], [said, 0, 0], [{
   assert.equal(g.linesFor(one, w, h), null);
 }
 
+// On the photograph turned upside down the lines run the other way round; and boxes of the writing, for telling.
+const long = { p: [0.1, 0.2, 0.5, 0.22, 0.9, 0.3], t: 0.02, l: null, r: [0.8, 0.6] };
+const [round] = g.upsideDown([long], 1.25);
+near(round.p, [0.1, 0.95, 0.5, 1.03, 0.9, 1.05], 1e-9);
+assert.deepEqual([round.l, round.r, round.t], [[-0.8, -0.6], null, 0.02]);
+near(g.upsideDown([round], 1.25)[0].p, long.p, 1e-9);
+const around = g.boxes([long, line], 0.8);
+assert.equal(around.length, 2);                       // a line whose height is not known has none
+near(around[0].p, [1000, 1520, 5000, 1520, 5000, 1840, 1000, 1840], 1e-6);
+
 // A fragment keeps its colour while others come and go; a new one has the colour least used.
 let given = g.colour({}, ['a', 'b', 'c']);
 assert.deepEqual(given, { a: 0, b: 1, c: 2 });

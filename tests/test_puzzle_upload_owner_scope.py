@@ -286,7 +286,7 @@ def test_an_external_page_image_request_uses_the_preset_size(puzzle_app):
     # A Cambridge entry is keyed by the decision revision and the CUDL item the record's
     # decision names; with no metadata manager there is none ('nocudl').
     from shared.cudl_identity import RESOLVER_REVISION
-    path = service.get_cache_path(f'cambridge_990000000000001_r{RESOLVER_REVISION}_nocudl_page0',
+    path = service.get_cache_path(f'cambridge_990000000000001_r{RESOLVER_REVISION}_nocudl_image0',
                                   800, 30.0, True, False)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(cached)

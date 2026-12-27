@@ -17,7 +17,7 @@ from web.components import line_spacing
 from web.components.candidate_grid import (
     _make_table_rows, compute_filtered, different_spacing_count, facet_options, filters_on, get_table_columns, more_filters_count,
 )
-from web.joins_lab_link import clean_share_state
+from web.joins_lab_link import build_share_url, clean_share_state, decode_share_state
 
 OWN = '990000000000000001'
 
@@ -69,6 +69,7 @@ def test_the_computed_spacing_is_the_lines_by_the_photographs_width(monkeypatch)
         return computed_spacings(OWN, lines=_lines(**pages), nli=None, fjms=None)
     assert found(p1=[(2.0, [(12, 0.04), (5, 0.05), (4, 0.06), (1, None)])], p2=[(1.0, [(9, 0.081)])]) == ((8.0, 10.0), (8.1,))
     assert found(p1=[(1.4, [(12, 0.04)]), (2.02, [(12, 0.05)])]) == ((10.0,),), 'the image that is the photograph, not a cropped one'
+    assert found(p1=[(0.5, [(12, 0.08)])]) == ((8.0,),), 'the photograph turned a quarter: its width there is its height'
     assert found(p1=[(1.9, [(12, 0.04)])]) == found(p3=[(2.0, [(12, 0.04)])]) == found(p4=[]) == ()
 
 
@@ -108,15 +109,16 @@ def test_what_was_not_measured_is_not_called_different():
 
 
 def _fjms(tmp_path, *rows, table=True) -> FjmsService:
-    """*rows*: (AlmaId, lines, written height, letters, the three flags[, written width, the four margins])."""
+    """*rows*: (AlmaId, lines, written height, letters, the three flags[, written width, the four margins, the fourth flag])."""
     path = tmp_path / 'fjms.db'
-    rows = [(*row, 10.0, 2.0, 1.5, 3.0, 2.5)[:12] for row in rows]
+    rows = [(*row, *(10.0, 2.0, 1.5, 3.0, 2.5, 0)[len(row) - 7:]) for row in rows]
     with sqlite3.connect(path) as db:
         if table:
             db.execute('CREATE TABLE computed_measurements (AlmaId TEXT, Num_Lines INTEGER, Written_Height_cm REAL, '
                        'Avg_Line_Height_Text_mm REAL, Flag_DPI_High INTEGER, Flag_DPI_Low INTEGER, Flag_Negative_Margin INTEGER, '
-                       'Written_Width_cm REAL, Left_Margin_cm REAL, Right_Margin_cm REAL, Top_Margin_cm REAL, Bottom_Margin_cm REAL)')
-            db.executemany('INSERT INTO computed_measurements VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', rows)
+                       'Written_Width_cm REAL, Left_Margin_cm REAL, Right_Margin_cm REAL, Top_Margin_cm REAL, Bottom_Margin_cm REAL, '
+                       'Flag_BifolioLoc_Error INTEGER)')
+            db.executemany('INSERT INTO computed_measurements VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)', rows)
     db.close()
     return FjmsService(db_path=str(path))
 
@@ -131,6 +133,13 @@ def test_the_batch_read_gives_every_page_and_tells_a_failure_from_nothing(tmp_pa
               {'lines': 21, 'written_height_cm': 16.0, 'letter_height_mm': 3.1, 'flagged': True, **area}],
         '1100': [{'lines': 9, 'written_height_cm': 7.0, 'letter_height_mm': 2.5, 'flagged': False, **area}]}
     assert service.get_line_pages_batch([]) == {}
+
+
+def test_a_page_with_any_of_the_four_error_flags_is_not_relied_on(tmp_path):
+    good, area = ('7', 20, 15.5, 3.0), (10.0, 2.0, 1.5, 3.0, 2.5)
+    rows = [(*good, *(int(n == one) for n in range(3)), *area, int(one == 3)) for one in range(5)]
+    found = _fjms(tmp_path, *rows).get_line_pages_batch(['7'])['7']
+    assert [page['flagged'] for page in found] == [True, True, True, True, False]
 
 
 def test_a_sidecar_without_measurements_is_a_failure(tmp_path):
@@ -351,6 +360,18 @@ def test_off_there_is_nothing_of_it(monkeypatch):
     off = line_spacing.LineSpacings({OWN: {'line_spacings': [8.0]}}, lambda: OWN)
     assert (off.of, off.draw, off.no_filter(), off.missing) == (None, None, {}, False)
     assert off.notices({'hide_spacing': True}, ready=True, failed=True, count=len) == []
+
+
+def test_a_link_tells_the_readers_measurement_of_its_own_fragment_alone(monkeypatch):
+    monkeypatch.setenv('IMAGE_SCALE_ENABLED', '1')
+
+    def told(sys_id):
+        link = build_share_url(sys_id, state={'f': {'own_spacing': [OWN, 7.9], 'hide_spacing': True}})
+        return decode_share_state(link.split('state=')[1])['f']
+
+    assert told(OWN)['own_spacing'] == [OWN, 7.9]
+    other = told('990000000000000002')
+    assert 'own_spacing' not in other and other['hide_spacing'] is True
 
 
 def test_a_link_carries_the_sort_and_the_filter_only_while_it_is_on(monkeypatch):

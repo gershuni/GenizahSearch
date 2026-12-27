@@ -185,6 +185,7 @@ def test_editing_writes_only_what_an_author_may_change(form):
     _go(steps)
     post_id, data = SAVED['update']
     assert post_id == 7 and set(data) <= set(DISCOVERY_EDITABLE)
+    assert set(data) == {'title', 'shelfmarks', 'is_anonymous'}      # what was not changed can be more than is shown
     assert data['title'] == 'T-S AS 2.1: a letter from Fustat'
     assert [s['document_id'] for s in data['shelfmarks']] == ['990000010205171', PICKED_SYS]
 
@@ -265,7 +266,7 @@ def test_without_a_volume_the_images_are_the_firsts_and_are_posted_with_it(count
     assert args[4] == [{'document_id': SYS, 'shelfmark': 'T-S AS 9.9', **saved}] and library.asked == []
 
 
-@pytest.mark.parametrize('image,saved', [(2, {'page_number': 2}), (3, {'page_number': 3, 'ie_id': 'IE10'})])
+@pytest.mark.parametrize('image,saved', [(2, None), (3, {'page_number': 3, 'ie_id': 'IE10'})])
 def test_editing_names_a_volume_only_for_an_image_chosen_now(counted, image, saved):
     """Which volume an older post meant only its writer knew."""
     async def steps(user):
@@ -275,7 +276,7 @@ def test_editing_names_a_volume_only_for_an_image_chosen_now(counted, image, sav
         _click(user, _button(user, 'Save'))
         assert await _until(lambda: 'update' in SAVED)
     _go(steps, index_of(THREE_VOLUMES, Library({})))
-    assert SAVED['update'][1]['shelfmarks'] == [{'document_id': SYS, 'shelfmark': 'T-S AS 9.9', **saved}]
+    assert SAVED['update'][1].get('shelfmarks') == (saved and [{'document_id': SYS, 'shelfmark': 'T-S AS 9.9', **saved}])
 
 
 @pytest.mark.parametrize('failing', ['index', 'library'])

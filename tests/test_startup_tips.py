@@ -1,14 +1,16 @@
 """Startup tips (desktop/startup_tips.py).
 
-Pinned here: the 61 tips, each with its Hebrew, in the chosen
-order (the strongest five first, then the newest features); a tip is shown once a round, and not when its
+Pinned here: the 71 tips, each with its Hebrew, in the chosen
+order (the strongest five first, then the newest features); a tip names what is on the screen; a tip is shown once a round, and not when its
 feature is already in use, and a new round starts when all have been; no tip on the first start, beside another notice bar, or once
 turned off; five closes in a row turn the tips off; a tip that needs the
 letter-level index or an account invites to it; every Show me names a control
 or action the window has; and the strip's direction marks.
 """
 
+import ast
 import os
+import re
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -18,11 +20,12 @@ import pytest
 from PyQt6.QtWidgets import QApplication, QWidget
 
 import genizah_app
-from desktop import show_me, startup_tips
+from desktop import new_controls, show_me, startup_tips, whats_new
 from desktop.notice_order import OneAtATime
 from desktop.startup_tips import TIPS, TIPS_BY_KEY, TipStrip, next_tip, tip_html
 from genizah_app import GenizahGUI
 from shared.genizah_translations import TRANSLATIONS
+from shared.whats_new_stops import DESKTOP
 
 pytestmark = pytest.mark.gui
 
@@ -34,8 +37,9 @@ _CATALOG_SRC = (Path(__file__).resolve().parent.parent / "desktop" / "catalog_br
 
 @pytest.fixture
 def cfg(monkeypatch):
-    """config.pkl as a dict, for startup_tips and the window alike."""
+    """config.pkl as a dict, for startup_tips and the window alike, and every tool a tip tells of there."""
     store = {}
+    monkeypatch.setattr(whats_new, "is_ready", lambda window, gate: gate not in window.waits)
     for module in (startup_tips, genizah_app):
         monkeypatch.setattr(module, "load_app_config", lambda: dict(store))
         monkeypatch.setattr(module, "save_app_config", store.update)
@@ -44,22 +48,50 @@ def cfg(monkeypatch):
 
 
 def test_the_tips_in_the_chosen_order():
-    assert len(TIPS) == 61
-    assert len(TIPS_BY_KEY) == 61                     # keys are unique
+    assert len(TIPS) == 71
+    assert len(TIPS_BY_KEY) == 71                     # keys are unique
     assert [t.key for t in TIPS[:5]] == [
         "go_to", "saved_searches", "letter_level", "witnesses", "responsa_star"]
-    # the catalogue search and Title's Fuzzy search come next, then the
-    # Manuscript features, so tip readers meet the newest soon
-    assert [t.key for t in TIPS[5:8]] == ["catalog_search", "catalog_found", "title_fuzzy"]
-    assert [t.requires for t in TIPS[5:8]] == ["catalog", "catalog", None]
-    assert [t.key for t in TIPS[8:11]] == ["features_search", "features_browse", "features_joins"]
-    assert {t.used for t in TIPS[8:11]} == {"features"}
+    # the newest tools come next, then what was new before them, so tip readers meet the newest soon
+    assert [(t.key, t.requires) for t in TIPS[5:15]] == [
+        ("new_results", "readings"), ("word_places", "word_positions"), ("measure", "image_scale word_positions"),
+        ("gap", "gap_tool"), ("joins_fill", ""), ("joins_scale", "image_scale word_positions"),
+        ("joins_spacing", "image_scale"), ("puzzle_scale", "image_scale word_positions"), ("identification_list", ""),
+        ("print_page", "")]
+    assert [t.key for t in TIPS[15:18]] == ["catalog_search", "catalog_found", "title_fuzzy"]
+    assert [t.requires for t in TIPS[15:18]] == ["catalogue", "catalogue", ""]
+    assert [t.key for t in TIPS[18:21]] == ["features_search", "features_browse", "features_joins"]
+    assert {t.used for t in TIPS[18:21]} == {"features"}
     for tip in TIPS:
         assert TRANSLATIONS.get(tip.text), tip.key     # every tip has its Hebrew
         assert tip.text.count("**") % 2 == 0, tip.key
         assert TRANSLATIONS[tip.text].count("**") % 2 == 0, tip.key
         assert tip.needs in (None, "letter_index", "account"), tip.key
-        assert tip.requires in (None, "catalog"), tip.key
+        assert set(tip.requires.split()) <= set(whats_new.GATES), tip.key
+
+
+def _on_screen():
+    """Every text of the program's own modules, in both languages; a number in its end is left out."""
+    root, said = Path(__file__).resolve().parent.parent, set()
+    for path in [root / "genizah_app.py", *(root / "desktop").rglob("*.py"), *(root / "shared").glob("*.py")]:
+        if path.name in ("startup_tips.py", "genizah_translations.py") or path.name.startswith("whats_new"):
+            continue
+        said |= {node.value for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+                 if isinstance(node, ast.Constant) and isinstance(node.value, str)}
+    ends = re.compile(r"( \(\{n\}\)|\.\.\.| \(must NOT contain the text\))$")
+    return ({ends.sub("", text).strip() for text in said},
+            {ends.sub("", TRANSLATIONS.get(text, text)).strip() for text in said})
+
+
+def test_a_name_in_bold_is_on_the_screen():
+    english, hebrew = _on_screen()
+    joined = {"Matched in / What's new", "מקורות ההתאמה / מה חדש"}        # desktop/result_filters.py puts them together
+    for tip in TIPS:
+        assert [n for n in re.findall(r"\*\*(.+?)\*\*", tip.text) if n not in english | joined] == [], tip.key
+    new = [t for t in TIPS[5:15]] + [TIPS_BY_KEY[key] for key in (
+        "browse_identification", "joins_lab", "community", "ktiv", "joins_compare", "other_side")]
+    for tip in new:                     # the older Hebrew ones name some things by their own words
+        assert [n for n in re.findall(r"\*\*(.+?)\*\*", TRANSLATIONS[tip.text]) if n not in hebrew | joined] == [], tip.key
 
 
 def test_bold_escaping_and_direction():
@@ -125,6 +157,7 @@ class _Host:
     _tips_offered = GenizahGUI._tips_offered
     _catalog_features_in = staticmethod(GenizahGUI._catalog_features_in)
     _catalog_offered = True
+    waits = ()                      # the checks of What's New that are not met here
     _MODE_INDEX_RESPONSA = GenizahGUI._MODE_INDEX_RESPONSA
     _MODE_INDEX_TITLE = GenizahGUI._MODE_INDEX_TITLE
     _MODE_INDEX_PGP_TAGS = GenizahGUI._MODE_INDEX_PGP_TAGS
@@ -170,7 +203,7 @@ def test_a_new_round_when_every_tip_was_shown_or_is_in_use(cfg, monkeypatch):
     cfg[startup_tips.TIPS_SEEN_KEY] = [t.key for t in TIPS]
     cfg[startup_tips.TIPS_STARTS_KEY] = 41
     eligible = [t.key for t in TIPS if not t.used or t.key == "go_to"]
-    assert eligible[:2] == ["go_to", "flexible_shelfmark"]
+    assert eligible[:2] == ["go_to", "joins_fill"]
     host = _Host()
     assert host._maybe_show_startup_tip().key == "go_to"            # a new round, from the top
     assert cfg[startup_tips.TIPS_SEEN_KEY] == ["go_to"]
@@ -223,8 +256,8 @@ def test_show_all_tips_again_includes_the_features_in_use_for_one_round(cfg, mon
         host._tip_next()
         assert host.tip_strip.tip.key == tip.key
     host._tip_next()                                   # the round is over: features in use skipped again
-    assert host.tip_strip.tip.key == "flexible_shelfmark" and not host.tip_strip.isHidden()
-    assert cfg[startup_tips.TIPS_ALL_KEY] is False and cfg[startup_tips.TIPS_SEEN_KEY] == ["flexible_shelfmark"]
+    assert host.tip_strip.tip.key == "joins_fill" and not host.tip_strip.isHidden()
+    assert cfg[startup_tips.TIPS_ALL_KEY] is False and cfg[startup_tips.TIPS_SEEN_KEY] == ["joins_fill"]
 
 
 def test_invitations_and_show_me(cfg, monkeypatch):
@@ -267,12 +300,17 @@ def test_features_in_use_are_read_from_what_is_kept(cfg, monkeypatch):
 def test_every_show_me_and_wire_names_what_the_window_has():
     kinds = {"query", "responsa", "help", "history", "go_to", "pgp_tags", "witness_dialog", "joins_lab",
              "settings", "search_settings", "menu", "recent_list", "tab", "search", "composition", "browse",
-             "catalog", "catalog_mode", "title_fuzzy"}
+             "catalog", "catalog_mode", "title_fuzzy", "window"}
+    # Put on the window by the modules that build them, and pointed at by What's New too (tests/test_show_me_qt.py).
+    elsewhere = {stop.show for stop in DESKTOP} | {"browse:btn_b_print"}
+    assert "win.btn_b_print = " in (Path(show_me.__file__).parent / "browse_bars.py").read_text(encoding="utf-8")
     for tip in TIPS:
         if not tip.show:
             continue
         kind, _, target = tip.show.partition(":")
         assert kind in kinds, tip.key
+        if tip.show in elsewhere:
+            continue
         if kind == "catalog":
             assert f"w.{target} = " in _CATALOG_SRC, (tip.key, target)
         elif target and kind in ("tab", "search", "responsa", "composition", "browse"):
@@ -296,15 +334,32 @@ def test_the_catalogue_tips_only_where_the_catalogue_is_offered(cfg, monkeypatch
     Title's Fuzzy search has none to need."""
     monkeypatch.setattr("shared.session_persistence.get_history", lambda *a: {"regular": [], "composition": []})
     cfg[startup_tips.TIPS_STARTS_KEY] = 1
-    cfg[startup_tips.TIPS_SEEN_KEY] = [t.key for t in TIPS[:5]]
+    cfg[startup_tips.TIPS_SEEN_KEY] = [t.key for t in TIPS[:15]]
     host = _Host()
     assert host._maybe_show_startup_tip().key == "catalog_search"
-    host._catalog_offered = False
+    host.waits = ("catalogue",)
     host.tip_strip.hide()                       # the next start
     assert [t.key for t in host._tips_offered()] == [
         t.key for t in TIPS if t.key not in ("catalog_search", "catalog_found")]
-    cfg[startup_tips.TIPS_SEEN_KEY] = [t.key for t in TIPS[:5]]
+    cfg[startup_tips.TIPS_SEEN_KEY] = [t.key for t in TIPS[:15]]
     assert host._maybe_show_startup_tip().key == "title_fuzzy"
+
+
+def test_a_tools_tip_only_where_the_tool_is_and_until_it_is_used(cfg, monkeypatch):
+    monkeypatch.setattr("shared.session_persistence.get_history", lambda *a: {"regular": [], "composition": []})
+    host = _Host()
+    assert host._tips_offered() == TIPS
+    host.waits = ("image_scale", "gap_tool", "readings")
+    assert [t.key for t in host._tips_offered()][5:8] == ["word_places", "joins_fill", "identification_list"]
+    host.waits = ("word_positions",)            # no lines of writing: no "press a line", no "Extend the lines"
+    assert [t.key for t in host._tips_offered()][5:10] == ["new_results", "gap", "joins_fill", "joins_spacing", "identification_list"]
+    host.waits = ()
+    # What was used while its dot was on it (desktop/new_controls.py) needs no tip.
+    cfg[new_controls.USED_KEY] = ["matched_in_combo", "btn_b_word_places"]
+    cfg[startup_tips.TIPS_SEEN_KEY] = [t.key for t in TIPS[:5]]
+    assert host._show_next_tip().key == "measure"
+    marks = {name for stop in DESKTOP for name in stop.mark}
+    assert {t.used for t in TIPS[5:15]} - {None} <= marks
 
 
 def test_a_catalogue_or_title_fuzzy_search_in_the_history_retires_its_tip(cfg, monkeypatch):

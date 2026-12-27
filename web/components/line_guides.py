@@ -41,7 +41,7 @@ def switch_html() -> str:
     """The switch, for the pair's strip; '' where there are no lines to draw."""
     if not enabled():
         return ''
-    return (f'<button type="button" class="image-scale-same is-guides" data-scale-do="guides" aria-pressed="false" '
+    return (f'<button type="button" class="image-scale-same is-guides" data-scale-do="guides" data-new="compare-lines" aria-pressed="false" '
             f'data-none="{escape(tr("The lines of this photograph are not known."), quote=True)}">'
             f'<i class="material-icons" aria-hidden="true">density_medium</i>{escape(tr("Extend the lines"))}</button>')
 
@@ -50,7 +50,7 @@ def head_switch() -> None:
     """The switch in Compare's head, for a phone held on its side: the strip is not shown there."""
     if enabled():
         ui.button(icon='density_medium', color=None).props(
-            f'flat dense round data-scale-do="guides" aria-pressed="false" aria-label="{tr("Extend the lines")}"'
+            f'flat dense round data-scale-do="guides" data-new=compare-lines aria-pressed="false" aria-label="{tr("Extend the lines")}"'
         ).classes('text-white compare-extend-lines').tooltip(tr('Extend the lines'))
 
 

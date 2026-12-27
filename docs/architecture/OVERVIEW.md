@@ -116,19 +116,31 @@ Curated pointers, not a listing.
   covers (FGP's measurements in `fjms_enrichment.db`, joined through `nli_crossref.db`), where they were
   found reliable; Browse draws a scale bar and measures with it
   ([web/components/image_scale.py](../../web/components/image_scale.py) with `web/static/js/image_scale.js`).
-  The same script serves each viewer of the Joins Lab, and keeps Compare's two images at one scale.
+  The same script serves each viewer of the Joins Lab, and keeps Compare's two images at one scale; on the desktop
+  [desktop/joins_pair.py](../../desktop/joins_pair.py) does.
+  On the desktop [desktop/image_scale.py](../../desktop/image_scale.py) attaches the bar to an image view (Browse, the
+  Manuscript Viewer, the Joins Lab, the fullscreen window, All pages, the Reading Desk) and tells the tools the scale;
+  [desktop/image_measure.py](../../desktop/image_measure.py) is the measuring tool, one at a time on a view
+  (`ZoomableScrollArea.take_tool`). Their sums are the script's, in [shared/image_ruler.py](../../shared/image_ruler.py)
+  and [shared/line_press.py](../../shared/line_press.py).
   [shared/line_spacing.py](../../shared/line_spacing.py) compares two manuscripts by how far apart their
   lines stand (FGP's measurements in `fjms_enrichment.db`, or the reader's own of their fragment, taken on the
   image), and [shared/same_book.py](../../shared/same_book.py) by their whole written area: the lab's marks, sorts and filter
   ([web/components/line_spacing.py](../../web/components/line_spacing.py)).
-  The Fragment Puzzle lays measured fragments at one scale
-  ([web/components/puzzle_true_size.py](../../web/components/puzzle_true_size.py) with
-  `web/static/js/puzzle_true_size.js`, which the canvas script calls at three points; only the switch "Same
+  The Fragment Puzzle of both apps lays measured fragments at one scale
+  ([shared/puzzle_true_size.py](../../shared/puzzle_true_size.py) has the sums;
+  [web/components/puzzle_true_size.py](../../web/components/puzzle_true_size.py) with
+  `web/static/js/puzzle_true_size.js`, which the canvas script calls at three points;
+  [desktop/puzzle_true_size.py](../../desktop/puzzle_true_size.py); only the switch "Same
   scale" is saved with a puzzle).
   [shared/line_guides.py](../../shared/line_guides.py) says where a photograph's lines go on past the writing,
-  for Compare's switch "Extend the lines" ([web/components/line_guides.py](../../web/components/line_guides.py));
-  the Puzzle's own is [web/components/puzzle_line_guides.py](../../web/components/puzzle_line_guides.py) with
-  `web/static/js/puzzle_line_guides.js`.
+  for Compare's switch "Extend the lines" ([web/components/line_guides.py](../../web/components/line_guides.py),
+  [desktop/joins_line_guides.py](../../desktop/joins_line_guides.py));
+  the Puzzle's own is [shared/puzzle_line_guides.py](../../shared/puzzle_line_guides.py), drawn by
+  [web/components/puzzle_line_guides.py](../../web/components/puzzle_line_guides.py) with
+  `web/static/js/puzzle_line_guides.js` and by [desktop/puzzle_line_guides.py](../../desktop/puzzle_line_guides.py)
+  ([desktop/puzzle_photos.py](../../desktop/puzzle_photos.py) asks for the sizes and the lines away from the window's
+  thread). `tests/test_puzzle_sums_both_apps.py` holds the script and the Python to the same numbers.
   While Browse's measuring tool is on, a press on a line of writing measures the line, and the page is given in figures:
   [shared/line_measure.py](../../shared/line_measure.py) is the geometry alone (lines, columns, spacing, written
   area, from the outlines in `word_positions.db`), and [shared/fgp_writing.py](../../shared/fgp_writing.py) has
@@ -141,6 +153,11 @@ Curated pointers, not a listing.
   words (in a font of their own, `web/static/fonts/keter-aram-tsova/`) and the copies laid over the gap, which stay in the
   reader's browser. The script repeats the module's arithmetic;
   `tests/test_gap_tool_web.py` holds the two to the same numbers.
+  On the desktop it is [desktop/gap_tool.py](../../desktop/gap_tool.py), in Browse, the Manuscript Viewer and the Joins Lab's
+  own fragment, there without `IMAGE_SCALE_ENABLED` too; the script's geometry is in
+  [shared/gap_tool.py](../../shared/gap_tool.py) (`tests/test_gap_tool_shared.py`), the font in
+  `shared/fonts/keter-aram-tsova/`, and the copies in `gaps.json`. What it shares with Measure (the pointer, the keys, an
+  image that keeps its size) is [desktop/image_tool.py](../../desktop/image_tool.py).
   [shared/bodleian_images.py](../../shared/bodleian_images.py) is the one client of the Bodleian's
   image host (GS-255): only the web server asks it, named, rate-capped and with a copy on disk;
   pages load `/api/bodleian_image/...` (`web/services.py::get_oxford_image_src`) and the desktop
@@ -230,7 +247,8 @@ Curated pointers, not a listing.
   the bar's row; [desktop/whats_new_window.py](../../desktop/whats_new_window.py) is the window.
   [desktop/show_me.py](../../desktop/show_me.py) opens the tab a control is in and rings it, for the
   tour and the startup tips; [desktop/tour_examples.py](../../desktop/tour_examples.py) opens the
-  manuscript or the search a control waits for. What there is to see, and when that is said, is shared with the website:
+  manuscript or the search a control waits for; [desktop/new_controls.py](../../desktop/new_controls.py)
+  puts the dot on a new control. What there is to see, and when that is said, is shared with the website:
   "What's New since the reader's version", below.
 - **Discovery (computed identifications, live beta).**
   [shared/discovery_service.py](../../shared/discovery_service.py) is the async chokepoint for
@@ -249,16 +267,20 @@ Curated pointers, not a listing.
   (`joins_data/joins.db`), `shared/puzzle_export.py`, `shared/puzzle_image_service.py`,
   `shared/puzzle_image_ids.py` (a saved fragment's NLI image found again after NLI renumbered
   its ids), `shared/background_removal.py`; web page `web/pages/puzzle.py`; desktop
-  `desktop/puzzle.py`.
+  `desktop/puzzle.py`. Another library's image has another width in each app; the width a fragment was laid
+  out on is kept with it (`PuzzleFragment.image_width`), and the app that opens it counts by that.
 - **The desktop Joins Lab.** `desktop/join_workbench.py` (the window, the fragment at work, its known
   joins and what is kept between openings), `joins_start.py` (what it opens with), `joins_fragment_panel.py`
   and `joins_page_pane.py` (the fragment's side; a page's image and text, with the places of its words),
   `page_versions.py` (the "Version" list over that text, filled by the main window's own functions),
   `joins_find.py` (the three ways to search), `joins_fill_form.py` and `joins_search_form.py` (their forms),
-  `joins_sentence.py` (what a form asks, in words and for the engine), `joins_pane.py` (running a search, the
-  results and their filters), `joins_results.py` (drawing them), `joins_filters.py`, `joins_compare.py` (side by
-  side), `joins_marks.py` (the words found in a text), `joins_workers.py` (its threads), `joins_parts.py` (its
-  buttons and boxes). The engine is [shared/joins_lab.py](../../shared/joins_lab.py) and
+  `joins_sentence.py` (what a form asks, in words and for the engine), `joins_measures.py` (the line spacing and
+  the similar page as they are drawn; read and worded in [shared/lab_measures.py](../../shared/lab_measures.py)),
+  `joins_pane.py` (running a search, the results and their filters), `joins_results.py` (drawing them),
+  `joins_filters.py`, `joins_compare.py` (side by side; `joins_pair.py`, the two at one scale, `joins_line_guides.py`,
+  their lines drawn on, and `image_turn.py`, the slider that turns an image), `measure_spacing.py` (the reader's own
+  measurement of the fragment's line spacing), `joins_marks.py` (the words found in a text),
+  `joins_workers.py` (its threads), `joins_parts.py` (its buttons and boxes). The engine is [shared/joins_lab.py](../../shared/joins_lab.py) and
   [shared/torn_lines.py](../../shared/torn_lines.py), for both apps.
 - **The website's Browse by Identification.** `web/pages/catalog_browse.py` (the page, its filters and
   its address), `catalog_start.py` (what it opens with; the choices and their numbers are
@@ -301,6 +323,9 @@ Curated pointers, not a listing.
   itself is neither restored nor saved, until the reader does something on it
   (`web/safe_storage.py::keep_on_page`). A stop's control carries `data-tour="<key>"`; one that is
   shown only after a menu is opened has `data-tour-opener` on the button that opens it.
+  For a month after its release a new button or switch also has an amber dot, until the reader uses it: a stop's
+  `mark` names it, [shared/new_controls.py](../../shared/new_controls.py) has the rule,
+  [web/new_controls.py](../../web/new_controls.py) and `desktop/new_controls.py` draw it.
 - **Visual Atlas** ([web/atlas_assets.py](../../web/atlas_assets.py), `web/pages/atlas.py`,
   bake-time tests under `tests/atlas_bake/`), the **browser extension** (`extension/`), the
   **public Search API** ([web/search_api.py](../../web/search_api.py),

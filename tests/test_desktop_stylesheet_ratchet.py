@@ -39,9 +39,9 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #: (desktop/search_{bars,chips,idle,results_line}.py).
 #: 314: the Community tab is drawn in the window's own theme (desktop/community_*.py), and its eleven
 #: dialogs with their styles are gone.
-#: 313: the Parallels Search results had boxes of their own, on which a tick could not be seen.
-#: 278: the Joins Lab is rebuilt from the theme's roles and named colours (desktop/joins_*.py).
-#: 271: What's New, the version history and the ring are the theme's (desktop/whats_new_*.py, show_me.py).
+#: 279: the Joins Lab is rebuilt from the theme's roles and named colours (desktop/joins_*.py).
+#: 272: What's New, the version history and the ring are the theme's (desktop/whats_new_*.py, show_me.py).
+#: 271: the Parallels Search results had boxes of their own, on which a tick could not be seen.
 PINNED = 271
 
 

@@ -260,6 +260,19 @@ def test_a_fragment_that_never_drew_keeps_its_saved_place(offline, canvas_script
         kept = _stored(offline, owner)[1][K2]
         assert (kept.x, kept.y, kept.rotation, kept.scale) == (500, 600, 45.0, 0.5)
 
+        # All resized together since it was opened: beside the one that is not there, as it was before that.
+        canvas.state = _drawn(K1, 400, 90)
+        canvas.state[K1].update(scaleX=2, scaleY=2, opened={'centerX': 700, 'centerY': 330, 'scaleX': 1, 'scaleY': 1})
+        _fire(user, 'puzzle-object-modified', {'key': K1})
+        await _until(lambda: _stored(offline, owner)[1][K1].x == 300)
+        found = _stored(offline, owner)[1]
+        assert (found[K1].y, found[K1].scale, found[K2].x, found[K2].scale) == (30, 1, 500, 0.5)
+
+        canvas.state.update(_drawn(K2, 900, 900))            # all there: as they are seen
+        _fire(user, 'puzzle-object-modified', {'key': K1})
+        await _until(lambda: _stored(offline, owner)[1][K1].x == 400)
+        assert _stored(offline, owner)[1][K1].scale == 2
+
     _run(driver)
 
 

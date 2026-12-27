@@ -63,6 +63,16 @@ def library_folios(meta_mgr: Any, sys_id: str, metadata: Optional[dict], suffix:
     return folios
 
 
+def place_of_page(meta_mgr: Any, sys_id: str, page: int, folios: list[dict]) -> int:
+    """Where a page of Browse's (from 0) is in ``folios``. By its number, but for Cambridge's images: their list
+    may have a cover, or another order, so there by leaf and side, as Browse finds it."""
+    if page < 0 or not folios or folios[0].get('external_provider') != 'cambridge':
+        return page
+    from shared.library_images import image_place
+    place = image_place(sys_id, page + 1, (meta_mgr.enrich_metadata(sys_id) or {}).get('images_ext') or [], 'cambridge')
+    return page if place is None else place
+
+
 def folios_of_last_resort(metadata: Optional[dict]) -> list[dict]:
     """The library's images where NLI gave no list, whoever serves them."""
     return _entries((metadata or {}).get('images_ext') or [], (metadata or {}).get('external_provider') or '')

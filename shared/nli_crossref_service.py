@@ -143,6 +143,18 @@ def katz_cache_needs_refresh(sys_id: str, meta: dict) -> bool:
     return (meta or {}).get('katz_checked') != katz_reference_revision(sys_id)
 
 
+def manchester_cache_needs_refresh(sys_id: str, meta: dict) -> bool:
+    """Whether the images of Manchester's kept with a record are not the list as it is now. An entry outlives the
+    program that wrote it, and the list was once by the images' names, leaf 10 before leaf 2: a page is shown by
+    its place in it. A short read of the local file."""
+    kept = (meta or {}).get('images_ext') or []
+    if (meta or {}).get('external_provider') != 'manchester' or len(kept) < 2:
+        return False
+    service = get_nli_crossref_service(thread_safe=True)
+    now = service.get_manchester_canvases(sys_id) if service is not None and service.is_available() else []
+    return bool(now) and [image.get('url') for image in now] != [image.get('url') for image in kept]
+
+
 def katz_canvases(sys_id: str, nli_images: list[dict]) -> list[dict]:
     """Match every NLI canvas to a Penn scan by explicit leaf and side.
 
@@ -765,9 +777,10 @@ class NliCrossrefService:
 
         Returns:
             List of canvas dicts: {'label': str, 'url': str, 'folio_num': int|None}
-            Only includes images whose luna_id was found. Preserves ImageName sort order.
+            Only includes images whose luna_id was found, in the order of the leaves (leaf 2 before leaf 10):
+            Browse shows the n-th beside page n.
         """
-        images = self.get_images(sys_id)
+        images = self.get_folio_images(sys_id)
         if not images:
             return []
         canvases = []

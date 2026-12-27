@@ -311,8 +311,9 @@ def _nli_image_missing(trouble) -> Response:
     return Response(content="Image not found", status_code=404)
 
 
-#: Up to this width an image is a small one in a list, which says nothing of whose it is.
-SMALL_IMAGE_WIDTH = 400
+#: Up to this width an image is a small one in a list, which says nothing of whose it is. Less than the
+#: preview that Browse and Quick View draw first (``image_resolution.PREVIEW_WIDTH``): they name the source.
+SMALL_IMAGE_WIDTH = 320
 
 
 def _library_image_instead(sys_id: str, page: int, width: int) -> Optional[RedirectResponse]:
@@ -1476,17 +1477,19 @@ def init_api_routes(app_override=None):
         """
         return _cambridge_image(sys_id, page, width, nli=nli)
 
-    def _cambridge_image(sys_id: str, page: int = 0, width: int = 2000, entry=None, nli: bool = True):
+    def _cambridge_image(sys_id: str, page: int = 0, width: int = 2000, entry=None, nli: bool = True,
+                         in_list: bool = False):
         """cambridge_image's body. ``entry``: the nli_cache entry the caller took its
         Cambridge decision from (the Puzzle names its disk copy after it); without one,
         _external_entry. The canvases come from that same entry, and bytes are kept in
-        the memory cache only when its decision is final."""
+        the memory cache only when its decision is final. ``in_list``: ``page`` is a place in
+        Cambridge's own list (the Puzzle's, web/puzzle_folios.py), not a page of the record."""
         # Imported locally to avoid adding a hot-path import at module load.
         from shared.nli_crossref_service import resolve_cambridge_canvas_for_page
         from shared.cudl_identity import entry_decision_stale
 
         width = max(100, min(int(width or 2000), 2000))
-        cache_key = (_CAMBRIDGE_CACHE_VERSION, sys_id, page, width)
+        cache_key = (_CAMBRIDGE_CACHE_VERSION, sys_id, page, width, in_list)
         cacheable = True  # a memory-cache hit was made under a final decision; set below
 
         def _base_headers():
@@ -1545,7 +1548,8 @@ def init_api_routes(app_override=None):
         # Resolve page → canvas or NLI fallback. Sentinel check via
         # `.get('degraded')` — never identity-compare the _DEGRADED dict.
         try:
-            resolved = resolve_cambridge_canvas_for_page(sys_id, page, images_ext, svc=nli_svc)
+            resolved = ({'degraded': True} if in_list
+                        else resolve_cambridge_canvas_for_page(sys_id, page, images_ext, svc=nli_svc))
         except Exception as e:  # defensive: never 500 on resolver error
             logger.warning(
                 "cambridge_image: resolver raised for sys_id=%s page=%s: %s — "
@@ -1571,7 +1575,7 @@ def init_api_routes(app_override=None):
         elif resolved.get('degraded'):
             # Sidecar unavailable OR sys_id has no nli_images rows → legacy
             # positional behavior. Warn once per sys_id per process.
-            if sys_id not in _cambridge_degraded_warned:
+            if not in_list and sys_id not in _cambridge_degraded_warned:
                 logger.warning(
                     "cambridge_image: nli_crossref unavailable or empty for "
                     "sys_id=%s — using legacy positional canvas lookup", sys_id,
@@ -2304,7 +2308,8 @@ def init_api_routes(app_override=None):
         # This cache is on disk and outlives restarts, so a Cambridge entry is also keyed
         # by the CUDL item the record's decision names (shared/cudl_identity.py): when the
         # decision moves, the old item's image is never served from here again.
-        cache_id = f"{provider}_{sys_id}_page{page}"
+        # ("_leaf": Manchester's list is in the leaves' order now; "_page" was by the images' names.)
+        cache_id = f"{provider}_{sys_id}_{'leaf' if provider == 'manchester' else 'page'}{page}"
         cam_entry = None
         disk_cache = True
         if provider == 'cambridge':
@@ -2315,7 +2320,7 @@ def init_api_routes(app_override=None):
             _cam = cam_entry.get('cambridge_resolution') or {}
             disk_cache = not entry_decision_stale(state.meta_mgr, cam_entry)
             cache_id = (f"cambridge_{sys_id}_r{RESOLVER_REVISION}_{_cam.get('label') or 'nocudl'}"
-                        f"_page{page}")
+                        f"_image{page}")          # "_page": kept when this was a page of the record
         service = get_puzzle_image_service()
         cache_path = service.get_cache_path(cache_id, size, threshold, processed, is_cul=False)
 
@@ -2331,7 +2336,7 @@ def init_api_routes(app_override=None):
 
         # Delegate to existing provider-specific proxy to fetch raw image bytes
         if provider == 'cambridge':
-            proxy_resp = _cambridge_image(sys_id, page, entry=cam_entry)
+            proxy_resp = _cambridge_image(sys_id, page, entry=cam_entry, in_list=True)
         else:
             proxy_resp = _fetch_provider_image(provider, sys_id, page)
         if proxy_resp.status_code != 200:

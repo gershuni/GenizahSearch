@@ -77,6 +77,27 @@ class _Line:
         return chosen
 
 
+def _as_it_was_searched(rows: Any) -> Any:
+    """The lines kept by the form of 12.7.0 and before, whose options stood on a whole box, for this one, where they
+    stand on each word: a box of several words has its signs typed in it, and boxes with "or" between them are one
+    group, so that the search is the same."""
+    out = []
+    for row in rows if isinstance(rows, list) else []:
+        boxes = [str(text).strip() for text in (row.get("boxes") or [] if isinstance(row, dict) else []) if str(text or "").strip()]
+        if any(" " in words for words in boxes):
+            mods = row.get("mods") if isinstance(row.get("mods"), dict) else {}
+            if len(boxes) > 1:
+                row = {**row, "boxes": [f"({'/'.join(boxes)})"]}
+            elif mods.get("negation"):
+                row = {**row, "boxes": ["-" + boxes[0]], "mods": {}}
+            else:
+                before = "".join(sign for key, sign in (("wildcard_prefix", "*"), ("prefix", "#"), ("plene", "%")) if mods.get(key))
+                after = "".join(sign for key, sign in (("suffix", "#"), ("wildcard_suffix", "*")) if mods.get(key))
+                row = {**row, "boxes": [before + boxes[0] + after], "mods": {}}
+        out.append(row)
+    return out
+
+
 class LinesCard(Card):
     """The lines of one side of the leaf."""
 
@@ -239,12 +260,16 @@ class SimpleCard(Card):
         lines = self._in_lines()
         if lines:
             side = side_query(lines, kind == "variants", between=self.gap())
+            if side is None:                # signs with no word
+                return None
             query, options, _place = compose(side)
             return Ask(query=query, options=options, position=page, hits=tuple(hit_lines(lines, bool(self.gap()))),
                        **said)
         in_line = None
         if kind != "regex":
             text, starts, ends = edges(text)
+            if not text:
+                return None
             in_line = "whole_line" if starts and ends else "line_start" if starts else "line_end" if ends else None
         return Ask(query=text, mode=_MODES[kind], position="+".join(filter(None, (page, in_line))) or None,
                    between=self.gap(), **said)
@@ -415,7 +440,7 @@ class SearchForm(QWidget):
         for box, key in ((self.variants, "variants"), (self.ja, "ja"), (self.flex, "flex_spacing"),
                          (self.both_ways, "bidirectional")):
             box.setChecked(bool(options.get(key)))
-        self.lines.set_rows(state.get("rows"))
+        self.lines.set_rows(state.get("rows") if "matching" in state else _as_it_was_searched(state.get("rows")))
         mode = _index(state.get("mode_idx", 1 if not state.get("rows") else 0), len(KINDS))
         place = _ON_PAGE[_index(state.get("page_pos_idx"), len(_ON_PAGE))]
         kind = state.get("matching") if state.get("matching") in _MODES else KINDS[mode] if mode else "exact"
@@ -434,7 +459,8 @@ class SearchForm(QWidget):
         return {"rows": self.other.rows()}
 
     def other_from_state(self, state: Any) -> None:
-        self.other.set_rows(state.get("rows") if isinstance(state, dict) else None)
+        rows = state.get("rows") if isinstance(state, dict) else None
+        self.other.set_rows(_as_it_was_searched(rows) if rows and "global_opts" in state else rows)     # that form's had them
 
 
 def _index(value: Any, count: int) -> int:

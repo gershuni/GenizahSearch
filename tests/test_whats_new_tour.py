@@ -19,8 +19,8 @@ from version import APP_VERSION
 #: The readiness checks each app answers.
 GATES = {
     'web': {'passage', 'editions', 'shelf', 'catalogue', 'dictionaries', 'discovery', 'word_positions',
-            'readings', 'ai_chatgpt', 'ai_claude'},
-    'desktop': {'passage', 'shelf', 'catalogue', 'word_positions', 'readings', 'lookalikes'},
+            'readings', 'image_scale', 'puzzle_scale', 'gap_tool', 'ai_chatgpt', 'ai_claude'},
+    'desktop': {'passage', 'shelf', 'catalogue', 'word_positions', 'readings', 'lookalikes', 'image_scale', 'gap_tool'},
 }
 SOURCES = {'web': whats_new_stops.WEB, 'desktop': whats_new_stops.DESKTOP}
 DAY = date(2027, 1, 10)

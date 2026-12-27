@@ -107,12 +107,14 @@ The first results appear while the search is still running. **Stop** ends it and
 SCALE_HELP = {
     'en': ('Size and line spacing', '''
 - **Same scale**, in **Compare**, shows the two fragments at their true sizes beside each other, where the scale of both photographs is known.
+- **Extend the lines**, in **Compare**, draws each fragment's lines of writing on to the edge of its image, where they are known, so that you can drag one until its lines meet the other's. On a phone, hold it on its side.
 - **Line spacing** is the distance from one line of writing to the next. Pieces of one manuscript usually have the same, but so do many others. It is known for about a third of the Genizah fragments at most: one that was not measured may match too. Where your fragment was not measured, **Measure it on the image** lets you do it yourself.
 - **Similar page: perhaps the same book** marks a page whose written area, lines and letters are close to those of your fragment's page. Only whole pages have it, about a sixth of the Genizah fragments.
 - **Sort** can put either first. A box over the results hides the fragments with a different line spacing. Fragments that were not measured stay.
 '''),
     'he': ('גודל ומרווח בין השורות', '''
 - **אותו קנה מידה**, ב**השוואה**, מציג את שני הקטעים בגודלם האמיתי זה לצד זה, כשקנה המידה של שני התצלומים ידוע.
+- **הארכת השורות**, ב**השוואה**, ממשיכה את שורות הכתב של כל קטע עד קצה התמונה שלו, כשהן ידועות, כדי שתוכלו לגרור קטע אחד עד ששורותיו ייפגשו עם שורות האחר. בטלפון, החזיקו אותו לרוחב.
 - **מרווח בין השורות** הוא המרחק משורת כתב אחת לבאה אחריה. בחלקים של כתב יד אחד הוא בדרך כלל זהה, אבל כך גם בהרבה קטעים אחרים. הוא ידוע לכל היותר בכשליש מקטעי הגניזה: גם קטע שלא נמדד יכול להתאים. אם הקטע שלכם לא נמדד, **למדידה בתצלום** מאפשר לכם למדוד בעצמכם.
 - **עמוד דומה: אולי מאותו ספר** מסמן עמוד ששטח הכתב, השורות והאותיות בו קרובים לאלה של העמוד בקטע שלכם. הסימון קיים רק בעמודים שלמים, כשישית מקטעי הגניזה.
 - **מיון** יכול להציג את אלה תחילה. תיבת סימון מעל התוצאות מסתירה קטעים שהמרווח בין השורות בהם שונה. קטעים שלא נמדדו נשארים.

@@ -188,6 +188,7 @@
     readerMoved = false;
     settledUntil = 0;
     ring.hidden = true;
+    drawn = '';                      // the next control may be this one again: a phone's menu
     drawStep();
     send('shown');
     clearTimeout(missingTimer);

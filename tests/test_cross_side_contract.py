@@ -111,6 +111,20 @@ def test_total_pages_zero_does_not_clamp_or_neighbors():
     assert 2 in pages and 4 in pages
 
 
+def test_a_neighbor_with_no_transcription_never_has_another_pages_text():
+    """get_browse_page answers a page it lacks with the one below it."""
+    ex = _FakeExec(
+        [_res("B", 3)],
+        browse_pages={
+            ("B", 1): {"total_pages": 5, "p_num": 1},
+            ("B", 2): {"text": "the text of page 1", "p_num": 1, "total_pages": 5},
+            ("B", 4): {"text": "y", "p_num": 4, "total_pages": 5},
+        },
+    )
+    found = {c.page: c.full_text for c in apply_cross_side(ex, [], "q", {}, "OR").candidates}
+    assert found == {2: "", 4: "y"}
+
+
 def test_volume_ie_forwarded_to_get_browse_page():
     ex = _FakeExec(
         [_res("B", 3, volume_ie="vol-9")],

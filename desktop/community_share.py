@@ -26,6 +26,7 @@ from desktop.browse_bars import Group, QuietLabel, line
 from desktop.community_parts import (
     LTR, Choices, at_start, bold, button, column, emptied, main_button, scrolled, shelfmark_of, square)
 from desktop.community_pictures import ROW, Pictures, images_of
+from desktop.community_refresh import account_of
 from desktop.shelfmark_picker import pick_shelfmark_option
 from desktop.widgets.shelf_pick_button import ShelfPickButton
 from genizah_core import get_logger, tr
@@ -50,9 +51,9 @@ def place_of(window: Any, sys_id: str, page: Optional[int] = None, volume: Optio
 
 def main_window_of(widget: QWidget) -> Any:
     """The program's window, from one opened over it."""
-    main = getattr(widget, '_app', None) or widget
+    main = widget
     while main is not None and not hasattr(main, 'create_community_tab'):
-        main = main.parent()
+        main = getattr(main, '_app', None) or main.parent()         # the Manuscript Viewer has no parent
     return main
 
 
@@ -69,8 +70,10 @@ class _Window(QDialog):
     """What both windows share: they go away once what was written in them is sent, and Escape asks nothing of an
     empty one."""
 
-    def __init__(self, parent: QWidget, title: str, size: tuple):
-        super().__init__(parent)
+    def __init__(self, window: Any, parent: Optional[QWidget], title: str, size: tuple):
+        super().__init__(parent or window)
+        self.window_, self._writer = window, account_of(window.corrections_client).id
+        self.cancel = button(tr('Cancel'), self.reject)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.setWindowTitle(title)
         grown, screen = theme.text_grown(), self.screen().availableGeometry()
@@ -79,7 +82,20 @@ class _Window(QDialog):
     def written(self) -> bool:
         raise NotImplementedError
 
+    def _write(self, need: str, work: Callable[[Callable, str], dict], came: Callable[[dict], None], *held: QWidget) -> None:
+        """Send it (``actions.write``). *held*: what cannot be used meanwhile: what is sent is what is written. A window over
+        the Manuscript Viewer leaves the main one free, where another account can sign in: that is asked about."""
+        client = self.window_.corrections_client
+        now = account_of(client)
+        if now.id not in ('', self._writer) and not actions.ask(
+                self, tr('You have logged in to another account since you began writing.'), self.send.text(),
+                tr('It will be sent from the account of {name}.').format(name=now.name)):
+            return
+        actions.write(self, client, need, work, came, (self.send, self.cancel, *held))
+
     def reject(self) -> None:
+        if not self.cancel.isEnabled():
+            return                      # being sent: it can no longer be taken back, and how it went is said here
         if self.written() and not actions.ask(self, tr('Close without sending?'), tr('Close'),
                                               tr('What you wrote will be lost.')):
             return
@@ -92,18 +108,18 @@ class CommentWindow(_Window):
     """A comment, a question or a finding about one manuscript."""
 
     def __init__(self, window: Any, place: Place, parent: Optional[QWidget] = None, on_saved: Optional[Callable] = None):
-        super().__init__(parent or window, tr('Comment or ask'), (540, 350))
-        self.window_, self.place, self._on_saved = window, place, on_saved
+        super().__init__(window, parent, tr('Comment or ask'), (540, 350))
+        self.place, self._on_saved = place, on_saved
         named = place.shelfmark or place.sys_id
         top = line(Group(bold(f'{LTR}{named}\u2069', 1.0), QuietLabel(image_name(place, tr) if place.page else '', whole=True), gap=8))
         # A question or a finding is for everyone, and My Library is the reader's alone
         self.choices = Choices([(key, name, what) for key, _icon, name, what, _box in COMMENT_CHOICES], COMMENT, self._choose)
-        self.choices.setVisible(bool(CORPUS_SYS_ID_RE.fullmatch(place.sys_id)))
+        if not CORPUS_SYS_ID_RE.fullmatch(place.sys_id):
+            self.choices.hide()         # never made visible here: with no parent yet, it would be a window for a moment
         self.this_page = QRadioButton(tr('This page only'))
         self.whole = QRadioButton(tr('Entire manuscript'))
         (self.this_page if place.page else self.whole).setChecked(True)
         self.scope = line(Group(self.this_page, self.whole, gap=14))
-        self.scope.setVisible(bool(place.page))
         self.text = QPlainTextEdit()
         self.text.setTabChangesFocus(True)
         self.private = QCheckBox(tr('Private comment (only visible to me)'))
@@ -117,7 +133,7 @@ class CommentWindow(_Window):
         layout.addWidget(self.text, 1)
         layout.addWidget(self.private)
         layout.addWidget(self.goes_on)
-        layout.addWidget(_foot(button(tr('Cancel'), self.reject), self.send, self.go_on))
+        layout.addWidget(_foot(self.cancel, self.send, self.go_on))
         self._choose(COMMENT)
         self.text.setFocus()
 
@@ -149,11 +165,11 @@ class CommentWindow(_Window):
             _show(self.window_)
             if self._on_saved:
                 self._on_saved()
-        actions.write(self, self.window_.corrections_client, tr('Please login to add a comment.'),
-                      lambda client_of, user: store.create_note(
-                          client_of, user, place.sys_id, text, shelfmark=place.shelfmark or None, page=page, scope=scope,
-                          public=public, volume=place.volume if page else None), came,
-                      (self.send, self.choices, self.scope, self.text, self.private))     # what is sent is what is written
+        self._write(tr('Please login to add a comment.'),
+                    lambda client_of, user: store.create_note(
+                        client_of, user, place.sys_id, text, shelfmark=place.shelfmark or None, page=page, scope=scope,
+                        public=public, volume=place.volume if page else None), came,
+                    self.choices, self.scope, self.text, self.private)
 
     def _go_on(self) -> None:
         kind, place, text = self.kind, self.place, self.text.toPlainText().strip()
@@ -198,8 +214,8 @@ class ShareWindow(_Window):
 
     def __init__(self, window: Any, kind: str, parent: Optional[QWidget] = None, places: Iterable[Place] = (), text: str = '',
                  post: Optional[Post] = None):
-        super().__init__(parent or window, tr('Edit the post') if post else tr('Share with the community'), (660, 620))
-        self.window_, self.post = window, post
+        super().__init__(window, parent, tr('Edit the post') if post else tr('Share with the community'), (660, 620))
+        self.post = post
         self.places = list(post.places) if post else list(places)
         self.pictures = _pictures(window, self)
         self.totals: dict = {}          # (manuscript, volume) -> its images
@@ -228,7 +244,7 @@ class ShareWindow(_Window):
         row.addWidget(self.shelf)
         self.recent = self._recent()
         self.title = QLineEdit(post.title if post else '')
-        self.title.setMaxLength(300)
+        self.title.setMaxLength(max(300, len(post.title) if post else 0))      # a longer one is not cut
         self.title.setAccessibleName(tr('Title'))
         self.asked = bold('')
         self.asked.setWordWrap(True)
@@ -250,16 +266,17 @@ class ShareWindow(_Window):
         layout.setSpacing(10)
         layout.addWidget(scrolled(self.form), 1)
         # Its ends stand under the form's, which keeps room for its scroll bar
-        layout.addWidget(column(_foot(button(tr('Cancel'), self.reject), self.send, before=(self.anonymous,)), margins=(0, 0, 8, 0)))
+        layout.addWidget(column(_foot(self.cancel, self.send, before=(self.anonymous,)), margins=(0, 0, 8, 0)))
         self._ask()
         self._draw_manuscripts()
         (self.title if self.places else self.typed).setFocus()
 
     def _now(self) -> tuple:
-        return self.title.text().strip(), self.text.toPlainText().strip()
+        return (self.title.text().strip(), self.text.toPlainText().strip(), self.choices.chosen(), tuple(self.places),
+                self.anonymous.isChecked())
 
     def written(self) -> bool:
-        return self._now() != self._before or bool(not self.post and self._now()[1])
+        return self._now() != self._before if self.post else any(self._now()[:2])
 
     def _ask(self) -> None:
         kind = self.choices.chosen()
@@ -278,14 +295,15 @@ class ShareWindow(_Window):
         box.setProperty('offers', bool(chips))
         return box
 
-    def take(self, sys_id: str, shelfmark: str = '') -> None:
-        """Add a manuscript, once."""
+    def take(self, sys_id: str, shelfmark: str = '', typed: Optional[str] = None) -> None:
+        """Add a manuscript, once. *typed*: what it was looked up by; what was typed since is left there."""
         if not CORPUS_SYS_ID_RE.fullmatch(sys_id):
             return
         if any(place.sys_id == sys_id for place in self.places):
             return actions.say(self, tr('It is already here.'))
         self.places.append(place_of(self.window_, sys_id, shelfmark=shelfmark))
-        self.typed.clear()
+        if typed in (None, self.typed.text().strip()):
+            self.typed.clear()
         self._draw_manuscripts()
 
     def _add_typed(self) -> None:
@@ -299,13 +317,14 @@ class ShareWindow(_Window):
             if not isinstance(found, dict):
                 return actions.say(self, tr('Could not look it up. Try again.'))
             if found.get('sys_id'):
-                return self.take(str(found['sys_id']), found.get('selected_shelfmark') or '')
+                return self.take(str(found['sys_id']), found.get('selected_shelfmark') or '', typed)
             if not found.get('options'):
                 return actions.say(self, tr('No manuscript with this shelfmark was found.'))
             chosen = pick_shelfmark_option(self, found['options'])
             if chosen:
-                self.take(str(chosen.get('sys_id') or ''), chosen.get('shelfmark') or '')
-        actions.run(self, lambda: manager.resolve_system_by_shelfmark(typed), came, self.add)
+                self.take(str(chosen.get('sys_id') or ''), chosen.get('shelfmark') or '', typed)
+        # The post waits for it, or it would be sent without the manuscript
+        actions.run(self, lambda: manager.resolve_system_by_shelfmark(typed), came, (self.add, self.send))
 
     def _draw_manuscripts(self) -> None:
         emptied(self.manuscripts)
@@ -317,7 +336,6 @@ class ShareWindow(_Window):
         """One manuscript: its picture, its shelfmark, and which image of it."""
         images = QComboBox()
         images.setAccessibleName(tr('Image number'))
-        self._fill_images(images, place)
         images.activated.connect(lambda _n: self._set_page(place, images.currentData()))
         volume = f'{tr("Volume")} {place.volume_number}' if place.volume else ''
         box = QWidget()
@@ -328,6 +346,7 @@ class ShareWindow(_Window):
         name = at_start(bold(f'{LTR}{shelfmark_of(self.window_, place)}\u2069'))
         row.addWidget(column(name, QuietLabel(volume, whole=True), gap=0) if volume else name, 1)
         row.addWidget(images)
+        self._fill_images(images, place)        # once it has its place: made visible before, it is a window for a moment
         row.addWidget(button(tr('Remove'), lambda: self._remove(place), 'close'))
         self._count_images(images, place)
         return box
@@ -377,8 +396,8 @@ class ShareWindow(_Window):
 
         def save(client_of: Callable, user: str) -> dict:
             if post:
-                return store.update_post(client_of, post.id, {'title': title, 'content': text, 'type': kind,
-                                                              'shelfmarks': shelfmarks, 'is_anonymous': anonymous})
+                return store.update_post(client_of, post.id, store.changed(post, {
+                    'title': title, 'content': text, 'type': kind, 'shelfmarks': shelfmarks, 'is_anonymous': anonymous}))
             return store.create_post(client_of, user, title, text, kind, shelfmarks, anonymous)
 
         def came(result: dict) -> None:
@@ -386,8 +405,7 @@ class ShareWindow(_Window):
             made = post.id if post else (result.get('row') or {}).get('id')
             self.window_.statusBar().showMessage(tr('Saved') if post else tr('Posted'), 5000)
             _show(self.window_, made)
-        actions.write(self, self.window_.corrections_client, tr('Please login to share a discovery.'), save, came,
-                      (self.send, self.form, self.anonymous))        # what is sent is what is written
+        self._write(tr('Please login to share a discovery.'), save, came, self.form, self.anonymous)
 
 
 def _show(window: Any, post_id: Optional[int] = None) -> None:

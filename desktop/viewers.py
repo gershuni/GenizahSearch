@@ -130,10 +130,19 @@ class ZoomableScrollArea(QGraphicsView):
     design, its own controls drawn for it: the fullscreen window.
     """
     image_changed = pyqtSignal()        # another image, or none (desktop/word_places.py)
+    tool_changed = pyqtSignal()         # ``tool`` is another one, or none
+    zoomed = pyqtSignal()               # the image has another size in the view, or was turned by a quarter
+    turned = pyqtSignal()               # it was turned, by whatever
+    #: How far it can be zoomed: the view's pixels to one of the image's.
+    zoom_range = (0.1, 5.0)
+    #: The image can be moved past the view's edges, as long as so many pixels of it stay in sight, also when it is
+    #: whole: for one that is laid beside another's (desktop/joins_pair.py). None: only as far as there is more of it.
+    keeps_in_sight = None
 
     def __init__(self, parent=None, always_dark=False):
         super().__init__(parent)
         self._always_dark = always_dark
+        self.tool = None                # what the pointer does on the image, when not to move it (take_tool)
         self.scene = QGraphicsScene(self)
         self.setScene(self.scene)
 
@@ -171,6 +180,16 @@ class ZoomableScrollArea(QGraphicsView):
         # Right-click context menu for copy/save
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(self._show_image_context_menu)
+
+    def take_tool(self, tool):
+        """*tool* has the pointer on this image from now on (Measure: desktop/image_measure.py); None: no tool.
+        There is one at a time: the one before is told (``put_down``)."""
+        before, self.tool = self.tool, tool
+        if before is tool:
+            return
+        if before is not None:
+            before.put_down()
+        self.tool_changed.emit()
 
     def _paint_ground(self):
         """The ground and the message colour in the window's theme."""
@@ -254,6 +273,9 @@ class ZoomableScrollArea(QGraphicsView):
         # Guard against destroyed graphics items (async callback after widget close)
         if sip.isdeleted(self._msg_item) or sip.isdeleted(self._pixmap_item):
             return
+        if self._pixmap_item.rotation():        # another image is upright, and drawn so
+            self._pixmap_item.setRotation(0)
+            self.turned.emit()
 
         if not pixmap or pixmap.isNull():
             self._pixmap_item.setVisible(False)
@@ -280,12 +302,17 @@ class ZoomableScrollArea(QGraphicsView):
              self.centerOn(self._pixmap_item)
         self.image_changed.emit()
 
-    def _sync_scene_rect(self):
+    def _sync_scene_rect(self, zoom=None):
         """The view scrolls over the image alone. The scene's own rect only grows (every image
         and message it ever held), so a fitted image landed off centre, and a page's preview
         and its sharp image at different places: the image seemed to jump."""
         if self._pixmap and not self._pixmap.isNull() and not sip.isdeleted(self._pixmap_item):
-            self.setSceneRect(self._pixmap_item.sceneBoundingRect())
+            rect = self._pixmap_item.sceneBoundingRect()
+            if self.keeps_in_sight is not None:
+                zoom, room = zoom or self.transform().m11(), self.viewport().size()
+                across, down = (max(0.0, side - self.keeps_in_sight) / zoom for side in (room.width(), room.height()))
+                rect.adjust(-across, -down, across, down)
+            self.setSceneRect(rect)
 
     def set_status_message(self, text):
         if sip.isdeleted(self._msg_item) or sip.isdeleted(self._pixmap_item):
@@ -314,12 +341,15 @@ class ZoomableScrollArea(QGraphicsView):
         self._rotation = angle % 360 if angle is not None else 0
         self._pixmap_item.setRotation(self._rotation)
         self._sync_scene_rect()
+        self.turned.emit()
 
     def rotate_view(self, degrees):
         """Add degrees to current rotation and update."""
         self._rotation = (self._rotation + degrees) % 360
         self._pixmap_item.setRotation(self._rotation)
         self._sync_scene_rect()
+        self.zoomed.emit()
+        self.turned.emit()
 
     def wheelEvent(self, event):
         if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
@@ -347,13 +377,35 @@ class ZoomableScrollArea(QGraphicsView):
         current_scale = self.transform().m11()
         new_scale = current_scale * factor
 
-        # Clamp zoom level (0.1 to 5.0)
-        if new_scale < 0.1:
-            factor = 0.1 / current_scale
-        elif new_scale > 5.0:
-            factor = 5.0 / current_scale
+        # Clamp zoom level
+        least, most = self.zoom_range
+        if new_scale < least:
+            factor = least / current_scale
+        elif new_scale > most:
+            factor = most / current_scale
 
+        if self.keeps_in_sight is not None and factor < 1:
+            self._sync_scene_rect(current_scale * factor)       # first the room, or the image would be moved
         self.scale(factor, factor)
+        if self.keeps_in_sight is not None:
+            self._sync_scene_rect()
+        self.zoomed.emit()
+
+    def fit_zoom(self):
+        """The zoom at which the image, as it is turned, is whole in the view: what ``_apply_fit_to_viewport`` gives."""
+        image, room = self._pixmap_item.sceneBoundingRect(), self.viewport().size()
+        return max(1e-3, 0.95 * min((room.width() - 4) / image.width(), (room.height() - 4) / image.height()))
+
+    def zoom_to(self, zoom, whole=False):
+        """The image at *zoom* (as ``zoom_range``), about the middle of what is seen of it; *whole*: the image itself in
+        the middle. Set from outside the view: it is fitted to the view no more."""
+        self._auto_fit_enabled = False
+        anchor = self.transformationAnchor()
+        self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)
+        self._apply_zoom(zoom / self.transform().m11())
+        self.setTransformationAnchor(anchor)
+        if whole:
+            self.centerOn(self._pixmap_item)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -361,6 +413,8 @@ class ZoomableScrollArea(QGraphicsView):
             self._update_text_pos()
         elif self._auto_fit_enabled:
             self._apply_fit_to_viewport()
+        elif self.keeps_in_sight is not None:
+            self._sync_scene_rect()
 
     def _apply_fit_to_viewport(self):
         if not self._pixmap or self._pixmap.isNull():
@@ -371,6 +425,10 @@ class ZoomableScrollArea(QGraphicsView):
         # Scale down a bit to have margins (the image, now smaller than the view, is centred by
         # the view's alignment: it scrolls over the image alone, _sync_scene_rect)
         self.scale(0.95, 0.95)
+        if self.keeps_in_sight is not None:
+            self._sync_scene_rect()
+            self.centerOn(self._pixmap_item)
+        self.zoomed.emit()
         return True
 
     def set_adjustments(self, brightness=None, contrast=None, gamma=None, invert=None):
@@ -680,13 +738,20 @@ class FullscreenImageWindow(QMainWindow):
             self._sl_gamma.setValue(int(sa._gamma * 100))
             self._btn_invert.setChecked(sa._invert)
             if sa._rotation:
-                self._slider_rotation.setValue(int(sa._rotation))
+                self._turn_to(sa._rotation)
 
         self._update_page_label()
+        scale = getattr(parent_viewer, 'image_scale', None)
+        if scale is not None:
+            scale.also_on(self._scroll_area)        # the scale bar, here too
 
     def _adjust_rotation(self, delta):
-        new_val = (self._slider_rotation.value() + delta) % 360
-        self._slider_rotation.setValue(int(new_val))
+        self._turn_to((self._scroll_area._rotation + delta) % 360)
+
+    def _turn_to(self, angle):
+        """The slider goes by whole degrees; the image keeps the half it was given."""
+        self._slider_rotation.setValue(int(angle))
+        self._scroll_area.set_rotation(angle)
 
     def _update_page_label(self):
         if self._parent_viewer:
@@ -704,7 +769,10 @@ class FullscreenImageWindow(QMainWindow):
             c = self._sl_contrast.value()
             g = self._sl_gamma.value()
             inv = self._btn_invert.isChecked()
+            turned = self._scroll_area._rotation
             self._scroll_area.set_image(pixmap)
+            if turned:
+                self._scroll_area.set_rotation(turned)
             if b or c or g != 100 or inv:
                 self._scroll_area.set_adjustments(
                     brightness=b, contrast=c, gamma=g / 100.0, invert=inv)
@@ -815,6 +883,41 @@ def resolve_full_url(base_url):
     return f"{base_url}/full/2000,/0/default.jpg"
 
 
+class CreditLine(QLabel):
+    """The image's credit, and whose its scale is after it on the same line, where there is room for both: a second
+    line would take the image's."""
+    beside_shown = pyqtSignal(bool)         # there is room for it now, or not any more
+
+    def __init__(self, text=""):
+        super().__init__(text)
+        self.beside = QLabel("", self)
+        self.beside.hide()
+
+    def say_beside(self, text):
+        """*text* after the credit, '' for nothing; whether it is on show (then ``beside_shown``)."""
+        self.beside.setText(f"\u00b7 {text}" if text else "")
+        self._place()
+        return not self.beside.isHidden()
+
+    def _place(self):
+        width, gap = self.beside.sizeHint().width(), 4
+        said = self.fontMetrics().horizontalAdvance(self.text())
+        after = (self.width() + said) // 2 + gap        # the credit is in the middle of its line
+        self.beside.setGeometry(self.width() - after - width if self.isRightToLeft() else after, 0, width, self.height())
+        shown = bool(self.beside.text() and self.text()) and after + width <= self.width()
+        if shown == self.beside.isHidden():
+            self.beside.setVisible(shown)
+            self.beside_shown.emit(shown)
+
+    def setText(self, text):  # noqa: N802 - Qt API
+        super().setText(text)
+        self._place()
+
+    def resizeEvent(self, event):  # noqa: N802 - Qt API
+        super().resizeEvent(event)
+        self._place()
+
+
 class ManuscriptViewerWidget(QWidget):
     """Reusable widget for displaying manuscript images with navigation."""
     _thumbnail_ready = pyqtSignal(QPixmap, int, int)  # pixmap, page_index, load_generation
@@ -854,6 +957,7 @@ class ManuscriptViewerWidget(QWidget):
         self._wanted_page_url = None  # the page set_page shows or is loading (None: ask again)
         self._sharp_shown_gen = None  # the load generation whose sharp image is on screen
         self._inflight_threads = []  # Canceled-but-still-running QThreads kept alive until finished
+        self.image_scale = None      # the scale bar and Measure, where the host gives them (desktop/image_scale.py)
         self.external_provider = None
         self._closing = False
         self._nav_debounce_timer = QTimer(self)  # Persistent QTimer for debouncing rapid set_page calls
@@ -1044,7 +1148,7 @@ class ManuscriptViewerWidget(QWidget):
         layout.addWidget(self.adj_row)
 
         # Attribution
-        self.lbl_attribution = QLabel("")
+        self.lbl_attribution = CreditLine("")
         self.lbl_attribution.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lbl_attribution.setWordWrap(True)
         self.lbl_attribution.setStyleSheet("font-size: 10px; color: #7f8c8d; background: transparent; margin: 0px;")
@@ -1415,6 +1519,8 @@ class ManuscriptViewerWidget(QWidget):
         """Stop all running image loading threads. Call before destroying widget."""
         self._closing = True
         self._nav_debounce_timer.stop()
+        if self.image_scale is not None:
+            self.image_scale.stop()
         # Cancel active threads
         for thread in [self.loader_thread, self.preload_worker, self.preview_thread]:
             if thread and thread.isRunning():
@@ -1439,6 +1545,7 @@ class ManuscriptViewerWidget(QWidget):
                 and self._sharp_shown_gen != generation):
             self.scroll_area.set_image(pix)
             self._sync_fullscreen_image()
+            self.slider_rotation.setValue(0)
 
     @staticmethod
     def preview_url_for(base_url):
@@ -1784,7 +1891,7 @@ class ManuscriptViewerWidget(QWidget):
     def _open_fullscreen(self):
         """Open current image in fullscreen window."""
         pixmap = self.scroll_area._pixmap
-        if not pixmap or pixmap.isNull():
+        if not pixmap or pixmap.isNull() or self.scroll_area._says():      # "Loading...": it is the last page's still
             return
         win = FullscreenImageWindow(pixmap, parent_viewer=self)
         win.page_changed.connect(self._on_fullscreen_page_change)

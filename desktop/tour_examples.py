@@ -1,25 +1,30 @@
 # -*- coding: utf-8 -*-
-"""What the What's New tour opens by itself for a control that waits for a manuscript or for a search's
-results: one manuscript and one search, chosen because they have what the stops point at.
+"""What the What's New tour opens by itself for a control that waits for a manuscript, for a search's
+results or for a list of Browse by Identification: one of each, chosen because they have what the stops
+point at.
 
 What the user has is not lost. A search is run only when there are no results and nothing is typed in the
 box. A manuscript is opened when none is, or when the one that is open does not have the control; that one
-is opened again when the tour ends. An edit, a Reading Desk and a file of My Library are never left: there
+is opened again when the tour ends. A list is made only where nothing is chosen, and the page to choose in
+comes back at the next stop. An edit, a Reading Desk and a file of My Library are never left: there
 the strip says what to do, as it does when the program has no data.
 
-Neither is the user's own doing, so neither is recorded: not in Recently Viewed (``opening``), not among
-the recent searches (``searched``), not in the usage counts.
+None is the user's own doing, so none is recorded: not in Recently Viewed (``opening``), not among
+the recent searches (``searched``), not as the last list (``listed``), not in the usage counts.
 """
 from __future__ import annotations
 
 from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 
+from desktop import catalog_browse
 from desktop.show_me import Place
 
 #: T-S 18J3.2, a letter of two pages, with both automatic texts and words that have places.
 MANUSCRIPT = '990051252020205171'
 #: The marriage formula: results in every kind of text, the new ones among them.
 WORDS = 'כדת משה וישראל'
+#: The letters, in Browse by Identification.
+LIST = {'domain': 'Letters'}
 #: How often it looks whether the program has loaded, or the search has ended, in ms.
 LOOK_MS = 200
 
@@ -35,6 +40,11 @@ def searched(window, query: str) -> bool:
     ours = getattr(window, '_tour_search', None) == query
     window._tour_search = None
     return ours
+
+
+def listed(window) -> bool:
+    """Whether what Browse by Identification lists now is the tour's."""
+    return bool(getattr(window, '_tour_lists', False)) and catalog_browse.filters_of(window) == LIST
 
 
 def _loading(window) -> bool:
@@ -53,12 +63,15 @@ class Examples(QObject):
         super().__init__(whats_new)
         self._window, self._place, self._asked = whats_new._window, None, False
         self._theirs: tuple | None = None           # the manuscript that was open: its number, page and volume
+        self._modes: tuple | None = None            # the search mode that was chosen, and the search's own
         self.coming = False
         self._timer = QTimer(self, interval=LOOK_MS)
         self._timer.timeout.connect(self._look)
 
     def bring(self, place: Place | None) -> None:
         """Open what *place* waits for: now, or when the program has loaded."""
+        if place is None or place.state != 'list':
+            self._unlist()
         self._place, self._asked = place, False
         self._look()
 
@@ -69,20 +82,31 @@ class Examples(QObject):
 
     def keep(self) -> None:
         """The tour's example stays with the user, and what it took the place of is not opened again."""
-        self._theirs = None
+        self._theirs, self._modes, self._window._tour_lists = None, None, False
 
     def put_back(self) -> bool:
-        """The manuscript the user had open, again, if the tour's is still in its place."""
-        window, theirs = self._window, self._theirs
-        self._theirs = None
+        """The search mode and the manuscript the user had, again, if the tour's are still in their place;
+        whether the manuscript is."""
+        self._unlist()
+        window, theirs, modes = self._window, self._theirs, self._modes
+        self._theirs = self._modes = None
+        if modes and window.mode_combo.currentIndex() == modes[1]:
+            window.mode_combo.setCurrentIndex(modes[0])
         if theirs is None or window.current_browse_sid != MANUSCRIPT or window.browse_reading_desk_active:
             return False
         sys_id, page, volume = theirs
         self._open(sys_id)
-        if window.current_browse_sid == sys_id and (page or 1) > 1:
+        if window.current_browse_sid == sys_id and (volume or (page or 1) > 1):
             window.current_browse_p, window.current_browse_volume_ie = page, volume
             window.browse_load_page()
         return True
+
+    def _unlist(self) -> None:
+        """The page to choose in, again, if the tour's list is still in its place."""
+        window = self._window
+        if listed(window):
+            catalog_browse.set_filters(window, {})
+        window._tour_lists = False
 
     # -- what is missing ------------------------------------------------------------------------
 
@@ -92,6 +116,8 @@ class Examples(QObject):
             return False
         if place.state == 'results':
             return place.missing() and not window.query_input.text().strip()
+        if place.state == 'list':
+            return place.missing()
         if place.state != 'page' or getattr(window, 'browse_edit_mode', False) or window.browse_reading_desk_active:
             return False
         return place.missing() or not (place.usable() or window.current_browse_sid == MANUSCRIPT
@@ -103,7 +129,7 @@ class Examples(QObject):
             coming = self._place is not None and self._place.missing() and bool(getattr(window, 'is_searching', False))
         elif not self._wanted():
             coming = False
-        elif _loading(window):
+        elif _loading(window) or (self._place.state == 'list' and catalog_browse.domains_come(window)):
             coming = True
         else:
             self._asked = True
@@ -122,13 +148,23 @@ class Examples(QObject):
                 self._theirs = (window.current_browse_sid, window.current_browse_p, window.current_browse_volume_ie)
             self._open(MANUSCRIPT)
             return False
+        if self._place.state == 'list':
+            if catalog_browse.has_domain(window, LIST['domain']):       # else there is no catalogue here
+                window._tour_lists = True
+                catalog_browse.set_filters(window, LIST)
+            return False
+        chosen = window.mode_combo.currentIndex()
         window.query_input.setText(WORDS)
         window._go_to_word_mode()
+        ours = window.mode_combo.currentIndex()
         window._tour_search = WORDS
         window.toggle_search()
         if not window.is_searching:                 # refused: the user's filters, or a file being replaced
             window.query_input.clear()
+            window.mode_combo.setCurrentIndex(chosen)
             return False
+        if chosen != ours:
+            self._modes = chosen, ours
         window._current_search_run['emitted'] = True
         window._focus_at_search_start = None        # the cursor stays in the strip when the results come
         return True

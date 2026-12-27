@@ -23,9 +23,10 @@ from desktop import theme
 from desktop.browse_bars import Group, line
 from desktop.gui_threads import _retire_worker
 from desktop.image_loader import ImageLoaderThread
+from desktop.image_scale import pane_scale
 from desktop.joins_marks import page_html
 from desktop.joins_parts import column, flat_button, light_or_dark_turned, ltr, quiet, toggle, tones
-from desktop.joins_workers import library_picture, own_page, show_picture
+from desktop.joins_workers import later_volume, library_picture, own_page, show_picture
 from desktop.page_versions import PageVersions
 from desktop.reading_desk_images import full_image_url, image_tools
 from desktop.viewers import FullscreenImageWindow, ZoomableScrollArea, detect_external_provider
@@ -33,7 +34,9 @@ from desktop.widgets.line_number_text_edit import (
     apply_line_numbered_text, is_line_numbers_enabled, refresh_visibility, set_line_numbers_enabled,
 )
 from desktop.word_places import PaneText, WordPlaces, on_when_unset, page_index
-from genizah_core import CURRENT_LANG, get_logger, get_volumes_for_sys_id, load_app_config, save_app_config, tr
+from genizah_core import (
+    CURRENT_LANG, get_logger, get_volumes_for_sys_id, load_app_config, resolve_volume_suffix, save_app_config, tr,
+)
 from shared import nli_circuit_breaker
 from shared.library_images import image_place, oxford_page_image, page_count
 
@@ -92,10 +95,10 @@ class PageReader(QThread):
     text_ready = pyqtSignal(object)      # joins_workers.own_page's dict, {} when it failed
     images_ready = pyqtSignal(object)    # meta_mgr.enrich_metadata's dict, {} when it failed
 
-    def __init__(self, searcher: Any, meta_mgr: Any, sys_id: str, page: int, images_too: bool) -> None:
+    def __init__(self, searcher: Any, meta_mgr: Any, sys_id: str, page: int, images_too: bool, volume: str = "") -> None:
         super().__init__()
         self._searcher, self._meta_mgr, self._sys_id, self._page = searcher, meta_mgr, sys_id, page
-        self._images_too = images_too
+        self._images_too, self._volume = images_too, volume
         self._cancel = False
 
     def cancel(self) -> None:
@@ -103,7 +106,7 @@ class PageReader(QThread):
 
     def run(self) -> None:
         try:
-            there = own_page(self._searcher, self._sys_id, self._page)
+            there = own_page(self._searcher, self._sys_id, self._page, self._volume)
         except Exception:  # noqa: BLE001 - a page with no text, never a crash
             there = {}
         if self._cancel:
@@ -112,7 +115,8 @@ class PageReader(QThread):
         if not self._images_too:
             return
         try:
-            meta = self._meta_mgr.enrich_metadata(self._sys_id) or {}
+            later = {"suffix": resolve_volume_suffix(self._sys_id, self._volume)} if self._volume else {}
+            meta = self._meta_mgr.enrich_metadata(self._sys_id, **later) or {}
         except Exception:  # noqa: BLE001
             meta = {}
         if not self._cancel:
@@ -139,6 +143,7 @@ class PagePane(QWidget):
         super().__init__()
         self._wb, self._find = wb, find
         self.sys_id, self.page, self.pages = "", 1, 0
+        self.volume = ""                            # ``joins_workers.volume_of``
         self.text = self.lines = ""
         self.version: dict = {}
         self.meta: dict = {}
@@ -150,6 +155,7 @@ class PagePane(QWidget):
         self._reader: Optional[PageReader] = None
         self._loader: Optional[ImageLoaderThread] = None
         self._full: Optional[QPixmap] = None
+        self.waiting = False                        # for the page's image
         self._fullscreen: Any = None
 
         self.scroll_area = ZoomableScrollArea()       # the name WordPlaces and the fullscreen window read
@@ -170,14 +176,13 @@ class PagePane(QWidget):
         on_when_unset()
         self.places = WordPlaces(self.browser, self, self._key, self)
         theme.set_role(self.places.button, theme.TOGGLE_ROLE, narrow=True)
-        theme.set_role(self.places.options.button, theme.FLAT_ROLE)
         self.smaller = flat_button("\u200eA\u2212\u200e", clicked=lambda: text_size().step(-1), tip=tr("Smaller text"), name=tr("Smaller text"))
         self.larger = flat_button("\u200eA+\u200e", clicked=lambda: text_size().step(1), tip=tr("Larger text"), name=tr("Larger text"))
         self.versions = PageVersions(getattr(wb, "_app", None), (lambda text: find(text, self.page)) if find else None, self)
         self.versions.chosen.connect(self._version_chosen)
         # What a narrow pane sends to a second line is the image's: the two letters never stand there alone.
         self._text_tools = (Group(self.numbers, self.smaller, self.larger, gap=2),
-                            Group(self.places.button, self.places.options.button, gap=4))
+                            Group(self.places.button))
         self.head = line(Group(self.versions.combo, self.versions.legend, gap=4), self._text_tools[0],
                          after=(self._text_tools[1],))
         text_size().changed.connect(self._size_changed)
@@ -194,6 +199,7 @@ class PagePane(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.split)
+        self.image_scale = pane_scale(self)         # the scale bar and Measure; None while they are off
         self._show_where()
 
     # -- which page -----------------------------------------------------------------------------
@@ -206,10 +212,10 @@ class PagePane(QWidget):
     def active_list(self) -> list:
         return [None] * max(self.pages, 1)
 
-    def open(self, sys_id: str, page: int = 1) -> None:
+    def open(self, sys_id: str, page: int = 1, volume: str = "") -> None:
         """Show a page of a fragment, its first or another's."""
-        other = sys_id != self.sys_id
-        self.sys_id, self.page = sys_id, max(1, int(page or 1))
+        other = (sys_id, volume) != (self.sys_id, self.volume)
+        self.sys_id, self.volume, self.page = sys_id, volume, max(1, int(page or 1))
         if other:
             self.meta, self.images, self._whose, self.pages = {}, [], None, 0
         self._read(images_too=other or not self.images)
@@ -217,8 +223,8 @@ class PagePane(QWidget):
     def close_page(self) -> None:
         """No page on show."""
         self._drop_workers()
-        self.sys_id, self.page, self.pages, self.text, self.lines, self.version = "", 1, 0, "", "", {}
-        self.meta, self.images, self._whose, self._full = {}, [], None, None
+        self.sys_id, self.volume, self.page, self.pages, self.text, self.lines, self.version = "", "", 1, 0, "", "", {}
+        self.meta, self.images, self._whose, self._full, self.waiting = {}, [], None, None, False
         self.scroll_area.set_image(None)
         self.browser.clear()
         self._show_where()
@@ -235,11 +241,12 @@ class PagePane(QWidget):
         self._drop_workers()
         self._turn += 1
         turn = self._turn
-        self._full = None
+        self._full, self.waiting = None, True
         self.scroll_area.set_image(None)
         self.scroll_area.set_status_message(tr("Loading..."))
+        self.show_text("")                          # the last page's never stands under this one's number
         self._show_where()
-        reader = self._reader = PageReader(self._wb.searcher, self._wb.meta_mgr, self.sys_id, self.page, images_too)
+        reader = self._reader = PageReader(self._wb.searcher, self._wb.meta_mgr, self.sys_id, self.page, images_too, self.volume)
         reader.text_ready.connect(lambda there, t=turn: self._text_came(t, there))
         reader.images_ready.connect(lambda meta, t=turn: self._images_came(t, meta))
         reader.start()
@@ -257,6 +264,8 @@ class PagePane(QWidget):
         """The window is closing."""
         self._drop_workers()
         self.places.stop()
+        if self.image_scale is not None:
+            self.image_scale.stop()
 
     # -- what was read ----------------------------------------------------------------------------
 
@@ -280,6 +289,8 @@ class PagePane(QWidget):
     def _images_came(self, turn: int, meta: dict) -> None:
         if turn != self._turn:
             return
+        if later_volume(self.sys_id, self.volume):      # the library's list is counted from the first volume
+            meta = {**meta, "images": meta.get("images_nli") or [], "images_ext": []}
         self.meta = meta
         self.images = meta.get("images") or []
         # "images" is the library's own list where there is one, else NLI's; NLI's also where the library's does
@@ -333,8 +344,8 @@ class PagePane(QWidget):
         own, nli = self._image_urls()
         first = own or nli
         # Each stands in for the other when it does not load.
-        other = (library_picture(self._wb.meta_mgr, self.sys_id, self.page, 2000) if first == nli or self._whose == "nli"
-                 else lambda: nli)
+        other = (library_picture(self._wb.meta_mgr, self.sys_id, self.page, 2000, self.volume)
+                 if first == nli or self._whose == "nli" else lambda: nli)
         self._shown_whose = self._whose if own else "nli"
         loader = self._loader = ImageLoaderThread(first, other)
         show_picture(loader, lambda image, down, t=turn: self._image_came(t, image, down),
@@ -352,11 +363,12 @@ class PagePane(QWidget):
             self._shown_whose = None if self._shown_whose == "nli" else "nli"
         self._full = QPixmap.fromImage(image)
         self.scroll_area.set_image(self._full)
+        self.waiting = False
         self.images_changed.emit()
         self._show_in_fullscreen()
 
     def _image_missing(self, why: str) -> None:
-        self._full = None
+        self._full, self.waiting = None, False
         self.scroll_area.set_image(None)
         self.scroll_area.set_status_message(why)
         self.images_changed.emit()
@@ -374,7 +386,7 @@ class PagePane(QWidget):
     # -- the words' places ---------------------------------------------------------------------------
 
     def _key(self) -> tuple:
-        return self.sys_id, None, self.page
+        return self.sys_id, self.volume or None, self.page
 
     def _image_of(self, page: tuple) -> Optional[tuple]:
         if page != self._key():
@@ -403,6 +415,11 @@ class PagePane(QWidget):
         self.smaller.setEnabled(size > LEAST_PT)
         self.larger.setEnabled(size < MOST_PT)
         refresh_visibility(self.browser)
+
+    def give_image(self, pixels: int) -> None:
+        """So many pixels more for the image and what is under it, from the text's side."""
+        above, below = self.split.sizes()
+        self.split.setSizes([above + pixels, below - pixels])
 
     def set_text_visible(self, on: bool) -> None:
         """Without the text the image has its room, and the list of versions stands under it."""

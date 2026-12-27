@@ -70,7 +70,7 @@ NO_FETCH = ('/api/nli_image/not-an-id', '/api/proxy_image?url=')
 
 def _image_routes(app):
     return [r for r in app.routes if isinstance(r, APIRoute) and 'GET' in r.methods
-            and r.path.startswith('/api/') and re.search(r'image|folio', r.path)]
+            and r.path.startswith('/api/') and re.search(r'image|folio|puzzle', r.path)]
 
 
 def test_every_image_proxy_route_is_charged(routes_app):

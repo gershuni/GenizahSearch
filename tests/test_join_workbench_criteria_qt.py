@@ -64,6 +64,7 @@ def workers(monkeypatch):
 
 @pytest.fixture
 def pane_of(monkeypatch):
+    monkeypatch.delenv("IMAGE_SCALE_ENABLED", raising=False)
     def make(rows=((A, 1), (A, 2), (B, 1), (C, 1), (D, 1))):
         from shared.joins_lab import normalize_candidate
         pane = make_pane(monkeypatch, catalogue=True)

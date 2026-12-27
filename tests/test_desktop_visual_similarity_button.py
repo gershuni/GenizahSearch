@@ -242,6 +242,15 @@ def test_browse_click_names_a_manuscript_the_catalogue_does_not_know_by_its_numb
     assert browse.opened[0][0]["display"]["shelfmark"] == WITH
 
 
+def test_find_joins_names_the_volume_whose_page_is_on_show(browse, database):
+    _show(browse, WITH)
+    browse.current_browse_p, browse.current_browse_volume_ie = 2, "IE22"
+    browse._browse_open_join_workbench()
+    browse.current_browse_volume_ie = None
+    browse._browse_open_join_workbench()
+    assert [res["uid"] for res, _source in browse.opened] == ["IE22_P002", f"{WITH}_P002"]
+
+
 def test_the_click_lands_in_the_real_joins_lab_on_its_look_alikes(browse, database, monkeypatch):
     """The whole way: the button, the real `open_joins_workbench`, the real Joins Lab. Only the
     lab's loaders are held back (the fragment's page and details, its known joins, the results'
@@ -251,7 +260,7 @@ def test_the_click_lands_in_the_real_joins_lab_on_its_look_alikes(browse, databa
     monkeypatch.setattr(jw.JoinWorkbenchWindow, "_read_details", lambda self: None)
     monkeypatch.setattr(joins_page_pane.PagePane, "_read", lambda self, *a, **k: None)
     monkeypatch.setattr(joins_pane.JoinCandidatePane, "_find_pictures", lambda self, wanted: None)
-    monkeypatch.setattr(joins_pane.JoinCandidatePane, "read_text", lambda self, sid, page, done: None)
+    monkeypatch.setattr(joins_pane.JoinCandidatePane, "read_text", lambda self, sid, page, done, volume: None)
     monkeypatch.setattr(joins_pane.JoinCandidatePane, "_start_enrich", lambda self, *a, **k: None)
     del browse.open_joins_workbench                  # the real method again
     browse.meta_mgr = MagicMock(csv_bank={})

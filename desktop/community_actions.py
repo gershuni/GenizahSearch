@@ -70,10 +70,10 @@ def signed_in(asker: QWidget, client: Any, text: str) -> bool:
 
 
 def write(asker: QWidget, client: Any, need: str, work: Callable[[Callable, str], dict], then: Callable[[dict], None],
-          button: Union[QWidget, tuple, None] = None, failed: str = '') -> None:
+          button: Union[QWidget, tuple, None] = None, failed: str = '', ended: Callable[[], None] = lambda: None) -> None:
     """Save something: *work(client_of, the account's id)* gives a result of shared/community_store.py, and
     *then(result)* is called once it is saved. *need*: what an account is needed for. *failed*: what is said
-    when it was not saved, instead of the usual words."""
+    when it was not saved, instead of the usual words. *ended*: called first, saved or not."""
     if not signed_in(asker, client, need):
         return
 
@@ -83,6 +83,7 @@ def write(asker: QWidget, client: Any, need: str, work: Callable[[Callable, str]
         return work(client._get_client, account.id) if account.id and client.is_logged_in() else SIGNED_OUT
 
     def came(result: Any) -> None:
+        ended()
         if isinstance(result, dict) and result.get('success'):
             then(result)
         elif isinstance(result, dict) and result.get('signed_out'):

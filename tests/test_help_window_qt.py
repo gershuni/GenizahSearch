@@ -98,6 +98,16 @@ def test_help_is_loaded_from_its_own_address_with_one_language(make):
     assert "חיפוש" in hebrew.text.toPlainText()
 
 
+def test_measuring_is_described_only_where_the_program_has_it(make, monkeypatch):
+    said = {"en": "It is known for about", "he": "הוא ידוע לכל היותר"}
+    for on in (False, True):
+        monkeypatch.setenv("IMAGE_SCALE_ENABLED", "1" if on else "0")
+        for lang, words in said.items():
+            text = make(lang=lang).text.toPlainText()
+            assert (words in " ".join(text.split())) is on
+            assert ("Work from it" if lang == "en" else "עבודה מהקטע הזה") in text      # what stands around it
+
+
 def test_back_returns_from_a_section_and_forward_goes_there_again(make):
     dlg = make()
     assert not dlg.btn_back.isEnabled() and not dlg.btn_forward.isEnabled()

@@ -23,13 +23,12 @@ from typing import Any, Callable, Optional, Sequence
 from PyQt6 import sip
 from PyQt6.QtCore import QEvent, QObject, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QImage, QTextCharFormat, QTextCursor
-from PyQt6.QtWidgets import QApplication, QPushButton, QScrollArea, QTextEdit
+from PyQt6.QtWidgets import QApplication, QScrollArea, QTextEdit
 
 import genizah_core  # its load/save, looked up when called (tests patch them there)
 from desktop import theme
 from desktop.browse_bars import beside_line_numbers
-from desktop.widgets.icons import set_icon
-from desktop.word_place_mark import Options, Shown, look
+from desktop.word_place_mark import ENLARGE_NO, Options, Shown, look
 from genizah_core import tr
 from shared.library_images import page_index
 from shared.word_positions import WORD, Row, aspect_agrees, line_columns, marks_at, next_mark, standing, turned_round
@@ -220,16 +219,11 @@ class WordPlaces(QObject):
         self._cursor, self._keys = -1, False
         self._pressed: Any = None
         self._shown = Shown()
-        self.options = Options(self, self._look_changed)
+        self.options = Options(self, bool((genizah_core.load_app_config() or {}).get(SETTING, True)), self._switched,
+                               self._look_changed)
+        self.button = self.options.button
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="word-places")
         self._found.connect(self._take)
-        self.button = QPushButton(tr("Words on image"))
-        set_icon(self.button, "highlight_alt")
-        self.button.setAccessibleName(tr("Show words on the image"))
-        self.button.setCheckable(True)
-        self.button.setChecked(bool((genizah_core.load_app_config() or {}).get(SETTING, True)))
-        self.button.clicked.connect(self._switched)
-        self.button.hide()
         for widget in (edit, edit.viewport()):
             widget.installEventFilter(self)
         edit.viewport().setMouseTracking(True)
@@ -312,6 +306,7 @@ class WordPlaces(QObject):
             self._views.append(view)
             view.viewport().installEventFilter(self)
             view.viewport().setMouseTracking(True)
+            view.tool_changed.connect(self._look_changed)
 
     def _redrawn(self) -> None:
         self._drawn, self._read = self._drawn + 1, None
@@ -349,9 +344,8 @@ class WordPlaces(QObject):
                     credits += [credit(overlay)] if credit(overlay) not in credits else []
                 claimed.update(row[0] for row in rows)
         if credits:
-            self.button.setToolTip("\n".join([tr("Show words on the image"), *credits]))
-        for button in (self.button, self.options.button):
-            button.setVisible(bool(self._rows) or let_go)
+            self.button.setToolTip("\n".join([tr("Words on image"), *credits]))
+        self.button.setVisible(bool(self._rows) or let_go)
         # An image that arrived beside another page changed nothing here: the same word stays marked.
         now = {id(row): i for i, row in enumerate(self._rows)}
         self._cursor = now.get(id(cursor), -1)
@@ -411,12 +405,12 @@ class WordPlaces(QObject):
     def _ready(self) -> bool:
         return bool(self._rows) and self.button.isChecked() and self._edit.isReadOnly()
 
-    def _switched(self) -> None:
-        genizah_core.save_app_config({SETTING: self.button.isChecked()})
+    def _switched(self, on: bool) -> None:
+        genizah_core.save_app_config({SETTING: on})
         self._mark([])
 
     def _look_changed(self) -> None:
-        """Another way to show a word was chosen: the word marked now takes it."""
+        """Another way to show a word was chosen, or a tool took an image's pointer: the word marked now takes it."""
         chosen = self._active
         self._mark([])
         self._mark(chosen)
@@ -440,7 +434,9 @@ class WordPlaces(QObject):
             ours.append(choice)
             if mark.polygon not in drawn:
                 drawn.add(mark.polygon)
-                self._shown.add(self._on[i], mark, [r[3] for r in self._rows if r[0] == row], how)
+                # An enlarged word would cover what a tool measures there.
+                here = how if self._on[i].tool is None else replace(how, enlarge=ENLARGE_NO)
+                self._shown.add(self._on[i], mark, [r[3] for r in self._rows if r[0] == row], here)
         others = [s for s in self._edit.extraSelections() if not s.format.hasProperty(_OURS)]
         self._edit.setExtraSelections(others + ours)
 
@@ -509,8 +505,8 @@ class WordPlaces(QObject):
             return self._key_event(kind, event)
         view = next((v for v in self._views if not sip.isdeleted(v) and v.viewport() is watched), None)
         on_text = watched is self._edit.viewport()
-        if view is None and not on_text:
-            return False
+        if (view is None and not on_text) or (view is not None and view.tool is not None):
+            return False                # nothing of ours, or an image whose pointer a tool has
         if kind == QEvent.Type.MouseButtonPress:
             self._pressed, self._keys, self._cursor = event.position().toPoint(), False, -1
         if not self._ready():
@@ -566,8 +562,7 @@ def browse_places(owner: Any) -> WordPlaces:
     on_when_unset()
     places = WordPlaces(owner.browse_text, owner.browse_viewer, owner._browse_page_key, owner)
     owner.btn_b_word_places = places.button             # What's New points at it (shared/whats_new_stops.py)
-    for button in (places.button, places.options.button):
-        beside_line_numbers(owner, button)
+    beside_line_numbers(owner, places.button)
     return places
 
 
@@ -588,10 +583,8 @@ def viewer_places(dialog: Any, row: Any) -> WordPlaces:
     places = WordPlaces(dialog.text_ms, dialog.ms_viewer, dialog._rd_page_key, dialog)
     for button in (places.button, dialog.btn_rd_line_numbers):       # each is seen to be on
         theme.set_role(button, theme.TOGGLE_ROLE, narrow=button is places.button)
-    theme.set_role(places.options.button, theme.QUIET_ROLE, narrow=True)
-    for button in (places.button, places.options.button):
-        at = row.indexOf(dialog.btn_rd_line_numbers)
-        row.insertWidget(at + 1 if at == 0 else at, button)      # "# Lines" is first in Hebrew
+    at = row.indexOf(dialog.btn_rd_line_numbers)
+    row.insertWidget(at + 1 if at == 0 else at, places.button)      # "# Lines" is first in Hebrew
     return places
 
 

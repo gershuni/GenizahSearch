@@ -136,6 +136,18 @@ def test_mine_lists_all_the_notices_and_what_the_reader_added(reader):
     _go(steps)
 
 
+def test_mine_says_when_the_updates_could_not_be_read(reader):
+    async def steps(user):
+        said = 'Some of this could not be loaded now.'
+        await _open(user, '/_test/community?show=mine')
+        assert await _until(lambda: 'cn-row' in _notices(user))
+        assert said not in {getattr(e, 'text', '') for e in _all(user)}
+        STATE['news'] = None
+        await _open(user, '/_test/community?show=mine')
+        assert await _until(lambda: said in {getattr(e, 'text', '') for e in _all(user)})
+    _go(steps)
+
+
 def test_mine_says_what_will_be_there_for_a_reader_who_added_nothing(reader):
     async def steps(user):
         STATE.update(community=_build(discoveries=[_post(2, user_id='u2')]), news=News())

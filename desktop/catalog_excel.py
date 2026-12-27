@@ -107,7 +107,7 @@ class ExcelFile(QObject):
         from desktop.export_save import save_export, write_bytes
         self.at = None
         self.moved.emit()
-        if content is None:
+        if content is None or self._stop:          # stopped, it may be while the last of it was made
             return
         main, path = self._listed.main, self._path
         try:

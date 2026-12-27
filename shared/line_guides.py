@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from math import dist, hypot
-from typing import Optional, Sequence
+from typing import Iterable, Optional, Sequence
 
 from shared.line_measure import Page, Point
 
@@ -64,3 +64,39 @@ def line_ends(page: Page) -> list[End]:
             if way:
                 ends.append(End(*middle[-1], *way))
     return ends
+
+
+def turned_round(ends: Iterable[End], aspect: float) -> list[End]:
+    """The same ends on the image turned upside down. In shares of its width; *aspect*: its width over its height."""
+    return [End(1 - end.x, 1 / aspect - end.y, -end.dx, -end.dy) for end in ends]
+
+
+def goes_to(start: Point, on: Point, width: float, height: float) -> Point:
+    """How far a line that goes on from *start* through *on* is drawn: past the edge of a view of this size, however
+    it is turned, from wherever it starts."""
+    far = (width + height + dist(start, (width / 2, height / 2))) / (dist(start, on) or 1)
+    return start[0] + (on[0] - start[0]) * far, start[1] + (on[1] - start[1]) * far
+
+
+def comes_to(start: Point, on: Point, ends: Sequence[tuple[Point, Point]]) -> Optional[Point]:
+    """Where a line that goes on from *start* through *on* comes to the writing of another page, for it says nothing
+    over it: between two of its lines, on the way from the end of one to the end of the other; above the first and
+    under the last, abreast of that one. *ends*: that page's lines, each as where its writing ends and a point on the
+    way it goes on from there, on the same plane. None: it does not come to that writing."""
+    long = dist(start, on)
+    if not long:
+        return None
+    way = (on[0] - start[0]) / long, (on[1] - start[1]) / long
+    met = []
+    for (x, y), (to_x, to_y) in ends:
+        if (to_x - x) * way[0] + (to_y - y) * way[1] < 0:           # a line that goes on towards this one
+            x, y = x - start[0], y - start[1]
+            met.append((x * way[1] - y * way[0], x * way[0] + y * way[1]))      # how far beside its way, and along it
+    if not met:
+        return None
+    met.sort()
+    n = sum(1 for beside, _along in met if beside <= 0)
+    (a, along), (b, other) = met[max(0, n - 1)], met[min(n, len(met) - 1)]
+    if b != a:
+        along += (other - along) * -a / (b - a)
+    return (start[0] + way[0] * along, start[1] + way[1] * along) if along > 0 else None

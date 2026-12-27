@@ -21,10 +21,9 @@ from nicegui.storage import request_contextvar
 
 from shared.whats_new_tour import in_language
 from web.client_nav import make_link
-from web.safe_storage import end_keep_on_page
 from web.translations import get_language, is_rtl, tr
 from web.whats_new import (
-    NAMED, PAGE, SINCE_PARAM, PageNews, ask_copy_js, keep_copy_js, page_href, stop_href, stored_state,
+    NAMED, PAGE, SINCE_PARAM, PageNews, ask_copy_js, give_back, keep_copy_js, page_href, stop_href, stored_state,
 )
 
 #: Where What's New was opened from, for the page that opens next (``web/pages/whats_new.py``).
@@ -152,7 +151,7 @@ def open_signs(news: PageNews) -> Signs:
         request.scope[_PAGE_SIGNS] = signs
     signs.follow_browser()
     if news.tour:
-        ui.on(GIVE_BACK_EVENT, end_keep_on_page)      # not async: it is done before the click that follows it
+        ui.on(GIVE_BACK_EVENT, give_back)      # not async: it is done before the click that follows it
     return signs
 
 

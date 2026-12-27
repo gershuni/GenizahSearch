@@ -105,6 +105,13 @@ def update_post(client_of: ClientOf, post_id: int, data: dict) -> dict:
     return _set_post(client_of, post_id, data)
 
 
+def changed(post: Any, data: dict) -> dict:
+    """*data*, what an author's edit of *post* (shared/community.py) writes, without what is as it was. A post can hold more
+    than a form shows (a second image of a manuscript, notes, a kind there is no more), and written back it was lost."""
+    was = {'title': post.title, 'content': post.text, 'type': post.kind, 'shelfmarks': place_entries(post.places)}
+    return {key: value for key, value in data.items() if key not in was or value != was[key]}
+
+
 def set_answered(client_of: ClientOf, post_id: int, answered: bool) -> dict:
     return _set_post(client_of, post_id, {'status': 'answered' if answered else 'active'})
 
@@ -233,6 +240,6 @@ def delete_answer(client_of: ClientOf, answer_id: int) -> dict:
     return {'success': True} if response.data is True else {'error': 'Nothing was deleted', 'no_rows': True}
 
 
-__all__ = ['ANSWER_COLUMNS', 'ANSWER_MAX_CHARS', 'POST_EDITABLE', 'cast_vote', 'count_answers', 'create_answer',
+__all__ = ['ANSWER_COLUMNS', 'ANSWER_MAX_CHARS', 'POST_EDITABLE', 'cast_vote', 'changed', 'count_answers', 'create_answer',
            'create_note', 'create_post', 'delete_answer', 'delete_row', 'hide_post', 'hide_puzzle', 'my_answer_ids',
            'my_vote', 'place_entries', 'post_shelfmarks', 'read_answers', 'set_answered', 'set_pinned', 'update_post']

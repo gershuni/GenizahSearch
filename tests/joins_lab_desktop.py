@@ -73,7 +73,7 @@ class Stub:
     def __init__(self, *args, **kwargs) -> None:
         self.args, self.kwargs, self.started, self.cancel_flag, self.cancelled = args, kwargs, False, False, False
         for name in ("results_signal", "error_signal", "progress_signal", "preview_signal", "done", "refused",
-                     "enriched", "resolved", "finished", "image_loaded", "load_failed", "finished_signal"):
+                     "enriched", "measured", "resolved", "finished", "image_loaded", "load_failed", "finished_signal"):
             setattr(self, name, Signal())
         type(self).made.append(self)
 

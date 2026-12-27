@@ -487,7 +487,8 @@ def apply_cross_side(
             txt = ""
             try:
                 page_data = executor.get_browse_page(sid, n, volume_ie=vol_by_sid.get(sid))
-                if page_data is not None:
+                # A page with no transcription is answered with a neighbour's.
+                if page_data is not None and page_data.get("p_num") in (None, n):
                     txt = page_data.get("text", "") or ""
             except Exception:
                 txt = ""

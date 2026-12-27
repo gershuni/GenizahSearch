@@ -137,7 +137,7 @@ class Choices:
             return
         name = tr('Words on image')
         button = ui.button(icon='highlight_alt').props(
-            f'{props} aria-label="{name}" aria-haspopup=true data-testid="{testid}"').classes('word-places-switch')
+            f'{props} aria-label="{name}" aria-haspopup=true data-testid="{testid}" data-new=word-places').classes('word-places-switch')
         self._buttons.append(button)
         with button:
             self._tips.append(ui.tooltip(name).style('white-space: pre-line'))
@@ -149,7 +149,7 @@ class Choices:
         if not word_positions_enabled():
             return
         with ui.menu_item(auto_close=False).classes('browse-menu-item word-places-switch').props(
-                'aria-haspopup=true data-image-entry="word-places"'):
+                'aria-haspopup=true data-image-entry="word-places" data-new=word-places'):
             with ui.item_section().props('avatar').classes('browse-menu-icon'):
                 ui.icon('highlight_alt', size='20px')
             ui.item_section(tr('Words on image'))

@@ -14,8 +14,8 @@ where a reader's state is kept, and what one page view does with it.
 - **A tour page leaves no trace**: what the page would restore or save (``is_trace``) stays on it
   (``web/safe_storage.py::keep_on_page``). That is for what the page does by itself: the reader's first
   click, touch or key on it, or closing the tour, makes it an ordinary page, and what they do is kept.
-  One thing is not kept apart: the rows of the last search for the export files, which another
-  request reads.
+  The rows it shows are the visitor's from then on, for the export files (``give_back``): another
+  request reads those.
 - **The tour is in the address only until the page has read it**, so whatever loads the page again in
   the middle of a tour, a sign-in for one, ends it. The language switch does not: it asks the tour's
   script for its stop (``web/language_address.py::switch_language_js``).
@@ -27,6 +27,7 @@ page and ``web/static/js/whats_new_tour.js`` the tour.
 """
 from __future__ import annotations
 
+import ipaddress
 import json
 from dataclasses import dataclass, replace
 from datetime import date
@@ -38,7 +39,7 @@ from shared.whats_new_history import current_version, version_key
 from shared.whats_new_tour import ReaderState, Sign, Stop
 from web.auth_state import GlobalAuthState
 from web.language_address import localized_href
-from web.safe_storage import keep_on_page, safe_user_get, safe_user_set
+from web.safe_storage import end_keep_on_page, keep_on_page, safe_user_get, safe_user_set
 
 PAGE = '/whats-new'
 TOUR_PARAM = 'tour'
@@ -102,6 +103,22 @@ def _readings() -> bool:
     return open_readings() is not None
 
 
+def _image_scale() -> bool:
+    """Its stops tell of the lines of writing too, which come with the words' places."""
+    from shared.image_scale import image_scale_enabled
+    return image_scale_enabled() and _word_positions()
+
+
+def _puzzle_scale() -> bool:
+    from web import feature_flags
+    return feature_flags.WEB_PUZZLE_ENABLED and _image_scale()
+
+
+def _gap_tool() -> bool:
+    from web.components.gap_tool import gap_tool_enabled
+    return gap_tool_enabled()
+
+
 def _listing(name: str) -> bool:
     from web.ai_listings import current
     return name in dict(current().live)
@@ -118,6 +135,9 @@ GATES: dict[str, Callable[[], bool]] = {
     'discovery': _discovery,
     'word_positions': _word_positions,
     'readings': _readings,
+    'image_scale': _image_scale,
+    'puzzle_scale': _puzzle_scale,
+    'gap_tool': _gap_tool,
     'ai_chatgpt': lambda: _listing('ChatGPT'),
     'ai_claude': lambda: _listing('Claude'),
 }
@@ -162,10 +182,15 @@ def version_asked(raw: Optional[str]) -> Optional[str]:
 # --- one page view --------------------------------------------------------------------
 
 #: What a page restores for the reader or saves of what they did (``web/pages/browse_state.py``,
-#: ``web/pages/search_state.py``, ``web/pages/parallels.py``, ``web/joins_lab_storage.py``).
+#: ``web/pages/search_state.py``, ``web/pages/parallels.py``, ``web/joins_lab_storage.py``), and the two
+#: things a page takes as it opens that may wait for another tab's: a join for its sign-in, fragments
+#: for its Puzzle.
 _TRACE_KEYS = frozenset({
     'browse_position', 'browse_snapshot_schema_version', 'reading_desk_state', 'reading_desk_left',
-    'domain_exclusions', 'word_search_excluded_ids', 'joins_lab', 'joins_lab_results', 'composition_history'})
+    'domain_exclusions', 'word_search_excluded_ids', 'joins_lab', 'joins_lab_results', 'composition_history',
+    'joins_lab_pending', 'puzzle_staging'})
+#: The rows on the page, as its export files read them (``web/export_state.py``).
+_ROWS = ('export_search_payload', 'export_parallels_payload')
 _TRACE_PREFIXES = ('search_', 'parallels_')
 #: Names with those prefixes that are not traces: settings, and the text handed to the page a link opens
 #: next (``web/parallels_handoff.py``).
@@ -174,7 +199,12 @@ _NOT_TRACES = frozenset({'search_history_limit', 'search_density', 'search_max_c
 
 
 def is_trace(key: str) -> bool:
-    return key in _TRACE_KEYS or (key.startswith(_TRACE_PREFIXES) and key not in _NOT_TRACES)
+    return key in _TRACE_KEYS or key in _ROWS or (key.startswith(_TRACE_PREFIXES) and key not in _NOT_TRACES)
+
+
+def give_back() -> None:
+    """The reader acts on a tour's page: it is an ordinary one from here, and its rows are theirs."""
+    end_keep_on_page(_ROWS)
 
 
 @dataclass(frozen=True)
@@ -314,10 +344,18 @@ def stored_state() -> Optional[ReaderState]:
 
 
 def _previewed(request) -> Optional[str]:
-    """The version to preview for this request: only on the developer's own machine."""
+    """The version to preview for this request: only on the developer's own machine, asked for there or
+    from a phone on the same network."""
     version = rules.preview_version()
     host = getattr(getattr(request, 'url', None), 'hostname', None)
-    return version if version and host in ('localhost', '127.0.0.1') else None
+    return version if version and host and (host == 'localhost' or _is_local(host)) else None
+
+
+def _is_local(host: str) -> bool:
+    try:
+        return ipaddress.ip_address(host).is_private
+    except ValueError:
+        return False
 
 
 def _tour_asked(params, news: PageNews) -> Optional[Tour]:

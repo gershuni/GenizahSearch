@@ -176,6 +176,40 @@ def test_a_session_kept_by_the_old_form_opens_in_the_new_one():
     assert not form.by_lines() and form.ask().mode == "fuzzy" and form.ask().position == "last_lines"
 
 
+@pytest.mark.parametrize("boxes, mods, term", [
+    (["ברוך אתה"], {"prefix": True}, "#ברוך אתה"),
+    (["ברוך אתה"], {"suffix": True, "plene": True}, "%ברוך אתה#"),
+    (["ברוך אתה"], {"wildcard_prefix": True, "wildcard_suffix": True}, "*ברוך אתה*"),
+    (["ברוך אתה"], {"negation": True, "prefix": True}, "-ברוך אתה"),
+    (["ברוך אתה", "שלום"], {}, "(ברוך אתה/שלום)"),
+    (["ברוך אתה", "שלום"], {"prefix": True, "wildcard_prefix": True}, "#(ברוך אתה/שלום)"),
+    (["ברוך"], {"prefix": True}, "#ברוך"),
+])
+def test_a_line_kept_by_the_old_form_finds_what_it_found(boxes, mods, term):
+    """Its options stood on a box, and a box could hold several words; now they stand on each word."""
+    old = {"rows": [{"boxes": boxes, "mods": mods, "start": False, "end": False, "gap": 0}], "global_opts": {}, "page_pos_idx": 0,
+           "mode_idx": 0, "single_text": ""}
+    form = SearchForm()
+    form.from_state(old)
+    form.other_from_state(old)
+    form.set_other_on(True)
+    asked = form.ask()
+    assert asked.query == term and [row.term for row in asked.other.rows] == [term]
+    again = SearchForm()                            # and it is kept as a line of this form after that
+    again.from_state(form.to_state())
+    again.other_from_state(form.other_to_state())
+    again.set_other_on(True)
+    assert again.ask() == asked
+
+
+@pytest.mark.parametrize("typed", ["|/|", "|"])
+def test_signs_alone_are_nothing_to_search(typed):
+    form = SearchForm()
+    form.simple.box.setText(typed)
+    form.set_other_on(True)
+    assert form.ask() is None
+
+
 def test_what_is_kept_comes_back_and_what_cannot_be_read_does_not_stop_it():
     form = SearchForm()
     form.simple.box.setText("\u05d0")
@@ -412,6 +446,35 @@ def test_kept_words_open_beside_the_lines_they_were_typed_at():
     assert form.words() == {"left": {2: "א"}}
 
 
+def test_everything_typed_is_kept_and_not_the_page_on_show_alone():
+    """Also what is at a side that was taken off, and on every other page of the fragment."""
+    import json
+    texts = {1: V08, 2: "א", 3: V08, 4: EDITED}
+    kept = FillForm(lambda page, done: done(texts[page]))
+    kept.show_page(1, 4, V08)
+    kept.boxes[(1, "left", 1)].setText("אחד")
+    kept.edge_ticks["first"].setChecked(True)
+    kept.toggle_side("top")
+    kept.boxes[(1, "top", 2)].setText("מעל")
+    kept.show_page(4, 4, EDITED, "A. Scholar")
+    kept.toggle_side("right")
+    kept.boxes[(4, "right", 2)].setText("ארבע")
+    kept.toggle_side("right")
+    kept.show_page(3, 4, V08)
+    kept.boxes[(3, "left", 0)].setText("שלש")
+
+    form = FillForm(lambda page, done: done(texts[page]))
+    form.from_state(json.loads(json.dumps(kept.to_state())))
+    form.show_page(3, 4, V08)
+    assert form.words() == {"left": {0: "שלש"}}
+    form.show_page(1, 4, V08)
+    assert form.words() == {"left": {1: "אחד"}, "top": {2: "מעל"}} and form.on_it() == ["first"]
+    form.toggle_side("right")
+    form.show_page(4, 4, V08)                       # in another version than it was typed beside
+    assert form.words() == {"right": {1: "ארבע"}}
+    assert form.to_state()["pages"] == kept.to_state()["pages"]
+
+
 def test_the_reader_stays_in_the_line_when_an_edition_comes():
     form = FillForm(lambda page, done: done(""))
     form.show_page(1, 2, V08)
@@ -442,7 +505,9 @@ def test_ways_to_ask_for_less_when_no_page_has_the_words():
 
 def test_a_broken_kept_state_leaves_the_form_as_new():
     form = _fill()
-    for broken in (None, [], {"sides": ["x"], "words": {"left": {"a": 1}, "y": {}}, "page": "2", "options": 3}):
+    for broken in (None, [], {"sides": ["x"], "options": 3, "pages": 4},
+                   {"pages": {"x": {}, "1": 5, "2": {"words": 6, "beside": 7},
+                              "3": {"words": {"left": {"a": 1}, "y": {}, "right": 8}, "edges": ["z"]}}}):
         form.from_state(broken)
     assert form.is_empty() and form.sides == ["left"]
 

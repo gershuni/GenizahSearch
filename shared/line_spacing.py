@@ -57,7 +57,6 @@ from typing import Any, Iterable, Mapping, Optional
 MIN_LINES = 8
 MIN_COMPUTED_LINES = 5  # of a page whose lines the automatic reading found
 MOST_PAGES = 12         # of a manuscript, that are computed
-_SAME_SHAPE = 0.015     # the image the lines are on is the photograph itself: its proportions, within this
 STEADY = 1.15           # two pages of one manuscript say the same: by this factor at most
 SIMILAR = 1.15          # two manuscripts: similar up to here,
 DIFFERENT = 1.35        # different from here on
@@ -97,16 +96,17 @@ def possible_spacing(mm: Any) -> Optional[float]:
 def computed_spacings(sys_id: str, *, lines: Any, nli: Any, fjms: Any) -> tuple[tuple[float, ...], ...]:
     """The line spacings, in millimetres, of a manuscript's first pages, page by page (one for each column), from
     the lines of its automatic reading and the size of their photographs; a page where either is not known is left
-    out. *lines*: the ``WordPositionsService``. Reads
-    the three sidecars, some 6 ms a page: off the event loop."""
+    out, or where the image the lines are on is not the photograph itself, as it is or turned a quarter. *lines*: the
+    ``WordPositionsService``. Reads the three sidecars, some 6 ms a page: off the event loop."""
+    from shared.image_ruler import width_mm         # which needs this module
     from shared.image_scale import page_photo_size
     found = []
     for p_num in lines.page_numbers(sys_id, MOST_PAGES):
         size = page_photo_size(sys_id, p_num, nli=nli, fjms=fjms)
-        same = [on for on in lines.lines(sys_id, None, p_num)
-                if abs(on.aspect * size.height_mm / size.width_mm - 1) <= _SAME_SHAPE] if size else []
-        columns = tuple(mm for block in (same[0].page.blocks if same else ()) if block.lines >= MIN_COMPUTED_LINES
-                        and (mm := possible_spacing((block.spacing or 0) * size.width_mm)))
+        page, wide = next(((on.page, mm) for on in (lines.lines(sys_id, None, p_num) if size else ())
+                           if (mm := width_mm(size, on.aspect, 1))), (None, 0.0))
+        columns = tuple(mm for block in (page.blocks if page else ()) if block.lines >= MIN_COMPUTED_LINES
+                        and (mm := possible_spacing((block.spacing or 0) * wide)))
         found += [columns] if columns else []
     return tuple(found)
 

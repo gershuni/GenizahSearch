@@ -578,6 +578,16 @@ def test_what_is_said_on_the_images_can_be_closed(open_pair):
     assert guides(tab, ONE)['note'], 'asked for again'
 
 
+def test_it_is_closed_while_the_reader_measures_too(open_pair):
+    tab = open_pair()
+    writing(tab, ONE, lines=())
+    writing(tab, TWO, lines=())
+    tab.click('.is-guides')
+    tab.click(f'.{ONE} [data-action="measure"]')
+    tab.click(f'.{ONE} .image-scale-note .image-scale-shut')
+    assert guides(tab, ONE)['note'] is None
+
+
 def test_the_lines_pass_under_the_bar_and_the_words(open_pair):
     """What is painted later lies above: nothing said on the image is struck through."""
     tab = open_pair()

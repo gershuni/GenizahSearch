@@ -3073,6 +3073,9 @@ TRANSLATIONS = {
     "Scale: {length}": "קנה מידה: {length}",
     "Scale: FGP measurements": "קנה מידה: מדידות FGP",
     "Scale: set by hand": "קנה מידה: כיול ידני",
+    # The desktop's own: its image is moved by a drag, but not while Measure is on (desktop/image_measure.py)
+    "Ctrl and the wheel zoom. The middle button, or Space with a drag, moves the image.":
+        "גלגלת העכבר עם Ctrl משנה את הגודל. גרירה בלחצן האמצעי, או גרירה עם מקש הרווח, מזיזה את התמונה.",
 
     # A press on a line of writing, while the measuring tool is on (web/components/line_measure.py)
     "Press a line of writing: its length, the height of its letters and the distance to the next line.":
@@ -3089,42 +3092,6 @@ TRANSLATIONS = {
     "Written area {width} cm wide, {height} cm high": 'שטח הכתיבה: רוחב {width} ס"מ, גובה {height} ס"מ',
     "Lines: Kraken, with the PP-OCRv6 model": "השורות: Kraken, במודל PP-OCRv6",
     "Measured by the Friedberg Genizah Project": "המדידות: פרויקט הגניזה של פרידברג",
-
-    # What could have stood in a gap, on Browse's image (web/components/gap_tool.py)
-    "What fits in a gap": "מה נכנס בפער",
-    "Drag across a gap, from one letter in sight to the next: about how many letters it held, counting spaces.":
-        "גוררים לרוחב הפער, מהאות הנראית שלפניו עד האות הנראית שאחריו: בערך כמה אותיות היו בו, כולל הרווחים.",
-    "Press a word for a copy of it, to lay over the gap.":
-        "לחיצה על מילה נותנת עותק שלה, להנחה על הפער.",
-    "Drag across a gap, from one letter in sight to the next: about how many letters it held, counting spaces, by the writing you marked.":
-        "גוררים לרוחב הפער, מהאות הנראית שלפניו עד האות הנראית שאחריו: בערך כמה אותיות היו בו, כולל הרווחים, לפי הכתב שסימנתם.",
-    "First mark some clear writing: drag along it, and type what is written there, or how many letters it has, counting spaces.":
-        "תחילה מסמנים קטע של כתב ברור: גוררים לאורכו, ומקלידים מה כתוב שם, או כמה אותיות יש בו, כולל הרווחים.",
-    "Drag along some clear writing, and correct the words if they were misread.":
-        "גוררים לאורך קטע של כתב ברור, ומתקנים את המילים אם לא נקראו נכון.",
-    "About {low} to {high} letters": "בערך {low} עד {high} אותיות",
-    "About {n} letters": "בערך {n} אותיות",
-    "Up to {n} letters": "עד {n} אותיות",
-    "About one letter": "בערך אות אחת",
-    "No room for a letter": "אין מקום לאות",
-    "Do these words fit?": "האם המילים האלה נכנסות?",
-    "Yes, they fit": "כן, נכנסות",
-    "Perhaps too long": "אולי ארוך מדי",
-    "Perhaps too short": "אולי קצר מדי",
-    "Too long by about {n} letters": "ארוך מדי, בערך ב-{n} אותיות",
-    "Too long by about one letter": "ארוך מדי, בערך באות אחת",
-    "Too short: room for about {n} more letters": "קצר מדי: יש מקום לעוד {n} אותיות בערך",
-    "Too short: room for about one more letter": "קצר מדי: יש מקום לעוד אות אחת בערך",
-    "What is written there": "מה כתוב שם",
-    "Copy a piece": "העתקת קטע",
-    "Measure by other writing": "מדידה לפי כתב אחר",
-    "Mark other writing": "סימון כתב אחר",
-    "Remove the mark": "הסרת הסימון",
-    "Remove the copies": "הסרת העותקים",
-    "Copy {n}: the arrow keys move it, Delete removes it": "עותק {n}: מקשי החיצים מזיזים אותו, ומקש Delete מסיר אותו",
-    "Turn the copy left": "סיבוב העותק שמאלה",
-    "Turn the copy right": "סיבוב העותק ימינה",
-    "Remove the copy": "הסרת העותק",
     # The Fragment Puzzle at true size (web/components/puzzle_true_size.py)
     "Size not known": "גודל לא ידוע",
     "Not at true size": "לא בגודל אמיתי",
@@ -3145,6 +3112,8 @@ TRANSLATIONS = {
     "Drag along a line of writing.": "גוררים לאורך שורת כתב.",
 
     # ... and in the Joins Lab, whose Compare shows two fragments at one scale
+    "The two fragments at their true sizes beside each other: zooming one zooms the other.":
+        "שני הקטעים בגודלם האמיתי זה לצד זה: הגדלה או הקטנה של אחד משנה גם את השני.",
     "The lines of this photograph are not known.": "השורות בתצלום הזה אינן ידועות.",
     # ... and the line spacing of its results beside that of the reader's fragment (web/components/line_spacing.py)
     "Line spacing": "מרווח בין השורות",
@@ -3178,6 +3147,44 @@ TRANSLATIONS = {
     "Fragments that were not measured stay.": "קטעים שלא נמדדו נשארים.",
     "Hidden for a different line spacing: {n}": "הוסתרו בגלל מרווח שונה בין השורות: {n}",
     "The scale of this photograph is not known.": "אין נתון קנה מידה לתצלום הזה.",
+
+    # What could have stood in a gap, on the image (web/components/gap_tool.py, desktop/gap_tool.py)
+    "What fits in a gap": "מה נכנס בפער",
+    "Drag across a gap, from one letter in sight to the next: about how many letters it held, counting spaces.":
+        "גוררים לרוחב הפער, מהאות הנראית שלפניו עד האות הנראית שאחריו: בערך כמה אותיות היו בו, כולל הרווחים.",
+    "Press a word for a copy of it, to lay over the gap.":
+        "לחיצה על מילה נותנת עותק שלה, להנחה על הפער.",
+    "Drag across a gap, from one letter in sight to the next: about how many letters it held, counting spaces, by the writing you marked.":
+        "גוררים לרוחב הפער, מהאות הנראית שלפניו עד האות הנראית שאחריו: בערך כמה אותיות היו בו, כולל הרווחים, לפי הכתב שסימנתם.",
+    "First mark some clear writing: drag along it, and type what is written there, or how many letters it has, counting spaces.":
+        "תחילה מסמנים קטע של כתב ברור: גוררים לאורכו, ומקלידים מה כתוב שם, או כמה אותיות יש בו, כולל הרווחים.",
+    "Drag along some clear writing, and correct the words if they were misread.":
+        "גוררים לאורך קטע של כתב ברור, ומתקנים את המילים אם לא נקראו נכון.",
+    "About {low} to {high} letters": "בערך {low} עד {high} אותיות",
+    "About {n} letters": "בערך {n} אותיות",
+    "Up to {n} letters": "עד {n} אותיות",
+    "About one letter": "בערך אות אחת",
+    "No room for a letter": "אין מקום לאות",
+    "Do these words fit?": "האם המילים האלה נכנסות?",
+    "Yes, they fit": "כן, נכנסות",
+    "Perhaps too long": "אולי ארוך מדי",
+    "Perhaps too short": "אולי קצר מדי",
+    "Too long by about {n} letters": "ארוך מדי, בערך ב-{n} אותיות",
+    "Too long by about one letter": "ארוך מדי, בערך באות אחת",
+    "Too short: room for about {n} more letters": "קצר מדי: יש מקום לעוד {n} אותיות בערך",
+    "Too short: room for about one more letter": "קצר מדי: יש מקום לעוד אות אחת בערך",
+    "What is written there": "מה כתוב שם",
+    "Copy a piece": "העתקת קטע",
+    "Drag a box round a piece of the image, for a copy of the ink in it, to lay over the gap.":
+        "גוררים מלבן סביב קטע בתמונה, ומקבלים עותק של הדיו שבו, להנחה על הפער.",
+    "Measure by other writing": "מדידה לפי כתב אחר",
+    "Mark other writing": "סימון כתב אחר",
+    "Remove the mark": "הסרת הסימון",
+    "Remove the copies": "הסרת העותקים",
+    "Copy {n}: the arrow keys move it, Delete removes it": "עותק {n}: מקשי החיצים מזיזים אותו, ומקש Delete מסיר אותו",
+    "Turn the copy left": "סיבוב העותק שמאלה",
+    "Turn the copy right": "סיבוב העותק ימינה",
+    "Remove the copy": "הסרת העותק",
     "# Lines": "# שורות",
     "Show translated descriptions when available": "הצג תיאורים מתורגמים כאשר זמינים",
 
@@ -6243,22 +6250,22 @@ TRANSLATIONS.update({
         "הכפתורים **פתיחה באתר** ו-**העתקת קישור** מקשרים לאותו עמוד באתר genizahsearch.com, שימושי לשיתוף עם אחרים.",
     "Click a PGP tag on the Browse tab (a letter, a contract) to list every manuscript with that topic, or choose **PGP Tags** as the search mode.":
         "לחצו על תגית PGP בלשונית **עיון לפי מספר מדף** (למשל מכתב או חוזה) כדי להציג את כל כתבי היד בנושא הזה, או בחרו בסוג החיפוש **תגיות PGP**.",
-    "**Browse by Identification** lists manuscripts by subject, author, work and date; **Search in these results** then searches only them.":
-        "הלשונית **עיון לפי זיהוי** מציגה כתבי יד לפי תחום, מחבר, חיבור ותאריך; אחר כך הכפתור **חפש בתוצאות אלה** מחפש רק בהם.",
+    "**Browse by Identification** lists manuscripts by subject, author, work and date; **Search in these** then searches only them.":
+        "הלשונית **עיון לפי זיהוי** מציגה כתבי יד לפי תחום, מחבר, חיבור ותאריך; אחר כך הכפתור **חיפוש באלה** מחפש רק בהם.",
     "The ☆ on each search result adds it to a personal list; signed in, your lists sync with genizahsearch.com.":
         "הכוכב ☆ שליד כל תוצאת חיפוש מוסיף אותה לרשימה אישית; כשאתם מחוברים לחשבון, הרשימות שלכם מסתנכרנות עם genizahsearch.com.",
     "Group your lists into projects, give items tags and notes, and save a list to Excel or Word with **Export List**.":
         "קבצו את הרשימות לפרויקטים, הוסיפו לפריטים תגיות והערות, ושמרו רשימה כקובץ Excel או Word בעזרת **ייצוא רשימה**.",
     "📋 **Copy Info** on a list item copies its details (short, detailed or with a link), ready to paste into an article.":
         "הכפתור 📋 **העתק מידע** שבפריט ברשימה מעתיק את פרטיו (בקצרה, בפירוט או עם קישור), מוכנים להדבקה במאמר.",
-    "The **Joins Lab** helps you find joins for a given manuscript. Anchor it, and see beside it the results of a search for text you expect on the joining fragment, fragments that look like it, or both together.":
-        "**מעבדת צירופים** נועדה לסייע לכם למצוא צירופים לכתב יד מסוים. תוכלו לעגן את כתב היד ולצפות מולו בתוצאות חיפוש טקסט שאתם מצפים שיהיה בקטע המצורף, או בהתאמות חזותיות לקטע, וכן בשילוב של שניהם.",
+    "The **Joins Lab** helps you find the missing piece of a fragment, in three ways: **Visual similarity**, **Fill in the missing words** and **Search the texts**.":
+        "**מעבדת צירופים** עוזרת לכם למצוא את החלק החסר של קטע, בשלוש דרכים: **דמיון חזותי**, **השלמת המילים החסרות** ו**חיפוש בטקסטים**.",
     "In the **Joins Lab**, **Visual Similarity** finds fragments that look alike. Note: it is a computer algorithm that covers only about half of the Genizah fragments, so its suggestions add matches but never rule one out.":
         "בחלון **מעבדת צירופים**, הכפתור **דמיון חזותי** מוצא קטעים שנראים דומים זה לזה. תשומת לב: זה אלגוריתם ממוחשב הכולל רק כמחצית מקטעי הגניזה, כך שהצעותיו מוסיפות אך לא פוסלות התאמות.",
     "Want to join fragments to each other physically? 🧩 **Puzzle** on the Browse tab puts the fragment on a canvas: remove the background, rotate and fit the pieces together, then export the result as one image.":
         "רוצים לצרף קטעים פיזית אחד לשני? הכפתור 🧩 **פאזל** בלשונית **עיון לפי מספר מדף** מניח את הקטע על משטח עבודה: הסירו את הרקע, סובבו והתאימו את החלקים זה לזה, ואז ייצאו את התוצאה כתמונה אחת.",
-    "Ask the community: in the **Community** tab, + shares a discovery or a question about a manuscript, and other researchers can reply.":
-        "שאלו את הקהילה: בלשונית **קהילה**, לחצו על + כדי לשתף תגלית או שאלה על כתב יד, וחוקרים אחרים יוכלו להגיב.",
+    "In the **Community** tab, **Ask a question** or **Share a finding** about a manuscript, and other researchers can reply.":
+        "בלשונית **קהילה**, לחצו על **שאלה לקהילה** או על **שיתוף תגלית** כדי לכתוב על כתב יד, וחוקרים אחרים יוכלו להגיב.",
     "F1 opens Help at the section you are in; the orange **?** buttons do the same.":
         "F1 פותח את העזרה בפרק של הלשונית שבה אתם נמצאים; גם הכפתורים הכתומים **?** עושים זאת.",
     "Ctrl+1 to Ctrl+7 jump between the sections, and Ctrl+F puts the cursor in the section's own search box.":
@@ -6287,16 +6294,36 @@ TRANSLATIONS.update({
         "אם אתם מחפשים חיבור בן כמה פסקאות, כמו תפילת שמונה עשרה או פיוט, נסו את האפשרות **חוצה-פסקאות בלבד**: התוכנה תחפש רק ביטויים שמחברים בין הפסקאות וכך תסנן ציטוטים של פסקה בפני עצמה.",
     "Many textual witnesses in one file? In the **Witnesses** window, tick **Split each file on blank lines** and press **Load from files** to add them all at once.":
         "יש לכם עדי נוסח רבים בקובץ אחד? בחלון **עדים**, סמנו **פצל כל קובץ לפי שורות ריקות** ולחצו על **טען מקבצים** כדי להוסיף את כולם בבת אחת.",
-    "🌐 **View on Ktiv** opens the manuscript in the National Library of Israel's catalogue.":
-        "הכפתור 🌐 **עיון בכתיב** פותח את כתב היד בקטלוג של הספרייה הלאומית.",
+    "**Ktiv**, on the Browse tab, opens the manuscript in the National Library of Israel's catalogue.":
+        "הכפתור **כתיב** בלשונית **עיון לפי מספר מדף** פותח את כתב היד בקטלוג של הספרייה הלאומית.",
     "Can't find a manuscript you saw yesterday? **Personal Lists** keeps a **Recently Viewed** list with the last 50 you opened.":
         "לא מוצאים כתב יד שראיתם אתמול? בלשונית **רשימות אישיות** שמורה הרשימה **נצפו לאחרונה**, ובה 50 כתבי היד האחרונים שפתחתם.",
     "You can edit the transcription or post comments with the matching buttons on the Browse tab or in the results viewer.":
         "תוכלו לערוך את התעתיק או לפרסם הערות, בכפתורים המתאימים בלשונית העיון או בחלונית תצוגת התוצאות.",
-    "In the **Joins Lab** window, press **Browse results ▶** to show the results one after another beside the anchor fragment.":
-        "בחלון **מעבדת צירופים** תוכלו ללחוץ על הכפתור **◀ עיון בתוצאות** כדי להציג אותן בזה אחר זה לצד קטע העוגן.",
-    "If you have a fragment and a guess at what the fragment joining it says on both sides, try a tailored search: in the **Joins Lab**, tick **search also on the other side of the leaf (p ±1)**.":
-        "אם יש לכם קרע והשערה מה כתוב בקרע המצורף לו משני הצדדים, נסו לערוך חיפוש מותאם: בחלון **מעבדת צירופים**, סמנו **חפש גם בצד השני של הדף (p ±1)**.",
+    "In the **Joins Lab**, **Compare** shows a result beside your fragment, and the arrow keys go to the next one. **Rotation** turns either image by any angle, to set the lines of the two against each other.":
+        "בחלון **מעבדת צירופים**, **השוואה** מציגה תוצאה לצד הקטע שלכם, ומקשי החיצים עוברים לתוצאה הבאה. **סיבוב** מסובב כל תמונה בכל זווית, כדי ליישר את השורות של שני הקטעים זו מול זו.",
+    "Can you guess what the missing piece says on both of its sides? In the **Joins Lab**, tick **The other side of the leaf too** and describe both.":
+        "אתם משערים מה כתוב בחלק החסר משני צדיו? בחלון **מעבדת צירופים**, סמנו **גם בצד השני של הדף** ותארו את שניהם.",
+    "The improved transcriptions, MiDRASH-Dicta, are searched too. **Matched in / What's new**, beside the count of results, can show only what was found in them and not in the earlier version, which is useful for running past searches again.":
+        "החיפוש עובר גם על התעתיקים המשופרים, MiDRASH-Dicta. **מקורות ההתאמה / מה חדש**, ליד מספר התוצאות, יכול להציג רק את מה שנמצא בהם ולא בגרסה הקודמת. שימושי להרצה מחדש של חיפושים שנעשו בעבר.",
+    "Point at a word of the text to see its place on the image, or at the image to find the word in the text. In the menu of **Words on image** you can also have the word enlarged, where it stands or in a corner.":
+        "הצביעו על מילה בטקסט כדי לראות את מקומה בתמונה, או על התמונה כדי למצוא את המילה בטקסט. בתפריט של **מילים בתמונה** אפשר לבחור שהמילה גם תוגדל, במקומה או בפינת התמונה.",
+    "The ruler among the image's tools, **Measure**, shows sizes in centimetres: drag between two points, or press a line of writing for its length, the height of its letters and the distance to the next line.":
+        "הסרגל שבין כלי התמונה, **מדידה**, מראה גדלים בסנטימטרים: גררו בין שתי נקודות, או לחצו על שורת כתב כדי לראות את אורכה, את גובה האותיות ואת המרחק לשורה הבאה.",
+    "What stood in the hole? **What fits in a gap**, among the image's tools, says about how many letters are missing, and whether the words you type would fit there in this scribe's hand. You can also lay copies of words from the page over the hole.":
+        "מה היה כתוב בחור? **מה נכנס בפער**, בין כלי התמונה, מראה כמה אותיות חסרות בערך, ואם המילים שתקלידו היו נכנסות שם בכתיבתו של הסופר הזה. אפשר גם להניח על החור עותקים של מילים מהעמוד.",
+    "Can you guess what stood at the tear? In the **Joins Lab**, **Fill in the missing words** finds pages that have your words at that place. Two words beside each of three or four lines work best.":
+        "אפשר לנחש מה היה כתוב במקום הקרע? בחלון **מעבדת צירופים**, **השלמת המילים החסרות** מוצאת עמודים שהמילים שלכם נמצאות בהם באותו מקום. הכי טוב לכתוב שתי מילים ליד כל אחת משלוש או ארבע שורות.",
+    "Do two pieces fit together? In the **Joins Lab**, press **Compare**: **Same scale** shows both at their true sizes, and **Extend the lines** draws the lines of writing of each on into the other, to see which of them meet.":
+        "האם שני קטעים מתאימים זה לזה? בחלון **מעבדת צירופים** לחצו על **השוואה**: **אותו קנה מידה** מציג את שניהם בגודלם האמיתי, ו**הארכת השורות** ממשיכה את שורות הכתב של כל אחד אל תוך השני, כדי לראות אילו מהן נפגשות.",
+    "Pieces of one manuscript usually have the same line spacing. Each result in the **Joins Lab** says whether its line spacing is like your fragment's, and **Hide a different line spacing**, above the results, leaves out those that differ.":
+        "בחלקים של כתב יד אחד המרווח בין השורות הוא בדרך כלל זהה. ליד כל תוצאה בחלון **מעבדת צירופים** כתוב אם המרווח בה דומה לזה שבקטע שלכם, ו**הסתרת מרווח שורות שונה**, מעל התוצאות, מסתירה את אלה שהמרווח בהן שונה.",
+    "In the **Fragment Puzzle**, measured fragments come in at their true sizes. While **Same scale** is on, resizing one fragment resizes them all; **Extend the lines** shows which lines of writing meet.":
+        "ב**פאזל קטעים**, קטעים שנמדדו נכנסים בגודלם האמיתי. כש**אותו קנה מידה** פועל, שינוי הגודל של קטע אחד משנה את כולם; **הארכת השורות** מראה אילו שורות כתב נפגשות.",
+    "**Browse by Identification** can show its list as **Images** or as a **Table** too. Select several manuscripts to open them together, add them to a list or to the Puzzle, or export them.":
+        "**עיון לפי זיהוי** יכול להציג את הרשימה גם כ**תמונות** או כ**טבלה**. סמנו כמה כתבי יד כדי לפתוח אותם יחד, להוסיף אותם לרשימה או לפאזל, או לייצא אותם.",
+    "**Print**, on the Browse tab, prints the page's image and text together, either of them alone, or the text of the whole manuscript, with how to cite it. A preview opens first.":
+        "הכפתור **הדפסה** בלשונית **עיון לפי מספר מדף** מדפיס את תמונת העמוד ואת הטקסט שלו יחד, אחד מהם לבדו, או את הטקסט של כתב היד כולו, עם אופן הציטוט. קודם נפתחת תצוגה מקדימה.",
     "📖 on a search result opens the whole manuscript on the Browse tab; a double-click opens the viewer at that page.":
         "הכפתור 📖 שבשורת התוצאה פותח את כל כתב היד בלשונית **עיון לפי מספר מדף**; לחיצה כפולה על התוצאה פותחת את חלון הצפייה באותו עמוד.",
 })
@@ -7378,6 +7405,7 @@ TRANSLATIONS.update({
     "above: {words}": "מלמעלה: {words}",
     "below: {words}": "מלמטה: {words}",
     "on the other side of the leaf, ": "בצד השני של הדף, ",
+    "The other side was not checked": "הצד השני לא נבדק",
     "Two words in each of three or four lines work best. They need not be beside exactly the right line: the transcription may count the lines differently.": "הכי טוב לכתוב שתי מילים בכל אחת משלוש או ארבע שורות. הן לא חייבות להיות בדיוק ליד השורה הנכונה: ייתכן שהתעתיק מונה את השורות אחרת.",
     "Above it, or at the end of the page before": "מעליו, או בסוף העמוד הקודם",
     "Below it, or at the start of the page after": "מתחתיו, או בתחילת העמוד הבא",
@@ -8522,6 +8550,8 @@ TRANSLATIONS.update({
     "Post the comment": "שליחת ההערה",
     "Close without sending?": "לסגור בלי לשלוח?",
     "What you wrote will be lost.": "מה שכתבתם לא יישמר.",
+    "You have logged in to another account since you began writing.": "התחברתם לחשבון אחר מאז שהתחלתם לכתוב.",
+    "It will be sent from the account of {name}.": "ההודעה תישלח מן החשבון של {name}.",
     "Posted": "נשלח",
     "No answer from the server. This is what was saved on this computer.": "לא התקבלה תשובה מן השרת. מוצג מה שנשמר במחשב הזה.",
     "The Community page could not be loaded": "עמוד הקהילה לא נטען",
@@ -8723,6 +8753,7 @@ TRANSLATIONS.update({
     "This cannot be used right now.": "אי אפשר להשתמש בזה כרגע.",
     "Open a manuscript to see this.": "כדי לראות את זה, פתחו כתב יד.",
     "Run a search to see this.": "כדי לראות את זה, הריצו חיפוש.",
+    "Choose a subject to see this.": "כדי לראות את זה, בחרו תחום.",
     "An example is opening, one moment.": "דוגמה נפתחת, רק רגע.",
     "Sign in to see this.": "כדי לראות את זה, התחברו.",
 })

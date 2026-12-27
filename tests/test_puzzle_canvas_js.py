@@ -17,13 +17,16 @@ its corner, so changing its width or height moves its centre.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import shutil
 import subprocess
 
 import pytest
 
+from shared.puzzle_model import PuzzleFragment, count_on
 from web.pages import puzzle as puzzle_page
+from web.puzzle_js import apply_crop_js
 
 NODE = shutil.which('node')
 pytestmark = pytest.mark.skipif(NODE is None, reason='node is not installed')
@@ -338,6 +341,16 @@ const fresh = async () => {
             kept: [meta.fl_id, meta.external_provider, meta.page_index, meta.image_url, meta.folio_label] };
     }
 
+    // Saved where the image was 2000 wide; it is 800 here.
+    pc.clearAll(); waiting.length = 0;
+    pc.addFragment('WIDE,1r', '', 300, 150, 20, 0.4, false, false,
+        { fl_id: 'WIDEr', sys_id: 'WIDE', image_width: 2000 }, true);
+    await releaseAll();
+    out.countedUncropped = shown()[0];
+    vm.runInThisContext(fs.readFileSync(process.argv[3], 'utf-8'));
+    out.counted = shown()[0];
+    out.countedState = JSON.parse(pc.getState())['WIDE,1r'].imageWidth;
+
     // Fragments queued before the canvas existed go with the canvas they were for.
     const canvas = pc.canvas; pc.canvas = null;
     add('QUEUED', 100, 100, 0);
@@ -357,6 +370,11 @@ def _script_body(page_script: str) -> str:
     return body.replace('<script>', '').replace('</script>', '')
 
 
+# Saved where the image was 2000 x 2500.
+SAVED = PuzzleFragment('WIDE', '1r', '', x=300, y=150, rotation=20, scale=0.4, image_width=2000,
+                       crop_left=100, crop_right=50, crop_top=200, crop_bottom=25)
+
+
 @pytest.fixture(scope='module')
 def played(tmp_path_factory):
     folder = tmp_path_factory.mktemp('puzzle_canvas_js')
@@ -364,7 +382,11 @@ def played(tmp_path_factory):
     harness = folder / 'harness.js'
     script.write_text(_script_body(puzzle_page.PUZZLE_CANVAS_JS), encoding='utf-8', newline='\n')
     harness.write_text(HARNESS, encoding='utf-8', newline='\n')
-    done = subprocess.run([NODE, str(harness), str(script)], capture_output=True, text=True,
+    crop = folder / 'crop.js'
+    crop.write_text(apply_crop_js('WIDE,1r', {'cropX': SAVED.crop_left, 'cropY': SAVED.crop_top, 'crop_right': SAVED.crop_right,
+                                              'crop_bottom': SAVED.crop_bottom, 'x': SAVED.x, 'y': SAVED.y}),
+                    encoding='utf-8', newline='\n')
+    done = subprocess.run([NODE, str(harness), str(script), str(crop)], capture_output=True, text=True,
                           encoding='utf-8', timeout=120)
     assert done.returncode == 0, done.stderr
     return json.loads(done.stdout.strip().splitlines()[-1])
@@ -415,6 +437,22 @@ def test_two_flips_before_the_first_side_arrives_change_nothing(played):
 def test_three_flips_end_on_the_other_side_whatever_order_the_pictures_answer_in(played):
     assert played['thriceNewestFirst'] == FLIPPED
     assert played['wanted'] == [1, 1]
+
+
+@pytest.mark.parametrize('cropped', [False, True])
+def test_a_puzzle_saved_with_the_image_at_another_width_opens_as_it_was(played, cropped):
+    """... as the desktop app opens it (``count_on``): as large, and its middle where it was."""
+    here = dataclasses.replace(SAVED, **({} if cropped else dict(crop_left=0, crop_right=0, crop_top=0, crop_bottom=0)))
+    was_wide, was_high = 2000 - here.crop_left - here.crop_right, 2500 - here.crop_top - here.crop_bottom
+    middle = here.x + was_wide / 2, here.y + was_high / 2
+    count_on(here, 800, 1000)
+    wide, high = 800 - here.crop_left - here.crop_right, 1000 - here.crop_top - here.crop_bottom
+    shown = played['counted' if cropped else 'countedUncropped']
+    assert shown['scale'] == pytest.approx(1.0) and here.scale == pytest.approx(1.0)
+    assert shown['crop'] == [here.crop_left, here.crop_top, wide, high]
+    assert (shown['x'], shown['y']) == pytest.approx(middle)
+    assert (here.x + wide / 2, here.y + high / 2) == pytest.approx(middle)
+    assert wide * here.scale == pytest.approx(was_wide * 0.4) and played['countedState'] == 800
 
 
 def test_a_side_that_fails_to_load_is_shown_mirrored_and_flips_back(played):

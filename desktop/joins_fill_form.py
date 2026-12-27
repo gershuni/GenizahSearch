@@ -358,12 +358,22 @@ class FillForm(QWidget):
     # -- kept --------------------------------------------------------------------------------
 
     def to_state(self) -> dict:
-        def kept(back: bool) -> dict:
-            return {side: {str(i): t for i, t in typed.items()} for side, typed in self.words(back).items()}
-        beside = {"beside": own_lines(self.text), "other_beside": own_lines(self._other_text)} if not self.is_empty() else {}
-        return {**beside, "sides": list(self.sides) if self._chosen or not self.is_empty() else [], "page": self.page,
-                "words": kept(False), "both": self._both(), "other": kept(True), "edges": self.on_it(),
-                "options": [key for key, box in self.options.items() if box.isChecked()]}
+        return {"sides": list(self.sides) if self._chosen or not self.is_empty() else [], "both": self._both(),
+                "options": [key for key, box in self.options.items() if box.isChecked()], "pages": self._kept_pages()}
+
+    def _kept_pages(self) -> dict:
+        """What was typed on every page of the fragment, at the sides that were taken off too, with the lines it
+        was typed beside."""
+        out = {}
+        for page in sorted({page for page, _side in self._words} | set(self._edges)):
+            lines, typed = self._typed.get(page, ([], {}))
+            words = {side: {str(i): t for i, t in sorted(typed.get(side, self._words.get((page, side), {})).items()) if t.strip()}
+                     for side, _name in SIDES}
+            words = {side: some for side, some in words.items() if some}
+            edges = [edge for edge in EDGES if edge in self._edges.get(page, ())]
+            if words or edges:
+                out[str(page)] = {"beside": lines, "words": words, "edges": edges}
+        return out
 
     def from_state(self, state: Any) -> None:
         """The form of a kept state; what cannot be read is left out."""
@@ -376,14 +386,16 @@ class FillForm(QWidget):
         kept = [side for side, _name in SIDES if side in (state.get("sides") or [])]
         if kept:
             self.sides, self._chosen = kept, True
-        page = state.get("page") if isinstance(state.get("page"), int) else 1
-        self._edges[page] = {edge for edge in EDGES if edge in (state.get("edges") or [])}
-        for on, words, lines in ((page, state.get("words"), state.get("beside")),
-                                 (page + 1 if page % 2 else page - 1, state.get("other"), state.get("other_beside"))):
+        pages = state.get("pages") if isinstance(state.get("pages"), dict) else {}
+        for on, one in pages.items():
+            if not str(on).isdigit() or not isinstance(one, dict):
+                continue
+            page, words, lines = int(on), one.get("words"), one.get("beside")
+            self._edges[page] = {edge for edge in EDGES if edge in (one.get("edges") or [])}
             for side, typed in (words.items() if isinstance(words, dict) else ()):
                 if side in _SEARCHED and isinstance(typed, dict):
-                    self._words[(on, side)] = {int(i): str(t)[:200] for i, t in typed.items() if str(i).isdigit()}
-            self._note(on, [str(one) for one in lines] if isinstance(lines, list) else [])
+                    self._words[(page, side)] = {int(i): str(t)[:200] for i, t in typed.items() if str(i).isdigit()}
+            self._note(page, [str(line) for line in lines] if isinstance(lines, list) else [])
         self._mark_sides()
         self._draw()
         self.changed.emit()

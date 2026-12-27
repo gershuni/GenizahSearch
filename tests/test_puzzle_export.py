@@ -323,6 +323,12 @@ def test_a_crop_counts_the_pixels_of_the_image_the_canvas_had():
     assert _drawn_width(website, crop_left=500, crop_right=500) == 1000 * 0.5 * 0.5
 
 
+def test_the_width_kept_with_a_fragment_is_the_one_it_counts():
+    """A puzzle of the website's drawn by the desktop app, and the other way round."""
+    assert _drawn_width(_Library(), image_width=2000) == 2000 * 0.5 * 0.5
+    assert _drawn_width(_on_the_website(_Library()), image_width=800) == 800 * 0.5 * 0.5
+
+
 def test_the_websites_canvas_asks_its_proxies_for_the_width_the_drawing_counts_on():
     import ast
     from pathlib import Path

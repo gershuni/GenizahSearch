@@ -264,6 +264,7 @@ def test_the_choices_are_kept_and_the_marked_word_takes_them(made, _own_settings
     from shared.word_positions import ENLARGE_CORNER
     made.places._mark([0])
     menu = made.places.options.menu()
+    assert menu.actions()[0].isChecked()                        # words are shown
     where = [a for a in menu.actions() if a.actionGroup()]
     assert [a.isChecked() for a in where] == [True, False, False]
     assert not menu.findChild(QSlider).isEnabled()              # nothing to enlarge yet
@@ -402,12 +403,25 @@ def test_the_switch_says_what_it_is(made):
     assert made.places.button.text() == tr("Words on image") and not made.places.button.icon().isNull()
 
 
-def test_the_switch_is_kept_and_editing_shows_nothing(made, _own_settings):
+def test_a_press_opens_the_menu_and_changes_nothing(made, _own_settings):
+    from PyQt6.QtWidgets import QMenu
+    made.places.button.show()
     made.places.button.click()
-    assert _own_settings == {"word_places": False}
+    (menu,) = made.places.button.findChildren(QMenu)
+    assert menu.isVisible() and made.places.button.isChecked() and not _own_settings
+    menu.close()
+
+
+def test_the_switch_is_kept_and_editing_shows_nothing(made, _own_settings):
+    made.places.options.menu().actions()[0].trigger()
+    assert _own_settings == {"word_places": False} and not made.places.button.isChecked()
     _event(made.edit.viewport(), QEvent.Type.MouseMove, _over_word(made, 0))
     assert not made.places._active
-    made.places.button.click()
+    menu = made.places.options.menu()                           # nothing to choose while no word is shown
+    assert [a.isEnabled() for a in (menu.actions()[2], menu.actions()[-1])] == [False, False]
+    assert not menu.findChild(QSlider).isEnabled()
+    menu.actions()[0].trigger()
+    assert made.places.button.isChecked()
     made.edit.setReadOnly(False)
     _event(made.edit.viewport(), QEvent.Type.MouseMove, _over_word(made, 0))
     assert not made.places._active
@@ -439,7 +453,7 @@ def test_the_program_shows_them_to_whoever_has_the_file_unless_switched_off(monk
     from desktop import word_places
     from shared import word_positions_service as wps
     monkeypatch.setattr(wps, "_on_when_unset", False)
-    monkeypatch.setattr(word_places, "WordPlaces", lambda *a: SimpleNamespace(button=None, options=SimpleNamespace(button=None)))
+    monkeypatch.setattr(word_places, "WordPlaces", lambda *a: SimpleNamespace(button=None))
     monkeypatch.delenv("WORD_POSITIONS_ENABLED")
     assert not wps.word_positions_enabled()               # the website's default
     owner = SimpleNamespace(browse_text=None, browse_viewer=None, _browse_page_key=None)
@@ -622,11 +636,9 @@ def test_the_button_is_beside_the_line_numbers_switch(monkeypatch, request, lang
     w, _ = request.getfixturevalue("browse")
     places, lines = w.browse_word_places, w.btn_b_line_numbers
     row = lines.parentWidget().layout()
-    in_order = [places.button, places.options.button, lines]
-    for button in in_order[:2]:
-        assert button.isHidden() and button.parentWidget() is lines.parentWidget()
+    assert places.button.isHidden() and places.button.parentWidget() is lines.parentWidget()
     last = row.count() - 1
-    assert [row.indexOf(b) for b in in_order] == ([2, 1, 0] if lang == "he" else [last - 2, last - 1, last])
+    assert [row.indexOf(b) for b in (places.button, lines)] == ([1, 0] if lang == "he" else [last - 1, last])
 
 
 # ---- the Manuscript Viewer ----
@@ -715,8 +727,8 @@ def test_the_viewers_button_is_beside_the_line_numbers_switch(monkeypatch, reque
     dlg = request.getfixturevalue("result_viewer")
     places, lines = dlg.rd_word_places, dlg.btn_rd_line_numbers
     row = next(layout for layout in dlg.findChildren(QHBoxLayout) if layout.indexOf(lines) >= 0)
-    in_order, last = [places.button, places.options.button, lines], row.count() - 1
-    assert [row.indexOf(b) for b in in_order] == ([2, 1, 0] if lang == "he" else [last - 2, last - 1, last])
+    last = row.count() - 1
+    assert [row.indexOf(b) for b in (places.button, lines)] == ([1, 0] if lang == "he" else [last - 1, last])
 
 
 def test_the_viewers_two_switches_show_that_they_are_on(request):

@@ -19,7 +19,7 @@ from typing import Optional
 
 from nicegui import run, ui
 
-from shared.community_store import place_entries
+from shared.community_store import changed, place_entries
 from shared.community_words import POST_KINDS, with_shelfmark
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 from web import community_feed as feed
@@ -302,9 +302,9 @@ class ShareForm:
         self.send.disable()             # a second press while the first is on its way posted it twice
         try:
             if self.post:
-                result = update_discovery(self.post.id, {
+                result = update_discovery(self.post.id, changed(self.post, {
                     'title': title, 'content': text, 'type': self.kind, 'shelfmarks': shelfmarks,
-                    'is_anonymous': bool(self.anonymous.value)})
+                    'is_anonymous': bool(self.anonymous.value)}))
             else:
                 result = create_discovery(GlobalAuthState.get_user_id(), title, text, self.kind, shelfmarks,
                                           is_anonymous=bool(self.anonymous.value))

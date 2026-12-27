@@ -12,21 +12,17 @@ import hashlib
 import json
 import logging
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 
 from nicegui import app, ui
 
-from shared.image_scale import PhotoSize, image_scale_enabled, page_photo_size
+from shared.image_scale import image_scale_enabled
+from shared.puzzle_true_size import NoList, add_scale_bar, photo_size, place_in_list  # noqa: F401 (add_scale_bar is the page's)
 from web.translations import tr
 
 logger = logging.getLogger(__name__)
 
 _JS_PATH = Path(__file__).resolve().parents[1] / 'static' / 'js' / 'puzzle_true_size.js'
-
-#: The size the website draws the picture at itself (web/pages/puzzle.py), and what a bar on it may stand
-#: for, in millimetres (as in puzzle_true_size.js).
-EXPORT_SIZE = 3000
-BAR_LENGTHS = (1, 2, 5, 10, 20, 50, 100)
 
 #: Asked before the website draws the picture itself: the canvas's scale, for ``add_scale_bar``, or null.
 SCALE_JS = 'window.puzzleCanvas && window.puzzleCanvas.trueSize ? window.puzzleCanvas.trueSize.forServer() : null'
@@ -119,7 +115,7 @@ class SameScale:
         if not image_scale_enabled():
             return
         ui.separator().props('vertical').style('height: 20px')
-        self._switch = ui.switch(tr('Same scale'), value=self.on).props('dense dark size=sm').classes('puzzle-same-scale')
+        self._switch = ui.switch(tr('Same scale'), value=self.on).props('dense dark size=sm data-tour=puzzle-true-size').classes('puzzle-same-scale')
         self._switch.tooltip(tr('On: resizing one fragment resizes them all, and they stay at one scale. '
                                 'Off: each is resized alone.'))
         self._switch.on('update:model-value', lambda: self._turned(bool(self._switch.value), tell='same'))
@@ -160,26 +156,6 @@ class SameScale:
                               f'window.puzzleCanvas.trueSize.{how}({json.dumps(self.on)})')
 
 
-def place_of(fl_id: str, fl_ids: list) -> int:
-    digits = [''.join(c for c in str(one) if c.isdigit()) for one in fl_ids]
-    return digits.index(fl_id) if fl_id in digits else -1
-
-
-def photo_size(sys_id: str, place: int, count: int, *, nli: Any = None, fjms: Any = None) -> Optional[PhotoSize]:
-    """The size of the photograph at *place* (from 0) in a manuscript's list of *count* images, or None.
-
-    Stricter than Browse, whose bar is of one image alone: only where the list has as many images as the
-    manuscript has photographs, one to one."""
-    if not 0 <= place < count:
-        return None
-    if nli is None:
-        from shared.nli_crossref_service import get_nli_crossref_service
-        nli = get_nli_crossref_service(thread_safe=True)
-    if len(nli.get_folio_images(sys_id) or []) != count:
-        return None
-    return page_photo_size(sys_id, place + 1, count, nli=nli, fjms=fjms)
-
-
 def answer(sys_id: str, fl_id: str, provider: str, page: int, *,
            fl_ids_of: Callable[[str], list], images_of: Callable[[str], list]) -> dict[str, Any]:
     """What ``/api/puzzle_photo_size`` says of the image the canvas asked for: ``{'size': {'w', 'h'}}`` in
@@ -187,52 +163,14 @@ def answer(sys_id: str, fl_id: str, provider: str, page: int, *,
     change. Reads the sidecars and perhaps the network: off the event loop."""
     if not image_scale_enabled():
         return {'size': None}
-    if provider:
-        from genizah_core import get_volumes_for_sys_id
-        if len(get_volumes_for_sys_id(sys_id)) > 1:       # which photographs are of which volume is not known
-            return {'size': None}
-        images, place = images_of(sys_id), page
-    else:
-        images = fl_ids_of(sys_id)
-        place = place_of(fl_id, images)
-    if not images:
-        return {'size': None, 'again': True}
+    from genizah_core import get_volumes_for_sys_id
     try:
-        size = photo_size(sys_id, place, len(images))
+        at = place_in_list(sys_id, fl_id, provider, page, fl_ids_of=fl_ids_of, images_of=images_of,
+                           volumes=get_volumes_for_sys_id(sys_id))
+        size = photo_size(sys_id, *at) if at else None
+    except NoList:
+        return {'size': None, 'again': True}
     except Exception:
         logger.warning('puzzle photo size failed for %s', sys_id, exc_info=True)
         return {'size': None, 'again': True}
     return {'size': {'w': round(size.width_mm, 2), 'h': round(size.height_mm, 2)} if size else None}
-
-
-def add_scale_bar(picture: Any, scale: Any) -> Any:
-    """The puzzle as the website draws it (``compose_puzzle_export``, at its 3000), with the bar under it;
-    as it is without a scale. *scale*: what ``SCALE_JS`` answered."""
-    from PIL import Image, ImageDraw
-
-    from shared.puzzle_export import CANVAS_IMAGE_WIDTH, _load_font
-    per_mm = scale.get('per_mm') if isinstance(scale, dict) else None
-    if not isinstance(per_mm, (int, float)) or not per_mm > 0:
-        return picture
-    per_mm *= EXPORT_SIZE / CANVAS_IMAGE_WIDTH
-    fits = [mm for mm in BAR_LENGTHS if mm * per_mm <= picture.width * 0.4]
-    mm = fits[-1] if fits else BAR_LENGTHS[0]
-    if mm * per_mm > picture.width * 0.9:
-        return picture
-    s = max(0.6, picture.width / 800)
-    pad, size, tick, pen = round(14 * s), round(14 * s), round(8 * s), max(1, round(2 * s))
-    notes = ['Scale: FGP measurements'] + (['Not all the fragments are at this scale'] if scale.get('mixed') else [])
-    out = Image.new('RGBA', (picture.width, picture.height + pad * 2 + size + tick + len(notes) * round(size * 1.4)),
-                    (255, 255, 255, 255))
-    out.alpha_composite(picture.convert('RGBA'))
-    draw, ink, y, right = ImageDraw.Draw(out), (48, 48, 48, 255), picture.height + pad, pad + round(mm * per_mm) - 1
-    draw.text((pad, y), f'{mm} mm' if mm < 10 else f'{mm // 10} cm', fill=ink, font=_load_font(size))
-    y += size + round(size * 0.2)
-    for box in ((pad, y, pad + pen - 1, y + tick), (right - pen + 1, y, right, y + tick), (pad, y + tick - pen + 1, right, y + tick)):
-        draw.rectangle(box, fill=ink)
-    y += tick
-    for note in notes:
-        y += round(size * 0.3)
-        draw.text((pad, y), note, fill=ink, font=_load_font(round(12 * s)))
-        y += size
-    return out

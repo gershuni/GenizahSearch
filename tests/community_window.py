@@ -103,7 +103,7 @@ class Window(QMainWindow):
         self.corrections_client = client
         self.meta_mgr, self.searcher = Catalogue(), Pages()
         self.did, self.images = [], {}
-        self.browse_tab = QWidget()
+        self.browse_tab, self.browse_reading_desk_active = QWidget(), False
         self.community_tab = self.create_community_tab()
         self.tabs = QTabWidget()
         self.tabs.addTab(QWidget(), 'Search')
@@ -116,7 +116,8 @@ class Window(QMainWindow):
 
     def __getattr__(self, name):
         if name in ('_set_active_tab', 'open_result_in_browse', '_browse_document_by_shelfmark', '_open_puzzle_window',
-                    '_open_document_result_dialog', '_browse_enter_reading_desk', 'open_join_workbench'):
+                    '_open_document_result_dialog', '_browse_enter_reading_desk', '_browse_rd_take_from_shelf',
+                    'open_join_workbench'):
             return lambda *what: self.did.append((name, *what))
         raise AttributeError(name)
 

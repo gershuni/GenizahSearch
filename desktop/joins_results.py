@@ -25,15 +25,19 @@ from desktop import theme
 from desktop.browse_bars import Group, Panel, line
 from desktop.joins_filters import FacetDrop
 from desktop.joins_marks import lines_html, result_lines
+from desktop.joins_measures import MeasuresNote, Signs, folded
 from desktop.joins_parts import (
     Card, MarkButtons, Picture, ValueDrop, column, drop_all, flat_button, in_one_line, lay_out_now,
     light_or_dark_turned, ltr, main_button, quiet, said_size, strong, tick, toggle, tones, wrapping,
 )
+from desktop.joins_workers import volume_of
 from desktop.widgets import icons
 from desktop.widgets.flow_layout import FlowLayout
 from desktop.widgets.icons import IconLabel
 from genizah_core import CURRENT_LANG, tr
 from shared.joins_lab import domain_label
+from shared.lab_measures import HIDE, HIDE_WHOLE, PAGE_NOTE, SPACING_NOTE, page_cell, spacing_cell
+from shared.line_spacing import DIFFERENT_SPACING, SpacingMatch
 
 #: How many results a page of the list has; the table has them all.
 PER_PAGE = 20
@@ -78,15 +82,19 @@ class CandidateCard(Card):
     pane: the results' pane. c: the result. global_idx: its place among those shown. meta: what is known of
     every result, by its key (``JoinCandidatePane._enrich``)."""
 
+    NARROW = False
+
     def __init__(self, pane: Any, c: Any, global_idx: int, meta: dict, picture: Picture) -> None:
         super().__init__()
         self.pane, self.c, self.global_idx, self.sid = pane, c, global_idx, c.sys_id
         self._ckey = pane._candidate_key(c)
-        self._card_page = max(1, c.page or 1)
+        self._card_page, self.volume = max(1, c.page or 1), volume_of(c.sys_id, c.uid)
         self._card_text_gen = 0
         self._read: Optional[str] = None        # the text read for the page on show, if any was
         self.meta = meta.get(c.key) or {}
         self.fit = pane.fit_of(c)
+        self.signs = Signs(self, self.NARROW)   # its line spacing and written area beside the fragment's
+        self.show_signs()
 
         self._sel_chk = QCheckBox()
         self._sel_chk.setToolTip(tr("Select this candidate"))
@@ -123,12 +131,19 @@ class CandidateCard(Card):
         self.customContextMenuRequested.connect(self._ctx_menu)
         self._restyle()
 
+    def show_signs(self) -> None:
+        """How its writing stands to the fragment's, as far as that is known now."""
+        measures = self.pane.measures
+        if measures is not None:
+            self.signs.show_match(measures.of(self.sid), wait=bool(measures.own))
+
     def about(self) -> str:
-        """"library · domain · size"."""
+        """"library · domain · size · material"."""
+        from desktop.join_workbench import material_display
         return in_one_line(
             self.c.library_code or "",
             domain_label(self.meta.get("domain"), self.meta.get("domain_heb"), CURRENT_LANG == "he"),
-            said_size(self.meta.get("width_cm"), self.meta.get("height_cm")))
+            said_size(self.meta.get("width_cm"), self.meta.get("height_cm")), material_display(self.meta.get("material") or ""))
 
     # -- what is done with it --------------------------------------------------------------
 
@@ -136,7 +151,7 @@ class CandidateCard(Card):
         self.pane.open_compare(self.global_idx)
 
     def _act(self, key: str) -> None:
-        self.pane.act(key, self.c, self.actions.get(key))
+        self.pane.act(key, self.c, self.actions.get(key), self._card_page)
 
     def _ctx_menu(self, at) -> None:
         self.context_menu().exec(self.mapToGlobal(at))
@@ -194,6 +209,8 @@ class CandidateCard(Card):
         self._card_page = page
         self._show_page_number()
         self.img.say(tr("loading…"))
+        self._read = ""
+        self.show_lines("")
         self.pane.show_page_picture(self, page)
         self._refresh_card_text()
 
@@ -212,7 +229,7 @@ class CandidateCard(Card):
                     self.show_lines(text)
                 except RuntimeError:
                     pass
-        self.pane.read_text(self.sid, self._card_page, done)
+        self.pane.read_text(self.sid, self._card_page, done, self.volume)
 
     def load_vs_text(self) -> None:
         """The text of a look-alike, which comes with none: read when its card is drawn, a page of them at a
@@ -249,6 +266,7 @@ class ResultRow(CandidateCard):
         if (self.fit or {}).get("of", 0) > 1:
             top.addWidget(quiet(tr("{n} of {all} places").format(n=self.fit["places"], all=self.fit["of"])))
         down.addLayout(top)
+        down.addWidget(self.signs)
 
         self.words = QLabel()
         self.words.setTextFormat(Qt.TextFormat.RichText)
@@ -287,6 +305,8 @@ class ResultRow(CandidateCard):
 class ResultTile(CandidateCard):
     """A result's picture, as large as the reader asked, with its name and its buttons under it."""
 
+    NARROW = True
+
     def __init__(self, pane: Any, c: Any, global_idx: int, meta: dict) -> None:
         super().__init__(pane, c, global_idx, meta, Picture(height=TILE_SIZES[pane.card_size][1]))
         down = QVBoxLayout(self)
@@ -301,6 +321,7 @@ class ResultTile(CandidateCard):
             top.addWidget(self.badge)
         top.addWidget(quiet(self.about(), whole=False), 1)
         down.addLayout(top)
+        down.addWidget(self.signs)
         self.compare_btn.setIcon(QIcon())
         down.addWidget(line(Group(*([self.pick_btn] if self.pick_btn is not None else []), self.compare_btn),
                             self.marks))
@@ -350,13 +371,20 @@ class ResultsTable(QTableWidget):
 
     COLUMNS = ("", "Shelfmark", "Library", "Domain", "Text", "Material", "Size", "Page", "Your marks")
     TICK, SHELF, LIBRARY, DOMAIN, TEXT, MATERIAL, SIZE, PAGE, MARK = range(9)
+    #: After the size, where the lab has the measurements (``JoinCandidatePane.measures``).
+    MEASURED = ("Line spacing", "Same book?")
+    SPACING, BOOK = 9, 10
     WIDTHS = {TICK: 30, SHELF: 140, LIBRARY: 65, DOMAIN: 125, MATERIAL: 60, SIZE: 85, PAGE: 45, MARK: 80}
-    LEAST_TEXT = 220
+    LEAST_TEXT, LEAST_TEXT_MEASURED = 220, 140
 
     def __init__(self, pane: Any) -> None:
-        super().__init__(0, len(self.COLUMNS))
+        names = self.COLUMNS + (self.MEASURED if pane.measures is not None else ())
+        super().__init__(0, len(names))
         self._pane = pane
-        self.setHorizontalHeaderLabels([tr(name) if name else "" for name in self.COLUMNS])
+        self.setHorizontalHeaderLabels([tr(name) if name else "" for name in names])
+        for at, note in zip(range(len(self.COLUMNS), len(names)), (SPACING_NOTE, PAGE_NOTE)):
+            self.horizontalHeader().moveSection(at, self.PAGE + at - len(self.COLUMNS))
+            self.horizontalHeaderItem(at).setToolTip(folded(tr(note)))
         self.setItemDelegateForColumn(self.SHELF, _BadgeAtEnd(self))
         for at, width in self.WIDTHS.items():
             self.setColumnWidth(at, width)
@@ -372,13 +400,31 @@ class ResultsTable(QTableWidget):
         self.verticalScrollBar().valueChanged.connect(lambda _at: self._show_texts())
 
     def resizeEvent(self, event) -> None:  # noqa: N802 - Qt API
-        """The text takes the room the other columns leave."""
         super().resizeEvent(event)
-        others = sum(self.columnWidth(at) for at in range(self.columnCount()) if at != self.TEXT)
-        self.setColumnWidth(self.TEXT, max(self.LEAST_TEXT, self.viewport().width() - others))
+        self._share_the_width()
         self._show_texts()
 
+    def _share_the_width(self) -> None:
+        """The text takes the room the other columns leave."""
+        others = sum(self.columnWidth(at) for at in range(self.columnCount()) if at != self.TEXT)
+        least = self.LEAST_TEXT if self._pane.measures is None else self.LEAST_TEXT_MEASURED
+        self.setColumnWidth(self.TEXT, max(least, self.viewport().width() - others))
+
+    def _room_for_measures(self) -> None:
+        """The two columns are as wide as their words at the text's size, "Different: 14.0 mm," over "yours 8.0",
+        and every line of the table has room for the two."""
+        if self._pane.measures is None:
+            return
+        metrics, widest = self.fontMetrics(), SpacingMatch(DIFFERENT_SPACING, 28.8, 28.8, True)
+        for column, said in ((self.SPACING, spacing_cell(widest, tr).rsplit(" ", 1)), (self.BOOK, [page_cell(widest, tr)])):
+            words = [*said, tr(self.MEASURED[column - self.SPACING])]
+            self.setColumnWidth(column, max(map(metrics.horizontalAdvance, words)) + 14)
+        heads = self.verticalHeader()
+        heads.setDefaultSectionSize(max(heads.defaultSectionSize(), 2 * metrics.lineSpacing() + 4))
+        self._share_the_width()
+
     def fill(self) -> None:
+        self._room_for_measures()
         self.blockSignals(True)
         self.setRowCount(0)
         self.setRowCount(len(self._pane.wb.filtered))
@@ -439,6 +485,20 @@ class ResultsTable(QTableWidget):
                             (self.SIZE, said_size(meta.get("width_cm"), meta.get("height_cm"))),
                             (self.PAGE, str(c.page) if c.page else ""), (self.MARK, self._mark_of(c))):
             self.setItem(at, place, QTableWidgetItem(said))
+        self._say_signs(at, c)
+
+    def _say_signs(self, at: int, c: Any) -> None:
+        if self._pane.measures is not None:
+            match = self._pane.match_of(c.sys_id)
+            self.setItem(at, self.SPACING, QTableWidgetItem(spacing_cell(match, tr)))
+            self.setItem(at, self.BOOK, QTableWidgetItem(page_cell(match, tr)))
+
+    def show_signs(self) -> None:
+        """More is known of the results on show."""
+        self.blockSignals(True)
+        for at, c in enumerate(self._pane.wb.filtered[:self.rowCount()]):
+            self._say_signs(at, c)
+        self.blockSignals(False)
 
     def _mark_of(self, c: Any) -> str:
         mark = dict(MarkButtons.MARKS).get(self._pane.wb.triage.get(c.sys_id) or "")
@@ -517,8 +577,13 @@ class ResultsView(QWidget):
         self.alike = tick(tr("Only visual similarity suggestions"),
                           tip=tr("Show only visual look-alikes; with a search term, only look-alikes that also match"))
         self.alike.toggled.connect(pane.alike_changed)
+        #: None while the lab has no measurements.
+        self.spacing: Optional[QCheckBox] = None
+        if pane.measures is not None:
+            self.spacing = tick("")
+            self.spacing.toggled.connect(pane.hide_spacing_changed)
         self.filters = line(Group(self.library, self.domain, self.marks, self.more, gap=2),
-                            Group(self.alike, watch=(self.alike,)))
+                            Group(self.alike, watch=(self.alike,)), *([Group(self.spacing)] if self.spacing is not None else []))
         self.chips = QWidget()
         self.chips_layout = FlowLayout(self.chips, margin=0, h_spacing=4, v_spacing=4)
         self.chips.hide()
@@ -539,7 +604,8 @@ class ResultsView(QWidget):
         self.order = QComboBox()
         self.order.setAccessibleName(tr("Sort"))
         self.order.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
-        for key, label in (("rank", tr("Rank")), ("library", tr("Library")), ("domain", tr("Domain"))):
+        for key, label in (("rank", tr("Rank")), ("library", tr("Library")), ("domain", tr("Domain")),
+                           *((("spacing", tr("Line spacing")), ("book", tr("Similar page"))) if pane.measures is not None else ())):
             self.order.addItem(label, key)
         self.order.currentIndexChanged.connect(pane._on_order_changed)
         self.export = flat_button(tr("Export"), "download", pane._export_xlsx,
@@ -556,6 +622,8 @@ class ResultsView(QWidget):
         self.bar = line(Group(self.all_tick, self.count, self.note, gap=6), self.pager,
                         Group(quiet(tr("Sort:")), self.order, gap=4), Group(self.export),
                         after=(Group(*self.view_buttons.values(), gap=3), self.sizes))
+
+        self.measured: Optional[MeasuresNote] = MeasuresNote(pane) if pane.measures is not None else None
 
         # The list itself.
         self.rows = QWidget()
@@ -585,7 +653,8 @@ class ResultsView(QWidget):
                                 after=(Group(self.untick),)), card=True)
         self.strip.hide()
 
-        whole = column(self.filters, self.chips, self.bar, (self.stack, 1), self.strip, gap=6)
+        over = [self.measured] if self.measured is not None else []
+        whole = column(self.filters, self.chips, self.bar, *over, (self.stack, 1), self.strip, gap=6)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(whole)
@@ -694,6 +763,43 @@ class ResultsView(QWidget):
         """The whole page, now."""
         self._drawing.stop()
         self._draw(PER_PAGE)
+
+    def show_spacing_box(self, on: bool, different: Optional[int], note: str) -> None:
+        """*different*: how many results it hides or would hide, None while that is not known; *note*: what it adds."""
+        box = self.spacing
+        box.blockSignals(True)
+        box.setChecked(on)
+        box.blockSignals(False)
+        box.setText(tr(HIDE).replace(" ({n})", "") if different is None else tr(HIDE).format(n=different))
+        box.setToolTip(folded(f"{tr(HIDE_WHOLE)}. {note}"))
+        box.setEnabled(bool(different) or on)       # with none to hide it cannot be ticked, and can always be unticked
+
+    def show_measures(self) -> None:
+        """More is known of the line spacing of the results on show, which stay where they are."""
+        for card in self.cards.values():
+            card.show_signs()
+        if self._pane.view_mode == TABLE:
+            self.table.show_signs()
+        lay_out_now()
+
+    def place(self) -> Optional[tuple]:
+        """Where the reader is in the list: (the key of the result at its top, how far it is scrolled past). None at
+        the very top, where the best results are to stand, and in the table."""
+        if self.stack.currentWidget() is not self._places.get(self._pane.view_mode) or self._pane.view_mode == TABLE:
+            return None
+        bar = self._places[self._pane.view_mode].verticalScrollBar()
+        on = [(card.y(), at) for at, card in self.cards.items() if card.y() + card.height() > bar.value()]
+        if not on or bar.value() == 0 and 0 in self.cards:
+            return None
+        top, at = min(on)
+        return self.cards[at].c.key, bar.value() - top
+
+    def go_to(self, at: int, past: int) -> None:
+        """Back to a ``place``: the result is number *at* now."""
+        if at not in self.cards and at not in self._to_draw:
+            return
+        self.draw_all()
+        self._places[self._pane.view_mode].verticalScrollBar().setValue(self.cards[at].y() + past)
 
     def to_top(self) -> None:
         for place in self._places.values():

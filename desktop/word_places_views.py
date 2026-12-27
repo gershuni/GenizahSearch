@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """A word's place on the image where a pane has several texts and several images: the Reading Desk and
 Browse's All pages. What each text and each image is, for ``desktop/word_places.py``, which looks the
-places up and marks them. Browse's own button, beside "#", serves these views too.
+places up and marks them, and for the scale bar on each image (``desktop/image_scale.py``). Browse's own
+button, beside "#", serves these views too.
 
 A page's automatic transcription is that page's. An edition covers a whole fragment, or every fragment
 of a PGP document, so it is cut where it says its pages begin, and each part goes to the page whose
@@ -11,6 +12,7 @@ from __future__ import annotations
 
 from PyQt6 import sip
 
+from desktop import image_scale
 from desktop.viewers import detect_external_provider
 from desktop.word_places import PaneText, page_index
 from genizah_core import get_volumes_for_sys_id
@@ -43,6 +45,7 @@ def show_all_pages(win, view):
         return block.viewer, whose if address == block.url else None    # else NLI's, in its place
     places.show_texts([PaneText(page["text"], [key]) for page, key in zip(view.pages, keys)],
                       image, view.still, view.pane)
+    image_scale.bars(win, view.pane, keys, image, lambda key: blocks[key].url)
 
 
 # -- the Reading Desk --------------------------------------------------------------------------------
@@ -97,14 +100,19 @@ def show_desk(win, texts):
             if pages and parts:
                 shown.append(PaneText(source["content"], pages, parts))
 
+    def place(sys_id, p_num):
+        """The images of a page's manuscript, where the page's is among them (or None), and whose they are."""
+        meta = win.meta_mgr.nli_cache.get(sys_id) or {}
+        whose = detect_external_provider(meta) if shows_library_images(meta) else "nli"
+        images = fragment_image_list(meta)
+        return images, page_index(sys_id, p_num, images, whose), whose
+
     def image(page):
         sys_id, _volume, p_num = page
-        meta = win.meta_mgr.nli_cache.get(sys_id) or {}
         # Of several volumes, the list does not say which one's images it has.
         if not p_num or sip.isdeleted(pane) or get_volumes_for_sys_id(sys_id):
             return None
-        whose = detect_external_provider(meta) if shows_library_images(meta) else "nli"
-        at = page_index(sys_id, p_num, fragment_image_list(meta), whose)
+        _images, at, whose = place(sys_id, p_num)
         viewer = pane.viewer_of(image_key(sys_id, at)) if at is not None else None
         return None if viewer is None else (viewer, whose)
 
@@ -115,3 +123,9 @@ def show_desk(win, texts):
         finally:
             win._browse_rd_syncing = False
     places.show_texts(shown, image, still, pane)
+
+    def address(page):
+        images, at, _whose = place(page[0], page[2])
+        return images[at].get("url") or "" if at is not None else ""
+    image_scale.bars(win, pane, [key(entry, page) for entry in win.browse_reading_desk_state.entries for page in entry.pages],
+                     image, address)

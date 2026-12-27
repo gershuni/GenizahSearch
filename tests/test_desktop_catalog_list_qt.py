@@ -18,13 +18,16 @@ import pytest
 pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only
 
 from PyQt6.QtCore import QEvent, QPoint, QSize, Qt  # noqa: E402
-from PyQt6.QtGui import QContextMenuEvent, QFont, QHelpEvent, QImage  # noqa: E402
+from PyQt6.QtGui import QContextMenuEvent, QFont, QHelpEvent, QImage, QTextDocumentFragment  # noqa: E402
 from PyQt6.QtTest import QTest  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QLabel, QListView, QMessageBox, QPushButton  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_desktop_catalog_browse_qt import (  # noqa: E402, F401 -- its fixtures
     _answer, _chips, _drawn, _rows, _turns, asked, svc, tab,
+)
+from test_edit_mode_page_change_qt import (  # noqa: E402, F401 -- the real Browse
+    _personal_state_in_tmp, answers, browse,
 )
 
 import genizah_core  # noqa: E402
@@ -345,8 +348,9 @@ def test_the_menu_does_each_thing_with_that_manuscript_alone(tab, ticked, monkey
     for name in ("open_page", "browse", "show_catalog", "to_list", "to_the_desk", "to_puzzle", "find_joins"):
         monkeypatch.setattr(catalog_chosen, name, lambda _one, what, _n=name, **_k: done.append((_n, what)))
     monkeypatch.setattr(catalog_chosen, "_copy", lambda _win, text: done.append(("copy", text)))
-    for name in ("submit_correction", "add_comment", "view_corrections", "view_comments", "share_discovery"):
-        setattr(tab, f"_context_{name}", lambda sid, shelfmark, _n=name: done.append((_n, sid)))
+    for name in ("submit_correction", "add_comment", "view_corrections", "view_comments"):
+        # In the window's own class: one it does not have fails here, as the menu would
+        monkeypatch.setattr(GenizahGUI, f"_context_{name}", lambda _win, sid, shelfmark, _n=name: done.append((_n, sid)))
     row = next(row for row in ticked.rows.rows if row["sys_id"] not in ticked.chosen)
     row.update(catalog=2, bib=0)
     tab.browse_reading_desk_active = False
@@ -363,14 +367,25 @@ def test_the_menu_does_each_thing_with_that_manuscript_alone(tab, ticked, monkey
     assert done == [("open_page", sid), ("browse", row), ("show_catalog", row), ("to_list", [row]), ("to_the_desk", [row]),
                     ("to_puzzle", [row]), ("find_joins", row), ("copy", row["shelfmark"])]
     done.clear()
-    for action in there["Community"].menu().actions():
+    community = [action for action in there["Community"].menu().actions() if action.text()]
+    assert [action.text() for action in community] == [
+        "Submit Correction...", "Comment or ask...", "View Corrections...", "View Comments..."]
+    for action in community:
         action.trigger()
-    assert sorted(done) == [(name, sid) for name in (
-        "add_comment", "share_discovery", "submit_correction", "view_comments", "view_corrections")]
+    assert done == [(name, sid) for name in ("submit_correction", "add_comment", "view_corrections", "view_comments")]
     assert not there["Select this one"].isChecked()
     there["Select this one"].trigger()
     assert sid in ticked.chosen and len(ticked.chosen) == 4          # the ones ticked are as they were
     assert catalog_chosen.menu_of(ticked, row).actions()[4].isChecked()
+
+
+def test_browse_opens_it_and_not_the_shelfmark_typed_before(browse):  # noqa: F811
+    """Go to left its shelfmark in the field it types in, and that came before the system number."""
+    browse.meta_mgr.resolve_system_by_shelfmark = lambda _typed: {"sys_id": _sid(1), "selected_shelfmark": "T-S 1.1"}
+    browse._browse_open_field("shelfmark", "T-S 1.1")
+    assert browse.current_browse_sid == _sid(1)
+    catalog_chosen.browse(SimpleNamespace(main=browse), {"sys_id": _sid(2), "shelfmark": "T-S 1.2"})
+    assert browse.current_browse_sid == _sid(2)
 
 
 def test_the_keyboard_ticks_and_opens(tab, asked, monkeypatch):
@@ -588,6 +603,21 @@ def test_a_list_left_before_it_is_read_is_not_ticked(tab, asked, monkeypatch):
     assert list(one.chosen.rows) == [_sid(n) for n in range(20, 29)] and not one._askers
 
 
+def test_the_selection_cleared_while_the_list_is_read_stays_empty(tab, asked):
+    import threading
+    one, go = _listed(tab, asked, 3, 7), threading.Event()
+    one.tick([one.rows.rows[0]], True)
+    asked.whole = lambda: (go.wait(5), {"data": {"results": _rows(7), "total": 7}})[1]
+    tab._catalog_every_box.click()
+    one.bar.buttons["clear"].click()
+    assert tab._catalog_every_box.isEnabled() and not tab._catalog_wait_label.isVisible()
+    go.set()
+    _until(lambda: not one._askers)
+    assert not len(one.chosen)
+    tab._catalog_every_box.click()                                   # and it can be asked for again
+    _until(lambda: len(one.chosen) == 7)
+
+
 def test_a_list_that_cannot_be_read_is_said_and_one_too_long_is_not_ticked(tab, asked, monkeypatch):
     one, every = _listed(tab, asked, 3, 7), tab._catalog_every_box
 
@@ -703,6 +733,15 @@ def test_the_bar_waits_where_it_would_come_between_two_presses(tab, asked, monke
     assert one.bar.name.text() == one.rows.rows[row]["shelfmark"]
     now = one.lines.visualRect(one.rows.index(row))
     assert now.top() >= 0 and now.height() == before.height()        # none of it is under the bar
+
+
+def test_the_bars_tooltip_shows_the_words_as_they_are(tab, asked):
+    one = _listed(tab, asked, 3)
+    one.rows.rows[1]["about"] = 'Letter of Isaac "the elder" & sons'
+    one.come_to(_sid(2))
+    tip = one.bar.name.toolTip()
+    shown = QTextDocumentFragment.fromHtml(tip).toPlainText() if Qt.mightBeRichText(tip) else tip     # as Qt does
+    assert shown == 'Letter of Isaac "the elder" & sons'
 
 
 def test_the_bar_of_one_goes_with_its_page_and_comes_with_the_viewers(tab, asked):
@@ -1093,6 +1132,17 @@ def test_an_excel_file_can_be_stopped_and_one_that_cannot_be_read_is_said(tab, t
     _turns()
     assert not path.exists() and ticked.bar.buttons["excel"].text() == "Excel"
 
+    go.clear()                                                       # and while the file itself is made, the last of it
+    made = threading.Event()
+    monkeypatch.setattr(catalog_excel, "reader", lambda *_a: lambda ids: {})
+    monkeypatch.setattr(catalog_excel, "workbook", lambda *_a: (made.set(), go.wait(5), b"made")[2])
+    _excel(tab, ticked, monkeypatch, str(path))
+    _until(made.is_set)
+    ticked.excel.stop()
+    go.set()
+    _until(lambda: ticked.excel.at is None)
+    assert not path.exists()
+
     def fails(_ids):
         raise RuntimeError("no catalogue")
     monkeypatch.setattr(catalog_excel, "reader", lambda *_a: fails)
@@ -1233,6 +1283,20 @@ def test_after_the_pages_last_comes_the_next_pages_first(tab, asked, viewer):
     assert asked[-1]["offset"] == 0
     _answer(asked, _rows(3), 7)
     assert _count(dialog) == "3 of 7 shelfmarks" and one.rows.rows[0]["sys_id"] == _sid(1)
+
+
+def test_the_next_page_does_not_take_a_correction_begun_while_it_was_awaited(tab, asked, viewer):
+    _one, dialog = _open(tab, asked, viewer, 3)
+    dialog.navigate_results(1)
+    dialog._rd_toggle_edit_mode()
+    dialog.text_ms.setPlainText("typed and not saved")
+    _answer(asked, _rows(3, 4), 7)
+    assert dialog._rd_edit_mode and dialog.text_ms.toPlainText() == "typed and not saved"
+    assert _count(dialog) == "3 of 7 shelfmarks" and dialog.btn_res_next.isEnabled()
+    dialog._rd_cancel_edit()
+    dialog.navigate_results(1)                                       # asked again, it comes
+    _answer(asked, _rows(3, 4), 7)
+    assert _count(dialog) == "4 of 7 shelfmarks"
 
 
 def test_the_first_and_the_last_of_the_list_are_its_ends(tab, asked, viewer):

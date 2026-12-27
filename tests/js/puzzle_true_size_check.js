@@ -26,6 +26,13 @@ assert.equal(s.commonOf([3, 2, 2.004]), 2);           // within half a percent: 
 assert.equal(s.commonOf([3, 2, 2.02]), 3);
 assert.equal(s.commonOf([2, 3, 3, 2]), 2);
 
+// All resized together stop where one of them can go no further, and one that is past that place can come back.
+assert.equal(s.together(2, [0.5, 1, 3]), 2);
+assert.equal(s.together(2, [0.5, 15]), 20 / 15);
+assert.equal(s.together(0.1, [0.5, 0.05]), 0.01 / 0.05);
+assert.deepEqual([s.together(2, [30, 1]), s.together(0.5, [30, 1])], [1, 0.5]);
+assert.deepEqual([s.together(0.5, [0.002, 1]), s.together(2, [0.002, 1])], [1, 2]);
+
 // The size is asked for the image the loader asks for.
 assert.equal(s.askFor('FL123', { sys_id: '99 1' }, '991,1r'), '/api/puzzle_photo_size/99%201?fl_id=123');
 assert.equal(s.askFor('123', null, '991,1r'), '/api/puzzle_photo_size/991?fl_id=123');

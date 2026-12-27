@@ -4,7 +4,7 @@
   give one.** That server sometimes answers, of images it has, that the record does not exist. Such
   an answer opens no breaker, so the Joins Lab's results said "no image" one after another while the
   fragment being compared, whose image comes from Cambridge, showed. `/api/nli_image_by_sysid` now
-  sends a small image (up to 400 pixels wide, the first volume) of a manuscript Cambridge holds to
+  sends a small image (up to 320 pixels wide, the first volume) of a manuscript Cambridge holds to
   `/api/cambridge_image`, which pairs pages by leaf and side; `nli=false` there keeps it from asking
   the National Library again. A large image is still the National Library's or none.
 - **The Download page's title in the browser's tab is in the page's language**, and its description

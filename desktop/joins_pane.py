@@ -32,10 +32,12 @@ from desktop.joins_workers import (
     CrossSideWorker, EnrichWorker, FillThread, PageTexts, PictureFinder, library_picture, show_picture,
 )
 from genizah_core import CURRENT_LANG, get_logger, tr
+from shared.image_scale import image_scale_enabled
 from shared.joins_lab import (
     dedup_candidates, domain_label, domain_path_of, facet_rows, filter_passes, merge_candidates,
     normalize_candidate, order_candidates, path_passes,
 )
+from shared.lab_measures import MEASURED_ORDERS, LabMeasures
 
 logger = get_logger(__name__)
 
@@ -49,13 +51,23 @@ ORDER_NAMES = {LOOK: "Most similar", FILL: "Closest fit", TEXT: "Rank"}
 class Run:
     """A search and what it found. ``cands``: None until its first results. ``fits``: a result's own account of
     the words it has at the tear, by its key. ``among``: the look-alikes it was kept to, None when it read the whole
-    Genizah. ``message``: why it could not run."""
+    Genizah. ``partial``: it was stopped or given up. ``one_sided``: the leaf's other side, asked for too, was not
+    checked. ``message``: why it could not run."""
     ask: Any
     cands: Optional[list] = None
     fits: dict = field(default_factory=dict)
     among: Optional[set] = None
     partial: bool = False
+    one_sided: bool = False
     message: str = ""
+
+    def cut_short(self) -> None:
+        self.partial, self.one_sided = True, self.ask.other is not None
+
+    def notes(self) -> list[str]:
+        """What a reader of its results has to know of them."""
+        return ([tr("Partial results")] if self.partial else []) + (
+            [tr("The other side was not checked")] if self.one_sided else [])
 
 
 class JoinCandidatePane(QWidget):
@@ -72,10 +84,13 @@ class JoinCandidatePane(QWidget):
         self._search_gen = 0                    # an answer of an earlier search is dropped
         self._search_thread: Any = None
         self._cross_worker: Any = None
+        self._given_up: list = []               # the workers of dropped searches, which run until they notice
         self._enrich_worker: Any = None
         self._finders: list = []                # looking for the addresses of the pictures on show
         self._texts = PageTexts(wb.searcher)
         self._shown_way: Optional[str] = None   # whose results the list has
+        self._drawn_way: Optional[str] = None   # the same, once they are drawn
+        self._in_place = False                  # the results that come next are more of those on show
 
         self._vs_cands: Optional[list] = None   # the fragment's look-alikes
         self._vs_loaded_sid: Optional[str] = None
@@ -83,6 +98,9 @@ class JoinCandidatePane(QWidget):
 
         self.results: list = []                 # before the filters; wb.filtered after them
         self._enrich: dict = {}                 # {(sys_id, page): sizes, material, domain}
+        # The line spacing and written area of the results beside the fragment's; None while the switch is off.
+        self.measures: Optional[LabMeasures] = LabMeasures(lambda: wb._anchor_sid) if image_scale_enabled() else None
+        self._measures_asked = False            # their last reading has ended, whatever it brought
         self._selected_keys: set = set()
         self._page = 0
         self.view_mode = ROWS
@@ -155,9 +173,9 @@ class JoinCandidatePane(QWidget):
             self._assemble()
 
     def _search_cleared(self, way: str) -> None:
+        self._runs.pop(way, None)
         if self._running == way:
             self._drop_search()
-        self._runs.pop(way, None)
         self._shown_way = None
 
     # -- the look-alikes --------------------------------------------------------------------------------
@@ -207,10 +225,11 @@ class JoinCandidatePane(QWidget):
         """Another fragment opens: nothing found for the last one stays."""
         self.close_compare()
         self._drop_search()
-        _retire_worker(self._enrich_worker, "enriched")
-        self._enrich_worker = None
+        self._drop_enrich()
+        if self.measures is not None:
+            self.measures.clear()
         self._runs.clear()
-        self._vs_cands = self._vs_loaded_sid = self._shown_way = None
+        self._vs_cands = self._vs_loaded_sid = self._shown_way = self._drawn_way = None
         self.results, self.wb.filtered = [], []
         self._enrich = {}
         self._selected_keys.clear()
@@ -223,16 +242,31 @@ class JoinCandidatePane(QWidget):
     # -- searching --------------------------------------------------------------------------------------
 
     def _drop_search(self) -> None:
-        """The search that runs, if any, is given up and nothing of it is shown."""
+        """The search that runs, if any, is given up: what it found until now is all it has."""
         self._search_gen += 1
         thread, self._search_thread = self._search_thread, None
         if thread is not None:
             thread.cancel_flag = True
-            _retire_worker(thread, "results_signal", "error_signal", "progress_signal", "preview_signal")
+            self._give_up(thread, "results_signal", "error_signal", "progress_signal", "preview_signal")
         cross, self._cross_worker = self._cross_worker, None
-        _retire_worker(cross, "done", "refused")
-        self._running, self._stopping = None, False
-        self.find.show_done()
+        self._give_up(cross, "done", "refused")
+        way, self._running, self._stopping = self._running, None, False
+        run = self._runs.get(way) if way is not None else None
+        if run is None:
+            self.find.show_done()
+            return
+        run.cands = run.cands or []
+        run.cut_short()
+        self.find.show_done(way, len(run.cands))
+
+    def _give_up(self, worker: Any, *signals: str) -> None:
+        if worker is not None:
+            self._given_up = [one for one in self._given_up if one.isRunning()] + [worker]
+            _retire_worker(worker, *signals)
+
+    def given_up(self) -> Any:
+        """A worker of a dropped search that still reads the index, None without one."""
+        return next((one for one in self._given_up if one.isRunning()), None)
 
     def start_search(self, ask: Any) -> None:
         """Run *ask* (``joins_sentence.Ask``) in the way it is of."""
@@ -278,8 +312,8 @@ class JoinCandidatePane(QWidget):
         self.find.show_stopping()
         if self._cross_worker is not None:
             cross, self._cross_worker = self._cross_worker, None
-            _retire_worker(cross, "done", "refused")
-            self._runs[self._running].partial = True
+            self._give_up(cross, "done", "refused")
+            self._runs[self._running].cut_short()
             self._finish()
         elif self._search_thread is not None:
             self._search_thread.cancel_flag = True
@@ -293,7 +327,9 @@ class JoinCandidatePane(QWidget):
         found, _own = dedup_candidates(rows, self.wb._anchor_sid, False)
         run.cands = list(found)
         if run.ask.way == "fill":
-            run.fits = {normalize_candidate(one).key: one.get("torn") for one in rows}
+            run.fits = {}
+            for one in rows:            # the best first, and of a page that comes twice the first is kept
+                run.fits.setdefault(normalize_candidate(one).key, one.get("torn"))
             run.cands.sort(key=lambda c: -(c.score or 0))
 
     def _on_early(self, rows: list, gen: int) -> None:
@@ -322,7 +358,8 @@ class JoinCandidatePane(QWidget):
         if gen is not None and gen != self._search_gen or self._running is None:
             return
         run = self._runs[self._running]
-        run.partial = self._stopping
+        if self._stopping:
+            run.cut_short()
         self._take(run, rows)
         ask = run.ask
         if ask.other is None or self._stopping or not (run.cands or ask.combine == "OR"):
@@ -333,14 +370,19 @@ class JoinCandidatePane(QWidget):
                                                       ask.combine, pattern, among=run.among)
         worker.done.connect(lambda merged, g=self._search_gen: self._on_cross_done(merged, g))
         # This side's results are shown (done follows), so why the other was refused is said in a window.
-        worker.refused.connect(lambda message, g=self._search_gen: (
-            QMessageBox.warning(self, tr("Other side"), message) if g == self._search_gen else None))
+        worker.refused.connect(lambda message, g=self._search_gen: self._other_refused(message, g))
         worker.start()
+
+    def _other_refused(self, message: str, gen: int) -> None:
+        if gen == self._search_gen and self._running is not None:
+            self._runs[self._running].one_sided = True
+            QMessageBox.warning(self, tr("Other side"), message)
 
     def _on_cross_done(self, merged: Any, gen: Optional[int] = None) -> None:
         if gen is not None and gen != self._search_gen or self._running is None:
             return
-        self._runs[self._running].cands = list(merged.candidates)
+        # A page of the fragment itself may have the other side's words.
+        self._runs[self._running].cands = [c for c in merged.candidates if c.sys_id != self.wb._anchor_sid]
         self._finish()
 
     def _finish(self) -> None:
@@ -355,9 +397,9 @@ class JoinCandidatePane(QWidget):
         run = self._runs[way]
         run.cands = run.cands or []
         self.find.show_done(way, len(run.cands))
-        self._shown_way = None
+        early, self._shown_way = self._shown_way == way, None
         if self.find.way == way:
-            self._show_run()
+            self._assemble(in_place=early)
 
     def _show_run(self) -> None:
         if self._running is not None and self.find.way != self._running:
@@ -366,13 +408,17 @@ class JoinCandidatePane(QWidget):
 
     def shutdown_background_workers(self, timeout_ms: int = 3000) -> None:
         """The window closes: the search is given up."""
+        cut = self._running is not None and self._running == self.find.way
         self._drop_search()
         self._texts.forget()
+        if cut:
+            self.apply_filters()        # the list says so when the window is opened again
 
     # -- from what was found to what is shown ---------------------------------------------------------------
 
-    def _assemble(self) -> None:
-        """The results of the way that is open."""
+    def _assemble(self, in_place: bool = False) -> None:
+        """The results of the way that is open. *in_place*: its first ones are on show, and the reader stays where
+        they are in them."""
         way, run, alike = self.find.way, self.run(), self._vs_cands or []
         self._shown_way = way
         if way == LOOK:
@@ -384,16 +430,29 @@ class JoinCandidatePane(QWidget):
             self.results = [c for c in merge_candidates(found, alike) if c.key in keys]
             if way == FILL:
                 self.results.sort(key=lambda c: -(c.score or 0))
-        self._page = 0
+        if not in_place:
+            self._page = 0
+        self._in_place = in_place
         self._start_enrich()
+        if self._drawn_way != way:              # another way's never stand under this one's name
+            self.wb.filtered = []
+            self.view.show_bars(False)
+            self.view.export.setEnabled(False)
+            self.render_results()
+
+    def _drop_enrich(self) -> None:
+        _retire_worker(self._enrich_worker, "enriched", "measured")
+        self._enrich_worker = None
+        self._measures_asked = False
 
     def _start_enrich(self) -> None:
-        """The sizes and domains of the results, then the results themselves."""
-        _retire_worker(self._enrich_worker, "enriched")
-        self._enrich_worker = None
+        """The sizes and domains of the results, with their line spacing, then the results themselves."""
+        self._drop_enrich()
         unknown = [c for c in self.results if c.key not in self._enrich]
+        # The fragment's own are read with those of its results.
+        unread = self.measures.unread(c.sys_id for c in self.results) if self.measures is not None and self.results else []
         service = None
-        if unknown:
+        if unknown or unread:
             try:
                 from shared.fjms_service import get_fjms_service
                 service = get_fjms_service()
@@ -402,14 +461,22 @@ class JoinCandidatePane(QWidget):
         if service is None:
             self._on_enriched({})
             return
-        self._enrich_worker = EnrichWorker(service, unknown)
+        self._enrich_worker = EnrichWorker(service, unknown, writing_of=unread)
+        if self.measures is not None:
+            self._enrich_worker.measured.connect(self._on_measured)
         self._enrich_worker.enriched.connect(self._on_enriched)
         self._enrich_worker.start()
 
     def _on_enriched(self, known: dict) -> None:
         self._enrich.update(known)
-        self._refresh_facet_filters()
-        self.apply_filters()
+        self._measures_asked = True
+        self._drawn_way = self.find.way
+        run = self.run()
+        if run is None or self._running != self.find.way and not run.partial and not run.message:
+            self._refresh_facet_filters()
+        place, self._in_place = self.view.place() if self._in_place else None, False
+        self.apply_filters(place)
+        self._tell_compare()
 
     def _domain_of(self, c: Any) -> str:
         """The candidate's domain as the user reads it ('' when it has none)."""
@@ -421,7 +488,7 @@ class JoinCandidatePane(QWidget):
         return domain_path_of(self._enrich.get(c.key))
 
     def _refresh_facet_filters(self) -> None:
-        """New results: a chosen library or domain that is not among them is dropped."""
+        """The results of a search that ended: a chosen library or domain that is not among them is dropped."""
         self.facet_chosen["libraries"] &= {c.library_code for c in self.results}
         self.facet_chosen["domains"] &= {step[0] for c in self.results for step in self._path_of(c)}
 
@@ -442,6 +509,7 @@ class JoinCandidatePane(QWidget):
             "domains": set(self.facet_chosen["domains"]),
             "domains_mode": self.facet_mode["domains"],
             "alike": self.view.alike.isChecked() and self.find.way != LOOK and bool(self._vs_cands),
+            "hide_spacing": self.measures is not None and self.measures.hide_different,
         }
 
     def _filter_parts(self, spec: dict) -> tuple:
@@ -469,6 +537,8 @@ class JoinCandidatePane(QWidget):
             if kept is not None and c.sys_id not in kept:
                 return False
             if spec.get("alike") and not c.via_vs:
+                return False
+            if spec.get("hide_spacing") and self.measures.is_different(c.sys_id):
                 return False
             mark = self.wb.triage.get(c.sys_id)
             return not (spec["triage"] == 4 and mark or wanted and mark != wanted)
@@ -661,12 +731,14 @@ class JoinCandidatePane(QWidget):
         self.view.show_filters([(text, full, off(clear), hides) for text, full, clear, hides in self._active_filters()])
 
     def _clear_filters(self) -> None:
-        """Every filter off, the look-alikes' tick with them."""
+        """Every filter off, the ticks beside them too."""
         for _text, _full, clear, _hides in self._active_filters():
             clear()
         for key in self.facet_mode:
             self.facet_mode[key] = "show_only"
         self._tick_alike(False)
+        if self.measures is not None:
+            self.measures.hide_different = False
         self._dropped_notice = False
         if not self._search_the_rest():
             self.filters_changed()
@@ -680,6 +752,10 @@ class JoinCandidatePane(QWidget):
         self._tick_alike(on)
         if not self._search_the_rest():
             self.filters_changed()
+
+    def hide_spacing_changed(self, on: bool) -> None:
+        self.measures.hide_different = on
+        self.filters_changed()
 
     def _tick_alike(self, on: bool) -> None:
         for box in (self.view.alike, self.find.alike_only):
@@ -697,18 +773,76 @@ class JoinCandidatePane(QWidget):
     def _note(self) -> str:
         """What stands beside the number of results: that they are not all, and filters that are not applied."""
         run = self.run()
-        notes = []
-        if run is not None and run.partial:
-            notes.append(tr("Partial results"))
-        return " · ".join(notes + self._criteria_notices())
+        return " · ".join((run.notes() if run is not None else []) + self._criteria_notices())
 
-    def apply_filters(self) -> None:
-        """The results the filters keep, in the order chosen."""
-        library_ok, domain_ok, rest_ok = self._filter_parts(self._filter_spec())
-        kept = [c for c in self.results if rest_ok(c) and library_ok(c) and domain_ok(c)]
-        self.wb.filtered = order_candidates(kept, self.view.order.currentData(), self._domain_of)
+    # -- the line spacing and the written area ------------------------------------------------------------------
+
+    def match_of(self, sys_id: str) -> Any:
+        """How a manuscript's writing stands to the fragment's (``line_spacing.SpacingMatch``), None where there is
+        nothing to say."""
+        return self.measures.of(sys_id) if self.measures is not None else None
+
+    def take_line_spacing(self, mm: Any, sys_id: Optional[str] = None) -> bool:
+        """``JoinWorkbenchWindow.take_line_spacing``."""
+        if self.measures is None or not self.measures.measured(mm, sys_id):
+            return False
+        self._measures_changed()
+        return True
+
+    def forget_line_spacing(self) -> None:
+        """The reader takes their own measurement back."""
+        self.measures.forget_measured()
+        self._measures_changed()
+
+    def _measures_changed(self) -> None:
+        self.filters_changed()
+        self._tell_compare()
+
+    def _tell_compare(self) -> None:
+        if self._compare is not None:
+            self._compare.show_measures()
+
+    def _on_measured(self, writing: dict) -> None:
+        """The line spacing of some of the results: with their domains and sizes, or computed and later than they."""
+        self.measures.take(writing)
+        if not self._measures_asked:
+            return                              # the results are not on show yet
+        if self.measures.hide_different or self.view.order.currentData() in MEASURED_ORDERS:
+            self.apply_filters()
+        else:
+            self.view.show_measures()
+            self._show_spacing_box(self.wb.filtered)
+        self._tell_compare()
+
+    def _show_measures(self, spec: dict, kept: list) -> None:
+        """What is said of them over the results, of which the filters of *spec* keep *kept*."""
+        if self.measures is None:
+            return
+        hidden = len(self._kept({**spec, "hide_spacing": False})) - len(kept) if spec["hide_spacing"] else 0
+        self.view.measured.show_notes(self.measures.notes(
+            self.view.order.currentData(), tr, ready=self._measures_asked, hidden=hidden) if self.results else [])
+        self._show_spacing_box(kept, hidden)
+
+    def _show_spacing_box(self, kept: list, hidden: int = 0) -> None:
+        """The filter's box: of the results that the other filters keep, *hidden* are hidden, and *kept* are not."""
+        known = self._measures_asked and bool(self.measures.own)
+        self.view.show_spacing_box(
+            self.measures.hide_different, hidden + sum(self.measures.is_different(c.sys_id) for c in kept) if known else None,
+            self.measures.filter_note(tr))
+
+    def _kept(self, spec: dict) -> list:
+        library_ok, domain_ok, rest_ok = self._filter_parts(spec)
+        return [c for c in self.results if rest_ok(c) and library_ok(c) and domain_ok(c)]
+
+    def apply_filters(self, place: Optional[tuple] = None) -> None:
+        """The results the filters keep, in the order chosen. *place* (``ResultsView.place``): where the list is
+        scrolled to, its top without one."""
+        spec = self._filter_spec()
+        kept = self._kept(spec)
+        self.wb.filtered = order_candidates(kept, self.view.order.currentData(), self._domain_of, self.match_of)
         self._selected_keys &= {self._candidate_key(c) for c in self.wb.filtered}
-        self._page = min(self._page, max(0, (len(self.wb.filtered) - 1) // PER_PAGE))
+        at = next((n for n, c in enumerate(self.wb.filtered) if c.key == place[0]), None) if place else None
+        self._page = at // PER_PAGE if at is not None else min(self._page, max(0, (len(self.wb.filtered) - 1) // PER_PAGE))
         alike = self._alike_in_text()
         self.view.alike.setText(f"{tr('Only visual similarity suggestions')} ({alike})")
         # With none among them it cannot be ticked, and can always be unticked.
@@ -718,9 +852,12 @@ class JoinCandidatePane(QWidget):
         self._show_chips()
         self.view.show_bars(bool(self.results))
         self.view.show_count(len(self.wb.filtered), len(self.results), self._note())
+        self._show_measures(spec, kept)
         self.view.show_ticked(len(self._selected_keys))
         self.view.export.setEnabled(bool(self.wb.filtered))
         self.render_results()
+        if at is not None:
+            self.view.go_to(at, place[1])
 
     # -- drawing -------------------------------------------------------------------------------------------------
 
@@ -737,23 +874,25 @@ class JoinCandidatePane(QWidget):
         """The results at *places* are drawn: their texts, where they came with none, and their pictures."""
         for at in places:
             self.cards[at].load_vs_text()
-        self._find_pictures([(at, self.cards[at].sid, self.cards[at]._card_page) for at in places])
+        self._find_pictures([(at, self.cards[at].sid, self.cards[at]._card_page, self.cards[at].volume) for at in places])
 
     def _why_empty(self) -> tuple:
         """What stands in an empty list's place, and what can be done: (text, [(a button's text, its act)])."""
         way, run = self.find.way, self.run()
         if self._running == way and self._running is not None:
             return tr("Searching..."), []
+        if self._drawn_way != way:
+            return tr("Loading..."), []
         if run is not None and run.message:
             return run.message, []
+        if run is not None and run.partial and not self.results:
+            return tr("Search stopped"), []
         if self.results or run is not None and run.among is not None:
             return tr("No candidates match these filters."), [(tr("Clear all"), self._clear_filters)]
         if way == LOOK:
             return tr("No suggestions for this fragment"), []
         if run is None:
             return "", []
-        if run.partial:
-            return tr("Search stopped"), []
         if way == FILL:
             text, ways = self.find.fill_form.none_found()
             return text, [(name, lambda act=act: self._search_with(act)) for name, act in ways]
@@ -778,7 +917,7 @@ class JoinCandidatePane(QWidget):
         card = self.cards.get(at)
         if card is None or card._card_page != page:
             return
-        loader = ImageLoaderThread(address, library_picture(self.wb.meta_mgr, card.sid, page, PICTURE_WIDTH[self.card_size]))
+        loader = ImageLoaderThread(address, library_picture(self.wb.meta_mgr, card.sid, page, PICTURE_WIDTH[self.card_size], card.volume))
 
         def show(image: Any, down: bool) -> None:
             if card._card_page == page:
@@ -789,10 +928,10 @@ class JoinCandidatePane(QWidget):
 
     def show_page_picture(self, card: Any, page: int) -> None:
         """The picture of the page a result was turned to."""
-        self._find_pictures([(card.global_idx, card.sid, page)])
+        self._find_pictures([(card.global_idx, card.sid, page, card.volume)])
 
-    def read_text(self, sys_id: str, page: int, done: Callable[[str], None]) -> None:
-        self._texts.read(sys_id, page, done)
+    def read_text(self, sys_id: str, page: int, done: Callable[[str], None], volume: str = "") -> None:
+        self._texts.read(sys_id, page, done, volume=volume)
 
     def _prev_page(self) -> None:
         if self._page > 0:
@@ -832,10 +971,10 @@ class JoinCandidatePane(QWidget):
 
     # -- what is done with the results ---------------------------------------------------------------------------
 
-    def act(self, key: str, c: Any, button: Optional[QWidget] = None) -> None:
-        """A result's own button (``joins_results.ACTIONS``)."""
+    def act(self, key: str, c: Any, button: Optional[QWidget] = None, page: Optional[int] = None) -> None:
+        """A result's own button (``joins_results.ACTIONS``). *page*: the one its card was turned to."""
         if key == "browse":
-            self.wb.open_result_in_browse(c)
+            self.wb.open_result_in_browse(c, page)
         elif key == "list":
             self.wb.open_result_in_list(c, button)
         elif key == "puzzle":
@@ -918,7 +1057,9 @@ class JoinCandidatePane(QWidget):
         name = self.find.ways[self.find.way].text()
         if run is None:
             return name, ""
-        return name, run.ask.query or QTextDocumentFragment.fromHtml(run.ask.sentence).toPlainText()
+        # The query is of this side alone.
+        said = run.ask.query if run.ask.other is None else ""
+        return name, " · ".join([said or QTextDocumentFragment.fromHtml(run.ask.sentence).toPlainText(), *run.notes()])
 
     def _export_xlsx(self):
         """Export candidate results to a 4-sheet xlsx.

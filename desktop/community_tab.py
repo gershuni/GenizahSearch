@@ -13,6 +13,7 @@ shared/community_words.py). Tests: tests/test_community_tab_qt.py, tests/test_co
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from html import escape
 from typing import Any, Callable, Iterable, Optional
 
 from PyQt6 import sip
@@ -324,7 +325,7 @@ class RowList(QListWidget):
                 if row.kind == HEADING:
                     item.setFlags(Qt.ItemFlag.NoItemFlags)
                 else:
-                    item.setToolTip(row.title)
+                    item.setToolTip(f'<div>{escape(row.title)}</div>')      # its words, never as tags
                 self.addItem(item)
             shown = self.rows()
             wanted = next((n for n, row in enumerate(shown) if key and row.key == key), None)
@@ -363,6 +364,7 @@ class CommunityTab(QWidget):
         self.shown = Shown(final=False)
         self.account = Account()
         self.drafts: dict = {}          # (account, post) -> (the answer being written, without a name)
+        self.sending: set = set()       # those of them that are on their way to the server
         self.pictures = Pictures(window, self)
         self.loader = Loader(window, self.show_community, self)
         self._chosen: dict = {}         # view -> the key of the row chosen in it
@@ -419,12 +421,13 @@ class CommunityTab(QWidget):
         for made, name in ((self.ask, 'help_outline'), (self.offer, 'lightbulb')):
             set_icon(made, name)
             theme.set_role(made, theme.PRIMARY_ROLE, narrow=True)
+        self.sharing = Group(self.ask, self.offer, gap=6)
         self.again = button('', self.refresh, 'refresh', tip=tr('Refresh'))
         corner = QWidget()
         row = QHBoxLayout(corner)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(12)
-        row.addWidget(line(Group(*self.kinds.values(), gap=4), after=(Group(self.ask, self.offer, gap=6), Group(self.again))), 1)
+        row.addWidget(line(Group(*self.kinds.values(), gap=4), after=(self.sharing, Group(self.again))), 1)
         row.addWidget(help_button(self.window_, 'community'), 0, Qt.AlignmentFlag.AlignTop)
         return Panel(corner, card=True)
 
@@ -646,8 +649,8 @@ class CommunityTab(QWidget):
 
     # - what the panes and the windows ask for -
     def write(self, need: str, work: Callable, then: Callable[[dict], None], pressed: Optional[QWidget] = None,
-              failed: str = '') -> None:
-        actions.write(self, self.client, need, work, then, pressed, failed)
+              failed: str = '', ended: Callable[[], None] = lambda: None) -> None:
+        actions.write(self, self.client, need, work, then, pressed, failed, ended)
 
     def say(self, text: str) -> None:
         self.window_.statusBar().showMessage(text, 5000)
@@ -671,12 +674,22 @@ class CommunityTab(QWidget):
         self.window_._open_document_result_dialog(shelfmark_of(self.window_, place), place.sys_id or None, place.page or 1)
 
     def open_desk(self, places: Iterable[Place]) -> None:
-        """Every fragment of a join on the Reading Desk."""
-        fragments = [{'sys_id': place.sys_id, 'shelfmark': shelfmark_of(self.window_, place), 'sequence_order': n}
+        """Every fragment of a join on the Reading Desk. One already open is asked about, as in Browse by
+        Identification: they may join it, or take its place."""
+        window = self.window_
+        fragments = [{'sys_id': place.sys_id, 'shelfmark': shelfmark_of(window, place), 'sequence_order': n}
                      for n, place in enumerate((p for p in places if p.sys_id), 1)]
-        if fragments:
-            self.window_._set_active_tab(self.window_.browse_tab)
-            self.window_._browse_enter_reading_desk(fragments)
+        joins = False
+        if fragments and window.browse_reading_desk_active:
+            from desktop.catalog_chosen import _join_the_desk
+            joins = _join_the_desk(window, len(window.browse_reading_desk_state.entries))
+        if not fragments or joins is None:
+            return
+        window._set_active_tab(window.browse_tab)
+        if joins:
+            window._browse_rd_take_from_shelf(fragments, '')
+        else:
+            window._browse_enter_reading_desk(fragments)
 
     def open_puzzle(self, puzzle: Puzzle) -> None:
         """A copy of a published puzzle, in the reader's own Fragment Puzzle."""
@@ -743,7 +756,9 @@ def open_in_browse(window: Any, place: Place) -> None:
 
 
 def build(window: Any) -> CommunityTab:
-    return CommunityTab(window)
+    tab = CommunityTab(window)
+    window.community_sharing = tab.sharing          # What's New points at it
+    return tab
 
 
 __all__ = ['ALL', 'CORRECTED', 'CommunityTab', 'FINDINGS', 'JOINED', 'MINE', 'NOTED', 'QUESTIONS', 'Row', 'RowList',

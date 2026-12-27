@@ -35,7 +35,7 @@ NAMES_A_VERSION = ('whats_new_seen', 'telemetry_consent_version', 'telemetry_las
 OTHERWISE = '12.7.0'
 
 #: What a stop may need, each answered for this computer now.
-GATES = ('passage', 'shelf', 'catalogue', 'word_positions', 'readings', 'lookalikes')
+GATES = ('passage', 'shelf', 'catalogue', 'word_positions', 'readings', 'lookalikes', 'image_scale', 'gap_tool')
 
 
 def reader_state() -> ReaderState | None:
@@ -81,6 +81,12 @@ def is_ready(window, gate: str) -> bool:
     if gate == 'lookalikes':
         from shared.visual_similarity_service import get_vs_service
         return get_vs_service().is_available()
+    if gate == 'image_scale':
+        from shared.image_scale import image_scale_enabled
+        return image_scale_enabled()
+    if gate == 'gap_tool':
+        from shared.gap_tool import gap_tool_enabled
+        return gap_tool_enabled()
     raise ValueError(f'not a gate: {gate!r}')
 
 

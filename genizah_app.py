@@ -144,7 +144,7 @@ from desktop.title_helpers import (
 from desktop.image_loader import ImageLoaderThread
 from desktop.result_dialog import (ResultDialog, reading_text_size,
                                    TEXT_PT_DEFAULT, TEXT_PT_MAX, TEXT_PT_MIN, TEXT_PT_STEP)
-from desktop import comp_view_filter as _cvf, word_places, word_places_views
+from desktop import comp_view_filter as _cvf, image_scale, word_places, word_places_views
 from desktop.dialogs_scholarly import FjmsBibliographyDialog, FjmsCatalogDialog, FjmsMeasurementsDialog, NliBibliographyDialog  # noqa: F401
 from desktop.dialogs_filter import ExcludeDialog, DomainFilterDialog, PreSearchFilterDialog, LibraryFilterDialog, library_apply_selection  # noqa: F401
 from desktop.viewers import ZoomableScrollArea, FullscreenImageWindow, ManuscriptViewerWidget, _make_scrollable_row, _generate_oxford_dynamic_url  # noqa: F401
@@ -173,7 +173,7 @@ from shared import compound_query  # Composition Search conditions (pure)
 from desktop.update_ui import UpdateNotificationBar, UpdateProgressDialog, TelemetryConsentBar
 from desktop.index_rebuild_bar import IndexRebuildBar, remaining_phrase
 from desktop.version_history import VersionHistoryDialog  # what a newer version changed
-from desktop import notice_order, show_me, startup_tips, tour_examples, whats_new
+from desktop import new_controls, notice_order, show_me, startup_tips, tour_examples, whats_new
 from desktop.whats_new_tour import WhatsNew, is_pointing
 from desktop.startup_tips import TipStrip
 from desktop.marks_legend import make_marks_legend_button, sync_marks_legend_button
@@ -3593,6 +3593,7 @@ class GenizahGUI(QMainWindow):
             ("cancelling the last upload", lambda: runner is not None and job is not None and runner.cancel(job)),
             ("turning list sync off", lambda: self.lists_mgr is not None and forget_sync()),
             ("signing out", lambda: self.corrections_client.logout(revoke='background')),
+            ("the drafts in the Joins Lab", lambda: self._join_workbench is not None and self._join_workbench.signed_out()),
             ("resetting the telemetry identity", reset_telemetry),
         )
         for what, step in steps:
@@ -7474,6 +7475,7 @@ class GenizahGUI(QMainWindow):
         self.browse_viewer.site_links.setVisible(False)
         self._browse_image_toggle = browse_bars.image_toggle(self, self.browse_viewer)
         self.browse_word_places = word_places.browse_places(self)
+        image_scale.browse_scale(self)
 
         # single shared on-demand PDF page render worker (4-doc LRU),
         # reused by ResultDialog + Browse. Started here, stopped in closeEvent.
@@ -10099,7 +10101,7 @@ class GenizahGUI(QMainWindow):
         res = {
             "display": {"id": sid, "shelfmark": shelf, "img": p, "library_code": "", "title": ""},
             "full_text": text,
-            "uid": f"{sid}_P{int(p):03d}",
+            "uid": f"{getattr(self, 'current_browse_volume_ie', None) or sid}_P{int(p):03d}",     # which volume's page
         }
         self.open_joins_workbench(res)
         # Browse tab stays open (it is a persistent tab)
@@ -10460,8 +10462,9 @@ class GenizahGUI(QMainWindow):
             return False
         from shared.codicological import bodleian_cache_needs_refresh
         from shared.cudl_identity import entry_decision_stale
-        from shared.nli_crossref_service import katz_cache_needs_refresh
+        from shared.nli_crossref_service import katz_cache_needs_refresh, manchester_cache_needs_refresh
         return not (entry_decision_stale(meta_mgr, meta) or katz_cache_needs_refresh(sys_id, meta)
+                    or manchester_cache_needs_refresh(sys_id, meta)
                     or bodleian_cache_needs_refresh(meta_mgr, sys_id, meta))
 
     def _browse_rd_fetch_images(self, enrich, sys_ids, progress=None):
@@ -14610,9 +14613,8 @@ class GenizahGUI(QMainWindow):
     _MODE_INDEX_PGP_TAGS = 7
 
     def _tips_offered(self):
-        """The tips this window can show: the catalogue search's only where it is offered."""
-        offered = bool(getattr(self, '_catalog_offered', False))
-        return tuple(t for t in startup_tips.TIPS if t.requires != 'catalog' or offered)
+        """The tips this window can show: a tool's only where the tool is there."""
+        return startup_tips.offered(lambda gate: whats_new.is_ready(self, gate))
 
     @staticmethod
     def _catalog_features_in(history):
@@ -14831,6 +14833,7 @@ class GenizahGUI(QMainWindow):
         except Exception:
             logger.debug("Startup tips: reading the search history failed", exc_info=True)
         cfg = load_app_config()
+        found.update(cfg.get(new_controls.USED_KEY) or ())
         if cfg.get('nav_layout') == 'side':
             found.add('side_menu')
         if cfg.get(self.RESULTS_TEXT_KEY) or reading_text_size().value() != TEXT_PT_DEFAULT:
@@ -15781,8 +15784,6 @@ class GenizahGUI(QMainWindow):
                 'candidate_limit': self.lab_engine.settings.candidate_limit,
                 'min_should_match': self.lab_engine.settings.min_should_match,
                 'gap_penalty': self.lab_engine.settings.gap_penalty,
-                'ignore_matres': self.lab_engine.settings.ignore_matres,
-                'phonetic_expansion': self.lab_engine.settings.phonetic_expansion,
             }, indent=2, ensure_ascii=False)
             return f"\n[LAB MODE CONFIGURATION]\n{settings_dump}\n================================================================================\n"
         return ""

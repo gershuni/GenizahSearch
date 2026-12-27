@@ -219,18 +219,31 @@ class Shown:
         return self._corner
 
 
-class Options(QObject):
-    """The button beside the switch, and its menu. *changed* is called when a choice was made."""
+class _Button(QPushButton):
+    """Checked while words are shown on the image; a press opens its menu and changes nothing by itself."""
 
-    def __init__(self, parent: QObject, changed: Callable[[], None]) -> None:
+    def nextCheckState(self) -> None:  # noqa: N802 - Qt API
+        pass
+
+
+class Options(QObject):
+    """The button "Words on image" and its menu: whether words are shown on the image, and how. *switched*
+    is called with the first, *changed* when another way to show a word was chosen."""
+
+    def __init__(self, parent: QObject, on: bool, switched: Callable[[bool], None], changed: Callable[[], None]) -> None:
         super().__init__(parent)
-        self._changed = changed
-        self.button = QPushButton()
-        set_icon(self.button, "tune", label=False)
-        self.button.setToolTip(tr("How a word is shown on the image"))
-        self.button.setAccessibleName(tr("How a word is shown on the image"))
+        self._switched, self._changed = switched, changed
+        self.button = _Button(tr("Words on image"))
+        set_icon(self.button, "highlight_alt")
+        self.button.setAccessibleName(tr("Words on image"))
+        self.button.setCheckable(True)
+        self.button.setChecked(on)
         self.button.clicked.connect(self._open)
         self.button.hide()
+
+    def _switch(self, on: bool) -> None:
+        self.button.setChecked(on)
+        self._switched(on)
 
     def _keep(self, **choice: Any) -> None:
         chosen = Look.of({**look().saved(), **choice})
@@ -239,9 +252,15 @@ class Options(QObject):
 
     def menu(self) -> QMenu:
         """The menu, made anew: another window may have changed the choices."""
-        now, menu = look(), QMenu(self.button)
+        now, on, menu = look(), self.button.isChecked(), QMenu(self.button)
         menu.setToolTipsVisible(True)
+        shown = menu.addAction(tr("Show words on the image"))
+        shown.setCheckable(True)
+        shown.setChecked(on)
+        shown.toggled.connect(self._switch)
+        menu.addSection(tr("How a word is shown on the image"))
         group = QActionGroup(menu)
+        group.setEnabled(on)
         for value, label in ((ENLARGE_NO, tr("Do not enlarge")),
                              (ENLARGE_WORD, tr("Enlarge the word where it stands")),
                              (ENLARGE_CORNER, tr("Enlarge it in a corner of the image"))):
@@ -269,12 +288,13 @@ class Options(QObject):
             line.addWidget(part)
         zoom = QWidgetAction(menu)
         zoom.setDefaultWidget(row)
-        row.setEnabled(now.enlarge != ENLARGE_NO)
+        row.setEnabled(on and now.enlarge != ENLARGE_NO)
         menu.addAction(zoom)
         menu.addSeparator()
         band = menu.addAction(tr("A light band along the line"))
         band.setCheckable(True)
         band.setChecked(now.line)
+        band.setEnabled(on)
         band.toggled.connect(lambda on: self._keep(line=on))
         return menu
 

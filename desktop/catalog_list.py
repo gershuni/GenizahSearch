@@ -972,7 +972,9 @@ class ManuscriptList(QWidget):
         return one
 
     def clear(self) -> None:
-        """Nothing is ticked, and no manuscript is the current one."""
+        """Nothing is ticked, and no manuscript is the current one; a list being read to be ticked is not."""
+        self._read = ""
+        self.reading.emit()
         self.leave()
         self.chosen.clear()
 
@@ -1091,7 +1093,9 @@ class ManuscriptList(QWidget):
             self._askers.pop(asked).deleteLater()
         if self._askers:                                         # another list is waited for since
             return
-        self._read = ""
+        wanted, self._read = self._read, ""
+        if not wanted:                                           # cleared since
+            return
         if isinstance(found, Exception):
             tell(self.main, tr("The catalog could not be listed. Try again in a moment."))
         elif found[0] == self._key():                            # else another list is shown by now

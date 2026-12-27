@@ -18,6 +18,7 @@ from types import SimpleNamespace
 import pytest
 
 from shared import gap_letters
+from shared import gap_tool as shared_tool
 from shared.genizah_translations import TRANSLATIONS
 from shared.word_positions import Fit
 from tests.test_gap_letters import WORDS, page as written
@@ -97,12 +98,12 @@ def test_every_word_of_the_row_is_in_both_languages():
         hebrew = gap_tool.row_html('a"b', 'r1')
     assert 'data-page="a&quot;b" data-row="r1"' in english
     assert json.loads(unescape(re.search('data-model="([^"]*)"', hebrew).group(1))) == json.loads(json.dumps(gap_letters.MODEL))
-    seen = ' '.join(re.findall(r'(?:aria-label|title|data-(?:%s))="([^"]*)"' % '|'.join(gap_tool._WORDS), hebrew))
+    seen = ' '.join(re.findall(r'(?:aria-label|title|data-(?:%s))="([^"]*)"' % '|'.join(gap_tool.WORDS), hebrew))
     seen += re.sub(r'<i class="material-icons.*?</i>|<[^>]*>', '', hebrew)
     left = re.sub(r'\{\w+\}|\bDelete\b|&\w+;', '', seen)
     assert not re.search('[A-Za-z]', left), left
-    assert set(gap_tool._WORDS.values()) <= set(TRANSLATIONS)
-    for text in gap_tool._WORDS.values():
+    assert set(gap_tool.WORDS.values()) <= set(TRANSLATIONS)
+    for text in gap_tool.WORDS.values():
         assert re.findall(r'\{\w+\}', text) == re.findall(r'\{\w+\}', TRANSLATIONS[text])
 
 
@@ -129,13 +130,13 @@ def _service(monkeypatch, rows, available=True, editions=()):
     def by_text(*page):
         asked.append(page)
         return list(editions)
-    monkeypatch.setattr(gap_tool, 'get_fgp_service', lambda: SimpleNamespace(
+    monkeypatch.setattr(shared_tool, 'get_fgp_service', lambda: SimpleNamespace(
         get_fgp_sources_for_fragment=lambda sys_id: [{'content': f'of {sys_id}'}, {'content': None}]))
 
     def readings(*page):
         asked.append(page)
         return rows
-    monkeypatch.setattr(gap_tool, 'get_word_positions_service', lambda: SimpleNamespace(
+    monkeypatch.setattr(shared_tool, 'get_word_positions_service', lambda: SimpleNamespace(
         is_available=lambda: available, readings=readings, editions=by_text))
     return asked
 

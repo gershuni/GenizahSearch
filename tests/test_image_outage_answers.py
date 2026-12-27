@@ -222,6 +222,24 @@ def test_a_small_image_nli_does_not_give_is_cambridges(client, monkeypatch, entr
     assert client.get(f'/api/nli_image_by_sysid/{SYS}?page=0&width=300').status_code == 404
 
 
+def test_the_preview_of_an_image_named_as_nlis_is_never_another_librarys(client, monkeypatch, entries, held_by):
+    """Browse and Quick View draw a small image first and say whose it is; a card of the Community page does not."""
+    from shared.community import Place
+    from web.components.image_resolution import preview_url
+    from web.pages import community_parts
+    from web.pages.search_results import _quick_view_thumb_url
+
+    held_by('CUL')
+    entries['entry'] = {'images_ext': [{'url': CANVAS['cambridge']}]}
+    _hosts_answer(monkeypatch, _nli_knows_the_page_but_not_its_image)
+    image = f'/api/nli_image_by_sysid/{SYS}?page=0'
+    for small in (preview_url(image), _quick_view_thumb_url(image)):
+        assert small != image and client.get(small).status_code == 404
+    monkeypatch.setattr(community_parts, 'describe', lambda sys_id: ('', '', 'CUL'))
+    monkeypatch.setattr(community_parts, 'build_thumbnail_url', lambda sys_id, page, mark, code, width: f'{image}&width={width}')
+    assert client.get(community_parts.picture_url(Place(sys_id=SYS, page=1))).status_code == 307
+
+
 def test_a_small_image_is_cambridges_while_nli_is_closed_off(client, monkeypatch, held_by):
     held_by('CUL')
     _hosts_answer(monkeypatch, AssertionError('nothing is asked of NLI while it is closed off'))

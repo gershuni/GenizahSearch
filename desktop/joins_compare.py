@@ -16,15 +16,21 @@ from PyQt6.QtCore import Qt, QUrl
 from PyQt6.QtGui import QDesktopServices, QKeySequence, QShortcut
 from PyQt6.QtWidgets import QDialog, QSplitter, QVBoxLayout, QWidget
 
+from desktop import new_controls
 from desktop.browse_bars import Group, Panel, line
 from desktop.gui_threads import _retire_worker
 from desktop.help_button import help_button, help_key
+from desktop.image_turn import turn_slider
 from desktop.joins_fragment_panel import FragmentCard, what_it_is
 from desktop.joins_marks import found_spans
+from desktop.joins_measures import Signs
 from desktop.joins_page_pane import PagePane
+from desktop.joins_pair import pair_of
 from desktop.joins_parts import MarkButtons, column, first_on_the_right, flat_button, quiet, strong
-from desktop.joins_workers import DetailsReader
+from desktop.joins_results import badge_of
+from desktop.joins_workers import DetailsReader, volume_of
 from genizah_core import CURRENT_LANG, tr
+from shared.lab_measures import OWN_NOT_MEASURED
 from shared.web_links import web_browse_url
 
 
@@ -43,19 +49,20 @@ class Side(QWidget):
         self.card.layout().addWidget(line(self.links))
         self.pages = PagePane(wb, find)
         self.pages.turned.connect(self._page_turned)
+        self.turn = turn_slider(self.pages)     # to lay the lines of the two level with each other
         layout = QVBoxLayout(self)
         first_on_the_right(layout)
         layout.setSpacing(5)
         layout.addWidget(self.card)
         layout.addWidget(self.pages, 1)
 
-    def open(self, sys_id: str, page: int, shelfmark: str, library: str, title: str, said: str = "") -> None:
+    def open(self, sys_id: str, page: int, shelfmark: str, library: str, title: str, said: str = "", volume: str = "") -> None:
         self.library, self.title = library, title
         self.card.show_shelfmark(shelfmark or sys_id)
         self.card.said.setText(said)
         self.card.show_what(what_it_is(library, None, title))
         self._details = {}
-        self.pages.open(sys_id, page)
+        self.pages.open(sys_id, page, volume)
         self._page_turned()
 
     def _page_turned(self, _page: int = 0) -> None:
@@ -81,7 +88,7 @@ class Side(QWidget):
             button.setParent(None)
             button.deleteLater()
         links = [(link.get("label") or "", link.get("url") or "") for link in self._details.get("links") or []]
-        links.append((tr("Website"), web_browse_url(self.pages.sys_id, self.pages.page) or ""))
+        links.append((tr("Website"), web_browse_url(self.pages.sys_id, self.pages.page, self.pages.volume) or ""))
         self._link_buttons = []
         for label, address in links:
             if label and address:
@@ -118,17 +125,28 @@ class CompareDialog(QDialog):
         self.join = flat_button(tr("Add a join"), "add_link", lambda: self.wb.open_result_as_join(self.current()))
         self.puzzle = flat_button(tr("Open both in the Fragment Puzzle"), "tool:puzzle",
                                   lambda: self.wb.open_result_in_puzzle(self.current()))
+        about = help_button(self, "joins-lab")
         top = Panel(line(Group(self.prev_btn, self.where, self.nxt_btn, gap=6),
                          Group(quiet(tr("Does it join your fragment?")), self.marks, gap=6),
-                         after=(Group(self.join, self.puzzle, help_button(self, "joins-lab"), gap=4),)), card=True)
+                         after=(Group(self.join, self.puzzle, about, gap=4),)), card=True)
+        self.signs = Signs(top)         # how the lines of the two are spaced: under the question it helps to answer
 
         own = flat_button(tr("Browse"), "auto_stories", self.wb._anchor_browse)
         self.anchor = Side(wb, (own,))
-        browse = flat_button(tr("Browse"), "auto_stories", lambda: self.wb.open_result_in_browse(self.current()))
+        browse = flat_button(tr("Browse"), "auto_stories", lambda: self.wb.open_result_in_browse(self.current(), self.found.pages.page))
         self.list_btn = flat_button(tr("List"), "star_border",
                                     lambda: self.wb.open_result_in_list(self.current(), self.list_btn))
         work = flat_button(tr("Work from it"), "swap_horiz", self._work_from_it)
         self.found = Side(wb, (browse, self.list_btn, work), self._found_on)
+        # What is done to the two images together, on one line over them; None while their scale is switched off.
+        self.pair = pair_of((self.anchor.pages, self.found.pages), self.signs)
+        if self.pair is not None:
+            top.layout().addWidget(self.pair.strip)
+            if self.pair.guides.controls:
+                self.btn_compare_lines = self.pair.guides.switch        # by this name it is marked as new
+                new_controls.mark_in(self)
+            for before, after in zip((about, self.pair.switch), (self.pair.switch, *self.pair.guides.controls)):
+                self.setTabOrder(before, after)
         split = QSplitter(Qt.Orientation.Horizontal)
         split.setChildrenCollapsible(False)
         split.setHandleWidth(10)
@@ -153,7 +171,8 @@ class CompareDialog(QDialog):
 
     def _open_anchor(self) -> None:
         library, title = self.wb.anchor_library_and_title()
-        self.anchor.open(self.wb._anchor_sid, self.wb.anchor_page(), self.wb.anchor_shelfmark(), library, title, tr("Your fragment"))
+        self.anchor.open(self.wb._anchor_sid, self.wb.anchor_page(), self.wb.anchor_shelfmark(), library, title, tr("Your fragment"),
+                         self.wb.anchor_volume())
 
     def paint(self) -> None:
         """The result of the moment."""
@@ -162,12 +181,22 @@ class CompareDialog(QDialog):
         self.prev_btn.setEnabled(self.idx > 0)
         self.nxt_btn.setEnabled(self.idx < many - 1)
         self.show_mark()
+        self.show_measures()
         fit = self._fit(c)
-        said = tr("{n} of {all} places").format(n=fit["places"], all=fit["of"]) if fit else ""
-        self.found.open(c.sys_id, c.page or 1, c.shelfmark, c.library_code, c.title, said)
+        said = [badge_of(c)[1], tr("{n} of {all} places").format(n=fit["places"], all=fit["of"]) if fit else ""]
+        self.found.open(c.sys_id, c.page or 1, c.shelfmark, c.library_code, c.title, " · ".join(filter(None, said)),
+                        volume_of(c.sys_id, c.uid))
 
     def show_mark(self) -> None:
         self.marks.set_mark(self.wb.triage.get(self.current().sys_id))
+
+    def show_measures(self) -> None:
+        """The result's line spacing beside the fragment's, or that the fragment was not measured: there is no line
+        over the results here to say it. Again when the lab's measurements change."""
+        measures = self.wb._candidate_pane.measures
+        if measures is not None:
+            self.signs.show_match(measures.of(self.current().sys_id), tr(OWN_NOT_MEASURED) if measures.own == () else "",
+                                  wait=bool(measures.own))
 
     def step(self, by: int) -> None:
         to = self.idx + by

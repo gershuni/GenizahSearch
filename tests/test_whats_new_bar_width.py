@@ -53,7 +53,7 @@ def test_a_wide_row_is_one_line(make):
     bar = make()
     try:
         # Wider than the row asks for, whatever the fonts measure.
-        wide = bar.sizeHint().width() + 1600
+        wide = bar.sizeHint().width() + 2400
         bar.resize(wide, bar.heightForWidth(wide))
         bar.layout().activate()
         assert bar.lbl_msg.heightForWidth(bar.lbl_msg.width()) < 2 * bar.lbl_msg.fontMetrics().height()

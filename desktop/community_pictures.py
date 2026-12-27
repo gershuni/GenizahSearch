@@ -51,6 +51,8 @@ def find(place: Place, meta: Any, searcher: Any, width: int) -> tuple:
         if page.get('p_num') == place.page:
             file = re.search(r'FL(\d+)', str(page.get('full_header') or ''))
             at = next((i for i, url in enumerate(urls) if file and f'/FL{file[1]}/' in url), at)
+    if place.page and at >= len(urls):
+        return None, place.page, len(urls), True        # no such image; another under its number would mislead
     at = min(max(0, at), len(urls) - 1)
     image, settled = shelf_picker._load_image(urls[at])
     return image, place.page or at + 1, len(urls), settled

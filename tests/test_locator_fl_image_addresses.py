@@ -159,7 +159,7 @@ def test_the_puzzle_page_hands_the_volume_to_the_resolver():
     import web.pages.puzzle as puzzle_page
     source = inspect.getsource(puzzle_page.create_puzzle_page)
     assert 'parse_puzzle_add(initial_add)' in source
-    assert 'run.io_bound(_resolve_folios, add_sys_id, add_suffix)' in source
+    assert 'run.io_bound(_folios_and_place, add_sys_id, add_suffix, page_index)' in source
 
 
 def test_search_s_add_to_puzzle_names_the_page_by_its_place():

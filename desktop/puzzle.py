@@ -2,6 +2,7 @@
 
 import math
 import os
+from dataclasses import replace
 
 from contextlib import contextmanager
 from functools import partial
@@ -14,7 +15,7 @@ from PyQt6.QtWidgets import (
     QMessageBox, QPushButton, QProgressDialog, QSlider, QTextEdit,
     QVBoxLayout, QWidget,
 )
-from PyQt6.QtCore import Qt, QRectF, QSize, QPointF, QTimer, pyqtSignal, QThread
+from PyQt6.QtCore import Qt, QRectF, QSize, QSizeF, QPointF, QTimer, pyqtSignal, QThread
 from PyQt6.QtGui import (
     QAction, QBrush, QColor, QCursor, QIcon, QImage, QKeySequence,
     QPainter, QPainterPath, QPen, QPixmap, QShortcut, QTransform,
@@ -22,11 +23,19 @@ from PyQt6.QtGui import (
 from PyQt6 import sip
 
 from genizah_core import get_logger, normalize_shelfmark, tr
+from desktop import new_controls
 from desktop.gui_threads import PuzzleImageLoaderThread, PuzzleMetaLoaderThread, ShelfmarkResolveThread
 from desktop.shelfmark_picker import pick_shelfmark_option
 from desktop.corrections_ui import signed_in
 from desktop.help_button import help_button, help_key
+from desktop.puzzle_line_guides import LineGuides, available as lines_available, draw_on_picture, lines_known
+from desktop.puzzle_photos import Photographs, photo_of
+from desktop.puzzle_true_size import TrueSize, size_of
+from desktop.widgets.flow_layout import FlowWidget, flow_group
 from desktop.widgets.icons import set_row_icon
+from shared.library_images import places_now
+from shared.puzzle_model import count_on
+from shared.puzzle_true_size import within
 
 logger = get_logger(__name__)
 
@@ -91,7 +100,6 @@ def _found_again(frag, finder):
     image loader's thread, on a copy: the fragment itself is changed on the UI thread, once
     its image is in (_on_image_loaded). ``finder``: one per opened join, shared by its
     loaders, so each of NLI's lists is asked once."""
-    from dataclasses import replace
     from shared.puzzle_image_ids import refresh_fragment_ids
     changed = refresh_fragment_ids([replace(frag)], finder=finder)
     return changed[0].fl_id if changed else None
@@ -112,6 +120,10 @@ class PuzzleFragmentItem(QGraphicsPixmapItem):
     _H_NONE = 0
     _H_TL = 1; _H_TR = 2; _H_BL = 3; _H_BR = 4  # corners = rotate
     _H_T = 5; _H_B = 6; _H_L = 7; _H_R = 8       # edges = resize (or crop)
+
+    #: Its size, and what looks after all the sizes (desktop/puzzle_true_size.py); None while that is off.
+    measured = None
+    sizes = None
 
     def __init__(self, puzzle_frag, pixmap, parent=None):
         super().__init__(pixmap, parent)
@@ -138,12 +150,73 @@ class PuzzleFragmentItem(QGraphicsPixmapItem):
         self._rotation_start_angle = 0.0
         self._resizing = False
         self._resize_handle = self._H_NONE
-        self._resize_start_pos = QPointF()
         self._resize_start_scale = 1.0
+        self._resize_way = QPointF()          # of length 1 / the edge's distance from the middle
+        self._resize_gesture = None
+        self._original_pixmap = None          # the whole picture of a cropped one
+        self._crop_offsets = [0, 0, 0, 0]     # top, bottom, left, right
 
     def _pixmap_rect(self):
-        """The actual pixmap bounding rect (without handle margin)."""
-        return super().boundingRect()
+        """The picture's own rect. (Qt's boundingRect of a selectable one is half a pixel more
+        on every side, by which a flip went off.)"""
+        return QRectF(self.offset(), QSizeF(self.pixmap().size()))
+
+    def whole_pixmap(self):
+        """Its picture without the crop."""
+        return self.pixmap() if self._original_pixmap is None else self._original_pixmap
+
+    def crop_offsets(self):
+        """How many pixels its crop took off: top, bottom, left, right."""
+        return self._crop_offsets if self._original_pixmap is not None else [0, 0, 0, 0]
+
+    def shown_rect(self):
+        """Where it is on the canvas."""
+        return self.mapRectToScene(self._pixmap_rect())
+
+    def centre(self):
+        return self.mapToScene(self._pixmap_rect().center())
+
+    def put(self, scale, centre=None):
+        """Give it this scale, about its middle, and its middle this place."""
+        if scale != self.scale():
+            self.prepareGeometryChange()
+            self.setScale(scale)
+        self.puzzle_frag.scale = scale
+        if centre is not None:
+            self.setPos(self.pos() + centre - self.centre())
+        self.puzzle_frag.x, self.puzzle_frag.y = self.pos().x(), self.pos().y()
+
+    def resize_by_hand(self, scale, gesture=None):
+        """The reader resizes it: with all the others while "Same scale" is on, else alone."""
+        if self.sizes is not None and self.sizes.leads():
+            self.sizes.resize([self], scale / self.scale(), gesture)
+        else:
+            self.put(scale)
+        self._tell_resized()
+
+    def _tell_resized(self):
+        for view in self.scene().views() if self.scene() else ():
+            view.fragment_resized.emit()
+
+    def show_picture(self, pixmap, left, top):
+        """Show another picture, its point (x, y) where (x + left, y + top) of the one before it was: what a
+        crop leaves stays where it is, at any scale and however the fragment is turned."""
+        middle = QRectF(0, 0, pixmap.width(), pixmap.height()).center()
+        at = self.mapToScene(middle + QPointF(left, top))
+        self.prepareGeometryChange()
+        self.setPixmap(pixmap)
+        self.setTransformOriginPoint(middle)
+        self._apply_flip()
+        self.put(self.scale(), at)
+
+    def crop(self, top, bottom, left, right):
+        """Take so many pixels more off its edges."""
+        pm = self.pixmap()
+        if self._original_pixmap is None:
+            self._original_pixmap = pm.copy()
+            self._crop_offsets = [0, 0, 0, 0]
+        self._crop_offsets = [a + b for a, b in zip(self._crop_offsets, (top, bottom, left, right))]
+        self.show_picture(pm.copy(left, top, pm.width() - left - right, pm.height() - top - bottom), left, top)
 
     def _handle_points(self):
         """Return dict of handle_id -> QPointF center positions."""
@@ -236,7 +309,7 @@ class PuzzleFragmentItem(QGraphicsPixmapItem):
                 self._crop_handle = hid
                 self._crop_start_pos = event.pos()
                 # Save original for revert
-                if not hasattr(self, '_original_pixmap') or self._original_pixmap is None:
+                if self._original_pixmap is None:
                     self._original_pixmap = self.pixmap().copy()
                     self._crop_offsets = [0, 0, 0, 0]
                 event.accept()
@@ -256,8 +329,11 @@ class PuzzleFragmentItem(QGraphicsPixmapItem):
                 # Edge = resize (aspect-locked)
                 self._resizing = True
                 self._resize_handle = hid
-                self._resize_start_pos = event.pos()
+                self._resize_start_pos = event.scenePos()
                 self._resize_start_scale = self.scale()
+                self._resize_gesture = object()
+                way = self.mapToScene(self._handle_points()[hid]) - self.centre()
+                self._resize_way = way / max(QPointF.dotProduct(way, way), 1e-9)
                 scene = self.scene()
                 if scene:
                     for sel_item in scene.selectedItems():
@@ -314,18 +390,13 @@ class PuzzleFragmentItem(QGraphicsPixmapItem):
             return
 
         if self._resizing:
-            delta = event.pos() - self._resize_start_pos
-            # Use the drag axis that matches the handle direction
-            if self._resize_handle in (self._H_T, self._H_B):
-                d = -delta.y() if self._resize_handle == self._H_T else delta.y()
-            elif self._resize_handle in (self._H_L, self._H_R):
-                d = -delta.x() if self._resize_handle == self._H_L else delta.x()
-            else:
-                d = 0
-            pr = self._pixmap_rect()
-            ref_size = max(pr.width(), pr.height(), 1)
-            factor = 1.0 + d / ref_size
-            new_scale = max(0.1, min(4.0, self._resize_start_scale * factor))
+            # The edge goes with the mouse. Measured on the canvas: the fragment's own pixels change as it grows.
+            factor = 1.0 + QPointF.dotProduct(event.scenePos() - self._resize_start_pos, self._resize_way)
+            new_scale = within(self._resize_start_scale * factor, self._resize_start_scale)
+            if self.sizes is not None and self.sizes.leads():
+                self.resize_by_hand(new_scale, self._resize_gesture)
+                event.accept()
+                return
             # Apply proportional resize to all selected items
             ratio = new_scale / self._resize_start_scale if self._resize_start_scale > 0 else 1.0
             scene = self.scene()
@@ -338,7 +409,7 @@ class PuzzleFragmentItem(QGraphicsPixmapItem):
                             sel_item.puzzle_frag.scale = new_scale
                         else:
                             base = getattr(sel_item, '_group_resize_base', sel_item.puzzle_frag.scale)
-                            s = max(0.1, min(4.0, base * ratio))
+                            s = within(base * ratio, base)
                             sel_item.prepareGeometryChange()
                             sel_item.setScale(s)
                             sel_item.puzzle_frag.scale = s
@@ -346,6 +417,7 @@ class PuzzleFragmentItem(QGraphicsPixmapItem):
                 self.prepareGeometryChange()
                 self.setScale(new_scale)
                 self.puzzle_frag.scale = new_scale
+            self._tell_resized()
             event.accept()
             return
 
@@ -377,18 +449,7 @@ class PuzzleFragmentItem(QGraphicsPixmapItem):
                     l = a if edge == "left" else 0
                     r = a if edge == "right" else 0
                     if w - l - r >= 50 and h - t - b >= 50:
-                        cropped = pm.copy(l, t, w - l - r, h - t - b)
-                        self._crop_offsets[0] += t
-                        self._crop_offsets[1] += b
-                        self._crop_offsets[2] += l
-                        self._crop_offsets[3] += r
-                        self.prepareGeometryChange()
-                        self.setPixmap(cropped)
-                        self.setTransformOriginPoint(self._pixmap_rect().center())
-                        self.setPos(self.pos().x() + l * self.scale(),
-                                    self.pos().y() + t * self.scale())
-                        self.puzzle_frag.x = self.pos().x()
-                        self.puzzle_frag.y = self.pos().y()
+                        self.crop(t, b, l, r)
             self._cropping = False
             self._crop_handle = self._H_NONE
             self._crop_preview_amount = 0
@@ -428,10 +489,7 @@ class PuzzleFragmentItem(QGraphicsPixmapItem):
     def adjust_scale_from_wheel(self, delta_y):
         """Resize fragment from a wheel delta (called by PuzzleCanvasView)."""
         factor = 1.05 if delta_y > 0 else 0.95
-        new_scale = max(0.1, min(4.0, self.scale() * factor))
-        self.prepareGeometryChange()
-        self.setScale(new_scale)
-        self.puzzle_frag.scale = new_scale
+        self.resize_by_hand(within(self.scale() * factor, self.scale()))
 
     def wheelEvent(self, event):
         delta = event.delta() if hasattr(event, 'delta') else event.angleDelta().y()
@@ -500,31 +558,25 @@ class PuzzleFragmentItem(QGraphicsPixmapItem):
     # -- Utilities --
 
     def update_pixmap(self, pixmap):
-        """Replace displayed image (e.g. folio nav or threshold change).
+        """Replace displayed image (e.g. folio nav or threshold change), its middle where the
+        one before had it.
 
         Re-applies any active crop offsets to the new image so crop
         state is preserved across folio flips and threshold changes.
         """
-        self.prepareGeometryChange()
-        offsets = getattr(self, '_crop_offsets', None)
-        if offsets and any(o > 0 for o in offsets):
-            # Re-apply crop to the new full image
-            self._original_pixmap = pixmap.copy()
-            t, b, l, r = offsets
+        before = self._pixmap_rect()
+        self._original_pixmap = None
+        if any(o > 0 for o in self._crop_offsets):
+            # Re-apply crop to the new full image, but in a direction where it would leave next to nothing
+            t, b, l, r = self._crop_offsets
             w, h = pixmap.width(), pixmap.height()
-            # Scale offsets proportionally if new image is different size
-            if self._original_pixmap is not None:
-                cropped = pixmap.copy(
-                    min(l, w // 3), min(t, h // 3),
-                    max(50, w - min(l, w // 3) - min(r, w // 3)),
-                    max(50, h - min(t, h // 3) - min(b, h // 3))
-                )
-                self.setPixmap(cropped)
-            else:
-                self.setPixmap(pixmap)
-        else:
-            self.setPixmap(pixmap)
-        self.setTransformOriginPoint(self._pixmap_rect().center())
+            if w - l - r < 50:
+                l = r = 0
+            if h - t - b < 50:
+                t = b = 0
+            self._crop_offsets, self._original_pixmap = [t, b, l, r], pixmap.copy()
+            pixmap = pixmap.copy(l, t, w - l - r, h - t - b)
+        self.show_picture(pixmap, (before.width() - pixmap.width()) / 2, (before.height() - pixmap.height()) / 2)
 
     def shape(self):
         path = QPainterPath()
@@ -537,6 +589,9 @@ class PuzzleCanvasView(QGraphicsView):
 
     Features: Ctrl+wheel zoom, hand-drag pan, dark gray / checkerboard background.
     """
+
+    painted = pyqtSignal()             # what lies over the canvas follows it (desktop/puzzle_true_size.py)
+    fragment_resized = pyqtSignal()    # by the reader, on the canvas
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -569,8 +624,17 @@ class PuzzleCanvasView(QGraphicsView):
         ]
         self._panning = False
         self._pan_start = QPointF()
+        self.guides = None                 # the lines drawn over the fragments (desktop/puzzle_line_guides.py)
 
-        self.setStyleSheet("border: none;")
+        self.setFrameShape(self.Shape.NoFrame)
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        self.painted.emit()
+
+    def drawForeground(self, painter, rect):
+        if self.guides is not None:
+            self.guides.draw(painter)
 
     # -- Background --
 
@@ -700,9 +764,14 @@ class PuzzleExportThread(QThread):
     cancelled_signal = pyqtSignal()
     error_signal = pyqtSignal(str)
 
-    def __init__(self, fragments, path: str, export_size: int = 2000, margin: int = 20, parent=None):
+    def __init__(self, fragments, path: str, export_size: int = 2000, margin: int = 20, parent=None,
+                 scale=None, lines=()):
+        """``scale``: the canvas's, for the bar under the picture (TrueSize.for_export); ``lines``: the lines
+        of writing drawn on past each fragment (LineGuides.for_export)."""
         super().__init__(parent)
-        self.fragments = list(fragments)
+        self.scale, self.lines = scale, lines
+        # as they are with this scale and these lines: a size that comes while it is drawn is not in it
+        self.fragments = [replace(frag) for frag in fragments]
         self.path = path
         self.export_size = export_size
         self.margin = margin
@@ -711,8 +780,10 @@ class PuzzleExportThread(QThread):
         try:
             from shared.puzzle_export import compose_puzzle_export, add_metadata_banner
             from shared.puzzle_image_service import get_puzzle_image_service
+            from shared.puzzle_true_size import add_scale_bar
 
             img_svc = get_puzzle_image_service()
+            frame = {}
             result = compose_puzzle_export(
                 self.fragments,
                 img_svc,
@@ -720,12 +791,16 @@ class PuzzleExportThread(QThread):
                 margin=self.margin,
                 progress_callback=lambda current, total, message: self.progress_signal.emit(current, total, message),
                 check_cancel=self.isInterruptionRequested,
+                frame=frame,
             )
             if self.isInterruptionRequested():
                 raise InterruptedError("Puzzle export cancelled")
             if result is None:
                 self.error_signal.emit("Export failed")
                 return
+            if self.lines:
+                result = draw_on_picture(result, self.lines, frame)
+            result = add_scale_bar(result, self.scale, self.export_size)
             # Add metadata banner
             result = add_metadata_banner(result, self.fragments, app_variant='desktop')
             total = max(1, len(self.fragments))
@@ -1052,15 +1127,12 @@ class PuzzleCanvasWindow(QMainWindow):
 
         main_layout.addLayout(row2)
 
-        # --- Row 3: Sliders ---
-        row3 = QHBoxLayout()
-        row3.setSpacing(4)
+        # --- Row 3: Sliders, and the switches of all the fragments; it wraps in a narrow window ---
+        row3 = FlowWidget(margin=0, h_spacing=14, v_spacing=2)
 
-        row3.addWidget(QLabel(tr("Threshold:")))
         btn_thr_minus = QPushButton("-")
         btn_thr_minus.setFixedWidth(24)
         btn_thr_minus.clicked.connect(lambda: self._nudge_threshold(-1))
-        row3.addWidget(btn_thr_minus)
         self.slider_threshold = QSlider(Qt.Orientation.Horizontal)
         self.slider_threshold.setRange(0, 150)
         self.slider_threshold.setValue(30)
@@ -1071,20 +1143,15 @@ class PuzzleCanvasWindow(QMainWindow):
             lambda v: self.lbl_threshold_val.setText(tr("OFF") if v == 0 else str(v))
         )
         self.slider_threshold.sliderReleased.connect(self._on_threshold_changed)
-        row3.addWidget(self.slider_threshold)
-        row3.addWidget(self.lbl_threshold_val)
         btn_thr_plus = QPushButton("+")
         btn_thr_plus.setFixedWidth(24)
         btn_thr_plus.clicked.connect(lambda: self._nudge_threshold(1))
-        row3.addWidget(btn_thr_plus)
+        row3.add_widget(flow_group(QLabel(tr("Threshold:")), btn_thr_minus, self.slider_threshold,
+                                   self.lbl_threshold_val, btn_thr_plus))
 
-        row3.addWidget(QLabel("  "))
-
-        row3.addWidget(QLabel(tr("Scale:")))
         btn_scale_minus = QPushButton("-")
         btn_scale_minus.setFixedWidth(24)
         btn_scale_minus.clicked.connect(lambda: self._nudge_scale(-5))
-        row3.addWidget(btn_scale_minus)
         self.slider_scale = QSlider(Qt.Orientation.Horizontal)
         self.slider_scale.setRange(10, 400)
         self.slider_scale.setValue(100)
@@ -1092,21 +1159,43 @@ class PuzzleCanvasWindow(QMainWindow):
         self.lbl_scale_val = QLabel("100%")
         self.lbl_scale_val.setMinimumWidth(35)
         self.slider_scale.valueChanged.connect(self._on_scale_changed)
-        row3.addWidget(self.slider_scale)
-        row3.addWidget(self.lbl_scale_val)
         btn_scale_plus = QPushButton("+")
         btn_scale_plus.setFixedWidth(24)
         btn_scale_plus.clicked.connect(lambda: self._nudge_scale(5))
-        row3.addWidget(btn_scale_plus)
+        row3.add_widget(flow_group(QLabel(tr("Scale:")), btn_scale_minus, self.slider_scale,
+                                   self.lbl_scale_val, btn_scale_plus))
 
-        row3.addStretch()
-
-        main_layout.addLayout(row3)
+        main_layout.addWidget(row3)
 
         # --- Canvas view ---
         self.canvas_view = PuzzleCanvasView(self)
         # bg toggle is now cycle-click, not toggled
         main_layout.addWidget(self.canvas_view, 1)
+        self.canvas_view.fragment_resized.connect(self._show_scale)
+
+        # The fragments' sizes: one scale for those whose photographs were measured
+        self.photographs = Photographs({"size": size_of, "lines": partial(lines_known, pages_of=self._pages_of)},
+                                       self._images_of, self)
+        self.btn_same_scale = None
+        self.true_size = TrueSize(
+            self.canvas_view, self.photographs, lambda: list(self._fragment_items.values()),
+            fit=self._fit_all_fragments, switched=self._show_same_scale, resized=self._sizes_changed, parent=self)
+        if self.true_size.on:
+            from desktop.joins_parts import toggle
+            self.btn_same_scale = toggle(tr("Same scale"), "straighten", on=self.true_size.same, tip=tr(
+                "On: resizing one fragment resizes them all, and they stay at one scale. "
+                "Off: each is resized alone."))
+            self.btn_same_scale.clicked.connect(self._turn_same_scale)
+            row3.add_widget(self.btn_same_scale)
+        # Their lines of writing, drawn on past them
+        self.line_guides = None
+        if lines_available():
+            self.line_guides = self.canvas_view.guides = LineGuides(
+                self.canvas_view, self.photographs, lambda: list(self._fragment_items.values()), self)
+            for widget in (self.line_guides.switch, self.line_guides.note, self.line_guides.draw_button):
+                row3.add_widget(widget)
+            self.btn_extend_lines = self.line_guides.switch
+        new_controls.mark_in(self)
 
         # Selection tracking
         self.canvas_view.scene.selectionChanged.connect(self._on_selection_changed)
@@ -1285,6 +1374,7 @@ class PuzzleCanvasWindow(QMainWindow):
         req = self._req_seq
         self._pending_fragments[item_key] = pf
         self._pending_req[item_key] = (req, dict(loader_kwargs))
+        self.true_size.ask(pf)
         thread = PuzzleImageLoaderThread(pf.fl_id, **loader_kwargs)
         thread.image_ready.connect(partial(self._on_image_loaded, item_key, req))
         thread.load_failed.connect(partial(self._on_image_failed, item_key, req))
@@ -1761,6 +1851,7 @@ class PuzzleCanvasWindow(QMainWindow):
             logger.debug("Puzzle: dropped folios of %s resolved for a replaced canvas", sys_id)
             return
         self._folio_lists[sys_id] = images_nli
+        self.true_size.lists_came()
         first = images_nli[0]
         self.add_fragment(sys_id, shelfmark, first.get('label', '1r'), first.get('fl_id', ''),
                           image_url=first.get('image_url', ''),
@@ -1803,6 +1894,7 @@ class PuzzleCanvasWindow(QMainWindow):
             img.loadFromData(image_bytes)
             pixmap = QPixmap.fromImage(img)
             existing.update_pixmap(pixmap)
+            self.true_size.swapped(existing)
             # Remove from pending if present
             self._pending_fragments.pop(item_key, None)
             self._unplaced.pop(item_key, None)
@@ -1826,6 +1918,8 @@ class PuzzleCanvasWindow(QMainWindow):
             # The image came with the id NLI has now for this page (GS-318): kept, and so
             # written by the save that follows the load.
             puzzle_frag.fl_id = fl_id
+        # The website has another library's image at another width than this canvas.
+        count_on(puzzle_frag, pixmap.width(), pixmap.height())
 
         # sent from the shelf with others: placed after the one that landed before it
         wait = self._shelf_waiting.get(item_key[0])
@@ -1854,6 +1948,7 @@ class PuzzleCanvasWindow(QMainWindow):
             item.prepareGeometryChange()
             item.setPixmap(cropped)
             item.setTransformOriginPoint(item._pixmap_rect().center())
+            item._apply_flip()                 # it counts from the picture's width
 
         self.canvas_view.scene.addItem(item)
         self._fragment_items[item_key] = item
@@ -1866,6 +1961,8 @@ class PuzzleCanvasWindow(QMainWindow):
         # Advance placement position based on actual pixmap width (never back over a place
         # already given to a fragment added after this one)
         self._next_x = max(self._next_x, puzzle_frag.x + pixmap.width() * puzzle_frag.scale + 50)
+        self.true_size.landed(item, item_key)
+        self._sizes_changed()
 
         # Update fragment dropdown
         self._refresh_fragment_combo()
@@ -1954,16 +2051,63 @@ class PuzzleCanvasWindow(QMainWindow):
             tv = int(pf.bg_removal_threshold)
             self.lbl_threshold_val.setText(tr("OFF") if tv == 0 else str(tv))
 
-            self.slider_scale.blockSignals(True)
-            self.slider_scale.setValue(int(pf.scale * 100))
-            self.slider_scale.blockSignals(False)
-            self.lbl_scale_val.setText(f"{int(pf.scale * 100)}%")
+            self._show_scale()
         elif len(selected) > 1:
-            pass  # multiple selection -- combo stays as-is
+            self._show_scale()  # multiple selection -- combo stays as-is
         else:
             self.combo_fragments.blockSignals(True)
             self.combo_fragments.setCurrentIndex(-1)
             self.combo_fragments.blockSignals(False)
+
+    # -- True size (desktop/puzzle_true_size.py) --
+
+    def _images_of(self, photo):
+        """The manuscript's list of images that `photo` is in, as the website counts them: NLI's in the
+        order of its manifest, which the folio list here does not keep."""
+        folios = self._folio_lists.get(photo.sys_id) or []
+        cache = getattr(getattr(self.app, 'meta_mgr', None), 'nli_cache', None) or {}
+        meta = cache.get(photo.sys_id) or {}
+        if photo.provider:
+            # The library's own list first: it says each image's leaf.
+            return ((meta.get('images_ext') if meta.get('external_provider') == photo.provider else None)
+                    or [one for one in folios if one.get('external_provider') == photo.provider])
+        return list(meta.get('canvas_map') or ()) or [one['fl_id'] for one in folios if one.get('fl_id')]
+
+    def _pages_of(self, sys_id):
+        """How many pages of a manuscript are transcribed (asked in the photographs' thread). An error
+        until the search index is open: it is asked again then."""
+        return self.app.searcher.page_count(sys_id)
+
+    def _sizes_changed(self):
+        """Fragments were given their sizes, or all were resized."""
+        self._next_x = max(self._next_x, self.true_size.next_x)
+        if self._shelf_cursor is not None:
+            self._shelf_cursor = max(self._shelf_cursor, self.true_size.next_x)
+        self._show_scale()
+
+    def _show_scale(self):
+        """The slider and its number say the size of what is selected. A fragment's true size may lie past the
+        slider's usual ends, which are then moved to it."""
+        selected = self.canvas_view.get_selected_fragments()
+        if not selected:
+            return
+        percent = max(1, round(selected[0].scale() * 100))
+        self.slider_scale.blockSignals(True)
+        self.slider_scale.setRange(min(10, percent), max(400, percent))
+        self.slider_scale.setValue(percent)
+        self.slider_scale.blockSignals(False)
+        self.lbl_scale_val.setText(f"{percent}%")
+
+    def _turn_same_scale(self, on):
+        if self.true_size.turn(on):
+            self._schedule_auto_save()
+
+    def _show_same_scale(self, on, edited):
+        """The switch follows a puzzle that was opened (not an edit), or a turn made on the canvas's own line."""
+        if self.btn_same_scale is not None:
+            self.btn_same_scale.setChecked(on)
+        if edited:
+            self._schedule_auto_save()
 
     # -- Toolbar actions --
 
@@ -2023,18 +2167,7 @@ class PuzzleCanvasWindow(QMainWindow):
             if not folio_list or len(folio_list) < 2:
                 self.statusBar().showMessage(tr("No folio list available"), 2000)
                 continue
-            # Find current index -- match by fl_id (NLI) or by page_index/label (non-NLI)
-            current_idx = 0
-            for i, entry in enumerate(folio_list):
-                if pf.fl_id and entry.get('fl_id') == pf.fl_id:
-                    current_idx = i
-                    break
-                elif not pf.fl_id and pf.page_index >= 0 and entry.get('page_index') == pf.page_index:
-                    current_idx = i
-                    break
-                elif not pf.fl_id and entry.get('label') == pf.folio_label:
-                    current_idx = i
-                    break
+            current_idx = self._folio_index(pf, folio_list)
             # Recto (odd index 0,2,4..) -> verso (1,3,5..), verso -> recto
             if current_idx % 2 == 0:
                 new_idx = min(current_idx + 1, len(folio_list) - 1)
@@ -2050,7 +2183,7 @@ class PuzzleCanvasWindow(QMainWindow):
         self._refresh_fragment_combo()
 
     def _retarget_flipped(self, pf, new_entry):
-        """Point `pf` at the other side (the flip buttons); returns the
+        """Point `pf` at another page (the flip buttons, and < >); returns the
         loader keyword arguments for its new image."""
         pf.fl_id = new_entry.get('fl_id', '')
         pf.image_url = new_entry.get('image_url', '')
@@ -2058,15 +2191,19 @@ class PuzzleCanvasWindow(QMainWindow):
         pf.page_index = new_entry.get('page_index', -1)
         pf.folio_label = new_entry.get('label', pf.folio_label)
         thr = pf.bg_removal_threshold
-        return dict(threshold=thr, processed=(thr > 0), is_cul=self._has_blue_mat(pf),
+        return dict(threshold=thr, processed=pf.processed and thr > 0, is_cul=self._has_blue_mat(pf),
                     image_url=pf.image_url)
 
-    def _retarget_navigated(self, pf, new_entry):
-        """Point `pf` at another folio (the < > buttons); returns the loader
-        keyword arguments for its new image."""
-        pf.fl_id = new_entry.get('fl_id', '')
-        pf.folio_label = new_entry.get('label', pf.folio_label)
-        return dict(threshold=pf.bg_removal_threshold, is_cul=self._has_blue_mat(pf))
+    @staticmethod
+    def _folio_index(pf, folio_list):
+        """Where the page `pf` shows is in the list: by its fl_id (NLI) or its page_index (another
+        library's), else by its label. The first page when it is not found."""
+        by, own = ('fl_id', pf.fl_id) if pf.fl_id else ('page_index', pf.page_index)
+        for name, value in ((by, own), ('label', pf.folio_label)):
+            for i, entry in enumerate(folio_list):
+                if value not in ('', -1) and entry.get(name) == value:
+                    return i
+        return 0
 
     def _rekey_items(self, moves, retarget):
         """Move canvas items to other folios as one batch.
@@ -2134,17 +2271,7 @@ class PuzzleCanvasWindow(QMainWindow):
             folio_list = self._folio_lists.get(pf.sys_id)
             if not folio_list or len(folio_list) < 2:
                 continue
-            current_idx = 0
-            for i, entry in enumerate(folio_list):
-                if pf.fl_id and entry.get('fl_id') == pf.fl_id:
-                    current_idx = i
-                    break
-                elif not pf.fl_id and pf.page_index >= 0 and entry.get('page_index') == pf.page_index:
-                    current_idx = i
-                    break
-                elif not pf.fl_id and entry.get('label') == pf.folio_label:
-                    current_idx = i
-                    break
+            current_idx = self._folio_index(pf, folio_list)
             new_idx = current_idx + 1 if current_idx % 2 == 0 else current_idx - 1
             new_idx = max(0, min(new_idx, len(folio_list) - 1))
             if new_idx == current_idx:
@@ -2190,7 +2317,7 @@ class PuzzleCanvasWindow(QMainWindow):
                 return
             item = selected[0]
             # Save original for revert
-            if not hasattr(item, '_original_pixmap') or item._original_pixmap is None:
+            if item._original_pixmap is None:
                 item._original_pixmap = item.pixmap().copy()
                 item._crop_offsets = [0, 0, 0, 0]  # top, bottom, left, right
             item._crop_mode = True
@@ -2214,9 +2341,6 @@ class PuzzleCanvasWindow(QMainWindow):
             pm = item.pixmap()
             if pm.isNull():
                 continue
-            if not hasattr(item, '_original_pixmap') or item._original_pixmap is None:
-                item._original_pixmap = pm.copy()
-                item._crop_offsets = [0, 0, 0, 0]
             w, h = pm.width(), pm.height()
             t = min(amount, h // 3) if edge == "top" else 0
             b = min(amount, h // 3) if edge == "bottom" else 0
@@ -2224,17 +2348,7 @@ class PuzzleCanvasWindow(QMainWindow):
             r = min(amount, w // 3) if edge == "right" else 0
             if w - l - r < 50 or h - t - b < 50:
                 continue
-            cropped = pm.copy(l, t, w - l - r, h - t - b)
-            item._crop_offsets[0] += t
-            item._crop_offsets[1] += b
-            item._crop_offsets[2] += l
-            item._crop_offsets[3] += r
-            item.prepareGeometryChange()
-            item.setPixmap(cropped)
-            item.setTransformOriginPoint(item._pixmap_rect().center())
-            item.setPos(item.pos().x() + l * item.scale(), item.pos().y() + t * item.scale())
-            item.puzzle_frag.x = item.pos().x()
-            item.puzzle_frag.y = item.pos().y()
+            item.crop(t, b, l, r)
 
     def _revert_crop(self):
         """Revert selected fragments to original uncropped image."""
@@ -2242,16 +2356,9 @@ class PuzzleCanvasWindow(QMainWindow):
         if not selected:
             return
         for item in selected:
-            if not hasattr(item, '_original_pixmap') or item._original_pixmap is None:
+            if item._original_pixmap is None:
                 continue
-            offsets = item._crop_offsets
-            item.prepareGeometryChange()
-            item.setPixmap(item._original_pixmap)
-            item.setTransformOriginPoint(item._pixmap_rect().center())
-            item.setPos(item.pos().x() - offsets[2] * item.scale(),
-                        item.pos().y() - offsets[0] * item.scale())
-            item.puzzle_frag.x = item.pos().x()
-            item.puzzle_frag.y = item.pos().y()
+            item.show_picture(item._original_pixmap, -item._crop_offsets[2], -item._crop_offsets[0])
             item._original_pixmap = None
             item._crop_offsets = [0, 0, 0, 0]
             if hasattr(item, '_crop_mode'):
@@ -2271,46 +2378,35 @@ class PuzzleCanvasWindow(QMainWindow):
         processed = value > 0  # 0 = no bg removal
         for item in self.canvas_view.get_selected_fragments():
             pf = item.puzzle_frag
-            pf.bg_removal_threshold = float(value)
+            pf.bg_removal_threshold, pf.processed = float(value), processed
             item_key = (pf.sys_id, pf.folio_label)
             self._start_image_load(item_key, pf, threshold=float(value), processed=processed,
-                                   is_cul=self._has_blue_mat(pf))
+                                   is_cul=self._has_blue_mat(pf), image_url=pf.image_url)
 
     def _nudge_scale(self, delta):
         """Increment/decrement scale by delta percent."""
-        v = max(10, min(400, self.slider_scale.value() + delta))
-        self.slider_scale.setValue(v)
+        self.slider_scale.setValue(self.slider_scale.value() + delta)      # no further than its ends
 
     def _on_scale_changed(self, value):
         """Update scale for selected fragments proportionally.
 
         When multiple fragments are selected with different scales (e.g., A=125%, B=74%),
         the slider shows the first item's scale. Moving the slider applies the same
-        RATIO to all selected items, preserving their relative sizes.
+        RATIO to all selected items, preserving their relative sizes. While "Same scale" is on it is
+        applied to all the fragments on the canvas.
         """
         self.lbl_scale_val.setText(f"{value}%")
         selected = self.canvas_view.get_selected_fragments()
         if not selected:
             return
-        if len(selected) == 1:
-            # Single item: set absolute scale
-            item = selected[0]
-            item.prepareGeometryChange()
-            item.setScale(value / 100.0)
-            item.puzzle_frag.scale = value / 100.0
+        ratio = (value / 100.0) / selected[0].scale()
+        if self.true_size.leads():
+            self.true_size.resize(selected, ratio)
+        elif len(selected) == 1:
+            selected[0].put(value / 100.0)
         else:
-            # Multiple items: apply same ratio change to all
-            # Use the reference item (first selected) to compute the ratio
-            ref = selected[0]
-            old_ref_scale = ref.puzzle_frag.scale
-            if old_ref_scale <= 0:
-                old_ref_scale = 1.0
-            ratio = (value / 100.0) / old_ref_scale
             for item in selected:
-                new_scale = max(0.1, min(4.0, item.puzzle_frag.scale * ratio))
-                item.prepareGeometryChange()
-                item.setScale(new_scale)
-                item.puzzle_frag.scale = new_scale
+                item.put(within(item.scale() * ratio, item.scale()))
 
     def _navigate_folio(self, direction):
         """Navigate folio prev/next for selected fragments."""
@@ -2322,22 +2418,7 @@ class PuzzleCanvasWindow(QMainWindow):
                 self.statusBar().showMessage(tr("No folio list available"), 3000)
                 continue
 
-            # Find current index by fl_id
-            current_idx = None
-            for i, entry in enumerate(folio_list):
-                if entry.get('fl_id') == pf.fl_id:
-                    current_idx = i
-                    break
-            if current_idx is None:
-                # Try matching by label
-                for i, entry in enumerate(folio_list):
-                    if entry.get('label') == pf.folio_label:
-                        current_idx = i
-                        break
-            if current_idx is None:
-                current_idx = 0
-
-            new_idx = current_idx + direction
+            new_idx = self._folio_index(pf, folio_list) + direction
             if new_idx < 0 or new_idx >= len(folio_list):
                 self.statusBar().showMessage(tr("No more folios"), 2000)
                 continue
@@ -2348,7 +2429,7 @@ class PuzzleCanvasWindow(QMainWindow):
 
         # Re-key the items and fetch their new images (the pending entry is the
         # update path in _on_image_loaded)
-        self._rekey_items(moves, self._retarget_navigated)
+        self._rekey_items(moves, self._retarget_flipped)
         self._refresh_fragment_combo()
         self._schedule_auto_save()
 
@@ -2384,8 +2465,9 @@ class PuzzleCanvasWindow(QMainWindow):
             # An in-flight reload of it is stale; Undo restarts it.
             reload_kwargs = self._drop_request(item_key)
             # The Python reference keeps the item alive after removeItem.
-            snapshot.append((item_key, item, reload_kwargs))
+            snapshot.append((item_key, item, reload_kwargs, self.true_size.moved))
         self._undo_delete = snapshot
+        self.true_size.forget_undo()        # Ctrl+Z takes back the last thing done
         if n == 1:
             message = tr("Fragment deleted. Press Ctrl+Z to undo.")
         else:
@@ -2403,23 +2485,25 @@ class PuzzleCanvasWindow(QMainWindow):
             return
         scene = self.canvas_view.scene
         scene.clearSelection()
-        for item_key, item, reload_kwargs in snapshot:
+        for item_key, item, reload_kwargs, moved in snapshot:
             if item_key in self._fragment_items or item_key in self._pending_fragments:
                 continue  # the same page was added again since
             item._crop_mode = False  # a Delete made in crop mode
             scene.addItem(item)
             self._fragment_items[item_key] = item
+            self.true_size.follow(item, moved)
             item.setSelected(True)
             if reload_kwargs is not None:
                 # The Delete made the reload stale (a folio step or threshold
                 # change); without a fresh one the item would keep the old image.
                 self._start_image_load(item_key, item.puzzle_frag, **reload_kwargs)
+        self.true_size.look_again()
         self._refresh_fragment_combo()
         self._update_fragments_label()
         self._schedule_auto_save()
 
     def _on_undo_shortcut(self):
-        if self._canvas_keys_have_focus():
+        if self._canvas_keys_have_focus() and not self.true_size.take_back():
             self._undo_last_delete()
 
     def _canvas_keys_have_focus(self):
@@ -2613,6 +2697,8 @@ class PuzzleCanvasWindow(QMainWindow):
         # Every fragment of the join is kept in every write until it is on
         # the canvas, so an image that cannot be downloaded never drops it.
         self._loading_document = True
+        self.true_size.open(doc.same_scale, [(frag.sys_id, frag.folio_label) for frag in doc.fragments])
+        places_now(doc.fragments)
         for frag in doc.fragments:
             item_key = (frag.sys_id, frag.folio_label)
             self._unplaced[item_key] = frag
@@ -2652,9 +2738,10 @@ class PuzzleCanvasWindow(QMainWindow):
 
     def _spawn_meta_loader(self, sys_id, shelfmark=''):
         """Spawn a PuzzleMetaLoaderThread to fetch folio lists for a sys_id."""
+        self.photographs.no_lists.discard(sys_id)
         thread = PuzzleMetaLoaderThread(self.app.meta_mgr, sys_id, shelfmark)
         thread.meta_ready.connect(self._on_meta_ready_for_load)
-        thread.meta_failed.connect(lambda sid, err: logger.warning("Meta load failed for %s: %s", sid, err))
+        thread.meta_failed.connect(self._on_meta_failed_for_load)
         self._meta_threads.append(thread)
         thread.start()
 
@@ -2663,6 +2750,12 @@ class PuzzleCanvasWindow(QMainWindow):
         if sip.isdeleted(self):
             return
         self._folio_lists[sys_id] = images_nli
+        self.true_size.lists_came()
+
+    def _on_meta_failed_for_load(self, sys_id, error):
+        logger.warning("Meta load failed for %s: %s", sys_id, error)
+        if not sip.isdeleted(self):
+            self.photographs.no_list(sys_id, [photo_of(item.puzzle_frag) for item in self._fragment_items.values()])
 
     def _on_save_join(self):
         """Save the current puzzle as a join document (new or update).
@@ -2712,7 +2805,8 @@ class PuzzleCanvasWindow(QMainWindow):
             title = title_edit.text().strip()
             if not title:
                 return False
-            doc = PuzzleDocument(title=title, notes=notes_edit.toPlainText(), fragments=fragments)
+            doc = PuzzleDocument(title=title, notes=notes_edit.toPlainText(), fragments=fragments,
+                                 same_scale=self.true_size.same)
             doc_id = svc.save_document(doc, thumbnail_b64=self._thumbnail_for_save(fragments))
             if not doc_id:
                 _notify(self, 'warning', tr("Error"),
@@ -2798,6 +2892,7 @@ class PuzzleCanvasWindow(QMainWindow):
                 pf.crop_bottom = offsets[1]
                 pf.crop_left = offsets[2]
                 pf.crop_right = offsets[3]
+            pf.image_width = item.whole_pixmap().width() if pf.image_url or pf.external_provider else 0
             fragments.append(pf)
         return fragments
 
@@ -2810,8 +2905,8 @@ class PuzzleCanvasWindow(QMainWindow):
         draw -- or download -- those."""
         fragments = self._build_fragments_list()
         if self._current_doc_id is not None:
-            fragments.extend(pf for key, pf in self._unplaced.items()
-                             if key not in self._fragment_items)
+            off = {key: pf for key, pf in self._unplaced.items() if key not in self._fragment_items}
+            fragments = self.true_size.to_store(fragments, off) + list(off.values())
         if with_pending:
             fragments.extend(self._pending_additions().values())
         return fragments
@@ -2881,6 +2976,7 @@ class PuzzleCanvasWindow(QMainWindow):
             outcome = 'metadata'
         doc.title = self._title_edit.text() or doc.title
         doc.notes = self._notes_edit.toPlainText()
+        doc.same_scale = self.true_size.same
         doc.updated_at = datetime.datetime.now().isoformat()
         if svc.save_document(doc, thumbnail_b64=thumb) is None:
             return None
@@ -2975,6 +3071,7 @@ class PuzzleCanvasWindow(QMainWindow):
     def _start_new(self):
         """The canvas emptied to a fresh, unsaved puzzle."""
         self._clear_canvas()
+        self.true_size.begin()
         self._current_doc_id = None
         self._mark_saved()
         self._set_details_fields('', '')
@@ -3007,6 +3104,7 @@ class PuzzleCanvasWindow(QMainWindow):
         self._shelf_queued = None                # a batch queued for the old canvas is not the new one's
         self._canvas_gen += 1
         self._folio_lists.clear()
+        self.true_size.open(self.true_size.same)
         self._next_x = 50.0
         self._refresh_fragment_combo()
 
@@ -3068,7 +3166,9 @@ class PuzzleCanvasWindow(QMainWindow):
         progress.canceled.connect(self._cancel_export_thread)
         progress.show()
 
-        thread = PuzzleExportThread(fragments, path, export_size=export_size, margin=20, parent=self)
+        thread = PuzzleExportThread(fragments, path, export_size=export_size, margin=20, parent=self,
+                                    scale=self.true_size.for_export(),
+                                    lines=self.line_guides.for_export() if self.line_guides else ())
         thread.progress_signal.connect(self._on_export_progress)
         thread.finished_signal.connect(self._on_export_finished)
         thread.cancelled_signal.connect(self._on_export_cancelled)
@@ -3087,12 +3187,14 @@ class PuzzleCanvasWindow(QMainWindow):
 
     def _on_export_progress(self, current, total, label):
         """Update the desktop export progress dialog."""
-        if not self._export_progress:
+        progress = self._export_progress
+        if not progress:
             return
-        self._export_progress.setMaximum(max(1, total))
-        self._export_progress.setValue(max(0, min(current, max(1, total))))
         if label:
-            self._export_progress.setLabelText(label)
+            progress.setLabelText(label)
+        progress.setMaximum(max(1, total))
+        # Last: the dialog lets waiting events through here, and the export's own end may be one of them.
+        progress.setValue(max(0, min(current, max(1, total))))
 
     def _clear_export_ui(self):
         """Close and release the active export UI objects."""
@@ -3187,6 +3289,7 @@ class PuzzleCanvasWindow(QMainWindow):
                 QMessageBox.warning(self, tr("Error"), tr("Could not load document"))
                 return
             doc.fragments = self._fragments_to_store()
+            doc.same_scale = self.true_size.same
             if hasattr(self, '_title_edit'):
                 doc.title = self._title_edit.text() or doc.title
             if hasattr(self, '_notes_edit'):
@@ -3433,7 +3536,7 @@ class PuzzleCanvasWindow(QMainWindow):
     def keyPressEvent(self, event):
         """Keyboard shortcuts for puzzle canvas.
 
-        Esc         - Exit crop mode, or close window
+        Esc         - Put down the pen a line of writing is drawn with, exit crop mode, or close window
         Delete      - Delete selected fragments (canvas focus only, see
                       _canvas_keys_have_focus)
         Ctrl+Z      - Undo the last Delete (a window shortcut, see __init__)
@@ -3449,7 +3552,9 @@ class PuzzleCanvasWindow(QMainWindow):
         crop_active = self.btn_crop.isChecked()
 
         if key == Qt.Key.Key_Escape:
-            if crop_active:
+            if self.line_guides and self.line_guides.put_down():
+                self.line_guides.refresh()
+            elif crop_active:
                 self._revert_crop()
             else:
                 self.close()
@@ -3513,6 +3618,10 @@ class PuzzleCanvasWindow(QMainWindow):
         self.activateWindow()
         return self._confirm_leave_current(tr('Save current puzzle before quitting?'))
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.true_size.lists_came()        # what a close left unasked
+
     def closeEvent(self, event):
         """Write a pending autosave, wait for active loader threads, close.
 
@@ -3533,4 +3642,8 @@ class PuzzleCanvasWindow(QMainWindow):
         for t in self._loader_threads + self._meta_threads:
             if t.isRunning():
                 t.wait(2000)
+        self.photographs.stop()
+        if self.line_guides:                   # off whenever the window opens
+            self.line_guides.switch.setChecked(False)
+            self.line_guides.turn(False)
         super().closeEvent(event)

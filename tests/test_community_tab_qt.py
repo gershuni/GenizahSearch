@@ -9,10 +9,11 @@ import re
 import sys
 from copy import copy
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtCore import QRect
-from PyQt6.QtGui import QImage, QPainter, QPixmap
+from PyQt6.QtCore import QRect, Qt
+from PyQt6.QtGui import QImage, QPainter, QPixmap, QTextDocumentFragment
 from PyQt6.QtWidgets import QCheckBox, QLabel, QMessageBox, QPushButton
 
 import genizah_core
@@ -116,6 +117,14 @@ def test_the_kinds_have_their_true_numbers(window):
     read(window)
     assert kinds(window) == {'all': 'All', 'findings': 'Findings  2', 'questions': 'Questions  2', 'joins': 'Joins  2',
                              'corrections': 'Corrected readings  2', 'notes': 'Notes  1', 'mine': 'Mine'}
+
+
+def test_a_title_is_shown_in_its_tooltip_as_it_was_written(window, db):
+    db.rows['discoveries'][0]['title'] = '<img src="file:///x.png"> & <b>bold</b> "words"'
+    read(window)
+    shown = window.community_tab.list
+    [tip] = [shown.item(n).toolTip() for n, row in enumerate(shown.rows()) if row.key == ('post', 1)]
+    assert Qt.mightBeRichText(tip) and QTextDocumentFragment.fromHtml(tip).toPlainText() == db.rows['discoveries'][0]['title']
 
 
 def test_a_kind_with_nothing_has_no_number_and_says_how_to_take_part(window, db):
@@ -229,6 +238,24 @@ def test_what_is_new_is_counted_and_seen_once_mine_is_opened(window, db, monkeyp
     window.community_tab.refresh()
     answered(window)
     assert window.community_tab.list.rows()[0].title == 'Updates'
+
+
+@pytest.mark.parametrize('others', [True, False])
+def test_updates_that_could_not_be_read_are_said(window, db, monkeypatch, others):
+    """"Nothing here yet" was said, or nothing at all, where there may be an answer or a review."""
+    if not others:
+        for table in ('discoveries', 'corrections', 'comments', 'fragment_joins', 'published_joins'):
+            db.rows[table] = [row for row in db.rows[table] if ME not in (row.get('user_id'), row.get('author_id'))]
+
+    def fails(*_a):
+        raise TimeoutError('no answer')
+    monkeypatch.setattr(tab_module.notices, 'read_own', fails)
+    read(window, 'mine')
+    tab = window.community_tab
+    assert 'Some of this could not be loaded now.' in (tab.notice.full_text if others else texts(tab.message))
+    assert (tab.stack.currentWidget() is tab.message) != others and 'Nothing here yet.' not in texts(tab.message)
+    tab.show_view('all')
+    assert not tab.notice_line.isVisibleTo(tab)
 
 
 def test_mine_with_notices_alone_opens_the_first_of_them(window, db):
@@ -428,6 +455,28 @@ def test_what_is_typed_while_an_answer_is_sent_stays(window, db):
     answered(window)
     assert [values['content'] for _act, _table, values, _ids in db.writes] == ['See the Bavli.']
     assert window.said() == 'Reply posted' and pane(window).box.toPlainText() == 'See the Bavli. And the Tosefta'
+
+
+@pytest.mark.parametrize('saved', [True, False])
+def test_an_answer_on_its_way_is_not_sent_again_from_the_pane_drawn_anew(window, db, monkeypatch, saved):
+    """Another item and back: the words were in the box still, and a second press posted them twice."""
+    monkeypatch.setattr(actions, 'say', lambda _asker, _text: None)
+    read(window)
+    choose(window, ('post', 1)).box.setPlainText('See the Bavli.')
+    db.broken = set() if saved else {'discovery_responses'}
+    db.hold()
+    press(pane(window), 'Post the answer')
+    tab = window.community_tab
+    assert tab.list.choose(('note', 9)) and tab.list.choose(('post', 1))
+    assert pane(window).box.toPlainText() == 'See the Bavli.' and not pane(window).send.isEnabled()
+    pane(window).send.click()
+    assert tab.list.choose(('post', 3)) and pane(window).send.isEnabled(), 'another post can be answered'
+    assert tab.list.choose(('post', 1))
+    db.release()
+    settle()
+    answered(window)
+    assert len(db.writes) == saved and pane(window).send.isEnabled() and not tab.sending
+    assert pane(window).box.toPlainText() == ('' if saved else 'See the Bavli.')
 
 
 def test_helpful_shows_the_vote_the_server_keeps(window, db):
@@ -649,7 +698,40 @@ def test_deleting_a_correction_takes_every_saved_version_of_it(window, db, monke
     assert sorted(ids[0] for _act, _table, _values, ids in db.writes) == [20, 21] and asked[0][0] == 'Delete this correction?'
 
 
+def test_what_was_deleted_in_part_is_shown_as_it_is_now(window, db, monkeypatch):
+    said, deletes = [], []
+    monkeypatch.setattr(actions, 'ask', lambda *_a: True)
+    monkeypatch.setattr(actions, 'say', lambda _asker, text: said.append(text))
+    db.rows['fragment_joins'] = [join(11, MS_A, MS_B, user_id=ME), join(12, MS_A, MS_D, user_id=ME)]
+    read(window)
+    shown = choose(window, ('join', 11))
+
+    def answer_once(what, real=db.answer):
+        real(what)
+        if what.startswith('delete') and deletes.append(what) is None and len(deletes) == 2:
+            raise TimeoutError('no answer')
+    monkeypatch.setattr(db, 'answer', answer_once)
+    press(shown, 'Delete')
+    settle()
+    answered(window)
+    assert len(db.rows['fragment_joins']) == 1 and said == ['It could not be saved. Try again later.']
+    assert [len(group.joins) for group in window.community_tab.shown.community.joins] == [1]
+
+
 # --- a join, a puzzle, a note ----------------------------------------------------------------------
+
+@pytest.mark.parametrize('answer_,did', [(True, '_browse_rd_take_from_shelf'), (False, '_browse_enter_reading_desk'), (None, '')])
+def test_a_reading_desk_already_open_is_asked_about_before_a_join_takes_its_place(window, monkeypatch, answer_, did):
+    asked = []
+    monkeypatch.setattr('desktop.catalog_chosen._join_the_desk', lambda _win, held: asked.append(held) or answer_)
+    window.browse_reading_desk_active, window.browse_reading_desk_state = True, SimpleNamespace(entries=[1, 2, 3])
+    read(window)
+    press(choose(window, ('join', 11)), 'Open all in the Reading Desk')
+    assert asked == [3] and [what[0] for what in window.did if what[0].startswith('_browse')] == ([did] if did else [])
+    if did:
+        assert [what for what in window.did if what[0] == did][0][1][0]['sys_id'] == MS_A
+        assert ('_set_active_tab', window.browse_tab) in window.did
+
 
 def test_a_join_opens_all_its_fragments_on_the_reading_desk(window):
     read(window)
@@ -763,6 +845,13 @@ def test_the_picture_of_a_page_is_the_index_pages_own_file(monkeypatch):
     pages = Pages()
     assert pictures.find(Place(MS_A, '', 2), None, pages, 160) == (urls[2], 2, 4, True)
     assert pages.asked[-1][:3] == (MS_A, 2, None) and asked == [(MS_A, 160, 1)]
+
+
+def test_no_other_image_stands_under_the_number_of_one_there_is_not(monkeypatch):
+    monkeypatch.setattr(pictures, 'page_image_urls', lambda *_a: ['https://x/1', 'https://x/2'])
+    monkeypatch.setattr(pictures.shelf_picker, '_load_image', lambda url: (url, True))
+    assert pictures.find(Place(MS_A, '', 2), None, None, 160) == ('https://x/2', 2, 2, True)
+    assert pictures.find(Place(MS_A, '', 7), None, None, 160) == (None, 7, 2, True)
 
 
 def test_a_picture_that_did_not_come_is_asked_for_again_on_refresh(window, monkeypatch):

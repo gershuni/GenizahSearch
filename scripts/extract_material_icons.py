@@ -30,13 +30,13 @@ FAMILY = "Material Icons Outlined"
 NAMES = (
     "account_circle", "add_link", "anchor", "arrow_downward", "arrow_upward", "auto_stories", "block",
     "brightness_6", "cancel", "category", "check_circle", "chevron_left", "chevron_right", "close", "comment", "compare", "compare_arrows",
-    "content_copy", "contrast", "crop", "delete", "description", "download", "edit", "edit_note",
-    "expand_less", "expand_more", "explore", "fact_check", "filter_alt", "flip_to_back", "flip_to_front", "folder", "format_quote", "fullscreen",
+    "content_copy", "contrast", "crop", "crop_rotate", "delete", "density_medium", "description", "download", "edit", "edit_note",
+    "expand_less", "expand_more", "explore", "fact_check", "filter_alt", "flip_to_back", "flip_to_front", "folder", "format_line_spacing", "format_quote", "fullscreen",
     "grid_view", "help_center", "help_outline", "highlight_alt", "history", "home", "hourglass_top", "image", "info", "invert_colors",
     "keyboard", "language", "library_add", "library_books", "lightbulb", "link", "lock", "menu", "menu_book",
     "new_releases", "note", "note_add", "open_in_new", "palette", "pause", "play_arrow", "print",
     "publish", "push_pin", "radio_button_unchecked", "refresh", "restart_alt", "rotate_left",
-    "rotate_right", "save", "schedule", "science", "search", "search_off", "sell", "send", "settings", "skip_next", "skip_previous", "star", "star_border",
+    "rotate_right", "save", "schedule", "science", "search", "search_off", "sell", "send", "settings", "skip_next", "skip_previous", "space_bar", "star", "star_border",
     "straighten", "swap_horiz", "sync_alt", "thumb_down", "thumb_up", "translate", "tune", "undo", "visibility",
     "visibility_off", "warning", "zoom_in", "zoom_out",
 )

@@ -13,6 +13,7 @@ from PyQt6.QtGui import QPixmap
 from PyQt6.QtWidgets import QApplication, QScrollArea, QStackedWidget, QVBoxLayout, QWidget
 
 from desktop.browse_bars import Group, Panel, line
+from desktop.image_scale import pane_gap
 from desktop.joins_page_pane import PagePane
 from desktop.joins_parts import (
     Card, Picture, column, drop_all, first_on_the_right, flat_button, in_one_line, ltr, quiet, row, said_size, strong, tick, toggle,
@@ -25,12 +26,13 @@ IMAGE, KNOWN = 0, 1
 
 
 def what_it_is(library: str, details: Optional[dict] = None, title: str = "") -> str:
-    """"library \u00b7 domain \u00b7 date \u00b7 size \u00b7 title" of a fragment, of what is known."""
+    """"library \u00b7 domain \u00b7 date \u00b7 size \u00b7 material \u00b7 title" of a fragment, of what is known."""
+    from desktop.join_workbench import material_display
     details = details or {}
     domains = domain_labels(details.get("domains") or [], hebrew=CURRENT_LANG == "he")
     library = library or details.get("library_code") or ""
     return in_one_line(get_library_display(library, short=False) if library else "", ", ".join(domains), details.get("dating") or "",
-                       said_size(details.get("width_cm"), details.get("height_cm")),
+                       said_size(details.get("width_cm"), details.get("height_cm")), material_display(details.get("material") or ""),
                        title or details.get("title") or "")
 
 
@@ -180,6 +182,7 @@ class FragmentPanel(QWidget):
         self.image_tab.clicked.connect(lambda _checked=False: self.show_tab(IMAGE))
         self.known_tab.clicked.connect(lambda _checked=False: self.show_tab(KNOWN))
         self.pages = PagePane(wb)
+        pane_gap(self.pages)
         self.pages.text_shown.connect(self.text_shown)
         self.known = KnownJoins(member_act, members_to_puzzle, member_menu)
         self.stack = QStackedWidget()

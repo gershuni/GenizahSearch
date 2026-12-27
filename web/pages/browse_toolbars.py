@@ -194,14 +194,15 @@ def _phone_image_menu(on_frame: str, measure: bool = False, words_on_image: Any 
     full screen nor in the reading mode (Browse's CSS, browse_reading's: the image shows there whatever
     its state); the menu opens over full screen's layer (``browse-image-menu``)."""
     with ui.button(icon='more_vert').props(
-            f'{on_frame} aria-label="{tr("More actions")}" data-testid="browse-image-more"').classes(
+            f'{on_frame} aria-label="{tr("More actions")}" data-testid="browse-image-more" data-tour-opener="measure gap word-places"').classes(
             'browse-phone-only browse-image-more').tooltip(tr('More actions')):
         with ui.menu().classes('browse-more-menu browse-image-menu'):
             for words, icon, action in phone_image_entries(measure, gap):
                 if action == 'hide-image' and words_on_image is not None:
                     words_on_image.entry()
                 extra = ' browse-image-hide-entry' if action == 'hide-image' else ''
-                item = ui.menu_item().classes(f'browse-menu-item{extra}').props(f'data-image-entry="{action}"')
+                item = ui.menu_item().classes(f'browse-menu-item{extra}').props(
+                    f'data-image-entry="{action}"' + (f' data-new={action}' if action in ('measure', 'gap') else ''))
                 item.on('click', js_handler=_press_js(action))
                 with item:
                     with ui.item_section().props('avatar').classes('browse-menu-icon'):
@@ -241,10 +242,10 @@ def image_tools(*, zoom: str, zoom_js: tuple, rotate: tuple, reset: Callable, ad
         ui.button(icon='tune').props(f'{on_frame} aria-label="{tr("Image adjustments")}" data-action="adjust"').classes(
             'browse-adjust-toggle').on('click', adjust, js_handler=ADJUST_TOGGLE_JS).tooltip(tr('Image adjustments'))
         if measure:
-            ui.button(icon='straighten').props(f'{on_frame} aria-label="{tr("Measure")}" data-action="measure"').on(
+            ui.button(icon='straighten').props(f'{on_frame} aria-label="{tr("Measure")}" data-action="measure" data-tour=measure').on(
                 'click', js_handler=measure).tooltip(tr('Measure'))
         if gap:
-            ui.button(icon='space_bar').props(f'{on_frame} aria-label="{tr("What fits in a gap")}" data-action="gap"').on(
+            ui.button(icon='space_bar').props(f'{on_frame} aria-label="{tr("What fits in a gap")}" data-action="gap" data-tour=gap').on(
                 'click', js_handler=gap).tooltip(tr('What fits in a gap'))
         if words_on_image is not None:
             words_on_image.button(on_frame, 'browse-image-word-places', 'browse-image-menu')

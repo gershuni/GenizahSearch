@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 
 from desktop.show_me import NOT_IN_SIGHT, NOT_NOW, OPEN_FIRST, WAY_THERE
-from desktop.tour_examples import MANUSCRIPT, WORDS
+from desktop.tour_examples import LIST, MANUSCRIPT, WORDS
 from desktop.whats_new_tour import EXAMPLE_COMES
 from shared.genizah_translations import TRANSLATIONS
 from shared.whats_new_stops import DESKTOP
@@ -42,11 +42,13 @@ NAMES = {
     'witnesses': ['Letter-level search', 'Witnesses'],
     'letter-level': ['Search method', 'Letter-level search'],
     'word-places': ['Words on image'],
+    'puzzle-true-size': ['Fragment Puzzle'],
     'new-results': ['Matched in'],
 }
 #: What this window, with no manuscript, no results and no data, does not show.
 NOT_HERE = {'browse-all-pages': 'page', 'reading-desk': 'page', 'cite-page': 'page', 'word-places': 'page',
-            'visual-similarity': 'page',             'improved-transcriptions': 'page', 'new-results': 'results', 'results-line': 'results', 'column-filters': 'results', 'witnesses': '', 'shelf-picker': ''}
+            'measure': 'page', 'gap': 'page', 'identification-list': 'list', 'visual-similarity': 'page', 'improved-transcriptions': 'page', 'new-results': 'results',
+            'results-line': 'results', 'column-filters': 'results', 'witnesses': '', 'shelf-picker': ''}
 
 
 def _probe(window):
@@ -111,7 +113,7 @@ def test_the_tour_ends_where_it_began(window):
     assert seen['closed_on_its_tab']            # the program closed in the middle of one
 
 
-@pytest.mark.parametrize('state', ['results', 'page'])
+@pytest.mark.parametrize('state', ['results', 'page', 'list'])
 def test_once_the_user_does_it_the_ring_moves_to_the_control(window, state):
     (lang, _menu), seen = window
     done = seen['done'][state]
@@ -134,6 +136,7 @@ def test_the_tour_opens_a_manuscript_of_its_own(window):
     assert seen['stays'] == MANUSCRIPT
     assert (seen['kept'], seen['replaced']) == (theirs, MANUSCRIPT)
     assert seen['put_back'] == [theirs, 2, True, [theirs]]
+    assert seen['other_volume'] == [MANUSCRIPT, None, theirs, 'IE22']
     # After "Show me" its example stays, and the tour after it gives back what was open then.
     assert seen['after_show_me'] == [MANUSCRIPT, '990000000000000002']
     assert seen['edited'] == theirs
@@ -150,6 +153,20 @@ def test_the_tour_runs_a_search_of_its_own_and_keeps_no_record_of_it(window):
     assert ringed and in_strip and saved == []
     assert not said.endswith(tuple(_tr(text, lang) for text in (EXAMPLE_COMES, *OPEN_FIRST.values())))
     assert seen['again'] == [WORDS]
+    assert seen['modes'] == [0, 4]      # its own, and then the user's again
+
+
+def test_the_tour_makes_a_list_of_its_own_and_puts_the_start_page_back(window):
+    """In Browse by Identification: once its subjects have come, and never in place of the user's list."""
+    (lang, _menu), seen = window
+    seen = seen['examples']
+    assert seen['no_catalogue'][0] == [] and seen['no_catalogue'][1].endswith(_tr(OPEN_FIRST['list'], lang))
+    assert seen['subjects_come'][0] == [] and seen['subjects_come'][1].endswith(_tr(EXAMPLE_COMES, lang))
+    ringed, said, listings, kept = seen['listed']
+    assert ringed and listings == [LIST] and kept == []
+    assert not said.endswith(tuple(_tr(text, lang) for text in (EXAMPLE_COMES, *OPEN_FIRST.values())))
+    assert seen['start_again'] == [True, {}] and seen['list_kept'] == LIST
+    assert seen['own_kept'] == [{'library': ['CUL']}] and seen['own_list'] == {'library': ['CUL']}
 
 
 def test_the_notices_come_one_at_a_time_in_their_order(window):

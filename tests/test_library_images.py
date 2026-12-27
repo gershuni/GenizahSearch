@@ -28,14 +28,51 @@ class _Crossref:
         return [{}] * self.pages
 
     def get_folio_images(self, _sid):
+        if self.manchester:
+            return [{"image_source_name": name.upper()} for name in self.leaves]
         return [{"folio_label": side, "image_source_name": f"MS_HEB_c_27_16{letter}.jpg"}
                 for side, letter in (("1r", "a"), ("1v", "b"))]
+
+    leaves = ("a", "b")
+
+    def get_manchester_luna_id(self, name):
+        return name
 
     def get_manchester_canvases(self, _sid):
         return self.manchester
 
     def get_jts_urls_for_sys_id(self, _sid):
         return self.jts
+
+
+def test_a_saved_puzzles_manchester_fragment_keeps_its_image_by_its_address(monkeypatch):
+    """Its place was kept in a list by the images' names; the list is by leaf now."""
+    monkeypatch.setattr(lib, "_crossref", lambda: _Crossref(manchester=_canvases("leaf1", "leaf2", "leaf10")))
+    saved = [SimpleNamespace(sys_id=SID, external_provider=who, image_url=url, page_index=1)
+             for who, url in (("manchester", "https://h/leaf10"), ("manchester", "https://h/leaf2"),
+                              ("manchester", "https://h/gone"), ("manchester", ""), ("jts", "https://h/leaf10"))]
+    assert lib.places_now(saved) == saved[:1]
+    assert [frag.page_index for frag in saved] == [2, 1, 1, 1, 1]
+    of_a_tab = dict(vars(saved[0]), page_index=1)       # a browser tab keeps them as dicts
+    assert lib.places_now([of_a_tab, {}]) == [of_a_tab] and of_a_tab["page_index"] == 2
+
+
+def test_a_kept_list_of_manchesters_in_another_order_is_read_again(monkeypatch):
+    """Kept on disk by an earlier version, by the images' names: page 2 of it was leaf 10."""
+    from desktop.result_dialog import _cached_meta_needs_enrichment
+    from shared.cudl_identity import cached_external_entry, fresh_external_entry
+    now = _Crossref(manchester=_canvases("leaf1", "leaf2", "leaf10"))
+    monkeypatch.setattr(crossref, "get_nli_crossref_service", lambda **_k: now)
+    old = {"external_provider": "manchester", "images_ext": _canvases("leaf1", "leaf10", "leaf2"), "marc": {}}
+    new = dict(old, images_ext=now.manchester)
+    meta = SimpleNamespace(nli_cache={SID: old}, enrich_metadata=lambda _sid: new)
+    assert cached_external_entry(meta, SID) is None and _cached_meta_needs_enrichment(meta, SID, old)
+    assert fresh_external_entry(meta, SID) is new
+    meta.nli_cache[SID] = new
+    assert cached_external_entry(meta, SID) is new and not _cached_meta_needs_enrichment(meta, SID, new)
+    now.manchester = []                                  # nothing to compare with: what is kept will do
+    assert not crossref.manchester_cache_needs_refresh(SID, old)
+    assert not crossref.manchester_cache_needs_refresh(SID, dict(old, external_provider="jts"))
 
 
 @pytest.fixture
@@ -87,6 +124,17 @@ def test_a_cambridge_record_with_no_leaves_goes_by_the_pages_number(catalogue, m
     monkeypatch.setattr(crossref, "resolve_cambridge_canvas_for_page", lambda *_a: {"canvas_index": None, "degraded": True})
     assert lib.library_page_image(catalogue, SID, 2).startswith("https://h/b/")
     assert lib.library_page_image(catalogue, SID, 3) == ""
+    catalogue.iiif = [{**image, "folio_num": leaf} for image, leaf in zip(_canvases("cover", "1r", "1v"), (None, 1, 1))]
+    assert [lib.library_page_image(catalogue, SID, page)[10:12] for page in (1, 2, 3)] == ["1r", "1v", ""]
+
+
+def test_manchesters_list_is_by_name_and_a_pages_image_is_its_own_photographs(catalogue, monkeypatch):
+    """In the order of the names leaf 10 stands before leaf 2."""
+    leaves = [f"l{n}" for n in range(1, 11)]
+    monkeypatch.setattr(_Crossref, "leaves", leaves)
+    catalogue.has(pages=10, manchester=_canvases(*sorted(leaves)))
+    assert [lib.library_page_image(catalogue, SID, page).split("/")[3] for page in range(1, 11)] == leaves
+    assert lib.library_page_image(catalogue, SID, 11) == ""
 
 
 @pytest.mark.parametrize("library", ["manchester", "jts"])
@@ -116,11 +164,11 @@ def test_oxfords_is_the_leaf_of_the_shelfmark_and_never_of_its_part(catalogue, m
 def test_a_records_pages_are_its_own(monkeypatch):
     """A two-page leaf of a part of twenty images had twenty pages, and one with a cover had a third."""
     monkeypatch.setattr(lib, "_crossref", lambda: SimpleNamespace(get_folio_images=lambda _sid: [{}, {}]))
-    images = [{}] * 3
+    images = [{}] + [{"folio_num": 1}] * 2
     assert [lib.page_count(SID, images, whose) for whose in ("oxford", "cambridge", "jts", "nli", None)] == [2, 2, 3, 3, 3]
     for unknown in (SimpleNamespace(get_folio_images=lambda _sid: []), None):
         monkeypatch.setattr(lib, "_crossref", lambda service=unknown: service)
-        assert [lib.page_count(SID, images, whose) for whose in ("oxford", "cambridge")] == [1, 3]
+        assert [lib.page_count(SID, images, whose) for whose in ("oxford", "cambridge")] == [1, 2]
 
 
 def test_a_record_of_a_library_without_images_and_a_failure_give_none(catalogue):

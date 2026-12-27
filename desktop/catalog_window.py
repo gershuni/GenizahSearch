@@ -290,7 +290,8 @@ class Through(QObject):
         if not by:
             return                                 # the user's own turning: the viewer keeps its page
         main, rows = self._listed.main, self._listed.rows.rows
-        if not rows or not self._same_list() or main._catalog_current_page != self._page[0] + by:
+        if (not rows or not self._same_list() or main._catalog_current_page != self._page[0] + by
+                or getattr(self._dialog, "_rd_edit_mode", False)):      # a correction was begun meanwhile
             self._enable(self._dialog.current_result_idx)
             return
         self._page = (main._catalog_current_page, self._page[1])

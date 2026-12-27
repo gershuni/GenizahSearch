@@ -4221,7 +4221,8 @@ class FjmsService:
                 for row in self._conn.execute(
                         "SELECT AlmaId, Num_Lines, Written_Height_cm, Avg_Line_Height_Text_mm, Written_Width_cm, "
                         "min(Left_Margin_cm, Right_Margin_cm, Top_Margin_cm, Bottom_Margin_cm), "
-                        "Flag_DPI_High OR Flag_DPI_Low OR Flag_Negative_Margin FROM computed_measurements "
+                        "Flag_DPI_High OR Flag_DPI_Low OR Flag_Negative_Margin OR Flag_BifolioLoc_Error "
+                        "FROM computed_measurements "
                         f"WHERE AlmaId IN ({','.join('?' * len(chunk))})", chunk):
                     sys_id, lines, written, letters, width, margin, flagged = tuple(row)
                     out.setdefault(str(sys_id), []).append(

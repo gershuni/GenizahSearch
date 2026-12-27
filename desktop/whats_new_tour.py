@@ -20,7 +20,7 @@ from PyQt6.QtCore import QEvent, QObject, Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import QApplication, QPushButton, QWidget
 
 import genizah_core
-from desktop import show_me, theme
+from desktop import new_controls, show_me, theme
 from desktop.show_me import NOT_IN_SIGHT, OPEN_FIRST
 from desktop.tour_examples import Examples
 from desktop.whats_new import News
@@ -221,6 +221,7 @@ class WhatsNew(QObject):
         news = self.news.for_the_bar()
         if news:
             self.bar.show_news(len(news), self.news.since())
+        new_controls.begin(self._window, self.news.shown())
 
     def _acknowledge(self) -> None:
         self.news.acknowledge()

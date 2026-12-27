@@ -121,7 +121,7 @@
     <div class="section">
     <h2 id="intro">Introduction: How it Works</h2>
     <p>Dicta Genizah Search Pro provides fast and advanced access to the transcription corpus of the "MiDRASH" project. The software is based on a high-speed search engine (Tantivy) and integrates unique algorithms to handle the Hebrew spelling variations typical of Genizah manuscripts.</p>
-    <p>The software runs locally on your computer but uses an internet connection to fetch metadata and images from the National Library of Israel, Oxford Bodlean Library and Cambridge University Library. It will work without an internet connection, but without images and some extended information. Note: If your connection is not a home network (such as a mobile hotspot), library servers may block your access.</p>
+    <p>The software runs locally on your computer but uses an internet connection to fetch metadata and images from the National Library of Israel, the Bodleian Library in Oxford and Cambridge University Library. It will work without an internet connection, but without images and some extended information. Note: If your connection is not a home network (such as a mobile hotspot), library servers may block your access.</p>
     </div>
 
     <div class="section">
@@ -310,7 +310,7 @@
         <li>Click <b>Search</b> to generate the query and trigger a search.</li>
     </ol>
 
-    <p><i>Note:</i> When a query expands beyond 500 terms, the system automatically downgrades options (variants, Judeo-Arabic, plene, etc.) to maintain speed, and displays a notification accordingly.</p>
+    <p><i>Note:</i> When a query stands for too many forms of its words, the program turns some options off (variants, Judeo-Arabic, plene and defective spelling), and says which.</p>
     </div>
 
     <div class="section">
@@ -319,7 +319,7 @@
 
     <p>In <b>Advanced mode</b>, position constraints can be applied per word using <code>|_</code> (start of line) and <code>_|</code> (end of line). Combined with line-break syntax (<code>|</code>), you can build multi-line positional queries &mdash; for example, find specific words at the end of one line and other words at the beginning of a line 4 lines later. The <b>Tabular Query Builder</b> provides a visual interface for constructing these queries.</p>
 
-    <p><i>Note: This feature requires a rebuilt index. Please rebuild the index from Settings &rsaquo; Indexes to use it.</i></p>
+    <p><i>Only an index built by an old version of the program has to be rebuilt first (Settings &rsaquo; Indexes).</i></p>
     </div>
 
     <div class="section">
@@ -558,7 +558,13 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         <li><b>Page / All pages:</b> <b>All pages</b> displays the whole manuscript in one long sequence, every page's image beside its text: scroll either one and the other goes to the same page. Each image has its own zoom, rotation and sliders. <b>Page</b> goes back to one page.</li>
         <li><b>Print:</b> The <b>Print</b> button beside Cite prints this page's image and text, either of them alone, or the text of the whole manuscript, with its shelfmark and how to cite it. A preview opens first; the printer "Microsoft Print to PDF" saves a PDF.</li>
         <li><b>Line numbers:</b> The <b>#</b> button over the line numbers hides and shows them.</li>
-        <li><b>Words on image:</b> Point at a word of the text to see its place on the image, or at the image to find the word in the text; a click brings the other side to it. A word that could not be placed is shown by its line. <b>Words on image</b>, beside the line numbers' button, turns this on and off, and appears only where the page's words have places. The sliders button beside it chooses how a word is shown: <b>Do not enlarge</b>, <b>Enlarge the word where it stands</b> or <b>Enlarge it in a corner of the image</b>, how many times larger, and <b>A light band along the line</b>. It works in the Manuscript Viewer, under <b>All pages</b> and on the Reading Desk too. From the keyboard, Tab into the text and walk its words with the arrow keys. It needs <b>Word places on the images</b>, under <b>Manage data...</b> in <a href="#settings">Settings</a>.</li>
+        <li><b>Words on image:</b> Point at a word of the text to see its place on the image, or at the image to find the word in the text; a click brings the other side to it. A word that could not be placed is shown by its line. <b>Words on image</b>, beside the line numbers' button, appears only where the page's words have places, and opens a menu: <b>Show words on the image</b> turns this on and off, and below it you choose how a word is shown: <b>Do not enlarge</b>, <b>Enlarge the word where it stands</b> or <b>Enlarge it in a corner of the image</b>, how many times larger, and <b>A light band along the line</b>. It works in the Manuscript Viewer, under <b>All pages</b> and on the Reading Desk too. From the keyboard, Tab into the text and walk its words with the arrow keys. It needs <b>Word places on the images</b>, under <b>Manage data...</b> in <a href="#settings">Settings</a>.</li>
+        <!-- START_IMAGE_SCALE -->
+        <li><b>Measure:</b> Where the size of the photograph is known, the image has a scale bar. The ruler among the image's tools, <b>Measure</b>, measures on it: drag between two points for the distance in centimetres and the angle to the horizontal, and move either end again if you like. Press a line of writing for its length, the height of its letters and the distance to the next line; the figures of the whole page are under the image. The size is known for some of the photographs, mostly Cambridge's and JTS's. Where it is not, <b>Set the scale by hand</b> takes it from the ruler in the photograph, for that photograph only. While you measure, Ctrl and the wheel zoom, and the middle button, or Space with a drag, moves the image. It is in the Manuscript Viewer and the Joins Lab too.</li>
+        <!-- END_IMAGE_SCALE -->
+        <!-- START_GAP_TOOL -->
+        <li><b>What fits in a gap:</b> Among the image's tools too. Drag across a hole, from the last letter in sight before it to the first one after it, to see about how many letters it held, counting spaces. The letters are measured by the scribe's own hand on that page; where its words are not known, you first mark some clear writing. Under <b>Do these words fit?</b> type words to see them over the gap, as wide as this hand would write them, and whether they fit or are too long or too short. Press a word on the image for a copy of it, to move and turn over the gap; <b>Copy a piece</b> copies what you drag a box round. The photograph does not change, and the copies are kept on this computer only. It is in the Manuscript Viewer too, and on your fragment in the Joins Lab.</li>
+        <!-- END_GAP_TOOL -->
         <li><b>Find in Text:</b> Type in the search field to highlight every match in the text on screen (the page, or the whole manuscript under <b>All pages</b>). The count beside it shows which match you are on, marked in orange: &#9660; or <b>Enter</b> goes to the next one, &#9650; or <b>Shift+Enter</b> to the previous one.</li>
         <li><b>Parallels:</b> Sends the current page text to the Parallels Search tab for finding parallels across the corpus.</li>
         <li><b>Open in Ktiv, PGP, Website:</b> Each opens the manuscript on that site: the National Library of Israel's online catalog, the Princeton Geniza Project, or genizahsearch.com. The library's own site is beside them where it has the manuscript.</li>
@@ -710,14 +716,24 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
 
     <h3>Canvas Controls</h3>
     <ul>
-        <li><b>Zoom:</b> Scroll to zoom in/out on the canvas; double-click to reset view</li>
-        <li><b>Rotate:</b> Select a fragment and use the rotate controls (or keyboard arrows) to fine-tune the angle</li>
+        <li><b>Zoom:</b> Scroll to zoom in/out on the canvas; <b>Ctrl+0</b> shows all the fragments</li>
+        <li><b>Rotate and move:</b> Select a fragment and use the rotate controls, or <b>R</b> and <b>Shift+R</b>, to turn it a degree at a time; the keyboard arrows move it</li>
         <li><b>Background removal:</b> Adjust the threshold slider to remove parchment/paper background from fragment images, isolating the text</li>
         <li><b>Background modes:</b> Cycle through canvas backgrounds (Dark Gray, Black, White, Checkerboard, Light Table, Grid) to find the best contrast</li>
         <li><b>Crop:</b> Trim away empty margins from a fragment image</li>
         <li><b>Flip:</b> Mirror a fragment horizontally or vertically</li>
         <li><b>Folio navigation:</b> Use Previous/Next page controls to switch between recto and verso, or navigate to other folios of the same manuscript</li>
     </ul>
+
+    <!-- START_IMAGE_SCALE -->
+    <h3>Sizes and Lines</h3>
+    <ul>
+        <li>Fragments whose photographs were measured come in at their true sizes, so that you can try whether they fit. A scale bar is on the canvas and under the exported picture</li>
+        <li><b>Same scale:</b> On, resizing one fragment resizes them all together. Off, each is resized alone. Turning it on brings the measured fragments to one scale again</li>
+        <li>A mark under a fragment says that its size is not known, or that it is not at its true size; then <b>True size</b> gives it its size back. The &#10005; closes a mark</li>
+        <li><b>Extend the lines:</b> Each fragment's lines of writing go on past its edges as thin lines, in a colour of its own, to show which of them meet. Where a fragment's lines are not known, <b>Draw a line</b> lets you drag along one. It needs <b>Word places on the images</b>, under <b>Manage data...</b> in <a href="#settings">Settings</a></li>
+    </ul>
+    <!-- END_IMAGE_SCALE -->
 
     <h3>Layer Controls</h3>
     <ul>
@@ -781,7 +797,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         <li>Write the missing words beside the lines. If a line breaks off after <bdi>ברוך אתה יי אלהינו</bdi>, write
         <bdi>מלך העולם</bdi> in the box on its left.</li>
         <li>Two words in each of three or four lines work best. They need not be beside exactly the right line.</li>
-        <li>The lines are always MiDRASH-v0.8's, whichever version you read above.</li>
+        <li>The lines are those of the version chosen above the text, a scholarly edition too.</li>
         <li>The closest fit comes first, and each result says how many of your places it has.</li>
         <li>If your fragment has the first or the last line of its page, say so beside that line:
         <b>This is the page's first line</b>, <b>This is the page's last line</b>. The words are then looked for only at about
@@ -814,7 +830,8 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     to another and back, and they are still there.</p>
     <ul>
         <li><b>Compare</b> shows a result side by side with your fragment, with the words found marked. The arrow keys &larr;
-        and &rarr; go to the previous or the next result.</li>
+        and &rarr; go to the previous or the next result. The slider under each image turns it, by half a degree with the
+        mouse wheel, so that the lines of the two can be laid level.</li>
         <li><b>Fits</b>, <b>Maybe</b> and <b>No</b> are your own marks. They stay from one search to the next.</li>
         <li><b>Browse</b> opens the fragment in Browse by Shelfmark, <b>List</b> adds it to a list, and <b>Puzzle</b> opens both
         fragments in the Fragment Puzzle. <b>Add a join</b> records the two as a join, and <b>Work from it</b> makes the
@@ -828,6 +845,23 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         <li>Tick several results to mark them together, or to add them to a list or to the Puzzle.</li>
         <li><b>Export</b> saves the ticked results, or all of them when none is ticked, as an Excel workbook.</li>
     </ul>
+    <!-- START_IMAGE_SCALE -->
+    <h4>Size and line spacing</h4>
+    <ul>
+        <li><b>Same scale</b>, in <b>Compare</b>, shows the two fragments at their true sizes beside each other, where the
+        scale of both photographs is known.</li>
+        <li><b>Extend the lines</b>, in <b>Compare</b>, draws each fragment's lines of writing on into the other image, where they
+        are known, so that you can see which of them meet.</li>
+        <li><b>Line spacing</b> is the distance from one line of writing to the next. Pieces of one manuscript usually have the
+        same, but so do many others. Each result says how its line spacing stands to your fragment's. It is known for about
+        a third of the Genizah fragments at most: one that was not measured may match too. Where your fragment was not
+        measured, <b>Measure it on the image</b> lets you do it yourself.</li>
+        <li><b>Similar page: perhaps the same book</b> marks a page whose written area, lines and letters are close to those of
+        your fragment's page. Only whole pages have it, about a sixth of the Genizah fragments.</li>
+        <li><b>Sort</b> can put either first, and <b>Hide a different line spacing</b>, above the results, leaves such fragments out.
+        Fragments that were not measured stay.</li>
+    </ul>
+    <!-- END_IMAGE_SCALE -->
     <p><b>Clear search</b> clears what you typed and what it found, and keeps the fragment and your marks. <b>Start over</b>, in
     the bar at the top, closes the fragment with its results and your marks, and goes back to the start page.</p>
     </div>
@@ -1001,7 +1035,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         <li><b>Deep Limit:</b> Maximum number of documents to scan in Deep Scan mode.</li>
     </ul>
 
-    <h4>Composition Tab Parameters</h4>
+    <h4>Parallels Search</h4>
     <ul>
         <li><b>Max Candidates per Chunk:</b> Maximum number of index hits to process per text chunk.</li>
         <li><b>Min Chunk Score:</b> Minimum score required for a chunk to be considered a match.</li>
@@ -1411,14 +1445,14 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         <li>לחצו על <b>חפש</b> כדי ליצור את השאילתה ולהפעיל חיפוש.</li>
     </ol>
 
-    <p><i>הערה:</i> כאשר שאילתה מתרחבת מעבר ל-500 מונחים, המערכת מורידה אוטומטית אפשרויות (וריאנטים, ערבית-יהודית, כתיב וכו') כדי לשמור על מהירות, ומציגה התראה בהתאם.</p>
+    <p><i>הערה:</i> כשלשאילתה יש יותר מדי צורות אפשריות של המילים, התוכנה מכבה חלק מהאפשרויות (וריאנטים, ערבית-יהודית, כתיב מלא וחסר) ומציינת אילו.</p>
     </div>
 
     <div class="section">
     <h2 id="position">חיפוש לפי מיקום בשורה/טקסט</h2>
     <p>השתמשו ב<b>תפריט המיקום</b> ליד שורת החיפוש כדי להגביל את מיקום ההתאמות: תחילת טקסט, סוף טקסט, תחילת שורה או סוף שורה. שימושי במיוחד ל<b>זיהוי צירופים</b> בין קטעים &mdash; אם ידוע כיצד כתב יד מסתיים, חפשו את המילים האלה ב&ldquo;סוף טקסט&rdquo; כדי למצוא המשכים אפשריים.</p>
     <p>ב<b>חיפוש המתקדם</b>, ניתן להחיל אילוצי מיקום לכל מילה בנפרד באמצעות <code>|_</code> (תחילת שורה) ו-<code>_|</code> (סוף שורה). בשילוב עם תחביר שבירת שורה (<code>|</code>), ניתן לבנות שאילתות מיקום רב-שורתיות &mdash; למשל, למצוא מילים מסוימות בסוף שורה אחת ומילים אחרות בתחילת שורה 4 שורות מאוחר יותר. <b>בונה השאילתות הטבלאי</b> מספק ממשק ויזואלי לבניית שאילתות אלה.</p>
-    <p><i>הערה: תכונה זו דורשת בניית אינדקס מחדש. בנו אותו מחדש בהגדרות &rsaquo; אינדקסים כדי להשתמש בה.</i></p>
+    <p><i>רק אינדקס שנבנה בגרסה ישנה של התוכנה צריך לבנות מחדש קודם (הגדרות &rsaquo; אינדקסים).</i></p>
     </div>
 
     <div class="section">
@@ -1624,7 +1658,13 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         <li><b>עמוד / כל העמודים:</b> <b>כל העמודים</b> מציג את כתב היד כולו ברצף אחד ארוך, תמונת כל עמוד לצד הטקסט שלו: גוללים אחד מהם והשני עובר לאותו עמוד. לכל תמונה תקריב, סיבוב ומחוונים משלה. <b>עמוד</b> מחזיר לעמוד אחד.</li>
         <li><b>הדפסה:</b> הכפתור <b>הדפסה</b> ליד ציטוט מדפיס את תמונת העמוד ואת הטקסט שלו, אחד מהם לבדו, או את הטקסט של כתב היד כולו, עם מספר המדף ואופן הציטוט. קודם נפתחת תצוגה מקדימה; המדפסת "Microsoft Print to PDF" שומרת קובץ PDF.</li>
         <li><b>מספרי שורות:</b> כפתור <bdi dir="ltr"><b>#</b></bdi> שמעל מספרי השורות מסתיר ומציג אותם.</li>
-        <li><b>מילים בתמונה:</b> הצביעו על מילה בטקסט כדי לראות את מקומה בתמונה, או על התמונה כדי למצוא את המילה בטקסט; לחיצה מביאה אליה את הצד השני. מילה שמקומה המדויק לא נמצא מוצגת לפי השורה שלה. הכפתור <b>מילים בתמונה</b>, ליד כפתור מספרי השורות, מפעיל ומכבה את הסימון, ומופיע רק כשידועים מקומות המילים בעמוד. כפתור פסי הכוונון שלידו קובע איך מילה מוצגת: <b>ללא הגדלה</b>, <b>הגדלת המילה במקומה</b> או <b>הגדלת המילה בפינת התמונה</b>, פי כמה להגדיל, ו<b>פס בהיר לאורך השורה</b>. הסימון פועל גם בחלון צפייה בכתב יד, במצב <b>כל העמודים</b> ובשולחן העיון. במקלדת: עברו לטקסט ב-<bdi dir="ltr">Tab</bdi>, ומקשי החיצים עוברים בין המילים. לשם כך יש להתקין את <b>מיקומי המילים בתמונות</b>, תחת <b>ניהול נתונים...</b> ב<a href="#settings">הגדרות</a>.</li>
+        <li><b>מילים בתמונה:</b> הצביעו על מילה בטקסט כדי לראות את מקומה בתמונה, או על התמונה כדי למצוא את המילה בטקסט; לחיצה מביאה אליה את הצד השני. מילה שמקומה המדויק לא נמצא מוצגת לפי השורה שלה. הכפתור <b>מילים בתמונה</b>, ליד כפתור מספרי השורות, מופיע רק כשידועים מקומות המילים בעמוד ופותח תפריט: <b>הצגת מקום המילים בתמונה</b> מפעיל ומכבה את הסימון, ומתחתיו בוחרים איך מילה מוצגת: <b>ללא הגדלה</b>, <b>הגדלת המילה במקומה</b> או <b>הגדלת המילה בפינת התמונה</b>, פי כמה להגדיל, ו<b>פס בהיר לאורך השורה</b>. הסימון פועל גם בחלון צפייה בכתב יד, במצב <b>כל העמודים</b> ובשולחן העיון. במקלדת: עברו לטקסט ב-<bdi dir="ltr">Tab</bdi>, ומקשי החיצים עוברים בין המילים. לשם כך יש להתקין את <b>מיקומי המילים בתמונות</b>, תחת <b>ניהול נתונים...</b> ב<a href="#settings">הגדרות</a>.</li>
+        <!-- START_IMAGE_SCALE -->
+        <li><b>מדידה:</b> כשגודל התצלום ידוע, מוצג על התמונה סרגל קנה מידה. הסרגל שבין כלי התמונה, <b>מדידה</b>, מודד עליה: גררו בין שתי נקודות כדי לראות את המרחק בסנטימטרים ואת הזווית לקו האופקי; אפשר להזיז שוב כל אחד מהקצוות. לחצו על שורת כתב כדי לראות את אורכה, את גובה האותיות ואת המרחק לשורה הבאה; נתוני העמוד כולו מופיעים מתחת לתמונה. הגודל ידוע לחלק מהתצלומים, בעיקר של קיימברידג' ושל <bdi dir="ltr">JTS</bdi>. כשהוא אינו ידוע, <b>כיול ידני</b> קובע אותו לפי הסרגל שבתצלום, לתצלום הזה בלבד. בזמן המדידה, גלגלת העכבר עם <bdi dir="ltr">Ctrl</bdi> משנה את גודל התמונה, וגרירה בלחצן האמצעי או עם מקש הרווח מזיזה אותה. הכלי נמצא גם בחלון צפייה בכתב יד ובמעבדת הצירופים.</li>
+        <!-- END_IMAGE_SCALE -->
+        <!-- START_GAP_TOOL -->
+        <li><b>מה נכנס בפער:</b> גם הוא בין כלי התמונה. גררו לרוחב החור, מהאות הנראית שלפניו עד האות הנראית שאחריו, כדי לראות בערך כמה אותיות היו בו, כולל הרווחים. האותיות נמדדות לפי כתיבתו של הסופר באותו עמוד; כשהמילים שבעמוד אינן ידועות, מסמנים תחילה קטע של כתב ברור. תחת <b>האם המילים האלה נכנסות?</b> הקלידו מילים כדי לראות אותן על הפער, ברוחב שבו הסופר הזה היה כותב אותן, ואם הן נכנסות, ארוכות מדי או קצרות מדי. לחצו על מילה בתמונה כדי לקבל עותק שלה, שאפשר להזיז ולסובב מעל הפער; <b>העתקת קטע</b> מעתיק את מה שתקיפו במלבן. התצלום אינו משתנה, והעותקים נשמרים במחשב הזה בלבד. הכלי נמצא גם בחלון צפייה בכתב יד, ועל הקטע שלכם במעבדת הצירופים.</li>
+        <!-- END_GAP_TOOL -->
         <li><b>חיפוש בטקסט:</b> הקלידו בשדה החיפוש כדי להדגיש את כל ההתאמות בטקסט המוצג (העמוד, או כל כתב היד במצב <b>כל העמודים</b>). המונה שלידו מראה באיזו התאמה אתם, והיא מסומנת בכתום: &#9660; או <bdi dir="ltr"><b>Enter</b></bdi> עוברים להתאמה הבאה, &#9650; או <bdi dir="ltr"><b>Shift+Enter</b></bdi> לקודמת.</li>
         <li><b>מקבילות:</b> שולח את טקסט העמוד הנוכחי ללשונית חיפוש מקבילות לאיתור מקבילות בכל הקורפוס.</li>
         <li><b>פתיחה בכתיב, <bdi dir="ltr">PGP</bdi>, אתר:</b> כל אחד פותח את כתב היד באתר אחר: הקטלוג המקוון של הספרייה הלאומית, פרויקט הגניזה של פרינסטון או <bdi dir="ltr">genizahsearch.com</bdi>. לידם גם אתר הספרייה עצמה, כשכתב היד נמצא בו.</li>
@@ -1768,14 +1808,24 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
 
     <h3>פקדי הקנבס</h3>
     <ul>
-        <li><b>זום:</b> גלילה להגדלה/הקטנה; לחיצה כפולה לאיפוס התצוגה</li>
-        <li><b>סיבוב:</b> בחרו קטע והשתמשו בפקדי הסיבוב (או במקשי החצים) לכוונון עדין של הזווית</li>
+        <li><b>זום:</b> גלילה להגדלה/הקטנה; <b>Ctrl+0</b> מציג את כל הקטעים</li>
+        <li><b>סיבוב והזזה:</b> בחרו קטע והשתמשו בפקדי הסיבוב, או במקשים <b>R</b> ו־<b>Shift+R</b>, כדי לסובב אותו מעלה אחר מעלה; מקשי החצים מזיזים אותו</li>
         <li><b>הסרת רקע:</b> כוונו את מחוון הסף להסרת רקע הקלף/נייר מתמונות הקטעים, לבידוד הטקסט</li>
         <li><b>מצבי רקע:</b> מעבר בין רקעי קנבס (אפור כהה, שחור, לבן, משבצות, שולחן אור, רשת) למציאת הניגודיות האופטימלית</li>
         <li><b>חיתוך:</b> חיתוך שוליים ריקים מתמונת קטע</li>
         <li><b>היפוך:</b> שיקוף קטע אופקית או אנכית</li>
         <li><b>ניווט בדפים:</b> השתמשו בפקדי עמוד קודם/הבא למעבר בין רקטו וורסו, או לניווט לדפים אחרים של אותו כתב יד</li>
     </ul>
+
+    <!-- START_IMAGE_SCALE -->
+    <h3>גדלים ושורות</h3>
+    <ul>
+        <li>קטעים שהתצלומים שלהם נמדדו נכנסים בגודלם האמיתי, כדי שתוכלו לבדוק אם הם מתאימים זה לזה. סרגל קנה מידה מופיע על הקנבס ומתחת לתמונה המיוצאת</li>
+        <li><b>אותו קנה מידה:</b> כשהמתג פועל, שינוי הגודל של קטע אחד משנה את כולם יחד. כשהוא כבוי, כל קטע משתנה לבדו. הפעלתו מביאה שוב את הקטעים שנמדדו לאותו קנה מידה</li>
+        <li>סימון מתחת לקטע אומר שגודלו לא ידוע או שהוא לא בגודלו האמיתי; במקרה השני, <b>גודל אמיתי</b> מחזיר לו את גודלו. ה־&#10005; סוגר את הסימון</li>
+        <li><b>הארכת השורות:</b> שורות הכתב של כל קטע נמשכות אל מעבר לשוליו בקווים דקים, בצבע משלו, כדי לראות אילו מהן נפגשות. כשהשורות של קטע אינן ידועות, <b>סימון שורה</b> מאפשר לסמן אחת בגרירה לאורכה. לשם כך יש להתקין את <b>מיקומי המילים בתמונות</b>, תחת <b>ניהול נתונים...</b> ב<a href="#settings">הגדרות</a></li>
+    </ul>
+    <!-- END_IMAGE_SCALE -->
 
     <h3>שכבות</h3>
     <ul>
@@ -1834,7 +1884,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         <li>ליד <b>איפה הוא קרוע?</b> סמנו את הצד: שמאל, ימין, למעלה, למטה, או כמה מהם יחד.</li>
         <li>כתבו את המילים החסרות ליד השורות. אם שורה נקטעת אחרי ברוך אתה יי אלהינו, כתבו מלך העולם בתיבה שמשמאלה.</li>
         <li>הכי טוב לכתוב שתי מילים בכל אחת משלוש או ארבע שורות. הן לא חייבות להיות בדיוק ליד השורה הנכונה.</li>
-        <li>השורות הן תמיד של <bdi dir="ltr">MiDRASH-v0.8</bdi>, גם אם בחרתם גרסה אחרת לקריאה.</li>
+        <li>השורות הן של הגרסה שנבחרה מעל הטקסט, גם כשהיא מהדורה מדעית.</li>
         <li>ההתאמה הקרובה ביותר מופיעה ראשונה, ובכל תוצאה כתוב כמה מהמקומות שמילאתם נמצאו בה.</li>
         <li>אם השורה הראשונה או האחרונה של העמוד נמצאת בקטע שלכם, סמנו זאת ליד השורה:
         <b>זו השורה הראשונה בעמוד</b>, <b>זו השורה האחרונה בעמוד</b>. החיפוש יהיה רק באותו גובה בעמוד, פחות או
@@ -1863,7 +1913,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     ו<b>שינוי החיפוש</b> פותח אותו שוב. לכל אחת משלוש הדרכים תוצאות משלה: אפשר לעבור מאחת לאחרת ולחזור, והן נשארות.</p>
     <ul>
         <li><b>השוואה</b> מציגה תוצאה זה לצד זה עם הקטע שלכם, והמילים שנמצאו מסומנות. מקשי החיצים &larr; ו־&rarr; עוברים
-        לתוצאה הבאה או הקודמת.</li>
+        לתוצאה הבאה או הקודמת. המחוון שמתחת לכל תצלום מסובב אותו, ובגלגל העכבר בחצי מעלה בכל פעם, כדי ליישר את השורות של שני הקטעים זו מול זו.</li>
         <li><b>מתאים</b>, <b>אולי</b> ו<b>לא</b> הם הסימונים שלכם. הם נשמרים מחיפוש לחיפוש.</li>
         <li><b>עיון</b> פותח את הקטע בעיון לפי מספר מדף, <b>רשימה</b> מוסיף אותו לרשימה, ו<b>פאזל</b> פותח את שני הקטעים בפאזל
         הקטעים. <b>הוספת צירוף</b> רושמת את השניים כצירוף, ו<b>עבודה מהקטע הזה</b> הופכת את התוצאה לקטע שמחפשים ממנו.</li>
@@ -1876,6 +1926,22 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         <li>סמנו כמה תוצאות כדי לתת להן סימון אחד יחד, או כדי להוסיף אותן לרשימה או לפאזל.</li>
         <li><b>ייצוא</b> שומר את התוצאות המסומנות, או את כולן אם לא סומנה אף אחת, בחוברת Excel.</li>
     </ul>
+    <!-- START_IMAGE_SCALE -->
+    <h4>גודל ומרווח בין השורות</h4>
+    <ul>
+        <li><b>אותו קנה מידה</b>, ב<b>השוואה</b>, מציג את שני הקטעים בגודלם האמיתי זה לצד זה, כשקנה המידה של שני התצלומים
+        ידוע.</li>
+        <li><b>הארכת השורות</b>, ב<b>השוואה</b>, ממשיכה את שורות הכתב של כל קטע אל תוך התצלום האחר, כשהן ידועות, כדי לראות אילו
+        מהן נפגשות.</li>
+        <li><b>מרווח בין השורות</b> הוא המרחק משורת כתב אחת לבאה אחריה. בחלקים של כתב יד אחד הוא בדרך כלל זהה, אבל כך גם
+        בהרבה קטעים אחרים. ליד כל תוצאה כתוב אם המרווח בה דומה לזה שבקטע שלכם. הוא ידוע לכל היותר בכשליש מקטעי הגניזה: גם
+        קטע שלא נמדד יכול להתאים. אם הקטע שלכם לא נמדד, <b>למדידה בתצלום</b> מאפשר לכם למדוד בעצמכם.</li>
+        <li><b>עמוד דומה: אולי מאותו ספר</b> מסמן עמוד ששטח הכתב, השורות והאותיות בו קרובים לאלה של העמוד בקטע שלכם. הסימון
+        קיים רק בעמודים שלמים, כשישית מקטעי הגניזה.</li>
+        <li><b>מיון</b> יכול להציג את אלה תחילה, ו<b>הסתרת מרווח שורות שונה</b>, מעל התוצאות, מסתירה קטעים שהמרווח בהם שונה. קטעים
+        שלא נמדדו נשארים.</li>
+    </ul>
+    <!-- END_IMAGE_SCALE -->
     <p><b>נקה</b> מוחק את מה שכתבתם ואת מה שנמצא, ומשאיר את הקטע ואת הסימונים. <b>התחל מחדש</b>, בסרגל שלמעלה, סוגר את
     הקטע עם התוצאות והסימונים וחוזר לדף הפתיחה.</p>
     </div>

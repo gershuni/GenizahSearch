@@ -2,10 +2,8 @@
 """Startup tips: one tip each time the program starts, in a
 thin strip under the top bars, for the features people miss.
 
-There are 55 tips (English and Hebrew; the Hebrew is
-each English text's TRANSLATIONS entry), three more for the Manuscript
-features, and three for the catalogue search and
-Title's Fuzzy search. The order: the strongest first, a tip
+Each tip is in English, and its Hebrew is that text's TRANSLATIONS
+entry. The order: the strongest first, then the newest tools, a tip
 at every start, the strip rather than a window, and tips that need the
 letter-level index or an account shown to everyone as invitations (their
 button then builds the index or opens the login).
@@ -48,12 +46,13 @@ class Tip:
     key: str
     text: str                 # English; its TRANSLATIONS entry is the Hebrew
     show: str | None = None   # what Show me does (GenizahGUI._tip_show_me)
-    used: str | None = None   # the feature whose use makes the tip unnecessary
+    # The feature whose use makes the tip unnecessary; a control's name: one that new_controls marked.
+    used: str | None = None
     needs: str | None = None  # 'letter_index' / 'account': unmet, the button invites
-    requires: str | None = None  # 'catalog': shown only where the catalogue search is offered
+    requires: str = ''        # checks of What's New (whats_new.is_ready): shown only where all of them are met
 
 
-# The strongest five first, then the rest in the review sheet's order.
+# The strongest five first, then the newest tools, then the rest in the review sheet's order.
 TIPS = (
     Tip('go_to',
         "Ctrl+G opens any manuscript from anywhere: type a shelfmark or system number, or pick one of the last ten you opened.",
@@ -70,15 +69,45 @@ TIPS = (
     Tip('responsa_star',
         "In **Advanced** search, * stands for any letters inside a word: כהנ* גדו* finds both כהן גדול and כהנים גדולים.",
         show='responsa', used='responsa_search'),
-    # The catalogue search and Title's Fuzzy search: right after the
-    # strongest five, as the Manuscript features were, so people who have seen the earlier
-    # tips get them next. The catalogue's two only where the catalogue search is offered.
+    # The measuring tools, the improved transcriptions and the rebuilt Joins Lab: right after the
+    # strongest five, so people who have seen the earlier tips get them next.
+    Tip('new_results',
+        "The improved transcriptions, MiDRASH-Dicta, are searched too. **Matched in / What's new**, beside the count of results, can show only what was found in them and not in the earlier version, which is useful for running past searches again.",
+        show='search:matched_in_combo', used='matched_in_combo', requires='readings'),
+    Tip('word_places',
+        "Point at a word of the text to see its place on the image, or at the image to find the word in the text. In the menu of **Words on image** you can also have the word enlarged, where it stands or in a corner.",
+        show='browse:btn_b_word_places', used='btn_b_word_places', requires='word_positions'),
+    Tip('measure',
+        "The ruler among the image's tools, **Measure**, shows sizes in centimetres: drag between two points, or press a line of writing for its length, the height of its letters and the distance to the next line.",
+        show='browse:btn_b_measure', used='btn_b_measure', requires='image_scale word_positions'),
+    Tip('gap',
+        "What stood in the hole? **What fits in a gap**, among the image's tools, says about how many letters are missing, and whether the words you type would fit there in this scribe's hand. You can also lay copies of words from the page over the hole.",
+        show='browse:btn_b_gap', used='btn_b_gap', requires='gap_tool'),
+    Tip('joins_fill',
+        "Can you guess what stood at the tear? In the **Joins Lab**, **Fill in the missing words** finds pages that have your words at that place. Two words beside each of three or four lines work best.",
+        show='joins_lab', used=None),
+    Tip('joins_scale',
+        "Do two pieces fit together? In the **Joins Lab**, press **Compare**: **Same scale** shows both at their true sizes, and **Extend the lines** draws the lines of writing of each on into the other, to see which of them meet.",
+        show='joins_lab', used='btn_compare_lines', requires='image_scale word_positions'),
+    Tip('joins_spacing',
+        "Pieces of one manuscript usually have the same line spacing. Each result in the **Joins Lab** says whether its line spacing is like your fragment's, and **Hide a different line spacing**, above the results, leaves out those that differ.",
+        show='joins_lab', used=None, requires='image_scale'),
+    Tip('puzzle_scale',
+        "In the **Fragment Puzzle**, measured fragments come in at their true sizes. While **Same scale** is on, resizing one fragment resizes them all; **Extend the lines** shows which lines of writing meet.",
+        show='window:corner_puzzle_btn', used='btn_same_scale', requires='image_scale word_positions'),
+    Tip('identification_list',
+        "**Browse by Identification** can show its list as **Images** or as a **Table** too. Select several manuscripts to open them together, add them to a list or to the Puzzle, or export them.",
+        show='catalog:_catalog_views', used='_catalog_views'),
+    Tip('print_page',
+        "**Print**, on the Browse tab, prints the page's image and text together, either of them alone, or the text of the whole manuscript, with how to cite it. A preview opens first.",
+        show='browse:btn_b_print', used=None),
+    # The catalogue search and Title's Fuzzy search, which were new before them. The catalogue's two only where the catalogue search is offered.
     Tip('catalog_search',
         "**Catalog** mode searches what the catalogues say about each manuscript: the FJMS catalogue, PGP's descriptions and the library titles, in Hebrew and English. Type % and a space to switch to it.",
-        show='catalog_mode', used='catalog_search', requires='catalog'),
+        show='catalog_mode', used='catalog_search', requires='catalogue'),
     Tip('catalog_found',
         "Opened a manuscript from a **Catalog** search? **Found in the catalogue records** shows each record your words were found in, whole, with the words marked.",
-        show='catalog_mode', used='catalog_found', requires='catalog'),
+        show='catalog_mode', used='catalog_found', requires='catalogue'),
     Tip('title_fuzzy',
         "In **Title** search, **Fuzzy search** finds each word anywhere in the title, in any order, and in plene or defective spelling.",
         show='title_fuzzy', used='title_fuzzy'),
@@ -155,7 +184,7 @@ TIPS = (
         "Click a PGP tag on the Browse tab (a letter, a contract) to list every manuscript with that topic, or choose **PGP Tags** as the search mode.",
         show='pgp_tags', used='pgp_tags'),
     Tip('browse_identification',
-        "**Browse by Identification** lists manuscripts by subject, author, work and date; **Search in these results** then searches only them.",
+        "**Browse by Identification** lists manuscripts by subject, author, work and date; **Search in these** then searches only them.",
         show='tab:catalog_browse_tab', used='catalog_tab'),
     Tip('list_star',
         "The ☆ on each search result adds it to a personal list; signed in, your lists sync with genizahsearch.com.",
@@ -167,7 +196,7 @@ TIPS = (
         "📋 **Copy Info** on a list item copies its details (short, detailed or with a link), ready to paste into an article.",
         show='tab:lists_tab', used='copy_info'),
     Tip('joins_lab',
-        "The **Joins Lab** helps you find joins for a given manuscript. Anchor it, and see beside it the results of a search for text you expect on the joining fragment, fragments that look like it, or both together.",
+        "The **Joins Lab** helps you find the missing piece of a fragment, in three ways: **Visual similarity**, **Fill in the missing words** and **Search the texts**.",
         show='joins_lab', used='joins_lab'),
     Tip('visual_similarity',
         "In the **Joins Lab**, **Visual Similarity** finds fragments that look alike. Note: it is a computer algorithm that covers only about half of the Genizah fragments, so its suggestions add matches but never rule one out.",
@@ -176,7 +205,7 @@ TIPS = (
         "Want to join fragments to each other physically? 🧩 **Puzzle** on the Browse tab puts the fragment on a canvas: remove the background, rotate and fit the pieces together, then export the result as one image.",
         show='browse:btn_b_add_to_puzzle', used='puzzle'),
     Tip('community',
-        "Ask the community: in the **Community** tab, + shares a discovery or a question about a manuscript, and other researchers can reply.",
+        "In the **Community** tab, **Ask a question** or **Share a finding** about a manuscript, and other researchers can reply.",
         show='tab:community_tab', used=None, needs='account'),
     Tip('my_library',
         "You can search your own files! **My Library** indexes your Word, PDF, text and Excel files, so **Search** and **Parallels Search** search them too when you choose **My Library** or **Genizah and My Library**.",
@@ -229,7 +258,7 @@ TIPS = (
         "In the viewer opened from Parallels Search, **Next Manuscript ▶▶** skips the remaining pages of the fragment you are reading.",
         show=None, used='next_ms'),
     Tip('ktiv',
-        "🌐 **View on Ktiv** opens the manuscript in the National Library of Israel's catalogue.",
+        "**Ktiv**, on the Browse tab, opens the manuscript in the National Library of Israel's catalogue.",
         show='browse:btn_b_catalog', used='ktiv'),
     Tip('recently_viewed',
         "Can't find a manuscript you saw yesterday? **Personal Lists** keeps a **Recently Viewed** list with the last 50 you opened.",
@@ -237,11 +266,11 @@ TIPS = (
     Tip('edit_comment',
         "You can edit the transcription or post comments with the matching buttons on the Browse tab or in the results viewer.",
         show='browse:btn_b_edit', used='edit_comment'),
-    Tip('browse_results',
-        "In the **Joins Lab** window, press **Browse results ▶** to show the results one after another beside the anchor fragment.",
+    Tip('joins_compare',
+        "In the **Joins Lab**, **Compare** shows a result beside your fragment, and the arrow keys go to the next one. **Rotation** turns either image by any angle, to set the lines of the two against each other.",
         show='joins_lab', used=None),
     Tip('other_side',
-        "If you have a fragment and a guess at what the fragment joining it says on both sides, try a tailored search: in the **Joins Lab**, tick **search also on the other side of the leaf (p ±1)**.",
+        "Can you guess what the missing piece says on both of its sides? In the **Joins Lab**, tick **The other side of the leaf too** and describe both.",
         show='joins_lab', used=None),
     Tip('browse_from_result',
         "📖 on a search result opens the whole manuscript on the Browse tab; a double-click opens the viewer at that page.",
@@ -250,6 +279,12 @@ TIPS = (
 
 
 TIPS_BY_KEY = {t.key: t for t in TIPS}
+
+
+def offered(ready):
+    """The tips to show: one that requires something only where ``ready`` of it is true."""
+    there = {gate: bool(ready(gate)) for gate in {gate for t in TIPS for gate in t.requires.split()}}
+    return tuple(t for t in TIPS if all(there[gate] for gate in t.requires.split()))
 
 
 def tip_html(tip: Tip, lang: str | None = None) -> str:

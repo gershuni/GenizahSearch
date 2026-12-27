@@ -12,7 +12,7 @@ import math
 import re
 import uuid
 from dataclasses import dataclass, field, asdict, fields
-from typing import Any, List
+from typing import Any, Dict, Iterable, List
 from datetime import datetime
 
 from shared.sys_id_patterns import ANY_SYS_ID_RE
@@ -63,6 +63,26 @@ class PuzzleFragment:
     image_url: str = ''          # Direct IIIF canvas URL (empty for NLI)
     external_provider: str = ''  # 'cambridge', 'manchester', 'oxford', 'jts', or ''
     page_index: int = -1         # 0-based page index into images_ext (-1 = use fl_id)
+    # How wide another library's image was on the canvas that x, y, the scale and the crop count its
+    # pixels on: the website and the desktop ask for different widths. 0: not recorded, or NLI's.
+    image_width: int = 0
+
+
+def count_on(frag: PuzzleFragment, width: int, height: int) -> None:
+    """A stored fragment made to count the pixels of its image as it is here, ``width`` x ``height`` before
+    any crop: it stands where it stood and is as large. Nothing where the width is as stored, or was not."""
+    if not frag.image_width or width <= 0 or frag.image_width == width:
+        return
+    by = width / frag.image_width
+    was_wide = frag.image_width - frag.crop_left - frag.crop_right
+    was_high = height / by - frag.crop_top - frag.crop_bottom
+    for name in ('crop_top', 'crop_bottom', 'crop_left', 'crop_right'):
+        setattr(frag, name, round(getattr(frag, name) * by))
+    # its middle: x and y are the corner it would have at scale 1
+    frag.x += (was_wide - (width - frag.crop_left - frag.crop_right)) / 2
+    frag.y += (was_high - (height - frag.crop_top - frag.crop_bottom)) / 2
+    frag.scale /= by
+    frag.image_width = width
 
 
 def _number(value: Any, name: str, low: float, high: float) -> float:
@@ -164,6 +184,7 @@ def fragment_from_dict(raw: Any, *, check_ids: bool = True) -> 'PuzzleFragment':
         image_url=image_url,
         external_provider=provider,
         page_index=_integer(_get('page_index'), 'page_index', -1, _MAX_PAGE_INDEX),
+        image_width=_integer(_get('image_width'), 'image_width', 0, _MAX_CROP),
     )
 
 
@@ -182,6 +203,15 @@ def fragments_from_dicts(raws: Any, *, source: str = 'document', check_ids: bool
     return out
 
 
+def fragments_to_dicts(fragments: Iterable['PuzzleFragment']) -> List[Dict[str, Any]]:
+    """``fragments`` as they are stored: an ``image_width`` only where it is known."""
+    out = [asdict(f) for f in fragments]
+    for one in out:
+        if not one['image_width']:
+            del one['image_width']
+    return out
+
+
 @dataclass
 class PuzzleDocument:
     """A puzzle document containing positioned fragments."""
@@ -192,13 +222,14 @@ class PuzzleDocument:
     fragments: List[PuzzleFragment] = field(default_factory=list)
     created_at: str = field(default_factory=lambda: datetime.now().isoformat())
     updated_at: str = field(default_factory=lambda: datetime.now().isoformat())
-    same_scale: bool = False     # the website's "Same scale": its fragments are resized together
+    same_scale: bool = False     # "Same scale": its fragments are resized together
 
     def to_json(self) -> str:
-        """Serialize to JSON string (``same_scale`` only when it is on)."""
+        """Serialize to JSON string (``same_scale`` and an ``image_width`` only where there is one)."""
         data = asdict(self)
         if not self.same_scale:
             del data['same_scale']
+        data['fragments'] = fragments_to_dicts(self.fragments)
         return json.dumps(data, ensure_ascii=False)
 
     @classmethod

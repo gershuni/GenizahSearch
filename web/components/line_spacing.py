@@ -87,7 +87,7 @@ def spacing_mark(match: Optional[SpacingMatch]) -> None:
     nothing is known."""
     if match is None:
         return
-    with ui.element('div').classes(f'jl-spacing is-{match.verdict}').mark('joins-spacing'):
+    with ui.element('div').classes(f'jl-spacing is-{match.verdict}').props('data-tour=joins-measures').mark('joins-spacing'):
         ui.tooltip(tr(SPACING_NOTE)).classes('jl-tip')
         ui.icon('format_line_spacing').props('aria-hidden=true')
         ui.label(spacing_text(match))

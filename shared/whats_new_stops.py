@@ -14,6 +14,8 @@
   in before the bump, which refuses a stop that still has one.
 - **A stop describes the app as it is now.** When its control moves or changes, reword it (``was``
   says where the control used to be); when the control goes, delete it. It keeps its version.
+- ``mark`` names the new buttons and switches that get an amber dot for the release's first month
+  (``shared/new_controls.py``): what a reader can press, not a whole page or list.
 - Web: put ``data-tour="<key>"`` on the control. Desktop: ``show`` names the tab and the window's
   widget. Each app's tests check that every stop has its control.
 """
@@ -31,6 +33,8 @@ _BROWSE = '/browse?sys_id=990001394270205171'
 #: the community (T-S 18J3.2). A letter or a legal document, never the Bible or another familiar text, where
 #: a guess of the model's shows at once. At a release, look that its version of the texts still has it.
 _READING = '/browse?sys_id=990051252020205171'
+#: A page with holes whose photograph was measured and whose lines are known (T-S 8J6.20).
+_MEASURE = '/browse?sys_id=990051225380205171'
 #: A search with results: the marriage formula.
 _SEARCH = '/search?q=%D7%9B%D7%93%D7%AA%20%D7%9E%D7%A9%D7%94%20%D7%95%D7%99%D7%A9%D7%A8%D7%90%D7%9C&mode=exact'
 
@@ -82,23 +86,49 @@ WEB = (
           'past searches again.',
           'בלחיצה על "מקורות ההתאמה / מה חדש", ניתן להציג את מה שנמצא רק בתעתיקים החדשים. שימושי להרצה מחדש של '
           'חיפושים שנעשו בעבר.'),
-         needs='readings', state='results'),
+         needs='readings', state='results', mark=('new-results',)),
     Stop('word-places', NEXT_WEB, 'browse', _BROWSE,
          ('A word\'s place on the image', 'מקום המילה בתמונה'),
          ('Point at a word or tap it to mark it on the image, or the reverse; a button above the text turns this off. '
           'On some images so far.',
           'הצביעו על מילה בטקסט, או הקישו עליה, והיא תסומן בתמונה, ולהפך; הכפתור שמעל הטקסט מכבה זאת. קיים בחלק '
           'מהתמונות, ונוסף בהדרגה.'),
-         needs='word_positions', state='page'),
+         needs='word_positions', state='page', mark=('word-places',)),
     Stop('joins-three-ways', NEXT_WEB, 'joins', '/joins-lab?sys_id=990051536030205171',
          ('Three ways to find a missing piece', 'שלוש דרכים למצוא את החלק החסר'),
          ('Beside the fragment you chose: Visual similarity, Fill in the missing words, and Search the texts.',
           'ליד הקטע שבחרתם: דמיון חזותי, השלמת המילים החסרות וחיפוש בטקסטים.')),
+    Stop('measure', NEXT_WEB, 'browse', _MEASURE,
+         ('Measure on the image', 'מדידה בתמונה'),
+         ('The ruler among the image\'s tools measures in centimetres; press a line for its length and letter '
+          'height. On some images so far.',
+          'הסרגל שבין כלי התמונה מודד בסנטימטרים; לחיצה על שורה מראה את אורכה ואת גובה האותיות. קיים בחלק מהתמונות.'),
+         needs='image_scale', state='page', mark=('measure',)),
+    Stop('gap', NEXT_WEB, 'browse', _MEASURE,
+         ('What fits in a gap', 'מה נכנס בפער'),
+         ('Among the image\'s tools: drag across a hole to see about how many letters are missing, and type words '
+          'to see if they fit.',
+          'בין כלי התמונה: גררו על פני חור כדי לראות כמה אותיות חסרות בערך, והקלידו מילים כדי לראות אם הן נכנסות.'),
+         needs='gap_tool', state='page', mark=('gap',)),
     Stop('identification-list', NEXT_WEB, 'identification', '/catalog-browse?library=JTS',
          ('See and select manuscripts in a list', 'תמונות וסימון ברשימת כתבי היד'),
          ('See the list as images and text, images or a table, and select manuscripts to open together, add to a list '
           'or export.',
-          'הציגו את הרשימה כתמונה וטקסט, כתמונות או כטבלה, וסמנו כתבי יד כדי לפתוח יחד, להוסיף לרשימה או לייצא.')),
+          'הציגו את הרשימה כתמונה וטקסט, כתמונות או כטבלה, וסמנו כתבי יד כדי לפתוח יחד, להוסיף לרשימה או לייצא.'),
+         mark=('identification-list',)),
+    Stop('joins-measures', NEXT_WEB, 'joins', '/joins-lab?sys_id=990051536030205171',
+         ('Compare by measurements', 'השוואה לפי מידות'),
+         ('Each result says if its lines are spaced like yours; Compare shows both at one scale, and extends their '
+          'lines to see which meet.',
+          'ליד כל תוצאה כתוב אם מרווח השורות דומה לשלכם; ההשוואה מציגה את שניהם באותו קנה מידה, וגם מאריכה את '
+          'השורות.'),
+         needs='image_scale', mark=('compare-lines',)),
+    Stop('puzzle-true-size', NEXT_WEB, 'puzzle', '/puzzle',
+         ('Fragments at their true size', 'קטעים בגודלם האמיתי'),
+         ('Measured fragments come in at one scale; Same scale off resizes each alone. Extend the lines shows which '
+          'lines meet.',
+          'קטעים שנמדדו נכנסים באותו קנה מידה; כשהמתג כבוי, כל אחד משתנה לבדו. הארכת השורות מראה אילו שורות נפגשות.'),
+         needs='puzzle_scale', mark=('puzzle-true-size', 'puzzle-lines')),
     Stop('community-page', NEXT_WEB, 'community', '/discoveries',
          ('Community questions and findings', 'שאלות ותגליות של הקהילה'),
          ('Ask the community a question or share a finding from the top of the page, and see below what others found '
@@ -129,7 +159,7 @@ WEB = (
          ('Manuscripts you opened recently', 'כתבי היד שפתחתם לאחרונה'),
          ('Press the clock button beside the shelfmark box to see the manuscripts you opened recently.',
           'ניתן להציג את כתבי היד שפתחתם לאחרונה על ידי לחיצה על כפתור השעון שליד תיבת מספרי המדף.'),
-         state='page'),
+         state='page', mark=('browse-recent',)),
     # Shown once the listing is live (web/ai_listings.py), and news from the next time the sign may show.
     Stop('ai-chatgpt', NEXT_WEB, 'ai', '/ai',
          ('GenizahSearch in ChatGPT', 'GenizahSearch ב־ChatGPT'),
@@ -208,7 +238,7 @@ WEB = (
 )
 
 DESKTOP = (
-    # --- the coming release
+    # --- the coming release, the tour's own first
     Stop('improved-transcriptions', NEXT_DESKTOP, 'browse', 'browse:browse_version_combo',
          ('Improved automatic transcriptions', 'תעתיקים אוטומטיים משופרים'),
          ('MiDRASH\'s transcriptions, improved by AI (Gemini 3.8 Flash), are being added gradually as another version, '
@@ -222,19 +252,57 @@ DESKTOP = (
           'past searches again.',
           'בלחיצה על "מקורות ההתאמה / מה חדש", ניתן להציג את מה שנמצא רק בתעתיקים החדשים. שימושי להרצה מחדש של '
           'חיפושים שנעשו בעבר.'),
-         needs='readings', state='results'),
+         needs='readings', state='results', mark=('matched_in_combo',)),
     Stop('word-places', NEXT_DESKTOP, 'browse', 'browse:btn_b_word_places',
          ('A word\'s place on the image', 'מקום המילה בתמונה'),
          ('Point at a word to mark it on the image, or the reverse; Words on image turns this off. On some '
           'images so far.',
           'הצביעו על מילה בטקסט והיא תסומן בתמונה, ולהפך; הכפתור "מילים בתמונה" מכבה זאת. קיים בחלק מהתמונות, ונוסף '
           'בהדרגה.'),
-         needs='word_positions', state='page'),
+         needs='word_positions', state='page', mark=('btn_b_word_places',)),
+    Stop('measure', NEXT_DESKTOP, 'browse', 'browse:btn_b_measure',
+         ('Measure on the image', 'מדידה בתמונה'),
+         ('The ruler among the image\'s tools measures in centimetres; press a line for its length and letter '
+          'height. On some images so far.',
+          'הסרגל שבין כלי התמונה מודד בסנטימטרים; לחיצה על שורה מראה את אורכה ואת גובה האותיות. קיים בחלק מהתמונות.'),
+         needs='image_scale', state='page', mark=('btn_b_measure',)),
+    Stop('gap', NEXT_DESKTOP, 'browse', 'browse:btn_b_gap',
+         ('What fits in a gap', 'מה נכנס בפער'),
+         ('Among the image\'s tools: drag across a hole to see about how many letters are missing, and type words '
+          'to see if they fit.',
+          'בין כלי התמונה: גררו על פני חור כדי לראות כמה אותיות חסרות בערך, והקלידו מילים כדי לראות אם הן נכנסות.'),
+         needs='gap_tool', state='page', mark=('btn_b_gap',)),
+    Stop('joins-three-ways', NEXT_DESKTOP, 'joins', 'window:corner_joins_btn',
+         ('Three ways to find a missing piece', 'שלוש דרכים למצוא את החלק החסר'),
+         ('In the Joins Lab, beside the fragment you chose: Visual similarity, Fill in the missing words, and Search '
+          'the texts.',
+          'במעבדת הצירופים, ליד הקטע שבחרתם: דמיון חזותי, השלמת המילים החסרות וחיפוש בטקסטים.')),
+    Stop('identification-list', NEXT_DESKTOP, 'identification', 'catalog:_catalog_views',
+         ('See and select manuscripts in a list', 'תמונות וסימון ברשימת כתבי היד'),
+         ('See the list as images and text, images or a table, and select manuscripts to open together, add to a list '
+          'or export.',
+          'הציגו את הרשימה כתמונה וטקסט, כתמונות או כטבלה, וסמנו כתבי יד כדי לפתוח יחד, להוסיף לרשימה או לייצא.'),
+         state='list', mark=('_catalog_views',)),
+    Stop('joins-measures', NEXT_DESKTOP, 'joins', 'window:corner_joins_btn',
+         ('Compare by measurements', 'השוואה לפי מידות'),
+         ('In the Joins Lab, each result says if its lines are spaced like yours, and Compare shows both at one scale.',
+          'במעבדת הצירופים כתוב ליד כל תוצאה אם מרווח השורות דומה לשלכם, וההשוואה מציגה את שניהם באותו קנה מידה.'),
+         needs='image_scale', mark=('btn_compare_lines',)),
+    Stop('puzzle-true-size', NEXT_DESKTOP, 'puzzle', 'window:corner_puzzle_btn',
+         ('Fragments at their true size', 'קטעים בגודלם האמיתי'),
+         ('In the Fragment Puzzle, measured fragments come in at one scale, and Extend the lines shows which lines meet.',
+          'ב"פאזל קטעים", קטעים שנמדדו נכנסים באותו קנה מידה, והארכת השורות מראה אילו שורות נפגשות.'),
+         needs='image_scale', mark=('btn_same_scale', 'btn_extend_lines')),
+    Stop('community-page', NEXT_DESKTOP, 'community', 'community:community_sharing',
+         ('Community questions and findings', 'שאלות ותגליות של הקהילה'),
+         ('Ask the community a question or share a finding from the top of the tab, and see below what others found '
+          'and asked.',
+          'בראש הלשונית שואלים את הקהילה שאלה או משתפים תגלית, ומתחת רואים מה אחרים מצאו ושאלו.')),
     Stop('browse-all-pages', NEXT_DESKTOP, 'browse', 'browse:btn_b_all',
          ('All pages, with their images', 'כל העמודים, עם התמונות'),
          ('All pages, above the text, puts each page\'s image beside its text, and the two scroll together.',
           '"כל העמודים", מעל הטקסט, מציג כל תמונה ליד הטקסט שלה, ושני הצדדים נגללים יחד.'),
-         state='page'),
+         state='page', mark=('btn_b_all',)),
     Stop('icons', NEXT_DESKTOP, 'everywhere', 'window:corner_settings_btn',
          ('New icons, as on the website', 'סמלים חדשים, כמו באתר'),
          ('The buttons have new icons. For the colour ones that were there before, choose Classic in Settings, '
@@ -248,11 +316,20 @@ DESKTOP = (
           'כדי לעיין בכמה מספרי מדף ביחד, לחצו על הכפתור "שולחן עיון", ליד "כל העמודים". הוא נפתח עם כתב היד המוצג, '
           'וניתן אליו להוסיף.'),
          state='page'),
+    Stop('identification-start', NEXT_DESKTOP, 'identification', 'catalog:_catalog_start',
+         ('A start page for Browse by Identification', 'דף פתיחה לעיון לפי זיהוי'),
+         ('The tab opens with subjects to choose from, each with a picture; works and authors are in the column '
+          'beside them.',
+          'הלשונית נפתחת בבחירה של תחומים, עם תמונה לכל תחום; החיבורים והמחברים נמצאים בעמודה שלידם.')),
+    Stop('browse-recent', NEXT_DESKTOP, 'browse', 'browse:browse_empty',
+         ('Recent manuscripts on Browse', 'כתבי היד האחרונים בלשונית העיון'),
+         ('With nothing open, Browse shows the manuscripts you viewed last and ways to start without a shelfmark.',
+          'כשלא פתוח כתב יד, הלשונית מציגה את כתבי היד שנצפו לאחרונה, ודרכים להתחיל בלי מספר מדף.')),
     Stop('visual-similarity', NEXT_DESKTOP, 'browse', 'browse:btn_b_lookalikes',
          ('Manuscripts that look alike', 'כתבי יד דומים למראה'),
          ('Visual Similarity, beside the manuscript, says how many look like it, and opens them in the Joins Lab.',
           'הכפתור "דמיון חזותי" שליד כתב היד מראה כמה כתבי יד דומים לו למראה, ופותח אותם במעבדת הצירופים.'),
-         needs='lookalikes', state='page'),
+         needs='lookalikes', state='page', mark=('btn_b_lookalikes',)),
     Stop('results-line', NEXT_DESKTOP, 'search', 'search:search_results_line',
          ('Filters and export above the results', 'סינון וייצוא מעל התוצאות'),
          ('The number of results, the filters, Add to list and the exports are on one line above the table.',

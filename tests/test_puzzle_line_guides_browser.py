@@ -148,10 +148,35 @@ def test_strong_from_where_the_paper_ends_when_the_background_was_removed(open_p
     assert [ink(tab, at['x'] + share * at['w'], y, ORANGE) for share in (0.05, 0.2, 0.5, 0.8, 0.95)] == [True, False, False, False, True]
 
 
-def _paper(left, right):
+@pytest.mark.parametrize('turned', [False, True])
+def test_on_a_photograph_that_is_upside_down_the_lines_are_too(open_page, monkeypatch, turned):
+    """A library's own image is sometimes the photograph upside down; its proportions do not show it."""
+    monkeypatch.setenv('WORD_POSITIONS_ENABLED', '1')
+    tab = open_page()
+    rows = (0.15, 0.2, 0.25, 0.3, 0.35, 0.4)                  # the upper half is written, the lower is not
+    tab.route('**/api/puzzle_image?**', lambda route: route.fulfill(
+        body=_paper(0.1, 0.9, rows, turned), content_type='image/png'))
+    tab.route('**/api/puzzle_lines/A?**', lambda route: route.fulfill(json={'aspect': 0.8, 'lines': [
+        {'p': [0.3, y, 0.7, y], 't': 0.02, 'l': [-1, 0], 'r': [1, 0]} for y in rows]}))
+    add(tab, A)
+    assert tab.evaluate('() => !!window.wordPositions')
+    turn(tab)
+    move(tab, A, 400, 300)
+    at = box(tab, A)
+    for y in rows:
+        for share, there in ((y, not turned), (1.25 - y, turned)):
+            assert ink(tab, at['x'] + at['w'] + 30, at['y'] + share * at['w'], ORANGE) is there
+
+
+def _paper(left, right, rows=(), turned=False):
     from PIL import Image
     image = Image.new('RGBA', (800, 1000), (0, 0, 0, 0))
     image.paste((214, 196, 160, 255), (int(left * 800), 0, int(right * 800), 1000))
+    for y in rows:
+        for x in range(240, 560, 24):           # letters
+            image.paste((60, 40, 30, 255), (x, int(800 * y) - 8, x + 12, int(800 * y) + 8))
+            image.paste((0, 0, 0, 0), (x, 992 - int(800 * y), x + 18, 1008 - int(800 * y)))     # holes: no writing
+    image = image.rotate(180) if turned else image
     out = io.BytesIO()
     image.save(out, 'PNG')
     return out.getvalue()

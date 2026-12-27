@@ -417,12 +417,13 @@ def _results(window):
     w._catalog_list = listed = ManuscriptList(w, table, w._CAT_COL_SHELF)
     w._catalog_every_box = every = _EveryBox(listed)
     listed.reading.connect(lambda: w._catalog_wait_label.setVisible(listed.reads_whole()))
+    w._catalog_views = _views(listed)
     right = QWidget()
     column = QVBoxLayout(right)
     column.setContentsMargins(1, 0, 1, 0)
     column.setSpacing(4)
     column.addWidget(line(Group(every, w._catalog_count_label, gap=8), w._catalog_retry_btn, w._catalog_pages,
-                          w._catalog_wait_label, _views(listed),
+                          w._catalog_wait_label, w._catalog_views,
                           after=(Group(w._catalog_search_within_btn, w._catalog_parallels_within_btn),)))
     listed.excel = ExcelFile(listed)
     listed.bar = ChosenBar(listed)
@@ -785,6 +786,16 @@ def _domain_items(window):
 def _domain_item(window, key):
     """The domain's item in the tree, or None."""
     return next((item for item in _domain_items(window) if item.data(0, Qt.ItemDataRole.UserRole) == key), None)
+
+
+def has_domain(window, key):
+    """Whether the tree has the domain: not before it is filled, nor without the catalogue."""
+    return _domain_item(window, key) is not None
+
+
+def domains_come(window):
+    """Whether the tree is still being filled: it says so in an item that is no domain."""
+    return any(item.data(0, Qt.ItemDataRole.UserRole) is None for item in _domain_items(window))
 
 
 def domain_numbers(window):

@@ -450,8 +450,11 @@
     this.draw = draw;
 
     // While the tool is on, a drag on the image draws a line. The viewer's own drag, its double click and the
-    // words' places (word_positions.js) do not hear of it; the wheel, and two fingers, still zoom.
-    function measuring(event) { return S.on && S.frame && S.frame.contains(event.target) && view(); }
+    // words' places (word_positions.js) do not hear of it; the wheel, and two fingers, still zoom. A button on the
+    // image, which closes what is said there, is pressed as ever.
+    function measuring(event) {
+      return S.on && S.frame && S.frame.contains(event.target) && !event.target.closest('[data-scale-do]') && view();
+    }
 
     function at(event) {
       var frame = S.frame.getBoundingClientRect();

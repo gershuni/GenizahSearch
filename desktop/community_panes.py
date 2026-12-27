@@ -20,6 +20,7 @@ from desktop.community_parts import (
     KindLabel, ManuscriptPicture, PictureView, Title, Words, at_start, author_name, bold, button, byline, column, emptied, lang,
     main_button, marked_line, scrolled, shelfmark_of, text_html, tones, whole_side)
 from desktop.community_pictures import PANE, Pictures
+from desktop.community_refresh import account_of
 from genizah_core import get_logger, tr
 from shared import community_store as store
 from shared import community_words as words
@@ -83,9 +84,19 @@ def _mine(tab: Any, item: Any) -> bool:
     return bool(tab.account.id) and item.author.id == tab.account.id
 
 
-def _several(results: list) -> dict:
-    """The answer of several writes made as one: the first that was not saved, if any."""
-    return next((result for result in results if 'error' in result), results[0])
+def _delete_all(tab: Any, table: str, ids: Any) -> None:
+    """Delete several rows shown as one item. Where only some went, the tab is read again all the same: what it
+    shows is no longer there."""
+    def work(client_of: Callable, _user: str) -> dict:
+        results = [store.delete_row(client_of, table, one) for one in ids]
+        lost = [result for result in results if 'error' in result]
+        return lost[0] if len(lost) == len(results) else {'success': True, 'lost': bool(lost)}
+
+    def came(result: dict) -> None:
+        tab.refresh()
+        if result['lost']:
+            actions.say(tab, tr('It could not be saved. Try again later.'))
+    tab.write(tr('Please login first'), work, came)
 
 
 # --- a post ----------------------------------------------------------------------------------------
@@ -245,6 +256,7 @@ class PostPane(QWidget):
         self.box.textChanged.connect(self._keep_draft)
         self.anonymous.toggled.connect(lambda _on: self._keep_draft())
         self.send = main_button(tr('Post the answer') if self.question else tr('Post the reply'), self._post)
+        self.send.setEnabled(self._draft not in self.tab.sending)
         return column(bold(tr('Do you know the answer?') if self.question else tr('Anything to add?')), self.box,
                       line(Group(self.anonymous), after=(Group(self.send),)), gap=5, margins=(0, 6, 0, 0))
 
@@ -263,19 +275,33 @@ class PostPane(QWidget):
             return self.tab.say(tr('Write something first.'))
         if len(text) > store.ANSWER_MAX_CHARS:
             return actions.say(self.tab, tr('Up to {n} letters can be sent.').format(n=store.ANSWER_MAX_CHARS))
+        need = tr('Please login to add a comment')
+        if not actions.signed_in(self.tab, self.tab.client, need):
+            return
+        # The pane can be drawn again before the answer comes, with the words still in it: they are not sent twice
+        sent = account_of(self.tab.client).id, post.id
+        self.tab.sending.add(sent)
+
+        def now() -> Optional[PostPane]:
+            pane = self.tab._pane
+            return pane if isinstance(pane, PostPane) and pane.post.id == post.id else None
+
+        def ended() -> None:
+            self.tab.sending.discard(sent)
+            if now():
+                now().send.setEnabled(True)
 
         def came(_result: dict) -> None:
             # What was typed since stays. The sign-in may have been asked for by this very answer
             for key in {self._draft, (self.tab.account.id, post.id)}:
                 if self.tab.drafts.get(key, ('',))[0] == typed:
                     del self.tab.drafts[key]
-            if self.tab.reading(self) and self.box.toPlainText() == typed:
-                self.box.clear()
+            if now() and now().box.toPlainText() == typed:
+                now().box.clear()
             self.tab.say(tr('Reply posted'))
             self.tab.refresh(('post', post.id))
-        self.tab.write(tr('Please login to add a comment'),
-                       lambda client_of, user: store.create_answer(client_of, post.id, user, text, anonymous), came,
-                       self.send, tr('Could not post the reply. Try again later.'))
+        self.tab.write(need, lambda client_of, user: store.create_answer(client_of, post.id, user, text, anonymous), came,
+                       self.send, tr('Could not post the reply. Try again later.'), ended)
 
 
 # --- a corrected manuscript ------------------------------------------------------------------------
@@ -385,9 +411,7 @@ class CorrectionPane(QWidget):
         if actions.ask(self.tab, tr('Delete this correction?'), tr('Delete'),
                        tr('The corrected pages of this manuscript by this reader: {n}. This cannot be undone.').format(
                            n=len(manuscript.pages))):
-            self.tab.write(tr('Please login first'), lambda client_of, _user: _several(
-                [store.delete_row(client_of, 'corrections', version) for version in manuscript.versions]),
-                lambda _result: self.tab.refresh())
+            _delete_all(self.tab, 'corrections', manuscript.versions)
 
 
 # --- a join, a puzzle, a note ----------------------------------------------------------------------
@@ -401,9 +425,7 @@ def join_pane(tab: Any, group: JoinGroup) -> QWidget:
     def delete() -> None:
         if actions.ask(tab, tr('Delete this join?'), tr('Delete'),
                        tr('The joins shown together here: {n}. This cannot be undone.').format(n=len(group.joins))):
-            tab.write(tr('Please login first'), lambda client_of, _user: _several(
-                [store.delete_row(client_of, 'fragment_joins', join.id) for join in group.joins]),
-                lambda _result: tab.refresh())
+            _delete_all(tab, 'fragment_joins', [join.id for join in group.joins])
     if _mine(tab, group) or tab.account.admin:
         acts.append(button(tr('Delete'), delete, 'delete'))
     tiles = QWidget()

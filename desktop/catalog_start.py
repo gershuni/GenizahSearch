@@ -282,8 +282,11 @@ def last_list() -> Optional[dict]:
 
 
 def remember(window) -> None:
-    """Keep what is listed now as the last list."""
+    """Keep what is listed now as the last list, unless the What's New tour listed it."""
     from desktop.catalog_browse import filters_of, label_of
+    from desktop.tour_examples import listed
+    if listed(window):
+        return
     said = {"filters": filters_of(window), "label": label_of(window),
             "lang": "he" if genizah_core.CURRENT_LANG == "he" else "en"}
     if not _wanted():

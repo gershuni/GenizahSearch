@@ -343,6 +343,8 @@ def build_share_url(
     if volume_ie:
         params["volume_ie"] = volume_ie
     cleaned = clean_share_state(state or {})
+    if (cleaned.get("f", {}).get("own_spacing") or [sys_id])[0] != sys_id:
+        del cleaned["f"]["own_spacing"]       # of the fragment that was here before: not this link's to tell
     if cleaned:
         params[SHARE_PARAM] = encode_share_state(cleaned)
     return f"{base}?{urlencode(params)}"

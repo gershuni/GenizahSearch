@@ -981,7 +981,7 @@ class AnchorViewer:
 
                         if self._scaled:
                             ui.button(icon="straighten", color=None).props(
-                                f'flat round dense aria-label="{tr("Measure")}" data-action="measure"'
+                                f'flat round dense aria-label="{tr("Measure")}" data-action="measure" data-new=measure'
                             ).classes("gs-on-frame min-h-[44px] min-w-[44px]").on(
                                 "click", js_handler=image_scale.toggle_js(self._viewer_id)).tooltip(tr("Measure"))
 

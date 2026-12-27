@@ -13,13 +13,15 @@ import re
 import time
 import weakref
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any, Callable, Iterable, Optional
+from typing import Any, Callable, Iterable, Iterator, Optional
 
 from PyQt6.QtCore import QObject, QThread, pyqtSignal
 
-from genizah_core import get_logger
+from genizah_core import get_logger, get_volumes_for_sys_id, resolve_volume_suffix
 from shared import nli_circuit_breaker
+from shared.browse_map_utils import _extract_ie_from_header
 from shared.joins_lab import domain_hebrew_names, primary_domain
+from shared.lab_measures import read_writing
 from shared.responsa_match import ResponsaQueryRefused
 
 logger = get_logger(__name__)
@@ -83,17 +85,27 @@ class FillThread(QThread):
         self.results_signal.emit(list(rows))
 
 
-def own_page(searcher: Any, sys_id: str, page: int) -> dict:
+def volume_of(sys_id: str, uid: str) -> str:
+    """The volume a page is in, by its *uid*, for a manuscript of several, whose pages are numbered anew in each; else ''."""
+    return (_extract_ie_from_header(uid) if get_volumes_for_sys_id(sys_id) else None) or ""
+
+
+def later_volume(sys_id: str, volume: str) -> bool:
+    """The images known of a manuscript without its volume are the first one's."""
+    return resolve_volume_suffix(sys_id, volume) > 1
+
+
+def own_page(searcher: Any, sys_id: str, page: int, volume: str = "") -> dict:
     """``searcher.get_browse_page``'s answer for *page* itself. Of a page with no transcription it gives a
     neighbour's, whose text and image are not this page's: then only how many pages there are."""
-    there = searcher.get_browse_page(sys_id, page) or {}
+    there = searcher.get_browse_page(sys_id, page, **({"volume_ie": volume} if volume else {})) or {}
     found = there.get("p_num")
     if found is None or int(found) == int(page):
         return there
     return {"total_pages": max(int(there.get("total_pages") or 0), int(found))}
 
 
-def page_picture_url(searcher: Any, meta_mgr: Any, sys_id: str, page: int, width: int = 400) -> str:
+def page_picture_url(searcher: Any, meta_mgr: Any, sys_id: str, page: int, width: int = 400, volume: str = "") -> str:
     """The address of a page's picture at NLI, *width* pixels wide; '' when there is none.
 
     The page's own image number stands in the transcription's header, so this asks nobody. A record with no
@@ -102,24 +114,26 @@ def page_picture_url(searcher: Any, meta_mgr: Any, sys_id: str, page: int, width
     if not sys_id:
         return ""
     try:
-        there = own_page(searcher, sys_id, page)
+        there = own_page(searcher, sys_id, page, volume)
         image = (meta_mgr.parse_full_id_components(there.get("full_header") or "") or {}).get("fl_id") or ""
     except Exception:  # noqa: BLE001 - no text: the record's own pictures below
         image = ""
     if re.sub(r"\D", "", str(image)):
         return sized_image_url(meta_mgr._resolve_thumbnail([image]) or "", width)
+    if later_volume(sys_id, volume):
+        return ""
     if page > 1:
         pictures = page_image_urls(sys_id, meta_mgr, width)
         return pictures[page - 1] if page <= len(pictures) else ""
     return thumbnail_url(sys_id, meta_mgr, width)
 
 
-def library_picture(meta_mgr: Any, sys_id: str, page: int, width: int = 400) -> Callable[[], str]:
+def library_picture(meta_mgr: Any, sys_id: str, page: int, width: int = 400, volume: str = "") -> Callable[[], str]:
     """What an ``ImageLoaderThread`` asks when the National Library's picture does not load: the address of the
     holding library's own."""
     def address() -> str:
         from shared.library_images import library_page_image
-        return library_page_image(meta_mgr, sys_id, page, width)
+        return "" if later_volume(sys_id, volume) else library_page_image(meta_mgr, sys_id, page, width)
     return address
 
 
@@ -136,7 +150,7 @@ def show_picture(loader: Any, show: Callable[[Any, bool], None], down: bool = Fa
 
 
 class PictureFinder(QThread):
-    """``resolved(index, page, address, down)`` for each (index, sys_id, page), in order; '' with no picture, *down*
+    """``resolved(index, page, address, down)`` for each (index, sys_id, page[, volume]), in order; '' with no picture, *down*
     when the National Library's server was asked for it and did not answer."""
 
     resolved = pyqtSignal(int, int, str, bool)
@@ -150,12 +164,12 @@ class PictureFinder(QThread):
         self._cancel = True
 
     def run(self) -> None:
-        for index, sys_id, page in self.items:
+        for index, sys_id, page, *volume in self.items:
             if self._cancel:
                 return
             with nli_circuit_breaker.watch_trouble() as trouble:
                 try:
-                    address = page_picture_url(self._searcher, self._meta_mgr, sys_id, page, self._width)
+                    address = page_picture_url(self._searcher, self._meta_mgr, sys_id, page, self._width, *volume)
                 except Exception:  # noqa: BLE001 - a result without its picture, never none at all
                     address = ""
             if not self._cancel:
@@ -263,13 +277,18 @@ class CrossSideWorker(QThread):
 
 class EnrichWorker(QThread):
     """The sizes, materials and domains of *candidates*, read in two queries for all of them. Emits
-    ``{(sys_id, page): {...}}``: two pages of one manuscript are two results."""
+    ``{(sys_id, page): {...}}``: two pages of one manuscript are two results.
+
+    *writing_of*: the manuscripts whose lines' spacing and written areas are read too, the reader's fragment first:
+    told in ``measured`` before ``enriched``, and again after it, what had to be computed
+    (``lab_measures.read_writing``). Nothing is told of them where the measurements cannot be read."""
 
     enriched = pyqtSignal(dict)
+    measured = pyqtSignal(dict)
 
-    def __init__(self, fjms_svc: Any, candidates: Iterable) -> None:
+    def __init__(self, fjms_svc: Any, candidates: Iterable, writing_of: Iterable[str] = ()) -> None:
         super().__init__()
-        self.fjms_svc, self.candidates = fjms_svc, list(candidates)
+        self.fjms_svc, self.candidates, self.writing_of = fjms_svc, list(candidates), list(writing_of)
         self._cancel = False
 
     def cancel(self) -> None:
@@ -289,6 +308,8 @@ class EnrichWorker(QThread):
             hebrew_names = domain_hebrew_names(self.fjms_svc.get_domain_hierarchy())     # the tree is cached
         except Exception as exc:  # noqa: BLE001 - results without their domains
             logger.warning("EnrichWorker domains: %s", exc)
+        writing = self._writing()
+        self._tell(next(writing, None))
         out = {}
         for c in self.candidates:
             if self._cancel:
@@ -298,6 +319,21 @@ class EnrichWorker(QThread):
                           # domain, domain_heb, domain_path (its place in the domain tree)
                           **primary_domain(domains.get(c.sys_id), hebrew_names)}
         self.enriched.emit(out)
+        for more in writing:
+            self._tell(more)
+
+    def _writing(self) -> Iterator[dict]:
+        try:
+            if self.writing_of:
+                # The program's exit asks it to stop too (desktop/qthread_exit.py).
+                yield from read_writing(self.writing_of, self.fjms_svc,
+                                        lambda: self._cancel or self.isInterruptionRequested())
+        except Exception as exc:  # noqa: BLE001 - results without their line spacing
+            logger.warning("EnrichWorker writing: %s", exc)
+
+    def _tell(self, writing: Optional[dict]) -> None:
+        if writing is not None and not self._cancel:
+            self.measured.emit(writing)
 
 
 class PageTexts(QObject):
@@ -316,7 +352,7 @@ class PageTexts(QObject):
     def forget(self) -> None:
         self._turn += 1
 
-    def read(self, sys_id: str, page: int, done: Callable[..., None], version: Optional[dict] = None) -> None:
+    def read(self, sys_id: str, page: int, done: Callable[..., None], version: Optional[dict] = None, volume: str = "") -> None:
         turn = self._turn
 
         def work() -> None:
@@ -324,7 +360,7 @@ class PageTexts(QObject):
                 return
             answer = ("",) if version is None else ("", "")
             try:
-                there = own_page(self._searcher, sys_id, page)
+                there = own_page(self._searcher, sys_id, page, volume)
                 if version is None:
                     answer = (there.get("text") or "",)
                 else:
@@ -365,4 +401,4 @@ class DetailsReader(QThread):
 
 
 __all__ = ["CrossSideWorker", "DetailsReader", "EARLY_EVERY", "EnrichWorker", "FillThread", "PageTexts", "PictureFinder",
-           "library_picture", "own_page", "page_picture_url", "show_picture"]
+           "later_volume", "library_picture", "own_page", "page_picture_url", "show_picture", "volume_of"]

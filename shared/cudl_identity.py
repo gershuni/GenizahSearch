@@ -280,7 +280,7 @@ def cached_external_entry(meta_mgr, sys_id):
     (Browse's Phase A), which then shows the library image from its first draw instead
     of NLI's first and the library's after Phase B. None whenever
     ``fresh_external_entry`` would enrich first (no external images, a stale decision,
-    Katz or Bodleian data to refresh), so the caller draws as it would without it.
+    Katz, Manchester or Bodleian data to refresh), so the caller draws as it would without it.
     """
     cache = getattr(meta_mgr, 'nli_cache', None)
     if cache is None or not sys_id:
@@ -291,9 +291,10 @@ def cached_external_entry(meta_mgr, sys_id):
 
 def _external_entry_is_fresh(meta_mgr, sys_id, entry) -> bool:
     from shared.codicological import bodleian_cache_needs_refresh
-    from shared.nli_crossref_service import katz_cache_needs_refresh
+    from shared.nli_crossref_service import katz_cache_needs_refresh, manchester_cache_needs_refresh
     return bool(entry.get('images_ext') and not entry_decision_stale(meta_mgr, entry)
                 and not katz_cache_needs_refresh(sys_id, entry)
+                and not manchester_cache_needs_refresh(sys_id, entry)
                 and not bodleian_cache_needs_refresh(meta_mgr, sys_id, entry))
 
 

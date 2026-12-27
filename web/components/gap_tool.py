@@ -3,7 +3,8 @@
 
 The reader drags across a hole, a stain or a torn edge and gets about how many letters it took, in this scribe's
 hand; types words and sees whether they fit; and lays copies of the scribe's own words over it. The estimate is
-``shared/gap_letters.py``; ``web/static/js/gap_tool.js`` does its arithmetic as the pointer moves, with the numbers
+``shared/gap_letters.py``, and what the desktop's tool has in common with this one ``shared/gap_tool.py``;
+``web/static/js/gap_tool.js`` does the arithmetic as the pointer moves, with the numbers
 in the row's ``data-model``, and draws. Here is the row under the image, drawn closed, and what the script is sent
 when the tool is first turned on (the row's ``wanted``): the hand of the page and its words, for each image the
 page may show. Where the words' places are not known (``WORD_POSITIONS_ENABLED``, or a page without them) the
@@ -14,7 +15,6 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-import os
 from html import escape
 from pathlib import Path
 from typing import Any
@@ -22,16 +22,14 @@ from uuid import uuid4
 
 from nicegui import background_tasks, context, run, ui
 
-from shared.fgp_service import get_fgp_service
-from shared.gap_letters import MODEL, Hand, hand_of
-from shared.word_positions_service import get_word_positions_service, in_widths, word_positions_enabled
+from shared.gap_letters import MODEL, Hand
+from shared.gap_tool import WORDS, gap_tool_enabled, page_hands
 from web.components.image_scale import page_key
 from web.components.word_positions import page_image
 from web.translations import tr
 
 logger = logging.getLogger(__name__)
 
-ENV_ENABLED = 'GAP_TOOL_ENABLED'
 UNIT = 10000        # as UNIT in gap_tool.js: the lengths it gets are ten-thousandths of the image's width
 _STATIC = Path(__file__).resolve().parents[1] / 'static'
 _JS = 'js/gap_tool.js'
@@ -128,27 +126,6 @@ _STYLE = '''<style>
 </style>
 '''
 
-#: What the script writes with: the names it knows them by, and the texts.
-_WORDS = {
-    'range': 'About {low} to {high} letters',
-    'about': 'About {n} letters',
-    'upto': 'Up to {n} letters',
-    'one': 'About one letter',
-    'none': 'No room for a letter',
-    'fits': 'Yes, they fit',
-    'maylong': 'Perhaps too long',
-    'mayshort': 'Perhaps too short',
-    'long': 'Too long by about {n} letters',
-    'long1': 'Too long by about one letter',
-    'short': 'Too short: room for about {n} more letters',
-    'short1': 'Too short: room for about one more letter',
-    'copy': 'Copy {n}: the arrow keys move it, Delete removes it',
-}
-
-
-def gap_tool_enabled() -> bool:
-    return os.environ.get(ENV_ENABLED, '').strip().lower() in ('1', 'true', 'yes', 'on')
-
 
 def head_html() -> str:
     """The page's styles and script, or '' while the feature is off."""
@@ -192,7 +169,7 @@ def row_html(key: str, name: str) -> str:
         return (f'<label data-in="{states}">{escape(tr(text))}<input type="text" class="{kind}" dir="auto" autocomplete="off" '
                 f'spellcheck="false" maxlength="120"></label>')
 
-    words = ' '.join(f'data-{word}="{quoted(text)}"' for word, text in _WORDS.items())
+    words = ' '.join(f'data-{word}="{quoted(text)}"' for word, text in WORDS.items())
     model = escape(json.dumps(MODEL, ensure_ascii=False, separators=(',', ':')), quote=True)
     return (
         f'<div class="gap-tool-row browse-frame print-hide" hidden data-state="wait" role="group" data-page="{escape(key, quote=True)}" data-row="{name}" '
@@ -245,25 +222,7 @@ def payload(image: dict[str, Any], name: str, hands: dict[str, tuple[float, Hand
 
 
 def _find(page: Any) -> dict[str, tuple[float, Hand]]:
-    """The hand of the page on each image it may show, from its automatic reading or, on an image that has none, from
-    an edition whose words were placed; {} where the words' places are not known."""
-    service = get_word_positions_service() if word_positions_enabled() else None
-    if service is None or not service.is_available():
-        return {}
-    out: dict[str, tuple[float, Hand]] = {}
-    where = page.sys_id, page.volume_ie, page.p_num
-    for rows in (service.readings, lambda *it: service.editions(*it, _editions(page.sys_id))):
-        found: dict[str, tuple[float, Hand]] = {}
-        for provider, fit, reading in rows(*where):
-            hand = hand_of(reading, in_widths(fit)) if provider not in out else None
-            if hand and (provider not in found or len(hand.words) > len(found[provider][1].words)):
-                found[provider] = fit.aspect, hand
-        out.update(found)
-    return out
-
-
-def _editions(sys_id: str) -> list[str]:
-    return [source.get('content') or '' for source in get_fgp_service().get_fgp_sources_for_fragment(sys_id)]
+    return page_hands(page.sys_id, page.volume_ie, page.p_num)
 
 
 async def _send(page: Any, image: dict[str, Any], name: str, client: Any) -> None:

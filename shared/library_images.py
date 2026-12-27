@@ -7,14 +7,15 @@ Library's failed (``desktop/image_loader.py::ImageLoaderThread``, *instead*), an
 Cambridge's and Princeton's lists of images are read from their servers, once for a while.
 
 - **Cambridge** (CUDL): the item the record is linked to, its image by leaf and side.
-- **Manchester, JTS (Princeton), Penn**: the image at the page's place, where the list has one for every page.
+- **Manchester**: the image of the page's own photograph.
+- **JTS (Princeton), Penn**: the image at the page's place, where the list has one for every page.
 - **Oxford**: the leaf the shelfmark names. The address is the Bodleian's, which is asked through the website
   alone (``shared/bodleian_images.py::via_website``).
 """
 from __future__ import annotations
 
 import logging
-from typing import Any, Optional, Sequence
+from typing import Any, Iterable, Optional, Sequence
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +31,8 @@ def page_index(sys_id: str, p_num: int, images: Sequence[dict], whose: Optional[
     if whose == "cambridge":
         from shared.nli_crossref_service import resolve_cambridge_canvas_for_page
         at = (resolve_cambridge_canvas_for_page(sys_id, p_num - 1, images) or {}).get("canvas_index")
+    elif whose == "manchester":
+        at = _manchester_place(sys_id, p_num, images)
     else:
         at = p_num - 1
     if at is None or not 0 <= at < len(images) or images[at].get("is_nli_fallback"):
@@ -37,14 +40,53 @@ def page_index(sys_id: str, p_num: int, images: Sequence[dict], whose: Optional[
     return at
 
 
+def _manchester_place(sys_id: str, p_num: int, images: Sequence[dict]) -> Optional[int]:
+    """The photograph's place in the list. The pages go by leaf and side, as ``get_folio_images`` has them."""
+    service = _crossref()
+    photos = service.get_folio_images(sys_id) if service is not None else []
+    if not 0 < p_num <= len(photos):
+        return None
+    luna = service.get_manchester_luna_id((photos[p_num - 1].get("image_source_name") or "").lower())
+    return next((at for at, image in enumerate(images)
+                 if luna and (image.get("url") or "").rsplit("/", 1)[-1] == luna), None)
+
+
+def places_now(fragments: Iterable[Any]) -> list:
+    """Saved puzzle fragments (``PuzzleFragment``, or a browser tab's dicts of the same names) with an image of
+    Manchester's: their ``page_index`` as its list is now, by the image's own address. The list was in the order of the images' names, L10 before L2, and is in the
+    leaves' order now. Those that changed. BLOCKING, a short read of a local file."""
+    changed = []
+    for frag in fragments:
+        record = frag if isinstance(frag, dict) else vars(frag)
+        address, sys_id = record.get("image_url"), record.get("sys_id")
+        if record.get("external_provider") != "manchester" or not address:
+            continue
+        try:
+            service = _crossref()
+            images = service.get_manchester_canvases(sys_id) if service is not None else []
+        except Exception as exc:  # noqa: BLE001 - the place stays as it was saved
+            logger.debug("the list of Manchester's images of %s: %s", sys_id, exc)
+            continue
+        at = next((n for n, image in enumerate(images) if image.get("url") == address), None)
+        if at is not None and at != record.get("page_index"):
+            record["page_index"] = at
+            changed.append(frag)
+    return changed
+
+
+def _of_leaves(images: Sequence[dict]) -> list[int]:
+    """The places of Cambridge's images that are of a leaf: a cover is no page. All, where none says its leaf."""
+    return [at for at, image in enumerate(images) if image.get("folio_num") is not None] or list(range(len(images)))
+
+
 def image_place(sys_id: str, page: int, images: Sequence[dict], whose: Optional[str]) -> Optional[int]:
-    """``page_index``; and the page's own number, for a Cambridge record whose leaves are not known (the website's
-    rule). None where they are known and the page is not among the library's images."""
+    """``page_index``; and for a Cambridge record whose own leaves are not known, the image of that many leaves and
+    sides. None where they are known and the page is not among the library's images."""
     at = page_index(sys_id, page, images, whose)
-    if at is None and whose == "cambridge" and 0 < page <= len(images):
+    if at is None and whose == "cambridge" and page > 0:
         from shared.nli_crossref_service import resolve_cambridge_canvas_for_page
         if (resolve_cambridge_canvas_for_page(sys_id, page - 1, images) or {}).get("degraded"):
-            return page - 1
+            return next(iter(_of_leaves(images)[page - 1:page]), None)
     return at
 
 
@@ -89,7 +131,7 @@ def page_count(sys_id: str, images: Sequence[dict], whose: Optional[str]) -> int
         return len(images)
     service = _crossref()
     own = len(service.get_folio_images(sys_id)) if service is not None else 0
-    return own or (1 if whose == "oxford" else len(images))
+    return own or (1 if whose == "oxford" else len(_of_leaves(images)))
 
 
 def oxford_page_image(meta_mgr: Any, sys_id: str, page: int) -> str:
@@ -123,4 +165,5 @@ def library_page_image(meta_mgr: Any, sys_id: str, page: int, width: int = 400) 
     return f"{url}/full/{int(width)},/0/default.jpg" if url and not url.endswith(".jpg") else url
 
 
-__all__ = ["image_place", "library_images", "library_page_image", "oxford_page_image", "page_count", "page_index"]
+__all__ = ["image_place", "library_images", "library_page_image", "oxford_page_image", "page_count", "page_index",
+           "places_now"]

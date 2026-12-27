@@ -377,6 +377,7 @@ def test_a_post_takes_a_picked_manuscript_as_it_takes_a_typed_one(monkeypatch):
     _served(monkeypatch)
     window = QMainWindow()
     window.meta_mgr = _Meta({SID: "T-S AS 2.1", SID2: "T-S AS 2.2"})
+    window.corrections_client = SimpleNamespace(current_user=None)
     dialog = community_share.ShareWindow(window, FINDING, window, (Place(SID2, "T-S AS 2.2"),))
     try:
         assert not dialog.shelf.isHidden()

@@ -284,7 +284,7 @@ _LIMITATIONS_TEXT = {
     ),
     'he': (
         'התאמה אוטומטית עלולה לטעות בגלל ציטוטים, נוסחאות, לשון משותפת, קטעים קצרים ושגיאות '
-        'בתעתוק האוטומטי. חיבור גדול המשבץ בתוכו טקסט אחר סופג התאמות ששייכות לקטע המשובץ — '
+        'בתעתיק האוטומטי. חיבור גדול המשבץ בתוכו טקסט אחר סופג התאמות ששייכות לקטע המשובץ — '
         'תפילה בתוך קובץ הלכתי — ולכן נתח נמוך וחד-ספרתי מהמאגר העיקרי משויך בטעות מסיבה זו. '
         'שני עמודים המתאימים לאותו חיבור הם לעיתים שני צדי אותו דף, ולא שני דפים עצמאיים. '
         'לפני שמקבלים הצעה כדאי לבדוק את התמונה, את התאמת הטקסט ואת ההקשר.'
@@ -675,7 +675,7 @@ def _render_computed_identifications_help(lang: str) -> None:
         ui.label(_LIMITATIONS_TEXT[lang]).classes(_LIMITATIONS_PARAGRAPH_CLASS).style(text_style)
         ui.label(
             (
-                'התחילו מן ההתאמה, אבל חזרו תמיד לתמונה, לתעתוק ולהקשר. עד לבדיקת חוקר, '
+                'התחילו מן ההתאמה, אבל חזרו תמיד לתמונה, לתעתיק ולהקשר. עד לבדיקת חוקר, '
                 'יש לצטט את כתב־היד ואת מקורות הקטלוג — לא את ההצעה כזיהוי ודאי.'
             )
             if is_hebrew
@@ -801,7 +801,7 @@ _DICTIONARY_HELP = {
     },
     'he': {
         'open': "- **מילונים לערבית־יהודית:** הכפתור **עع** (בכותרת \"מילונים לערבית־יהודית\") בתחתית חלונית "
-                "הטקסט מפעיל אותם, והבחירה נשמרת. לחיצה על מילה בתעתוק מציגה ",
+                "הטקסט מפעיל אותם, והבחירה נשמרת. לחיצה על מילה בתעתיק מציגה ",
         'blau': "את ערכיה במילון של יהושע בלאו לטקסטים ערביים־יהודיים מימי הביניים (במהדורה הדיגיטלית של "
                 "[פרויקט MiDRASH](https://blau-dict.netlify.app/about.html))",
         'friedman': "את ערכיה במילון הערבית־היהודית מימי הביניים של מרדכי עקיבא פרידמן (מבוסס על קריאה "
@@ -910,6 +910,58 @@ _WORD_PLACES_HELP = {
 
 def _word_places_bullet(lang: str) -> str:
     return _WORD_PLACES_HELP[lang] if _word_places_served() else ''
+
+
+#: Measuring on the image: a bullet of "Browse by Shelfmark", whose middle part needs the lines' places too.
+_MEASURE_HELP = {
+    'en': ("- **Measure:** Where the size of the photograph is known, the image has a scale bar. The ruler among the image's tools, **Measure** (on a phone, in their ⋮ menu), measures on it: drag between two points for the distance in centimetres and the angle to the horizontal, and move either end again if you like.",
+           " Press a line of writing for its length, the height of its letters and the distance to the next line; the figures of the whole page are under the image.",
+           " The size is known for some of the photographs, mostly Cambridge's and JTS's. Where it is not, **Set the scale by hand** takes it from the ruler in the photograph, for that image only\n"),
+    'he': ("- **מדידה:** כשגודל התצלום ידוע, מוצג על התמונה סרגל קנה מידה. הסרגל שבין כלי התמונה, **מדידה** (בטלפון: בתפריט ⋮ שלהם), מודד עליה: גררו בין שתי נקודות כדי לראות את המרחק בסנטימטרים ואת הזווית לקו האופקי; אפשר להזיז שוב כל אחד מהקצוות.",
+           " לחצו על שורת כתב כדי לראות את אורכה, את גובה האותיות ואת המרחק לשורה הבאה; נתוני העמוד כולו מופיעים מתחת לתמונה.",
+           " הגודל ידוע לחלק מהתצלומים, בעיקר של קיימברידג' ושל JTS. כשהוא אינו ידוע, **כיול ידני** קובע אותו לפי הסרגל שבתצלום, לתמונה הזאת בלבד\n"),
+}
+
+#: What fits in a gap: the bullet after it.
+_GAP_HELP = {
+    'en': "- **What fits in a gap:** Among the image's tools too. Drag across a hole, from the last letter in sight before it to the first one after it, to see about how many letters it held, counting spaces. The letters are measured by the scribe's own hand on that page; where its words are not known, you first mark some clear writing. Under **Do these words fit?** type words to see them over the gap, as wide as this hand would write them, and whether they fit or are too long or too short. Press a word on the image for a copy of it, to move and turn over the gap; **Copy a piece** copies what you drag a box round. The photograph does not change, and the copies are kept in this browser only\n",
+    'he': "- **מה נכנס בפער:** גם הוא בין כלי התמונה. גררו לרוחב החור, מהאות הנראית שלפניו עד האות הנראית שאחריו, כדי לראות בערך כמה אותיות היו בו, כולל הרווחים. האותיות נמדדות לפי כתיבתו של הסופר באותו עמוד; כשהמילים שבעמוד אינן ידועות, מסמנים תחילה קטע של כתב ברור. תחת **האם המילים האלה נכנסות?** הקלידו מילים כדי לראות אותן על הפער, ברוחב שבו הסופר הזה היה כותב אותן, ואם הן נכנסות, ארוכות מדי או קצרות מדי. לחצו על מילה בתמונה כדי לקבל עותק שלה, שאפשר להזיז ולסובב מעל הפער; **העתקת קטע** מעתיק את מה שתקיפו במלבן. התצלום אינו משתנה, והעותקים נשמרים בדפדפן הזה בלבד\n",
+}
+
+
+def _measuring_bullets(lang: str) -> str:
+    """The image's measuring tools, each only while it is on (shared/image_scale.py, shared/gap_tool.py)."""
+    from shared.gap_tool import gap_tool_enabled
+    from shared.image_scale import image_scale_enabled
+    start, lines, end = _MEASURE_HELP[lang]
+    measure = start + (lines if _word_places_served() else '') + end if image_scale_enabled() else ''
+    return measure + (_GAP_HELP[lang] if gap_tool_enabled() else '')
+
+
+#: The Fragment Puzzle's sizes, and its lines of writing, before its export.
+_PUZZLE_SIZES_HELP = {
+    'en': """**Sizes:**
+- Fragments whose photographs were measured come in at their true sizes, so that you can try whether they fit. A scale bar is on the canvas and under the exported picture
+- **Same scale:** On, resizing one fragment resizes them all together. Off, each is resized alone. Turning it on brings the measured fragments to one scale again
+- A mark under a fragment says that its size is not known, or that it is not at its true size; then **True size** gives it its size back. The × closes a mark
+""",
+    'he': """**גדלים:**
+- קטעים שהתצלומים שלהם נמדדו נכנסים בגודלם האמיתי, כדי שתוכלו לבדוק אם הם מתאימים זה לזה. סרגל קנה מידה מופיע על הקנבס ומתחת לתמונה המיוצאת
+- **אותו קנה מידה:** כשהמתג פועל, שינוי הגודל של קטע אחד משנה את כולם יחד. כשהוא כבוי, כל קטע משתנה לבדו. הפעלתו מביאה שוב את הקטעים שנמדדו לאותו קנה מידה
+- סימון מתחת לקטע אומר שגודלו לא ידוע או שהוא לא בגודלו האמיתי; במקרה השני, **גודל אמיתי** מחזיר לו את גודלו. ה־× סוגר את הסימון
+""",
+}
+_PUZZLE_LINES_HELP = {
+    'en': "- **Extend the lines:** Each fragment's lines of writing go on past its edges as thin lines, in a colour of its own, to show which of them meet. Where a fragment's lines are not known, **Draw a line** lets you drag along one\n",
+    'he': "- **הארכת השורות:** שורות הכתב של כל קטע נמשכות אל מעבר לשוליו בקווים דקים, בצבע משלו, כדי לראות אילו מהן נפגשות. כשהשורות של קטע אינן ידועות, **סימון שורה** מאפשר לסמן אחת בגרירה לאורכה\n",
+}
+
+
+def _puzzle_sizes(lang: str) -> str:
+    from shared.image_scale import image_scale_enabled
+    if not image_scale_enabled():
+        return ''
+    return _PUZZLE_SIZES_HELP[lang] + (_PUZZLE_LINES_HELP[lang] if _word_places_served() else '') + '\n'
 
 
 def _catalog_served() -> bool:
@@ -1466,7 +1518,7 @@ This mode offers two search methods inspired by the Bar-Ilan Responsa Project: a
 7. Click **Search** to execute the query
         ''').style('color: var(--text-secondary);').classes('mb-4')
 
-        _md('*Note:* When a query expands beyond 500 terms, the system automatically downgrades options (variants, Judeo-Arabic, plene, etc.) to maintain speed, and displays a notification accordingly.').style('color: var(--text-secondary);')
+        _md('*Note:* When a query stands for too many forms of its words, some options are turned off (variants, Judeo-Arabic, plene and defective spelling), and the page says which.').style('color: var(--text-secondary);')
 
         h3('Line & Text Position Search', classes='text-lg font-semibold mb-2 mt-4', style='color: var(--text-primary);')
         _md('''
@@ -1501,7 +1553,7 @@ Use the **Search only in...** panel (available on both Search and Parallels page
 - Select one or more filters — the manuscript count updates in real time
 - Active filters appear as removable **tags** above the results
 - Filters apply to all search modes (Exact, Variants, Advanced, etc.)
-- On the Browse page, domain and author labels link directly to a filtered search
+- On the Browse page, the domain and author labels open **Browse by Identification**, on that domain or author
 
 **Filter by library:** after searching, the **Filter by library** button in the results bar opens a window where you can **Show only selected** libraries or **Hide selected** libraries. For example, if you want to hide results from RNL, whose complete manuscripts are mostly not from the Cairo Genizah, you can do it here. Your choice is kept for later searches.
         ''').style('color: var(--text-secondary);')
@@ -1778,15 +1830,17 @@ Select **PGP Tags** from the search Mode dropdown to browse manuscripts by topic
             h2('Reading Desk', classes='text-xl font-bold', style='color: var(--text-primary);')
 
         _md('''
-A side-by-side view that allows you to examine multiple manuscripts together, with synchronized images and a version selector for each fragment.
+Several manuscripts open together: their texts one under another, and their images beside them. The fragments of one document, or any manuscripts you want to compare.
 
-The Reading Desk is useful for any researcher who wants to view multiple shelfmarks together\u2014whether they are fragments that join into a single document (according to PGP or other joins) or any collection of manuscripts you wish to examine side by side.
+**Opening it:** On **Browse by Shelfmark**, press **Reading Desk** over the text. The desk opens with the manuscript on show. A list, the shelf and a manuscript's joins can open it too, with all their manuscripts at once.
 
-**How to use:**
-- Click the green **Add to Reading Desk** icon in the toolbar of the Browse by Shelfmark page
-- Add more manuscripts from search results or from browsing other manuscripts
-- Each fragment is displayed with its source image, version selector (including PGP editions if available), and extended information
-- Click **Back to Page View** when done
+**Adding to it:** Type a shelfmark in the box over the desk, or press **Pick from the shelf** or **Add from List**.
+
+**The text:** Each manuscript has its own version chooser. When all the fragments belong to one PGP document, its edition is shown once, for the whole document; **By fragment** goes back to a text for each.
+
+**The images:** **One at a time** shows one large image beside a strip of small ones. **All images** shows them one under another, and the text follows as you scroll. **Puzzle images**, with two manuscripts or more, shows the saved puzzles of these fragments.
+
+The arrows beside a manuscript's name move it up or down on the desk, and the \u2715 takes it off. **Open in Puzzle** opens the Fragment Puzzle with the desk's manuscripts, and **Back to Page View** closes the desk.
         ''').style('color: var(--text-secondary);')
 
     # === Fragment Puzzle ===
@@ -1807,8 +1861,8 @@ A visual canvas for arranging manuscript fragment images side by side to reconst
 - From known joins: when PGP or FJMS joins are available for a fragment, click the joins button to load all related fragments at once
 
 **Canvas Controls:**
-- **Zoom:** Scroll to zoom in/out on the canvas; double-click to reset view
-- **Rotate:** Select a fragment and use the rotate controls (or keyboard arrows) to fine-tune the angle
+- **Zoom:** Scroll to zoom in/out on the canvas; **Fit All** shows all the fragments
+- **Rotate and move:** Select a fragment and use the rotate controls, or **R** and **Shift+R**, to turn it a degree at a time; the keyboard arrows move it
 - **Background removal:** Adjust the threshold slider to remove parchment/paper background from fragment images, isolating the text
 - **Background modes:** Cycle through canvas backgrounds (dark, black, white, checkerboard, parchment, grid) to find the best contrast for your fragments
 - **Crop:** Trim away empty margins from a fragment image
@@ -1818,7 +1872,7 @@ A visual canvas for arranging manuscript fragment images side by side to reconst
 **Layer Controls:**
 - **Bring Forward / Send Backward:** When fragments overlap, use these controls to change the stacking order so you can position fragments on top of or behind each other
 
-**Fragment Selector:**
+''' + _puzzle_sizes('en') + '''**Fragment Selector:**
 - Use the combobox above the canvas to select a loaded fragment; the **Browse** button opens that fragment in the Browse by Shelfmark page
 
 **Saving & Loading:**
@@ -1894,7 +1948,7 @@ This page enables convenient continuous reading of a full manuscript, synchroniz
 - **Edit & Comment:** Submit corrections or add scholarly comments for the benefit of the entire research community, or for yourself (requires login)
 - **PGP Info:** If Princeton Geniza Project data is available, an information panel is displayed with transcriptions, description, tags, and dating (see [PGP Data](#help-pgp) above)
 - **Volume Selector:** Manuscripts with multiple microfilm scans (~1.5% of the collection) show a volume dropdown. Each volume shows its own images and transcription, and page navigation stays within the chosen volume
-''' + _word_places_bullet('en') + _dictionary_bullets('en')).style('color: var(--text-secondary);')
+''' + _word_places_bullet('en') + _measuring_bullets('en') + _dictionary_bullets('en')).style('color: var(--text-secondary);')
 
     # === Pick from the shelf (where the shelf tree is served) ===
     _render_shelf_help('en')
@@ -2124,7 +2178,7 @@ def _create_hebrew_content(precision=None, band_counts=None):
             h2('הקדמה: איך זה עובד?', classes='text-xl font-bold', style='color: var(--text-primary);')
 
         _md('''
-**אתר הגניזה של דיקטה** מאפשר גישה מהירה ומתקדמת לקורפוס התעתוקים של פרויקט "מדרש" (MiDRASH).
+**אתר הגניזה של דיקטה** מאפשר גישה מהירה ומתקדמת לקורפוס התעתיקים של פרויקט "מדרש" (MiDRASH).
 הפלטפורמה מבוססת על מנוע חיפוש מהיר (Tantivy) ומשלבת אלגוריתמים ייחודיים לטיפול בחלק משיבושי הקריאה של אלגוריתם הפענוח של פרויקט מדרש.
 
 **דרישת ייחוס:** תעתיקי מדרש משוחררים ברישיון CC-BY-4.0, ופירוש הדבר שניתן להשתמש בהם תוך ייחוס מתאים. לכן אם אתם משתמשים בתעתיקים, אנא תנו קרדיט ל:
@@ -2300,7 +2354,7 @@ def _create_hebrew_content(precision=None, band_counts=None):
 7. לחצו על **חפש** כדי להפעיל את החיפוש
         ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;').classes('mb-4')
 
-        _md('*הערה:* כאשר שאילתה מתרחבת מעבר ל-500 מונחים, המערכת מבטלת אוטומטית אפשרויות (וריאנטים, ערבית-יהודית, כתיב וכו\') כדי לשמור על מהירות, ומציגה התראה בהתאם.', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;')
+        _md('*הערה:* כשלשאילתה יש יותר מדי צורות אפשריות של המילים, חלק מהאפשרויות נכבות (וריאנטים, ערבית-יהודית, כתיב מלא וחסר), והדף מציין אילו.', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;')
 
         h3('חיפוש לפי מיקום בשורה/טקסט', classes='text-lg font-semibold mb-2 mt-4', style='color: var(--text-primary); direction: rtl; text-align: right;')
         _md('''
@@ -2335,7 +2389,7 @@ def _create_hebrew_content(precision=None, band_counts=None):
 - בחרו מסנן אחד או יותר — מספר כתבי היד מתעדכן בזמן אמת
 - מסננים פעילים מופיעים כ**תגיות** ניתנות להסרה מעל התוצאות
 - המסננים חלים על כל מצבי החיפוש (מדויק, וריאנטים, מתקדם וכו')
-- בדף העיון, תוויות תחום ומחבר מקשרות ישירות לחיפוש מסונן
+- בדף העיון, תוויות התחום והמחבר פותחות את **עיון לפי זיהוי**, באותו תחום או אצל אותו מחבר
 
 **סינון לפי ספרייה:** אחרי החיפוש, הכפתור **סינון לפי ספרייה** שבשורת התוצאות פותח חלון שבו אפשר לבחור **הצג רק נבחרות** או **הסתר נבחרות**, כלומר להציג רק ספריות מסוימות או להסתיר אותן. למשל, אם תרצו להסתיר תוצאות מספריית RNL, המכילה כתבי יד שלמים שרובם כנראה אינם מן הגניזה הקהירית, תוכלו לעשות זאת כאן. הבחירה נשמרת גם לחיפושים הבאים.
         ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;')
@@ -2489,10 +2543,10 @@ def _create_hebrew_content(precision=None, band_counts=None):
 תכונה חזקה ומומלצת להפחתת רעש בתוצאות. אם טקסט המקור שלכם מצטט פסוקי תנ"ך, משנה, תלמוד או טקסטים ידועים אחרים, תוכלו **לטעון מקורות אלה** כך שהתאמות שנמצאו בהם יסוננו בנפרד.
 
 **כיצד להשתמש:**
-1. הרחיבו את הפאנל **"סינון טקסט (החרג מקורות ידועים)"**
+1. הרחיבו את הפאנל **"טקסט סינון (הסרת מקורות ידועים)"**
 2. לחצו על **תנ"ך**, **משנה** או **תלמוד** לטעינת מקורות סטנדרטיים מספריא
-3. או לחצו על **מקורות נוספים...** לעיון בספריית ספריא המלאה
-4. או לחצו על **חיפוש בספריא** לטעינת כל טקסט לפי הפניה (למשל: "רש"י על בראשית א")
+3. או לחצו על **עוד מקורות...** לעיון בספריית ספריא המלאה
+4. או לחצו על **חפש בספריא** לטעינת כל טקסט לפי הפניה (למשל: "רש"י על בראשית א")
 5. או לחצו על **הוסף טקסט מותאם** להדבקת טקסט ייחוס משלכם
 
 התאמות שנמצאו בטקסטי הסינון מופיעות בקטע **"תוצאות שהוחרגו"** נפרד, כך שתוכלו להתמקד במקבילות חדשות. הטקסטים ייטענו אוטומטית גם בחיפוש הבא, עד שתסירו אותם.
@@ -2545,11 +2599,11 @@ def _create_hebrew_content(precision=None, band_counts=None):
             h2('מידע מפרויקט הגניזה של פרינסטון (PGP)', classes='text-xl font-bold', style='color: var(--text-primary);')
 
         _md('''
-המערכת משלבת נתונים מפרויקט הגניזה של פרינסטון (Princeton Geniza Project) — מאגר מחקרי הכולל כ-36,000 מסמכים מקוטלגים עם תעתוקים, תרגומים, תיאורים ותיוג נושאי מפורט.
+המערכת משלבת נתונים מפרויקט הגניזה של פרינסטון (Princeton Geniza Project) — מאגר מחקרי הכולל כ-36,000 מסמכים מקוטלגים עם תעתיקים, תרגומים, תיאורים ותיוג נושאי מפורט.
 
 **תג PGP בתוצאות חיפוש**
 
-כתבי יד שקיים עליהם מידע מפרויקט הגניזה של פרינסטון מסומנים בתג ירוק "PGP" בתוצאות החיפוש, כך שתוכלו לזהות במהירות כתבי יד עם תעתוקים ומידע מחקרי נוסף.
+כתבי יד שקיים עליהם מידע מפרויקט הגניזה של פרינסטון מסומנים בתג ירוק "PGP" בתוצאות החיפוש, כך שתוכלו לזהות במהירות כתבי יד עם תעתיקים ומידע מחקרי נוסף.
 
 **מידע PGP בעיון לפי מספר מדף**
 
@@ -2560,9 +2614,9 @@ def _create_hebrew_content(precision=None, band_counts=None):
 - **תיארוך** (כולל נימוק אם קיים)
 - **קישור ל-PGP** לצפייה במסמך המקורי באתר פרינסטון
 
-**תעתוקים ותרגומים**
+**תעתיקים ותרגומים**
 
-כשקיימים תעתוקים או תרגומים של חוקרים מפרויקט הגניזה של פרינסטון, הם זמינים בבורר הגרסאות לצד התעתוק האוטומטי. המערכת מעדיפה אוטומטית תעתוק PGP (אם קיים) על פני הקריאה האוטומטית.
+כשקיימים תעתיקים או תרגומים של חוקרים מפרויקט הגניזה של פרינסטון, הם זמינים בבורר הגרסאות לצד התעתיק האוטומטי. המערכת מעדיפה אוטומטית תעתיק PGP (אם קיים) על פני הקריאה האוטומטית.
 
 **חיפוש לפי תגיות**
 
@@ -2577,15 +2631,17 @@ def _create_hebrew_content(precision=None, band_counts=None):
             h2('שולחן עיון (Reading Desk)', classes='text-xl font-bold', style='color: var(--text-primary);')
 
         _md('''
-תצוגה מקבילה המאפשרת עיון במספר כתבי יד זה לצד זה, עם תמונות מסונכרנות ובורר גרסאות לכל קטע בנפרד.
+כמה כתבי יד פתוחים יחד: הטקסטים שלהם זה מתחת לזה, והתמונות שלהם לצדם. אלה יכולים להיות הקטעים של מסמך אחד, או כל כתבי יד שתרצו להשוות.
 
-שולחן העיון שימושי לכל חוקר המעוניין לצפות בכמה מספרי מדף יחד — בין אם מדובר בקטעים המצטרפים למסמך אחד (על פי PGP או צירופים אחרים) ובין אם בכל אוסף כתבי יד שברצונכם לעיין בהם זה לצד זה.
+**פתיחה:** בעמוד **עיון לפי מספר מדף** לחצו על **שולחן עיון** שמעל הטקסט. השולחן נפתח עם כתב היד המוצג. אפשר לפתוח אותו גם מרשימה, מהמדף ומהצירופים של כתב יד, עם כל כתבי היד שלהם יחד.
 
-**כיצד להשתמש:**
-- לחצו על הסמל הירוק **הוסף לשולחן העיון** בסרגל הכלים של עמוד עיון לפי מספר מדף
-- הוסיפו כתבי יד נוספים מתוצאות חיפוש או מעיון בכתבי יד אחרים
-- כל קטע מוצג עם תמונת המקור, בורר גרסאות (כולל תעתוקי PGP אם קיימים), ומידע מורחב
-- לסיום לחצו **חזרה לתצוגת עמוד**
+**הוספה:** הקלידו מספר מדף בתיבה שמעל השולחן, או לחצו על **בחירה מהמדף** או על **הוסף מרשימה**.
+
+**הטקסט:** לכל כתב יד יש בורר גרסאות משלו. כשכל הקטעים שייכים למסמך PGP אחד, המהדורה שלו מוצגת פעם אחת, למסמך כולו; **לפי קטע** מחזיר טקסט לכל קטע.
+
+**התמונות:** **תמונה אחת** מציגה תמונה גדולה לצד פס של תמונות קטנות. **כל התמונות** מציגה אותן זו מתחת לזו, והטקסט עובר איתן כשגוללים. **תמונות פאזל**, כשיש שני כתבי יד או יותר, מציגה את הפאזלים השמורים של הקטעים האלה.
+
+החיצים שליד שם כתב היד מעבירים אותו למעלה או למטה בשולחן, וה-\u2715 מסיר אותו. **פתח בפאזל** פותח את פאזל הקטעים עם כתבי היד שבשולחן, ו**חזרה לתצוגת עמוד** סוגר את השולחן.
         ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;')
 
     # === Fragment Puzzle ===
@@ -2606,8 +2662,8 @@ def _create_hebrew_content(precision=None, band_counts=None):
 - מצירופים ידועים: כשקיימים צירופי PGP או פרידברג לקטע מסוים, לחצו על כפתור הצירופים כדי לטעון את כל הקטעים הקשורים בבת אחת
 
 **פקדי הקנבס:**
-- **זום:** גלילה להגדלה/הקטנה; לחיצה כפולה לאיפוס התצוגה
-- **סיבוב:** בחרו קטע והשתמשו בפקדי הסיבוב (או במקשי החצים) לכוונון עדין של הזווית
+- **זום:** גלילה להגדלה/הקטנה; **התאם הכל** מציג את כל הקטעים
+- **סיבוב והזזה:** בחרו קטע והשתמשו בפקדי הסיבוב, או במקשים **R** ו-**Shift+R**, כדי לסובב אותו מעלה אחר מעלה; מקשי החצים מזיזים אותו
 - **הסרת רקע:** כוונו את מחוון הסף להסרת רקע הקלף/נייר מתמונות הקטעים, לבידוד הטקסט
 - **מצבי רקע:** מעבר בין רקעי קנבס (כהה, שחור, לבן, משובץ, קלף, רשת) למציאת הניגודיות האופטימלית
 - **חיתוך:** חיתוך שוליים ריקים מתמונת קטע
@@ -2615,9 +2671,9 @@ def _create_hebrew_content(precision=None, band_counts=None):
 - **ניווט בדפים:** השתמשו בפקדי עמוד קודם/הבא למעבר בין רקטו וורסו, או לניווט לדפים אחרים של אותו כתב יד
 
 **שכבות:**
-- **הבא קדימה / שלח אחורה:** כשקטעים חופפים, השתמשו בפקדים אלה לשינוי סדר השכבות כדי למקם קטעים מעל או מתחת לאחרים
+- **הבא קדימה / העבר אחורה:** כשקטעים חופפים, השתמשו בפקדים אלה לשינוי סדר השכבות כדי למקם קטעים מעל או מתחת לאחרים
 
-**בורר קטעים:**
+''' + _puzzle_sizes('he') + '''**בורר קטעים:**
 - השתמשו בתיבת הבחירה מעל הקנבס לבחירת קטע טעון; כפתור **עיון** פותח את הקטע בעמוד עיון לפי מספר מדף
 
 **שמירה וטעינה:**
@@ -2691,9 +2747,9 @@ def _create_hebrew_content(precision=None, band_counts=None):
 - **חיפוש מקבילות:** חיפוש מקבילות לטקסט העמוד הנוכחי
 - **כתיב (Ktiv):** פתיחת כתב היד באתר "כתיב" של הספרייה הלאומית
 - **עריכה והערות:** הגישו תיקונים או הוסיפו הערות מחקריות לטובת כלל קהילת החוקרים, או לעצמכם (דורש התחברות)
-- **מידע PGP:** אם קיים מידע מפרויקט הגניזה של פרינסטון, יוצג פאנל מידע עם תעתוקים, תיאור, תגיות ותיארוך (ראו [מידע PGP](#help-pgp) לעיל)
-- **בורר כרכים:** בכתבי יד שיש להם כמה סריקות מיקרופילם (כ-1.5% מהאוסף) מופיע תפריט לבחירת כרך. לכל כרך מוצגות התמונות והתעתוק שלו, וניווט העמודים נשאר בתוך הכרך שנבחר
-''' + _word_places_bullet('he') + _dictionary_bullets('he'), extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;')
+- **מידע PGP:** אם קיים מידע מפרויקט הגניזה של פרינסטון, יוצג פאנל מידע עם תעתיקים, תיאור, תגיות ותיארוך (ראו [מידע PGP](#help-pgp) לעיל)
+- **בורר כרכים:** בכתבי יד שיש להם כמה סריקות מיקרופילם (כ-1.5% מהאוסף) מופיע תפריט לבחירת כרך. לכל כרך מוצגות התמונות והתעתיק שלו, וניווט העמודים נשאר בתוך הכרך שנבחר
+''' + _word_places_bullet('he') + _measuring_bullets('he') + _dictionary_bullets('he'), extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;')
 
     # === Pick from the shelf (where the shelf tree is served) ===
     _render_shelf_help('he')

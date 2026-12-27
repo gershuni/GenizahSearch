@@ -52,17 +52,20 @@ def _desktop_names(lang):
     return [unescape(name) for name in re.findall(r'<b>(.+?)</b>', section) if not re.fullmatch(r'\d\.', name)]
 
 
+NUMBER = ' ({n})'       # a box's label ends with it; the Help names the box without it
+
+
 @pytest.mark.parametrize('lang', ['en', 'he'])
 def test_the_desktops_section_names_what_its_lab_says(lang):
     """Each name in bold is a text of the lab's own modules, or of the buttons that lead to it."""
     import ast
     from pathlib import Path
     root, said = Path(__file__).resolve().parents[1] / 'desktop', set()
-    for path in [root / 'join_workbench.py', *root.glob('joins_*.py')]:
+    for path in [root / 'join_workbench.py', *root.glob('joins_*.py'), root.parent / 'shared' / 'lab_measures.py']:
         said |= {node.value for node in ast.walk(ast.parse(path.read_text(encoding='utf-8')))
                  if isinstance(node, ast.Constant) and isinstance(node.value, str)}
     said |= {'Find joins', 'Browse by Shelfmark', 'Words on image'}       # Browse's own
-    known = said if lang == 'en' else {TRANSLATIONS[text] for text in said if text in TRANSLATIONS}
+    known = {(text if lang == 'en' else TRANSLATIONS.get(text, text)).removesuffix(NUMBER) for text in said}
     names = _desktop_names(lang)
     assert len(names) > 40
     assert [n for n in names if n not in known and n not in DESKTOP_OWN] == []
@@ -70,7 +73,8 @@ def test_the_desktops_section_names_what_its_lab_says(lang):
 
 def test_the_desktops_section_names_the_same_things_in_both_languages():
     en, he = _desktop_names('en'), _desktop_names('he')
-    assert [TRANSLATIONS[n] for n in en if n in TRANSLATIONS and n != 'Joins Lab'] == [
+    words = {text.removesuffix(NUMBER): said.removesuffix(NUMBER) for text, said in TRANSLATIONS.items()}
+    assert [words[n] for n in en if n in words and n != 'Joins Lab'] == [
         n for n in he if n not in DESKTOP_OWN and n != TRANSLATIONS['Joins Lab']]
 
 

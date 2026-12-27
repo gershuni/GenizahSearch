@@ -809,6 +809,7 @@ from web.atlas_assets import (
 from web.discovery_assets import load_discovery_state, discovery_available  # noqa: F401 -- discovery_available is the gating predicate, imported here so the discovery surfaces can use it from this module
 from web.passage_assets import load_passage_state  # passage-matching parallels search
 from web.ai_listings import page_description as ai_page_description  # the live AI listings
+from web import new_controls  # the mark on a new control, for a while
 from web import whats_new  # What's New since the reader's version
 from web.components import whats_new_sign, whats_new_tour
 from web.tool_icons import SITE_MARK, tool_icon  # the site's own icons: its tools in the menu, its mark
@@ -1820,6 +1821,7 @@ def create_layout():
     # side menu and a phone's bar here, and the home page's line. /whats-new itself shows none.
     news = whats_new.open_page(request_contextvar.get(), returning=returning, kept=kept)
     signs = whats_new_sign.open_signs(news)
+    ui.add_head_html(new_controls.head_html(news.shown))
     if news.tour:
         ui.add_head_html(whats_new_tour.head_html(news))
     show_signs = current_page != whats_new.PAGE
@@ -3266,7 +3268,7 @@ def reset_hints_route():
     from web.pages.browse_reading import SEEN_KEY as reading_mode_seen
     for key in (whats_new.STATE_KEY, whats_new.OLD_KEY, 'hint_responsa_seen', 'hint_tabular_seen', reading_mode_seen):
         safe_user_pop(key, None)
-    ui.add_head_html(f'<script>{whats_new.DROP_COPY_JS}</script>')
+    ui.add_head_html(f'<script>{whats_new.DROP_COPY_JS};{new_controls.DROP_JS}</script>')
     ui.navigate.to('/')
 
 @ui.page('/settings', title='Settings | הגדרות — Dicta Genizah Search')

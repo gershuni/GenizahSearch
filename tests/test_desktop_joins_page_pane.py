@@ -44,7 +44,7 @@ def _text(reader, text, pages=3):
 def test_a_page_opens_with_its_text_then_its_image(pane, made):
     pane.open(sid(1), 2)
     [reader] = made["PageReader"]
-    assert reader.args == ("the searcher", "the catalogue", sid(1), 2, True) and reader.started
+    assert reader.args == ("the searcher", "the catalogue", sid(1), 2, True, "") and reader.started
     _text(reader, "אבגד\nשורה")
     assert pane.shown == [(2, 3, "אבגד\nשורה", "MiDRASH-v0.8")] and pane.browser.toPlainText() == "אבגד\nשורה"
     assert pane.where.full_text.strip("\u2066\u2069") == "2/3"
@@ -63,6 +63,17 @@ def test_the_words_found_are_marked_in_the_text(pane, made):
     assert "background-color" in html and "אבג" in html
 
 
+def test_the_last_pages_text_does_not_stand_for_the_page_being_read(pane, made):
+    pane.open(sid(1), 1)
+    _text(made["PageReader"][0], "אבגד")
+    pane.step(1)
+    assert pane.where.full_text.strip("\u2066\u2069") == "2/3" and pane.browser.toPlainText() == "" == pane.text
+    _text(made["PageReader"][1], "הוזח")
+    pane.open(sid(2), 1)
+    assert pane.browser.toPlainText() == ""
+    assert [page for page, _pages, _lines, _version in pane.shown] == [1, 2]    # nothing is told until it is read
+
+
 def test_a_late_answer_of_an_earlier_page_is_dropped(pane, made):
     pane.open(sid(1), 1)
     first = made["PageReader"][0]
@@ -73,7 +84,7 @@ def test_a_late_answer_of_an_earlier_page_is_dropped(pane, made):
     pane.next.click()
     second = made["PageReader"][1]
     assert first.cancelled and made["ImageLoaderThread"][0].cancelled and pane.turns == [2]
-    assert second.args[-1] is False                                 # the fragment's images are known
+    assert second.args[4] is False                                  # the fragment's images are known
     _text(second, "שני")
     late_text({"text": "ראשון", "total_pages": 3})
     late_image(picture(99))
@@ -156,7 +167,7 @@ def test_another_fragment_and_none(pane, made):
     pane.open(sid(1), 2)
     _text(made["PageReader"][0], "א")
     pane.open(sid(2), 1)
-    assert pane.pages == 0 and pane.images == [] and made["PageReader"][1].args[-1] is True
+    assert pane.pages == 0 and pane.images == [] and made["PageReader"][1].args[4] is True
     pane.close_page()
     assert made["PageReader"][1].cancelled and pane.sys_id == "" and pane.browser.toPlainText() == ""
     assert not pane.next.isEnabled() and pane.where.full_text == ""
@@ -198,9 +209,9 @@ def test_closing_stops_what_is_read(pane, made):
 
 # -- the reader itself ---------------------------------------------------------------------------------------
 
-def _run(searcher, catalogue, images_too=True, cancel=False):
+def _run(searcher, catalogue, images_too=True, cancel=False, volume=""):
     from desktop.joins_page_pane import PageReader
-    reader = PageReader(searcher, catalogue, sid(1), 2, images_too)
+    reader = PageReader(searcher, catalogue, sid(1), 2, images_too, volume)
     got = []
     reader.text_ready.connect(lambda there: got.append(("text", there)))
     reader.images_ready.connect(lambda meta: got.append(("images", meta)))
@@ -208,6 +219,44 @@ def _run(searcher, catalogue, images_too=True, cancel=False):
         reader.cancel()
     reader.run()                                                    # on this thread
     return got
+
+
+@pytest.fixture
+def two_volumes(monkeypatch):
+    """The first manuscript has two, and each numbers its pages from 1: the second one's name."""
+    from desktop import joins_workers
+    volumes = [{"ie_id": "IE1", "suffix": 1}, {"ie_id": "IE2", "suffix": 2}]
+    monkeypatch.setattr("genizah_core.get_volumes_for_sys_id", lambda _sid: volumes)
+    monkeypatch.setattr(joins_workers, "get_volumes_for_sys_id", lambda s: volumes if s == sid(1) else [])
+    return joins_workers.volume_of(sid(1), "IE2_P000001_FL21")
+
+
+def test_a_page_of_a_later_volume_is_read_there(two_volumes, monkeypatch):
+    from desktop.joins_workers import library_picture, page_picture_url, volume_of
+    assert (two_volumes, volume_of(sid(3), "IE2_P000001_FL21"), volume_of(sid(1), f"{sid(1)}|vs")) == ("IE2", "", "")
+    of = {None: "FL11", "IE1": "FL11", "IE2": "FL21"}
+    searcher = SimpleNamespace(get_browse_page=lambda _sid, page, volume_ie=None: {"p_num": page, "full_header": of[volume_ie]})
+    catalogue = SimpleNamespace(enrich_metadata=lambda _sid, suffix=1: {"suffix": suffix}, parse_full_id_components=lambda h: {"fl_id": h},
+                                _resolve_thumbnail=lambda ids: f"https://iiif.nli.org.il/IIIFv21/{ids[0]}/full/400,/0/default.jpg")
+    assert _run(searcher, catalogue, volume="IE2") == [("text", {"p_num": 2, "full_header": "FL21"}), ("images", {"suffix": 2})]
+    assert "FL21" in page_picture_url(searcher, catalogue, sid(1), 1, 400, "IE2")
+    monkeypatch.setattr("shared.library_images.library_page_image", lambda *_a: "the library's first page")
+    assert library_picture(catalogue, sid(1), 1, 400, "IE1")() == "the library's first page"
+    assert library_picture(catalogue, sid(1), 1, 400, "IE2")() == ""        # its own are counted from the first
+
+
+def test_the_pages_of_a_later_volume_have_its_images(pane, made, two_volumes):
+    pane.open(sid(1), 1, two_volumes)
+    assert made["PageReader"][-1].args[-1] == "IE2"
+    library = [{"url": "https://library/1.jpg"}, {"url": "https://library/2.jpg"}]
+    made["PageReader"][-1].images_ready.emit({"images": library, "images_ext": library, "external_provider": "manchester",
+                                              "images_nli": [{"url": "https://h/second-1.jpg"}]})
+    assert "second-1.jpg" in made["ImageLoaderThread"][-1].args[0]
+    pane.pages = 2
+    pane.step(1)
+    assert made["PageReader"][-1].args[-1] == "IE2"
+    pane.open(sid(1), 1)                                            # the same number, of the first
+    assert made["PageReader"][-1].args[-2:] == (True, "")
 
 
 def test_the_reader_reads_the_text_first_and_survives_what_fails():

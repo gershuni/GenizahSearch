@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Tests for PuzzleDocument and PuzzleFragment data model."""
 
-from shared.puzzle_model import PuzzleDocument, PuzzleFragment
+from shared.puzzle_model import PuzzleDocument, PuzzleFragment, count_on
 
 
 class TestPuzzleFragment:
@@ -163,3 +163,16 @@ class TestExternalFragmentFields:
         assert frag.image_url == ''
         assert frag.external_provider == ''
         assert frag.page_index == -1
+
+
+def test_the_images_width_is_kept_where_it_is_known_and_older_puzzles_stay_as_they_were():
+    known = PuzzleFragment('990001112220205171', '1r', '', x=3.0, scale=0.4, external_provider='jts', image_width=2000)
+    bare = PuzzleFragment('990001112230205171', '1r', 'FL2')
+    text = PuzzleDocument(fragments=[known, bare]).to_json()
+    assert text.count('image_width') == 1
+    back = PuzzleDocument.from_json(text).fragments
+    assert back == [known, bare]
+    count_on(back[1], 800, 1000)
+    assert back[1] == bare                      # its width was not recorded: nothing to go by
+    count_on(back[0], 2000, 2500)
+    assert back[0] == known                     # the same width

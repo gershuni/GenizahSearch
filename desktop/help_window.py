@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import math
 import os
+import re
 
 from PyQt6 import sip
 from PyQt6.QtCore import Qt, QTimer, QEvent, QUrl, QPoint
@@ -25,6 +26,8 @@ from PyQt6.QtWidgets import (QApplication, QDialog, QHBoxLayout, QLabel, QLineEd
                              QVBoxLayout)
 
 from genizah_core import Config, tr, load_app_config, save_app_config, get_logger
+from shared.gap_tool import gap_tool_enabled
+from shared.image_scale import image_scale_enabled
 
 logger = get_logger(__name__)
 
@@ -43,6 +46,10 @@ MIN_POINTS, MAX_POINTS = 6.0, 40.0
 #: The farthest a saved zoom is taken from the default size: past it the text is at a limit at
 #: any program size (a config written by hand, or damaged, cannot carry a runaway number on).
 ZOOM_SPAN = MAX_POINTS - MIN_POINTS
+
+#: What Help says of measuring and of gaps: only with what it tells of (``IMAGE_SCALE_ENABLED``, ``GAP_TOOL_ENABLED``).
+_SCALE_PARTS = re.compile(r"<!-- START_IMAGE_SCALE -->.*?<!-- END_IMAGE_SCALE -->", re.DOTALL)
+_GAP_PARTS = re.compile(r"<!-- START_GAP_TOOL -->.*?<!-- END_GAP_TOOL -->", re.DOTALL)
 
 _ENTRY = Qt.ItemDataRole.UserRole          # a contents entry's (anchor, position in the text)
 
@@ -464,6 +471,10 @@ class HelpDialog(QDialog):
                 e_idx = content.find(end_marker)
                 if s_idx != -1 and e_idx != -1:
                     content = content[:s_idx] + content[e_idx + len(end_marker):]
+                if not image_scale_enabled():
+                    content = _SCALE_PARTS.sub("", content)
+                if not gap_tool_enabled():
+                    content = _GAP_PARTS.sub("", content)
 
                 # No colours of its own: the text follows the palette, light or dark.
                 self.text.html = content

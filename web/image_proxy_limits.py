@@ -48,6 +48,7 @@ IMAGE_PROXY_DAILY_LIMIT_MESSAGE = (
 _ID_ROUTES = (
     'nli_image', 'nli_image_by_sysid', 'cambridge_image', 'manchester_image', 'jts_image',
     'katz_image', 'oxford_image', 'oxford_image_url', 'oxford_images', 'puzzle_folios',
+    'puzzle_photo_size', 'puzzle_lines',
 )
 # ... this one a folder and a file name (the Bodleian's images, shared/bodleian_images.py) ...
 _PAIR_ROUTES = ('bodleian_image',)

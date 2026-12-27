@@ -785,6 +785,27 @@ def test_get_manchester_canvases_multi_leaf(test_db):
     assert canvases[2]['folio_num'] == 2
 
 
+def test_get_manchester_canvases_come_in_the_order_of_the_leaves(test_db):
+    """By name leaf 10 comes before leaf 2, and Browse showed its image beside the text of leaf 2."""
+    conn = sqlite3.connect(test_db)
+    for n, leaf in enumerate((1, 2, 10)):
+        source = f"rylands_order{n}"
+        conn.execute("INSERT INTO manchester_luna (image_source_name, luna_id, jrl_filename) VALUES (?, ?, ?)",
+                     (source, f"UoMUoML~{n}", source))
+        conn.execute(
+            "INSERT INTO nli_images VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            ("Manchester", "Manchester", "Manchester", "מנצ'סטר", "Rylands",
+             "Gaster 900", "INV_M9", "", "", "", "M009", "", "",
+             f"FGP_O{n}", f"900{n}", f"Gaster_900__L{leaf}F0B0S1", source, "", "", "",
+             "3", "", "Paper", "10x15", ""))
+    conn.commit()
+    conn.close()
+    svc = NliCrossrefService(db_path=test_db)
+    canvases = svc.get_manchester_canvases("M009")
+    svc.close()
+    assert [canvas["label"] for canvas in canvases] == ["1r", "2r", "10r"]
+
+
 def test_get_manchester_canvases_no_luna_id(test_db):
     """sys_id with 1 image whose luna_id is NOT in manchester_luna returns empty list."""
     conn = sqlite3.connect(test_db)

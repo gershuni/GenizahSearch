@@ -4,13 +4,14 @@ Browse, the Manuscript Viewer, the search results' menu, the comments window and
 
 The client is the real one over a stand-in database (tests/community_fakes.py): no test reaches the live one.
 """
+import dataclasses
 import re
 import sys
 import threading
 import types
 
 import pytest
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QEvent, QObject, Qt
 from PyQt6.QtWidgets import QCheckBox, QComboBox, QDialog, QLabel, QMainWindow, QMessageBox, QWidget
 
 import genizah_app
@@ -21,7 +22,7 @@ from desktop import community_share as share_module
 from desktop import corrections_ui, result_dialog
 from shared.community import FINDING, IDENTIFICATION, QUESTION, Place, places_of
 from shared.community_words import COMMENT
-from tests.community_fakes import ME, MS_A, MS_B, NAMES, Db, note, post, refuse_real_clients
+from tests.community_fakes import ME, MS_A, MS_B, NAMES, OTHER, Db, note, post, refuse_real_clients
 from tests.community_window import APP, UI, Catalogue, Window, answered, close, make_client, read, settle, without_pictures
 
 pytestmark = pytest.mark.gui
@@ -252,13 +253,102 @@ def test_an_author_edits_what_was_posted_and_its_volume_stays(window, db, monkey
     assert dialog.title.text() == 'Mine' and dialog.anonymous.isChecked() and dialog.choices.chosen() == QUESTION
     assert dialog.places == [Place(MS_A, NAMES[MS_A], 2, 'IE20')] and not dialog.written()
     dialog.title.setText('Mine, but better')
+    dialog._set_page(dialog.places[0], 3)
     assert dialog.written()
     dialog.send.click()
     settle()
     [(act, table, values, ids)] = db.writes
     assert (act, table, ids) == ('update', 'discoveries', [1])
-    assert values == {'title': 'Mine, but better', 'content': 'Text 1', 'type': 'question', 'is_anonymous': True, 'shelfmarks': [
-        {'document_id': MS_A, 'shelfmark': NAMES[MS_A], 'page_number': 2, 'ie_id': 'IE20'}]}
+    assert values == {'title': 'Mine, but better', 'is_anonymous': True, 'shelfmarks': [
+        {'document_id': MS_A, 'shelfmark': NAMES[MS_A], 'page_number': 3, 'ie_id': 'IE20'}]}
+
+
+def test_an_edit_writes_only_what_was_changed(window, db):
+    """A post holds more than the form shows: two images of a manuscript, notes, a kind there is no more, a long title."""
+    db.rows['discoveries'] = [post(1, title='Long ' * 80 + 'end', user_id=ME, type='note', shelfmarks=[
+        {'document_id': MS_A, 'shelfmark': NAMES[MS_A], 'page_number': 1, 'notes': 'the colophon'},
+        {'document_id': MS_A, 'shelfmark': NAMES[MS_A], 'page_number': 2}])]
+    before = dict(db.rows['discoveries'][0])
+    read(window)
+    window.community_tab.edit_post(window.community_tab.shown.community.post(1))
+    dialog = opened(window)
+    dialog.text.setPlainText('Said better')
+    dialog.send.click()
+    settle()
+    assert db.rows['discoveries'][0] == {**before, 'content': 'Said better'}
+
+
+@pytest.mark.parametrize('change', [
+    lambda dialog: dialog.choices.buttons[FINDING].click(), lambda dialog: dialog._set_page(dialog.places[0], None),
+    lambda dialog: dialog._remove(dialog.places[0]), lambda dialog: dialog.anonymous.click()])
+def test_any_change_to_a_post_is_asked_about_before_it_is_lost(window, monkeypatch, change):
+    asked = []
+    monkeypatch.setattr(actions, 'ask', lambda _asker, *what: asked.append(what[0]) or True)
+    read(window)
+    edited = window.community_tab.shown.community.post(1)
+    window.community_tab.edit_post(edited)
+    opened(window).reject()
+    assert asked == []
+    window.community_tab.edit_post(edited)
+    dialog = opened(window)
+    change(dialog)
+    dialog.reject()
+    assert asked == ['Close without sending?']
+
+
+@pytest.mark.parametrize('open_one', [comment, lambda window: form(window, places=(Place(MS_A, NAMES[MS_A]),))])
+def test_a_window_stays_until_what_it_sends_is_answered(window, db, monkeypatch, open_one):
+    """Closed meanwhile, it said that what was written would be lost; it was posted, and nothing told of it."""
+    monkeypatch.setattr(actions, 'ask', lambda _asker, *what: pytest.fail(f'asked {what}'))
+    dialog = open_one(window)
+    dialog.text.setPlainText('x')
+    if hasattr(dialog, 'title'):
+        dialog.title.setText('A title')
+    db.hold()
+    dialog.send.click()
+    for leave in (dialog.reject, dialog.close, dialog.cancel.click):
+        leave()
+        assert dialogs(window) == [dialog] and not dialog.cancel.isEnabled()
+    db.release()
+    settle()
+    assert dialogs(window) == [] and len(db.writes) == 1 and window.said()
+
+
+@pytest.mark.parametrize('goes_on', [False, True])
+def test_what_is_sent_after_another_account_signed_in_is_asked_about(window, client, db, monkeypatch, goes_on):
+    """The viewer's window leaves the main one free, and an account can be changed there."""
+    asked = []
+    monkeypatch.setattr(actions, 'ask', lambda _asker, *what: asked.append(what) or goes_on)
+    dialog = comment(window)
+    dialog.text.setPlainText('x')
+    client.current_user = dataclasses.replace(client.current_user, _uuid=OTHER, full_name='Dan Example')
+    dialog.send.click()
+    settle()
+    assert len(asked) == 1 and 'Dan Example' in asked[0][2]
+    assert [values['author_id'] for _act, _table, values, _ids in db.writes] == ([OTHER] if goes_on else [])
+    if not goes_on:
+        assert dialogs(window) == [dialog] and dialog.text.toPlainText() == 'x'
+
+
+@pytest.mark.parametrize('open_one', [
+    comment, lambda window: form(window, places=(Place(MS_A, NAMES[MS_A], 3),)),
+    lambda window: form(window, places=(Place(MS_A, NAMES[MS_A], 3),))._set_page(Place(MS_A, NAMES[MS_A], 3), 2)])
+def test_no_part_of_a_window_is_a_window_of_its_own_for_a_moment(window, open_one):
+    """A widget made visible before it has its place is shown on the screen by itself."""
+    shown = []
+
+    class Eye(QObject):
+        def eventFilter(self, what, event):  # noqa: N802 - Qt API
+            if event.type() == QEvent.Type.Show and isinstance(what, QWidget) and what.isWindow() and not isinstance(what, QDialog):
+                shown.append(type(what).__name__)
+            return False
+    eye = Eye()
+    APP.installEventFilter(eye)
+    try:
+        open_one(window)
+    finally:
+        APP.removeEventFilter(eye)
+    assert shown == []
 
 
 def test_a_typed_shelfmark_is_looked_up_off_the_ui_thread_and_added_once(window, said, monkeypatch):
@@ -279,6 +369,26 @@ def test_a_typed_shelfmark_is_looked_up_off_the_ui_thread_and_added_once(window,
     assert [place.sys_id for place in dialog.places] == [MS_B, MS_A]
     assert said == ['It is already here.', 'No manuscript with this shelfmark was found.', 'Could not look it up. Try again.']
     assert where == [False] * 5
+
+
+def test_a_post_waits_for_the_shelfmark_that_is_looked_up_and_keeps_the_next_one_typed(window, db, monkeypatch):
+    go = threading.Event()
+    monkeypatch.setattr(Catalogue, 'resolve_system_by_shelfmark',
+                        lambda _self, _typed: (go.wait(5), {'sys_id': MS_B, 'selected_shelfmark': NAMES[MS_B]})[1])
+    dialog = form(window, places=(Place(MS_A, NAMES[MS_A]),))
+    dialog.title.setText('Two leaves')
+    dialog.text.setPlainText('of one codex')
+    dialog.typed.setText('T-S B2.2')
+    dialog.add.click()
+    dialog.typed.setText('ENA 3')                       # the next one, while the first is looked up
+    dialog.send.click()
+    assert not dialog.send.isEnabled()
+    go.set()
+    settle()
+    assert db.writes == [] and [place.sys_id for place in dialog.places] == [MS_A, MS_B] and dialog.typed.text() == 'ENA 3'
+    dialog.send.click()
+    settle()
+    assert [entry['document_id'] for entry in db.writes[0][2]['shelfmarks']] == [MS_A, MS_B]
 
 
 @pytest.mark.parametrize('side, near', [(Qt.LayoutDirection.LeftToRight, Qt.AlignmentFlag.AlignLeft),
@@ -389,10 +499,10 @@ def test_an_edit_leaves_an_image_that_names_no_volume_as_it_was(window, db, monk
     read(window)
     window.community_tab.edit_post(window.community_tab.shown.community.post(1))
     dialog = opened(window)
-    dialog.text.setPlainText('Said better')
+    dialog.take(MS_B)
     dialog.send.click()
     settle()
-    [place] = db.writes[0][2]['shelfmarks']
+    [place, _added] = db.writes[0][2]['shelfmarks']
     assert place['page_number'] == 2 and 'ie_id' not in place
 
 
@@ -497,4 +607,7 @@ def test_the_programs_window_is_found_from_one_over_it(program):
     child = QWidget(program)
     assert share_module.main_window_of(QWidget(child)) is program
     assert share_module.main_window_of(types.SimpleNamespace(_app=program)) is program
+    viewer = QWidget()                  # the Manuscript Viewer has no parent, and a window over it knows no ``_app``
+    viewer._app = program
+    assert share_module.main_window_of(QWidget(viewer)) is program
     APP.processEvents()

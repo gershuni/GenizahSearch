@@ -1008,6 +1008,32 @@ def test_flipping_an_external_fragment_loads_the_other_side_by_its_url(env, flip
     assert (item.pixmap().width(), item.pixmap().height()) == (50, 20)
 
 
+def test_the_background_is_stored_as_it_is_seen(env):
+    """The Bodleian's photographs come with their background. Taken away by the slider it came back when the puzzle
+    was opened again, and in an exported picture; put back by it, or the page turned, it was taken away."""
+    win = env.win
+    win.add_fragment("990103", "MS Heb. c 1", "1r", "", image_url="https://x/c1.jpg", external_provider="oxford", page_index=0)
+    (loader,) = pwh.take_started()
+    loader.deliver()
+    win._folio_lists["990103"] = [
+        {"fl_id": "", "label": "1r", "image_url": "https://x/c1.jpg", "page_index": 0, "external_provider": "oxford"},
+        {"fl_id": "", "label": "1v", "image_url": "https://x/c2.jpg", "page_index": 1, "external_provider": "oxford"}]
+    assert loader.kwargs["processed"] is False
+    for value in (None, 60, 0):
+        env.select_only(next(iter(win._fragment_items.values())))
+        if value is not None:
+            win.slider_threshold.setValue(value)
+            win._on_threshold_changed()
+            (loader,) = pwh.take_started()
+            loader.deliver()
+        seen = loader.kwargs["processed"]
+        assert seen is bool(value) and win._build_fragments_list()[0].processed is seen
+        win._flip_recto_verso()
+        (loader,) = pwh.take_started()
+        loader.deliver()
+        assert loader.kwargs["processed"] is seen
+
+
 def test_a_reload_that_arrives_after_the_fragment_moved_on_is_dropped(env):
     """A threshold reload still in flight when the fragment stepped to the
     next folio arrived under the old key and made a second item around the

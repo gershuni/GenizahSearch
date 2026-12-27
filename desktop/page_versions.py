@@ -31,6 +31,8 @@ logger = get_logger(__name__)
 
 #: The page's own machine transcription, which every page's list has.
 V08 = {"source": "original"}
+#: A correction in one of these is its author's and the reviewers' alone.
+NOT_EVERYONES = ("rejected", "draft", "pending")
 
 
 class PageSources(PGPSourceWorker):
@@ -69,7 +71,7 @@ def page_corrections(client: Any, sys_id: str, page: int, ie_id: Optional[str]) 
     user = client.current_user
     reviewer = bool(user) and user.role in ("reviewer", "editor", "admin")
     return [one for one in latest.values()
-            if one.status not in ("rejected", "draft", "pending") or reviewer or is_own_correction(one, user)]
+            if one.status not in NOT_EVERYONES or reviewer or is_own_correction(one, user)]
 
 
 def correction_label(one: Any) -> str:
@@ -220,6 +222,27 @@ class PageVersions(QObject):
                              for one in found]
         edit_mode.add_own(self.combo, self._corrections, rule=self._editions)
         self.combo.setEnabled(True)
+
+    def signed_out(self) -> None:
+        """The corrections that only the account signed in until now may read go, with the text of one on show."""
+        for worker, *signals in self._workers:
+            if signals == ["done"]:             # it was asked for that account
+                _retire_worker(worker, *signals)
+        shown = self.combo.currentData()
+        kept = [row for row in self._corrections if row[2]["status"] not in NOT_EVERYONES]
+        if len(kept) == len(self._corrections):
+            return
+        self._corrections = kept
+        was = self.combo.blockSignals(True)
+        for at in reversed(range(self.combo.count())):
+            if (self.combo.itemData(at) or {}).get("status") in NOT_EVERYONES:
+                self.combo.removeItem(at)
+        if self._editions and not kept:
+            self.combo.removeItem(self.combo.count() - 1)       # the rule that stood over them
+        self.combo.blockSignals(was)
+        edit_mode.choose(self.combo, shown)
+        if self.combo.currentData() != shown:
+            self.chosen.emit(*self._shown(self.combo.currentData()))
 
     # -- which version ------------------------------------------------------------------------------------
 

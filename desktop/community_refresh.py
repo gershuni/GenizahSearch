@@ -15,7 +15,7 @@ A read that failed is never shown as "there is nothing" (GS-79):
 What is kept is written on the UI thread alone, in the client's cache file: the public rows (``PUBLIC``), an
 anonymous post without its author's id unless it is the holder's own, and the account's private rows
 (``PRIVATE``) with its id. A sign-out (``cached_only``) drops a fetch still running, as its answers belong to
-the account that left, and forgets the private rows.
+the account that left, and forgets the private rows and whose the holder's own anonymous posts are.
 
 One fetch runs at a time: a new one replaces it, and the answer of the one replaced reaches nothing.
 Tests: tests/test_community_tab_off_ui_thread.py.
@@ -37,6 +37,8 @@ logger = get_logger(__name__)
 
 #: The client's cache: the public rows, and the signed-in account's private ones with its id.
 PUBLIC, PRIVATE = 'community', 'community_own'
+#: Among the parts of ``mine`` that failed: the account's updates (``Shown.news``).
+NEWS = 'news'
 #: What the tab kept before it was built on shared/community.py: forgotten when it is found.
 _OLD_KEYS = ('discoveries', 'all_corrections', 'my_corrections', 'all_comments', 'my_comments', 'all_joins', 'my_joins')
 REVIEWERS = ('reviewer', 'editor', 'admin')
@@ -184,6 +186,7 @@ def fetch(client: Any, kept: tuple, account: Account, names: dict, show: Callabl
                 account.id, db, shown.community, account.role in REVIEWERS), account.id)
         except Exception as e:
             logger.warning('Community: the notices could not be read: %s', e)
+            shown = replace(shown, mine=replace(shown.mine, failed=shown.mine.failed | {NEWS}))
     show(replace(shown, news=news), {
         'public': to_keep(read, account), 'private': {'user': account.id, 'rows': own} if own is not None else None})
 
@@ -234,9 +237,13 @@ class Loader(QObject):
         self.stop()
         client = self._window.corrections_client
         account = account_of(client)
-        if cached_only and client.get_cached_data(PRIVATE) is not None:
-            client.set_cached_data(PRIVATE, None)
-        worker = CommunityRefreshWorker(self._token, client, _kept_rows(client, account), account,
+        kept = _kept_rows(client, account)
+        if cached_only:
+            if client.get_cached_data(PRIVATE) is not None:
+                client.set_cached_data(PRIVATE, None)
+            if kept[0]:
+                client.set_cached_data(PUBLIC, to_keep(kept[0], account))
+        worker = CommunityRefreshWorker(self._token, client, kept, account,
                                         _names_of(self._window), ask=not cached_only)
         worker.done.connect(self._answered)
         self.worker = worker

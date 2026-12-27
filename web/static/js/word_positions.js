@@ -364,6 +364,8 @@
       var canvas = document.createElement('canvas'), w = canvas.width = 400;
       var h = canvas.height = Math.max(1, Math.round(w * img.naturalHeight / img.naturalWidth));
       var pen = canvas.getContext('2d', { willReadFrequently: true });
+      pen.fillStyle = '#c8c8c8';        // where the background was taken away: a ground, not ink
+      pen.fillRect(0, 0, w, h);
       pen.drawImage(img, 0, 0, w, h);
       var rgba = pen.getImageData(0, 0, w, h).data, grey = new Float64Array(w * h);
       for (var i = 0; i < grey.length; i++) grey[i] = 0.299 * rgba[4 * i] + 0.587 * rgba[4 * i + 1] + 0.114 * rgba[4 * i + 2];
@@ -792,7 +794,7 @@
     clear: clear,
     setLook: function (look) { S.look = look; if (S.active.length) draw(); },
     setOn: function (on) { S.on = !!on; mark([]); readImage(); },
-    whose: whose,                     // these two: for line_measure.js
+    whose: whose,                     // these two: for line_measure.js, image_scale.js, puzzle_line_guides.js
     wayUp: wayUp
   };
 })();

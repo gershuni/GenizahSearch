@@ -4,7 +4,8 @@
  * Loaded after puzzle_true_size.js, which knows of each picture on the canvas what it was asked for as
  * (o._photoOf). For that photograph the lines are asked of /api/puzzle_lines
  * (web/components/puzzle_line_guides.py): the points along each, in shares of the picture's width, and the
- * way it goes on at each end. They hold for a picture of the photograph's proportions only.
+ * way it goes on at each end. They hold for a picture of the photograph's proportions only. A library's
+ * photograph is sometimes upside down: word_positions.js tells, as in the Joins Lab's Compare.
  *
  * All is drawn with the canvas, from where each fragment is at that moment, so the lines move and turn with
  * it and are in an exported picture while the switch is on. Nothing of it is written on a fragment: a saved
@@ -69,6 +70,30 @@
     return Math.abs(width / height / said.aspect - 1) <= ASPECT_TOLERANCE ? said.lines : null;
   }
 
+  // Boxes around the writing, as word_positions.js takes its places: ten-thousandths of the picture's width and
+  // height. *aspect*: its width to its height.
+  function boxes(lines, aspect) {
+    var out = [];
+    lines.forEach(function (line) {
+      if (line.t) for (var i = 2; i < line.p.length; i += 2) {
+        var x0 = line.p[i - 2], x1 = line.p[i], a = line.p[i - 1], b = line.p[i + 1];
+        var y0 = (Math.min(a, b) - line.t / 2) * aspect, y1 = (Math.max(a, b) + line.t / 2) * aspect;
+        out.push({ word: true, key: String(out.length), p: [x0, y0, x1, y0, x1, y1, x0, y1].map(function (v) { return v * 10000; }) });
+      }
+    });
+    return out;
+  }
+
+  // The same lines on the picture turned upside down. *high*: its height, in shares of its width.
+  function upsideDown(lines, high) {
+    function way(of) { return of && [-of[0], -of[1]]; }
+    return lines.map(function (line) {
+      var p = [];
+      for (var i = line.p.length - 2; i >= 0; i -= 2) p.push(1 - line.p[i], high - line.p[i + 1]);
+      return { p: p, l: way(line.r), r: way(line.l), t: line.t };
+    });
+  }
+
   // Each key's colour: kept while it is there, and the least used one for a new key.
   function colour(given, keys) {
     var out = {}, used = COLOURS.map(function () { return 0; });
@@ -88,7 +113,7 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { follow: follow, shape: shape, linesFor: linesFor, colour: colour, byHand: byHand, COLOURS: COLOURS };
+    module.exports = { follow: follow, shape: shape, linesFor: linesFor, boxes: boxes, upsideDown: upsideDown, colour: colour, byHand: byHand, COLOURS: COLOURS };
   }
   if (typeof window === 'undefined' || !window.puzzleCanvas || !window.puzzleCanvas.trueSize) return;
 
@@ -96,6 +121,7 @@
 
   var pc = window.puzzleCanvas, on = false, watched = null, asked = {}, own = {}, colours = {}, pen = null;
   var kept = new WeakMap();                 // a fragment's shapes, and what they were worked out from
+  var stood = new WeakMap();                // a picture's lines as they lie on it, and the answer they are from
 
   function fragments() { return Object.keys(pc.fragments).map(function (key) { return pc.fragments[key]; }); }
   function sizeOf(o) { var el = o.getElement(); return [el.naturalWidth || el.width, el.naturalHeight || el.height]; }
@@ -130,9 +156,21 @@
     } catch (e) { return function () { return false; }; }
   }
 
+  // The lines on the picture there is, or null: not known, or the writing does not lie under them either way.
+  function linesOn(o, said) {
+    var size = sizeOf(o), lines = linesFor(said, size[0], size[1]), el = o.getElement(), was = stood.get(el);
+    if (!lines) return null;
+    if (!was || was.said !== said) {
+      var way = window.wordPositions ? window.wordPositions.wayUp(boxes(lines, size[0] / size[1]), el) : 1;
+      was = { said: said, lines: way > 0 ? lines : way ? upsideDown(lines, size[1] / size[0]) : null };
+      stood.set(el, was);
+    }
+    return was.lines;
+  }
+
   // {shapes, known}; shapes null while the answer is awaited, or when there are none.
   function shapesOf(o) {
-    var said = saidOf(o), size = sizeOf(o), lines = linesFor(said, size[0], size[1]);
+    var said = saidOf(o), size = sizeOf(o), lines = linesOn(o, said);
     var drawn = lines || (own[nameOf(o)] ? [own[nameOf(o)]] : null);
     var state = { known: !!lines, waiting: said === undefined, drawn: !!drawn, shapes: null };
     if (!drawn) return state;

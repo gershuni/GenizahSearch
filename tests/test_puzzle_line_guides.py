@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 import web.api as api
 from shared.genizah_translations import TRANSLATIONS
+from shared import puzzle_line_guides as shared_guides
 from shared.line_measure import Block, Line, Page
 from shared.word_positions_service import PageLines
 from tests.test_puzzle_true_size import using_language
@@ -40,41 +41,42 @@ def _page(*lines):
 
 @pytest.mark.parametrize('slope', [0.0, 0.05, -0.12])
 def test_a_line_goes_on_as_it_is_written(slope):
-    for one in guides.guides(_page(*_column(0.2, 0.8, slope=slope))):
+    for one in shared_guides.guides(_page(*_column(0.2, 0.8, slope=slope))):
         long = (1 + slope ** 2) ** 0.5
         assert one['r'] == pytest.approx([1 / long, slope / long], abs=2e-4)
         assert one['l'] == pytest.approx([-1 / long, -slope / long], abs=2e-4)
+        assert one['t'] == 0.04
 
 
 def test_a_line_read_askew_goes_on_with_its_neighbours():
     lines = _column(0.2, 0.8)
     lines[2] = _line(3, [(0.2, 0.26), (0.4, 0.26), (0.6, 0.27), (0.8, 0.33)])
-    assert guides.guides(_page(*lines))[2]['r'] == pytest.approx([1, 0], abs=2e-3)
+    assert shared_guides.guides(_page(*lines))[2]['r'] == pytest.approx([1, 0], abs=2e-3)
 
 
 def test_a_bent_line_goes_on_at_each_end_as_it_runs_there():
     lines = [_line(n + 1, [(0.2, 0.1 + n * 0.08), (0.4, 0.1 + n * 0.08), (0.5, 0.1 + n * 0.08), (0.6, 0.11 + n * 0.08), (0.8, 0.13 + n * 0.08)])
              for n in range(5)]
-    said = guides.guides(_page(*lines))[2]
+    said = shared_guides.guides(_page(*lines))[2]
     assert abs(said['l'][1]) < 0.005
     assert said['r'][1] == pytest.approx(0.1, abs=0.01)
 
 
 def test_a_photograph_lying_on_its_side():
     lines = [_line(n + 1, [(0.9 - n * 0.08, y) for y in (0.2, 0.4, 0.6, 0.8)]) for n in range(4)]
-    for one in guides.guides(_page(*lines)):
+    for one in shared_guides.guides(_page(*lines)):
         assert (one['l'], one['r']) == ([pytest.approx(0, abs=1e-3), -1], [pytest.approx(0, abs=1e-3), 1])
 
 
 def test_an_addition_between_the_lines_is_not_one_of_them():
     added = _line(0, [(0.4, 0.13), (0.5, 0.13)])
-    assert len(guides.guides(_page(*_column(0.2, 0.8), added))) == 5
+    assert len(shared_guides.guides(_page(*_column(0.2, 0.8), added))) == 5
 
 
 @pytest.mark.parametrize('down', [0.0, 0.035])
 def test_between_two_columns_no_line_goes_on(down):
     right, left = _column(0.55, 0.9), _column(0.1, 0.45, block=1, lines=7, down=down)
-    said = guides.guides(_page(*right, *left))
+    said = shared_guides.guides(_page(*right, *left))
     assert all(one['l'] is None and one['r'] for one in said[:5])
     assert all(one['l'] for one in said[5:])
     # Under the shorter column nothing stands in the way.
@@ -82,7 +84,7 @@ def test_between_two_columns_no_line_goes_on(down):
 
 
 def test_nothing_of_a_page_without_lines():
-    assert guides.guides(Page()) == []
+    assert shared_guides.guides(Page()) == []
 
 
 # --- the answer -----------------------------------------------------------------------------
@@ -122,7 +124,7 @@ def test_nlis_image_by_its_place_in_the_first_volumes_list(service, monkeypatch)
     said = _ask('11')
     assert service.asked == [(SYS_ID, None, 3)]
     assert said['aspect'] == 0.8 and len(said['lines']) == 5
-    assert set(said['lines'][0]) == {'p', 'l', 'r'}
+    assert set(said['lines'][0]) == {'p', 't', 'l', 'r'}
 
 
 def test_another_librarys_by_its_place_as_browse_shows_it(service):

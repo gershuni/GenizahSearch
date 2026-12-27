@@ -215,7 +215,7 @@ def test_the_other_calls_encode_their_values():
                                  'crop_bottom': float('nan'), 'x': 'x', 'y': 5})
     assert f'fragments[{json.dumps(QUOTE)}]' in crop
     assert 'alert' not in crop.replace(json.dumps(QUOTE), '')
-    assert 'var cropX = 0.0;' in crop and 'var cropY = 2;' in crop and 'var centerY = 5 + obj.height / 2;' in crop
+    assert 'var cropX = 0.0;' in crop and 'var cropY = 2;' in crop and 'var centerY = 5 + obj.height / by / 2;' in crop
 
 
 # --- the page uses the builders ---------------------------------------------------------

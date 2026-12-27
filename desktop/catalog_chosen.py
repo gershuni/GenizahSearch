@@ -135,7 +135,7 @@ class ChosenBar(Panel):
         if not ticked and len(picked):
             row = next(iter(picked.rows.values()))
             self.name.setText(row["shelfmark"])
-            self.name.setToolTip(html.escape(what_it_is(row)))
+            self.name.setToolTip(f"<div>{html.escape(what_it_is(row))}</div>")     # the tag: else Qt shows the escapes
         self._acts.say()
         if bool(len(picked)) == self.isHidden():
             self.setVisible(len(picked) > 0)
@@ -319,10 +319,7 @@ def open_page(listed, sys_id: str) -> None:
 
 def browse(listed, row: dict) -> None:
     """Browse by Shelfmark at the manuscript."""
-    main = listed.main
-    main._set_active_tab(main.browse_tab)
-    main.browse_sys_input.setText(row["sys_id"])
-    main.browse_load()
+    listed.main._browse_open_field("sys_id", row["sys_id"])
 
 
 def to_list(listed, rows: list, anchor=None) -> None:
@@ -389,13 +386,15 @@ def menu_of(listed, row: dict) -> QMenu:
     add(menu, tr("Find joins"), lambda: find_joins(listed, row), "tool:joins")
     menu.addSeparator()
     community = menu.addMenu(icon("tool:community", menu), tr("Community"))
-    for words, do in (("Submit Correction...", main._context_submit_correction), ("Add Comment...", main._context_add_comment),
-                      ("Share Discovery...", main._context_share_discovery), ("", None),
-                      ("View Corrections...", main._context_view_corrections), ("View Comments...", main._context_view_comments)):
+    # The words of the search results' menu (_show_results_context_menu)
+    for words, do in ((tr("Submit Correction..."), main._context_submit_correction),
+                      (tr("Comment or ask") + "...", main._context_add_comment), ("", None),
+                      (tr("View Corrections..."), main._context_view_corrections),
+                      (tr("View Comments..."), main._context_view_comments)):
         if do is None:
             community.addSeparator()
         else:
-            add(community, tr(words), lambda act=do: act(sid, shelfmark))
+            add(community, words, lambda act=do: act(sid, shelfmark))
     menu.addSeparator()
     for words, url in (("Go to Ktiv", ktiv_url(sid)), ("Open on the website", web_browse_url(sid))):
         if url:

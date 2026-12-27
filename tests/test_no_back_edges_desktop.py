@@ -45,6 +45,9 @@ DESKTOP_MODULES = [
     "desktop/pdf_image_controller.py",
     "desktop/pdf_page_renderer.py",
     "desktop/puzzle.py",
+    "desktop/puzzle_line_guides.py",     # the puzzle's lines of writing, drawn on past the fragments
+    "desktop/puzzle_photos.py",          # what is known of the photographs on the puzzle's canvas
+    "desktop/puzzle_true_size.py",       # the puzzle's fragments at one scale
     "desktop/reading_desk_bar.py",       # the Reading Desk's bar, and the way in to it
     "desktop/reading_desk_images.py",    # the Reading Desk's image side, three views (GS-294)
     "desktop/reading_desk_puzzles.py",   # the Reading Desk's puzzle images (GS-294)
@@ -112,9 +115,17 @@ DESKTOP_MODULES = [
     "desktop/word_place_mark.py",  # how a marked word is drawn on the image, and the reader's choices of it
     "desktop/word_places.py",  # Browse and the Manuscript Viewer: a word's place on the image, and the word at a place
     "desktop/word_places_views.py",  # the same on the Reading Desk and in All pages
+    "desktop/image_scale.py",  # the scale bar on an image, and what the tools that measure on it ask
+    "desktop/over_image.py",     # what lies on an image with buttons of its own, and can be closed
+    "desktop/image_measure.py",  # Measure: a drag, and a press on a line of writing
+    "desktop/image_turn.py",  # the slider that turns an image
+    "desktop/measure_spacing.py",  # the reader's own measurement of the lab's fragment
+    "desktop/image_tool.py",     # a tool of one image: on and off, the pointer, and the image stays where it is
+    "desktop/gap_tool.py",       # what fits in a gap: a drag, words to try, copies of the scribe's own
     "desktop/help_button.py",            # the "?" opening Help at a section; F1 in a window of its own
     "desktop/version_history.py",        # a version's changes in words + update notes
     "desktop/show_me.py",                # the ring a tip and the tour point with
+    "desktop/new_controls.py",  # the dot on a new control, for a while
     "desktop/notice_order.py",           # one notice bar at a time over the tabs
     "desktop/whats_new.py",              # what is new to this user
     "desktop/whats_new_tour.py",         # What's New: the bar and the tour
@@ -248,11 +259,15 @@ DESKTOP_MODULES = [
     "desktop/joins_workers.py",
     "desktop/joins_find.py",
     "desktop/joins_filters.py",
+    # line spacing and "perhaps the same book": on each result, in Compare, and over the results.
+    "desktop/joins_measures.py",
     "desktop/joins_results.py",
     "desktop/joins_pane.py",
     "desktop/joins_page_pane.py",
     "desktop/joins_fragment_panel.py",
     "desktop/joins_compare.py",
+    "desktop/joins_pair.py",  # Compare's two images at one scale
+    "desktop/joins_line_guides.py",  # and their lines drawn on
     "desktop/joins_start.py",
     # the "Version" list over a page's text outside Browse and the Manuscript Viewer: the lab's.
     "desktop/page_versions.py",

@@ -101,6 +101,33 @@ def test_the_first_results_show_early_and_the_list_does_not_move_until_the_end(p
     assert shown(pane) == [1, 2, 5]
 
 
+@pytest.mark.parametrize("view", ["rows", "pictures"])
+def test_the_list_stays_where_the_reader_is_when_the_rest_come(pane, view):
+    """More results stand over the one being read, and it does not move on the screen."""
+    text = "\n".join(["אבג דהו " * 30] * 4)                          # lines that are folded
+    pane.set_view(view)
+    pane.resize(900, 700)
+    pane.show()
+    thread = _text(pane)
+    thread.preview_signal.emit([result_row(n, text=text) for n in range(10, 28)])
+    pane.view.draw_all()
+    bar = pane.view.stack.currentWidget().verticalScrollBar()
+
+    def read():
+        """Where the one being read stands on the screen."""
+        return next(card.y() for card in pane.cards.values() if card.sid == sid(19)) - bar.value()
+    bar.setValue(pane.cards[9].y() + 7)
+    assert read() == -7
+    thread.results_signal.emit([result_row(n, text=text) for n in range(5, 60)])
+    assert shown(pane)[0] == 5 and read() == -7
+    thread = _text(pane)                                            # at the top, the best stand at the top
+    thread.preview_signal.emit([result_row(n, text=text) for n in range(10, 28)])
+    pane.view.draw_all()
+    thread.results_signal.emit([result_row(n, text=text) for n in range(5, 60)])
+    assert bar.value() == 0
+    pane.hide()
+
+
 def test_no_results_say_what_to_try(pane):
     thread = _text(pane)
     thread.results_signal.emit([])
@@ -182,6 +209,52 @@ def test_the_window_closing_gives_the_searches_up(pane):
     assert cross.cancelled and pane._cross_worker is None and pane._search_thread is None
 
 
+def test_a_search_given_up_for_another_is_not_said_to_have_ended(pane):
+    """Its first results stay and say that they are not all; without any, nothing says that no page has the words."""
+    fill = SimpleNamespace(way="fill", hits=(), query="", sentence="", other=None, places=("p",), fill={})
+    for early, said in (([result_row(1)], ""), ([], "Search stopped")):
+        _text(pane).preview_signal.emit(early)
+        pane.find.choose("fill")
+        pane.start_search(fill)
+        pane.made["FillThread"][-1].results_signal.emit([_torn(5, 1, 2.0)])
+        pane.find.choose("text")
+        assert shown(pane) == [1][:len(early)] and pane.view.said_nothing() == said and not pane.find.running()
+        assert pane.view.note.full_text == "Partial results"
+
+
+@pytest.mark.parametrize("early, said", [([result_row(1)], ""), ([], "Search stopped")])
+def test_a_window_closed_while_it_searches_opens_on_what_was_found(pane, early, said):
+    _text(pane).preview_signal.emit(early)
+    pane.shutdown_background_workers()
+    assert shown(pane) == [1][:len(early)] and pane.view.said_nothing() == said and pane.view.note.full_text == "Partial results"
+
+
+def test_a_search_of_the_look_alikes_that_was_stopped_does_not_say_that_none_match(pane, alike):
+    pane._on_anchor_set()
+    pane.find.choose("text")
+    pane.find.alike_only.click()
+    thread = _text(pane)
+    pane.find.stop_button.click()
+    thread.results_signal.emit([])
+    assert pane.view.said_nothing() == "Search stopped"
+
+
+def test_a_search_given_up_is_known_until_it_ends(pane):
+    """It reads the index until it notices, and the index is replaced only when nothing reads it."""
+    first, runs = _text(pane), [True]
+    first.isRunning = lambda: runs[0]
+    pane.find.clear_search()
+    assert pane._search_thread is None and pane.given_up() is first
+    _both_sides(pane).results_signal.emit([result_row(1)])
+    assert pane.given_up() is first
+    runs[0] = False
+    assert pane.given_up() is None
+    [cross] = pane.made["CrossSideWorker"]
+    cross.isRunning = lambda: True
+    pane.find.stop_button.click()
+    assert pane.given_up() is cross
+
+
 # -- the leaf's other side -----------------------------------------------------------------------------------
 
 def test_the_other_side_is_searched_after_this_one(pane):
@@ -232,7 +305,43 @@ def test_stop_while_the_other_side_is_searched_shows_this_side(pane):
     [cross] = pane.made["CrossSideWorker"]
     pane.find.stop_button.click()
     assert cross.cancelled and not pane.find.running() and shown(pane) == [1, 2]
-    assert pane.view.note.full_text == "Partial results"
+    assert pane.view.note.full_text == "Partial results · The other side was not checked"
+
+
+def test_results_whose_other_side_was_not_checked_say_so(pane, monkeypatch):
+    """The line over them says that both sides were asked for."""
+    unchecked = "The other side was not checked"
+    thread = _both_sides(pane)
+    pane.find.stop_button.click()                                   # Stop, while this side is searched
+    thread.results_signal.emit([result_row(1)])
+    assert pane.made["CrossSideWorker"] == [] and shown(pane) == [1] and unchecked in pane.view.note.full_text
+
+    _both_sides(pane).results_signal.emit([result_row(2)])          # given up for another search
+    pane.find.choose("fill")
+    pane.start_search(SimpleNamespace(way="fill", hits=(), query="", sentence="", other=None, places=("p",), fill={}))
+    assert unchecked not in pane.view.note.full_text
+    pane.find.choose("text")
+    assert shown(pane) == [2] and unchecked in pane.view.note.full_text
+
+    monkeypatch.setattr(QMessageBox, "warning", lambda *_said: None)
+    _both_sides(pane).results_signal.emit([result_row(3)])          # refused
+    pane.made["CrossSideWorker"][-1].refused.emit("A word may have one star.")
+    pane.made["CrossSideWorker"][-1].done.emit(SimpleNamespace(candidates=(candidate(3),), note=""))
+    assert pane.view.note.full_text == unchecked
+
+    _both_sides(pane).results_signal.emit([result_row(4)])          # checked
+    pane.made["CrossSideWorker"][-1].done.emit(SimpleNamespace(candidates=(candidate(4),), note=""))
+    assert shown(pane) == [4] and pane.view.note.isHidden()
+
+
+def test_the_fragment_is_not_found_by_its_own_other_side(pane):
+    from shared.joins_lab import normalize_candidate
+    _both_sides(pane, "widen").results_signal.emit([result_row(1)])
+    own = result_row(5, page=2)
+    own["display"]["id"] = ANCHOR
+    pane.made["CrossSideWorker"][0].done.emit(SimpleNamespace(
+        candidates=(candidate(1), normalize_candidate({**own, "_via_other_side": True})), note=""))
+    assert shown(pane) == [1]
 
 
 def test_an_other_side_that_is_refused_is_said_and_this_side_stays(pane, monkeypatch):
@@ -263,6 +372,13 @@ def test_the_fill_search_sorts_by_the_fit_and_says_how_much_was_found(pane):
     first, second = pane.wb.filtered[:2]
     assert pane.fit_of(first)["places"] == 3 and second.via_vs and not first.via_vs
     assert pane.find.way == FILL
+
+
+def test_a_page_found_twice_has_the_account_of_its_best_fit(pane):
+    pane.find.choose("fill")
+    pane.start_search(SimpleNamespace(way="fill", hits=(), query="", sentence="", other=None, places=("p",), fill={}))
+    pane.made["FillThread"][-1].results_signal.emit([_torn(1, 3, 9.0), _torn(2, 2, 5.0), _torn(1, 1, 2.0)])
+    assert shown(pane) == [1, 2] and pane.fit_of(pane.wb.filtered[0])["places"] == 3
 
 
 def test_no_page_with_the_words_offers_to_ask_for_less(pane, monkeypatch):
@@ -420,6 +536,37 @@ def test_a_search_goes_on_while_another_way_is_open(pane, alike):
     assert shown(pane) == [5]
 
 
+def test_until_a_ways_results_are_ready_the_last_ways_are_not_under_its_name(monkeypatch, alike):
+    pane = make_pane(monkeypatch, catalogue=True)
+    import shared.fjms_service as fjms
+    monkeypatch.setattr(fjms, "get_fjms_service", lambda: object())
+    pane._on_anchor_set()
+    _known(pane)
+    _text(pane).results_signal.emit([result_row(5)])
+    _known(pane)
+    pane._enrich.clear()                                            # what is known of the look-alikes is read again
+    pane.find.choose("look")
+    assert shown(pane) == [] and pane.view.said_nothing() == "Loading..." and not pane.view.export.isEnabled()
+    _known(pane)
+    assert shown(pane) == [1, 2] and pane.view.export.isEnabled()
+
+
+def test_a_filter_is_kept_until_the_search_has_ended(pane):
+    pane.facet_chosen["libraries"] = {"JTS"}
+    thread = _text(pane)                                            # nothing found yet
+    thread.preview_signal.emit([result_row(1)])                     # and none of the first is JTS's
+    assert pane.facet_chosen["libraries"] == {"JTS"}
+    thread.results_signal.emit([result_row(1), result_row(2, library="JTS")])
+    assert shown(pane) == [2]
+
+    stopped = _text(pane)
+    pane.find.stop_button.click()
+    stopped.results_signal.emit([result_row(1)])
+    assert pane.facet_chosen["libraries"] == {"JTS"}
+    _text(pane).results_signal.emit([result_row(1)])                # all of them, and none is
+    assert pane.facet_chosen["libraries"] == set() and shown(pane) == [1]
+
+
 def test_look_alikes_asked_for_from_elsewhere_open_when_they_are_known(pane, alike):
     assert pane.apply_source("visual") is False                     # not known yet
     pane._pending_vs = True
@@ -501,6 +648,16 @@ def test_a_search_with_no_query_of_its_own_is_said_in_words_in_the_workbook(pane
     assert workbook["search_query"] == "Line 3 ends with ברוך"
 
 
+def test_the_workbook_says_the_other_side_and_that_results_are_partial(pane):
+    _text(pane, "אבג").results_signal.emit([result_row(1)])
+    assert pane._what_was_searched() == ("Search the texts", "אבג")
+    thread = _both_sides(pane)
+    pane.find.stop_button.click()
+    thread.results_signal.emit([result_row(1)])
+    _way, said = pane._what_was_searched()
+    assert "אבג" in said and "דהו" in said and said.endswith("Partial results · The other side was not checked")
+
+
 def test_with_nothing_shown_nothing_is_exported(pane, workbook):
     pane._export_xlsx()
     assert workbook == {}
@@ -523,7 +680,7 @@ def test_select_as_partner_gives_the_result_back(monkeypatch):
 def test_the_buttons_of_a_result_are_the_windows(pane):
     done = []
     for name in ("open_result_in_browse", "open_result_in_puzzle", "open_result_as_join", "work_from"):
-        setattr(pane.wb, name, lambda c, name=name: done.append((name, c.sys_id)))
+        setattr(pane.wb, name, lambda c, *_page, name=name: done.append((name, c.sys_id)))
     pane.wb.open_result_in_list = lambda c, button: done.append(("open_result_in_list", c.sys_id, button is pane.cards[0].actions["list"]))
     show(pane, [candidate(1)])
     for button in list(pane.cards[0].actions.values()):

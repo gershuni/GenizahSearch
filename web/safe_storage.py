@@ -31,7 +31,7 @@ from __future__ import annotations
 import logging
 import re
 import uuid as _uuid
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Iterable, Optional
 
 from nicegui import app
 from nicegui.storage import request_contextvar
@@ -59,10 +59,14 @@ def keep_on_page(is_trace: Callable[[str], bool]) -> bool:
     return True
 
 
-def end_keep_on_page() -> None:
-    """From now on this page is an ordinary one; what it kept to itself is dropped."""
+def end_keep_on_page(hand_over: Iterable[str] = ()) -> None:
+    """From now on this page is an ordinary one; what it kept to itself is dropped, except the keys of
+    *hand_over*: those are the visitor's from here."""
     if page_leaves_no_trace():
-        del request_contextvar.get().scope[_PAGE_ONLY]
+        _is_trace, own = request_contextvar.get().scope.pop(_PAGE_ONLY)
+        for key in hand_over:
+            if key in own:
+                safe_user_set(key, own[key])
 
 
 def page_leaves_no_trace() -> bool:

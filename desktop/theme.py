@@ -420,6 +420,29 @@ def build_stylesheet(dark: bool = False) -> str:
     return "\n".join(rules) + "\n"
 
 
+#: The object name of a panel that lies over an image or a canvas: a scale bar, a mark, a line of text.
+OVER_IMAGE = "over_image"
+#: The property of a button on it that has no border: the "×" that closes it.
+OVER_IMAGE_BARE = "bare"
+
+
+def over_image_sheet() -> str:
+    """The stylesheet of such a panel: white on dark in both themes, for what is under it is a photograph and not
+    the window."""
+    grown, panel = FOCUS_BORDER - BORDER, f"QFrame#{OVER_IMAGE}"
+    return "\n".join([
+        f"{panel} {{ background-color: rgba(0, 0, 0, 184); border: none; border-radius: {RADIUS}px; }}",
+        f"{panel} QLabel {{ color: {ON_FILLED}; background-color: transparent; }}",
+        f"{panel} QPushButton {{ color: {ON_FILLED}; background-color: transparent; font-weight: normal; "
+        f"border: {BORDER}px solid rgba(255, 255, 255, 153); border-radius: {RADIUS}px; "
+        f"padding: {PADDING_V}px {NARROW_PADDING_H}px; }}",
+        f"{panel} QPushButton[{OVER_IMAGE_BARE}=\"true\"] {{ border-color: transparent; }}",
+        f"{panel} QPushButton:hover {{ background-color: rgba(255, 255, 255, 38); }}",
+        f"{panel} QPushButton:focus {{ border: {FOCUS_BORDER}px solid {ON_FILLED}; "
+        f"padding: {PADDING_V - grown}px {NARROW_PADDING_H - grown}px; }}",
+    ]) + "\n"
+
+
 def _flat_rules(tones: Shades) -> list[str]:
     """The flat role's rules, for a push button and a tool button: the box of a narrow role button,
     with no frame and no ground of its own at rest or disabled. A menu it opens has no arrow: the
@@ -846,6 +869,9 @@ def role_of(button) -> str | None:
 
 #: The list star, hollow or full: the website's ``--accent-amber``, in both schemes, as there.
 LIST_STAR = "#f59e0b"
+
+#: The dot on a new control (``desktop/new_controls.py``): the website's, in both schemes.
+NEW_DOT = "#f59e0b"
 #: Status and kind icons' own colours, as the website's (Tailwind's 600s), in both schemes:
 #: approved / an identification, rejected, pending, a question.
 ICON_GREEN, ICON_RED, ICON_AMBER, ICON_PURPLE = "#16a34a", "#dc2626", "#d97706", "#9333ea"

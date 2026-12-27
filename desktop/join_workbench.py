@@ -21,15 +21,18 @@ from PyQt6.QtWidgets import (
     QMessageBox, QPushButton, QSplitter, QStackedWidget, QVBoxLayout, QWidget,
 )
 
-from desktop import browse_bars
+from desktop import browse_bars, browse_hit
 from desktop.browse_bars import Group, Panel, line, menu_button
 from desktop.gui_threads import _keep_until_finished, _retire_worker
 from desktop.help_button import help_button, help_key
 from desktop.image_loader import ImageLoaderThread
-from desktop.joins_fragment_panel import FragmentPanel, what_it_is
+from desktop.joins_fragment_panel import IMAGE, FragmentPanel, what_it_is
 from desktop.joins_parts import flat_button, main_button, quiet, row, strong
 from desktop.joins_start import StartPage
-from desktop.joins_workers import DetailsReader, PageTexts, PictureFinder, library_picture, show_picture
+from desktop.joins_workers import (
+    DetailsReader, PageTexts, PictureFinder, library_picture, own_page, show_picture, volume_of,
+)
+from desktop.measure_spacing import spacing_tool
 from desktop.variant_run_settings import basic_changes_searcher
 from desktop.widgets.icons import IconLabel, without_icon
 from genizah_core import CURRENT_LANG, get_logger, load_app_config, save_app_config, tr
@@ -679,6 +682,10 @@ class JoinWorkbenchWindow(QDialog):
     """The lab: modeless, one window for the whole run of the program. ``set_anchor(res)`` opens a fragment in it,
     ``set_source('visual')`` its look-alikes; closed, it is only hidden and keeps what it had."""
 
+    #: What opens the measuring tool on the fragment's image, for the distance between its lines (``measure_spacing``).
+    #: While there is none, no button offers it. What the reader measured is given to ``take_line_spacing``.
+    measure_tool: Optional[Callable[[], Any]] = None
+
     def __init__(self, parent: Any, app: Any) -> None:
         super().__init__(parent)
         self.setModal(False)
@@ -727,6 +734,7 @@ class JoinWorkbenchWindow(QDialog):
         self._panel.text_shown.connect(self._text_shown)
         self._panel.pages.versions.settled.connect(self._version_settled)
         self._panel.pages.turned.connect(lambda _page: self._read_details())
+        self.measure_tool = spacing_tool(self._panel.pages, self.take_line_spacing)
         self.split = QSplitter(Qt.Orientation.Horizontal)
         self.split.setChildrenCollapsible(False)
         self.split.setHandleWidth(10)
@@ -874,7 +882,7 @@ class JoinWorkbenchWindow(QDialog):
         self._show_known([])
         self.stack.setCurrentWidget(self.split)
         self.btn_over.show()
-        self._panel.pages.open(self._anchor_sid, page)
+        self._panel.pages.open(self._anchor_sid, page, volume_of(self._anchor_sid, res.get("uid") or ""))
         self._read_details()
         self._reload_known_joins(self._gen)
         self._candidate_pane._on_anchor_set()
@@ -894,6 +902,9 @@ class JoinWorkbenchWindow(QDialog):
 
     def anchor_page(self) -> int:
         return self._panel.pages.page
+
+    def anchor_volume(self) -> str:
+        return self._panel.pages.volume
 
     def anchor_library_and_title(self) -> tuple:
         return self._library_and_title(self._anchor_sid or "")
@@ -938,7 +949,7 @@ class JoinWorkbenchWindow(QDialog):
 
     def read_other_page(self, page: int, done: Callable[[str, str], None]) -> None:
         """The text of the fragment's page *page* and whose it is, for the form of the missing words."""
-        self._texts.read(self._anchor_sid or "", page, done, self._panel.pages.version)
+        self._texts.read(self._anchor_sid or "", page, done, self._panel.pages.version, self.anchor_volume())
 
     def form_opened(self, on: bool) -> None:
         """The form of the missing words has the text line by line: the image takes the text's room beside it."""
@@ -970,14 +981,35 @@ class JoinWorkbenchWindow(QDialog):
         self._pick_callback = None
         self._candidate_pane.render_results()
 
+    def signed_out(self) -> None:
+        """The program's reader signed out (genizah_app._finish_logout); this window keeps what it shows."""
+        compare = self._candidate_pane._compare
+        for side in (self._panel, *((compare.anchor, compare.found) if compare is not None else ())):
+            side.pages.versions.signed_out()
+
     # The main window waits for the lab's searches before it replaces the index (_index_readers_busy).
     @property
     def _search_thread(self) -> Any:
-        return self._candidate_pane._search_thread
+        return self._candidate_pane._search_thread or self._candidate_pane.given_up()
 
     @property
     def _cross_worker(self) -> Any:
         return self._candidate_pane._cross_worker
+
+    # -- the reader's own measurement of the fragment ---------------------------------------------------------------------
+
+    def measure_line_spacing(self) -> None:
+        """"Measure it on the image": the fragment's image is brought in sight, with the tool on."""
+        if self.measure_tool is not None:
+            self._panel.show_tab(IMAGE)
+            self.measure_tool()
+
+    def take_line_spacing(self, mm: Any, sys_id: Optional[str] = None) -> bool:
+        """The distance between the lines of the fragment on show, in millimetres, as the reader measured it: the
+        results' marks, the sort, the filter and Compare follow it, and it is kept with the session. FGP's own
+        measurement, where there is one, comes first. False, and nothing changes, where *mm* cannot be a line spacing,
+        or *sys_id*, the fragment that was measured, is no longer the one on show."""
+        return self._candidate_pane.take_line_spacing(mm, sys_id)
 
     # -- the reader's marks ---------------------------------------------------------------------------------------------
 
@@ -992,8 +1024,18 @@ class JoinWorkbenchWindow(QDialog):
 
     # -- what is done with a result, by the main window --------------------------------------------------------------------
 
-    def open_result_in_browse(self, c: Any) -> None:
-        self._app.open_result_in_browse_from_table(candidate_to_result_dict(c))
+    def open_result_in_browse(self, c: Any, page: Optional[int] = None) -> None:
+        """A result in Browse, at its page or at *page*, the one it was turned to."""
+        self._in_browse(candidate_to_result_dict(c), c.sys_id, page or c.page or 1, volume_of(c.sys_id, c.uid))
+
+    def _in_browse(self, res: dict, sys_id: str, page: int, volume: str) -> None:
+        """Browse opens the image that a page's header names, in its volume: without it, the manuscript's first."""
+        try:
+            header = own_page(self.searcher, sys_id, page, volume).get("full_header") or ""
+        except Exception:  # noqa: BLE001 - as a page without a transcription, which has none
+            header = ""
+        with browse_hit.opening_at(self._app, None if header else page):
+            self._app.open_result_in_browse_from_table({**res, "raw_header": header, "full_header": header})
 
     def open_result_in_puzzle(self, c: Any) -> None:
         """With the fragment itself."""
@@ -1041,7 +1083,7 @@ class JoinWorkbenchWindow(QDialog):
         """The fragment in Browse, at the page on show."""
         if self._anchor_res:
             shown = dict(self._anchor_res.get("display") or {}, img=self.anchor_page())
-            self._app.open_result_in_browse_from_table({**self._anchor_res, "display": shown})
+            self._in_browse({**self._anchor_res, "display": shown}, self._anchor_sid, self.anchor_page(), self.anchor_volume())
 
     # -- the joins it is known to have ---------------------------------------------------------------------------------------------
 
@@ -1256,6 +1298,7 @@ class JoinWorkbenchWindow(QDialog):
             "tri_filter_idx": pane.view.marks.value(),
             "view_mode": pane.view_mode,
             "order": normalize_order(pane.view.order.currentData()),
+            **(pane.measures.to_state() if pane.measures is not None else {}),
         }
 
     def restore_state(self, state: dict) -> None:
@@ -1311,3 +1354,5 @@ class JoinWorkbenchWindow(QDialog):
         order.setCurrentIndex(max(0, order.findData(normalize_order(state.get("order")))))
         order.blockSignals(False)
         pane.view_mode = view if view in ("pictures", "table") else "rows"
+        if pane.measures is not None:
+            pane.measures.from_state(state)

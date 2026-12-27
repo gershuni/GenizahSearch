@@ -130,6 +130,19 @@ def test_the_ring_is_round_the_control_between_the_header_and_the_strip(page):
     assert _around(ring, control)
 
 
+def test_the_ring_stays_when_the_next_stops_control_is_the_same(page):
+    """On a phone both are in the image's one menu."""
+    _tour(page)
+    page.evaluate("""() => { document.querySelector('#field input').removeAttribute('data-tour');
+        document.querySelector('#low').setAttribute('data-tour', 'low field'); }""")
+    _boxes(page, '#low')
+    page.click('.gs-tour button:has-text("Next")')
+    page.wait_for_function("() => document.querySelector('.gs-tour-title').textContent === 'Title field'")
+    page.wait_for_timeout(300)
+    ring, control, *_ = _boxes(page, '#low')
+    assert _around(ring, control)
+
+
 def test_the_address_is_cleaned_so_a_reload_does_not_replay(page):
     _tour(page)
     assert page.evaluate('location.pathname + location.search') == '/a?q=1'

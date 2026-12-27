@@ -274,8 +274,13 @@ class _Front:
     async def _bring_news(self, box: ui.element) -> None:
         news = await reader_news()
         # Another tab of this browser may have signed in as someone else meanwhile
-        if news is not None and not client_gone(box) and GlobalAuthState.get_user_id() == self.reader:
+        if client_gone(box) or GlobalAuthState.get_user_id() != self.reader:
+            return
+        if news is not None:
             self._news(box, news)
+        elif not box.is_deleted:
+            with box:
+                ui.label(tr('Some of this could not be loaded now.')).classes('cm-none')
 
     def _news(self, box: ui.element, news: notices.News) -> None:
         if not news.notices or box.is_deleted:

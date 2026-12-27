@@ -7,6 +7,7 @@ from __future__ import annotations
 import inspect
 import sys
 from types import MethodType, SimpleNamespace
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -232,6 +233,56 @@ def test_corrections_stand_after_v08_and_never_lead(made, reading):
     assert pane.browser.toPlainText() == "תיקון"
 
 
+def test_a_draft_goes_when_its_reader_signs_out(monkeypatch, reading):
+    """The next one at the computer finds the window as it was left, and neither the draft nor its name in the list."""
+    english(monkeypatch)
+    lab = make_lab(monkeypatch)
+    lab.set_anchor(opened(1))
+    show(lab.pane, [candidate(2)])
+    lab.pane.open_compare(0)
+    compare = lab.pane._compare
+    panes = (lab._panel.pages, compare.found.pages)
+    for pages, reader, corrections in zip(panes, (0, -1), (0, -1)):
+        lab.made["PageReader"][reader].text_ready.emit({"text": OWN, "uid": "u", "total_pages": 2, "full_header": "h"})
+        lab.made["CorrectionsReader"][corrections].done.emit([_correction(1, "dana", "approved"), _correction(2, "avi", "draft")])
+        _take(pages, "Draft")
+        assert pages.browser.toPlainText() == "תיקון"
+    late = lab.made["CorrectionsReader"][0]
+    lab.signed_out()
+    for pages in panes:
+        assert _rows(pages) == ["MiDRASH-v0.8", "Approved - dana (2026-01-01)"] and pages.browser.toPlainText() == OWN
+        assert pages.versions.combo.currentText().strip() == "MiDRASH-v0.8"
+    assert lab.pane.find.fill_form.whose == "MiDRASH-v0.8" and late.cancelled
+    _take(panes[0], "dana")
+    lab.signed_out()                                                # what everyone may read stays on show
+    assert panes[0].versions.combo.currentText().strip() == "Approved - dana (2026-01-01)"
+    lab.pane.close_compare()
+    lab.signed_out()
+    lab.close()
+
+
+def test_no_rule_is_left_under_the_editions_when_the_drafts_go(made, reading):
+    pane = _pane()
+    sources = _open(pane, made)
+    sources.finished_signal.emit(sid(1), [EDITION], {})
+    rows = [pane.versions.combo.itemText(i) for i in range(pane.versions.combo.count())]
+    made["CorrectionsReader"][-1].done.emit([_correction(2, "avi", "draft")])
+    pane.versions.signed_out()
+    assert [pane.versions.combo.itemText(i) for i in range(pane.versions.combo.count())] == rows
+
+
+def test_signing_out_tells_the_lab():
+    """The program's own sign-out reaches the window, which is hidden and not made again."""
+    from genizah_app import GenizahGUI
+    told = []
+    host = MagicMock(_logout_pending=True, _logout_generation=1, _lists_sync=None, lists_mgr=None)
+    host._join_workbench.signed_out = lambda: told.append(host.corrections_client.logout.called)
+    GenizahGUI._finish_logout(host, silent=True)
+    assert told == [True]                                           # after the account is forgotten
+    host = MagicMock(_logout_pending=True, _join_workbench=None, _lists_sync=None, lists_mgr=None)
+    GenizahGUI._finish_logout(host, silent=True)
+
+
 # -- where words are looked for ---------------------------------------------------------------------------------------
 
 def _finds(words):
@@ -285,7 +336,7 @@ def test_the_forms_lines_are_those_of_the_version_chosen_and_say_whose(monkeypat
     _take(pages, "v0.8")
     assert form.text == OWN and "MiDRASH-v0.8" in whose()
     form.other_tick.setChecked(True)
-    [(sys_id, page, done, version)] = asked
+    [(sys_id, page, done, version, _volume)] = asked
     assert (sys_id, page, version["source"]) == (sid(1), 2, "original")
     done("עבר שני", "MiDRASH-v0.8")
     assert form._other_text == "עבר שני"

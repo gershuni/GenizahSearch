@@ -29,6 +29,7 @@ import pytest
 from shared.genizah_translations import TRANSLATIONS
 from web.components import puzzle_true_size
 from web.pages import puzzle as puzzle_page
+from web.puzzle_js import apply_crop_js
 
 STATIC = Path(__file__).resolve().parents[1] / 'web' / 'static'
 
@@ -437,6 +438,131 @@ def test_a_selection_resized_takes_the_rest_with_it_and_nothing_is_stretched(ope
     _near(places(tab), now)                    # turned off: nothing changes
 
 
+def _twice(tab, key):
+    """The one of this key made twice as large, by the slider."""
+    tab.evaluate('''(key) => { const pc = window.puzzleCanvas, o = pc.fragments[key];
+        pc.canvas.setActiveObject(o); pc.setSelectedScale(2 * o.scaleX); }''', key)
+    tab.wait_for_timeout(100)
+
+
+def _apart(at, one, other):
+    return [(at[one][c] - at[other][c]) / at[other]['x'] for c in ('cx', 'cy')] + [at[one]['x'] / at[other]['x']]
+
+
+def test_one_added_after_all_were_resized_is_not_undone_with_them(open_page):
+    tab = open_page()
+    _laid(tab)
+    _twice(tab, A)
+    assert seen(tab)['line'].endswith(' Undo')
+    add(tab, M, at=(300, 100))
+    before = places(tab)
+    assert 'Undo' not in seen(tab)['line']
+    tab.evaluate('() => window.puzzleCanvas.trueSize && document.querySelectorAll(".puzzle-size-line button").forEach((b) => b.click())')
+    assert places(tab)[M] == before[M]
+
+
+@pytest.mark.parametrize('cropped', [False, True])
+def test_a_saved_one_whose_picture_comes_late_still_fits(open_page, cropped):
+    """The rest were resized meanwhile: it is, too, and until it comes they are saved as they fit it."""
+    tab = open_page()
+    add(tab, A, at=(100, 100), scale=0.3, saved=True)
+    add(tab, B, at=(-60, 120), scale=0.15, saved=True)
+    fit = _apart(places(tab), B, A)
+
+    tab = open_page()
+    add(tab, A, at=(100, 100), scale=0.3, saved=True)
+    stored = json.loads(tab.evaluate('() => window.puzzleCanvas.getState()'))[A]
+    assert 'opened' not in stored
+    _twice(tab, A)
+    _twice(tab, A)
+    now = json.loads(tab.evaluate('() => window.puzzleCanvas.getState()'))[A]
+    assert now['scaleX'] == pytest.approx(1.2)
+    beside = puzzle_page._beside_missing({A: now})[A]
+    assert {k: beside[k] for k in stored} == pytest.approx(stored)
+    add(tab, B, at=(-60, 120), scale=0.15, saved=True)
+    if cropped:                                 # the page puts a crop back when the picture has come
+        tab.evaluate(apply_crop_js(B, {'cropX': 0, 'cropY': 0, 'crop_right': 0, 'crop_bottom': 0, 'x': -60, 'y': 120}))
+    assert _apart(places(tab), B, A) == pytest.approx(fit)
+    here = places(tab)
+    _twice(tab, B)
+    assert _apart(places(tab), B, A) == pytest.approx(fit)
+    tab.click('.puzzle-size-line button:visible')
+    tab.wait_for_timeout(100)
+    _near(places(tab), here)
+    tab.evaluate('() => window.puzzleCanvas.clearAll()')                    # another puzzle begins from its own places
+    add(tab, A, at=(100, 100), scale=0.3, saved=True)
+    assert places(tab)[A]['x'] == pytest.approx(0.3)
+
+
+def test_one_that_comes_late_follows_where_the_rest_only_moved(open_page):
+    """Larger about one and smaller about another: as large as before, and elsewhere."""
+    tab = open_page()
+    add(tab, A, at=(100, 100), scale=0.3, saved=True)
+    add(tab, U, at=(500, 160), scale=0.3, saved=True)
+    add(tab, B, at=(-60, 120), scale=0.15, saved=True)
+    fit = _apart(places(tab), B, A)
+
+    tab = open_page()
+    add(tab, A, at=(100, 100), scale=0.3, saved=True)
+    add(tab, U, at=(500, 160), scale=0.3, saved=True)
+    before = places(tab)[A]
+    stored = json.loads(tab.evaluate('() => window.puzzleCanvas.getState()'))[A]
+    _twice(tab, A)
+    tab.evaluate("""(key) => { const pc = window.puzzleCanvas, o = pc.fragments[key];
+        pc.canvas.setActiveObject(o); pc.setSelectedScale(o.scaleX / 2); }""", U)
+    tab.wait_for_timeout(100)
+    after = places(tab)[A]
+    assert after['x'] == before['x'] and abs(after['cx'] - before['cx']) > 50
+    now = json.loads(tab.evaluate('() => window.puzzleCanvas.getState()'))[A]
+    beside = puzzle_page._beside_missing({A: now})[A]
+    places_it = ('centerX', 'centerY', 'scaleX', 'scaleY')               # x and y stand in only where there is no centre
+    assert [beside[k] for k in places_it] == pytest.approx([stored[k] for k in places_it])
+    add(tab, B, at=(-60, 120), scale=0.15, saved=True)
+    assert _apart(places(tab), B, A) == pytest.approx(fit)
+
+
+def test_all_stop_where_one_of_them_can_go_no_further(open_page):
+    """A saved puzzle holds no scale under a millionth, and a picture of a very large one cannot be drawn."""
+    tab = open_page()
+    _laid(tab)
+    switch(tab, False)
+    tab.evaluate('''() => { const pc = window.puzzleCanvas; pc.canvas.setActiveObject(pc.fragments['B,1r']); pc.setSelectedScale(0.02); }''')
+    switch(tab, True)
+    before = places(tab)
+    tab.evaluate('''() => { const pc = window.puzzleCanvas, o = pc.fragments['A,1r']; pc.canvas.setActiveObject(o);
+        pc.setSelectedScale(o.scaleX / 10); }''')
+    now = places(tab)
+    assert [now[key]['x'] / before[key]['x'] for key in (A, B, U)] == pytest.approx([0.5] * 3)
+    _near(places(tab), now)
+    tab.evaluate('''() => { const pc = window.puzzleCanvas; pc.canvas.setActiveObject(pc.fragments['A,1r']); }''')
+    drag_corner(tab, -60)
+    after = places(tab)
+    assert [after[key]['x'] for key in (A, B, U)] == pytest.approx([now[key]['x'] for key in (A, B, U)])
+
+
+@pytest.mark.parametrize('on', [True, False])
+def test_what_is_saved_of_a_selection_is_what_is_seen(open_page, on):
+    """Saving comes while the selection is still held: the scale, turn and flip of each on the canvas are saved,
+    not those within the selection."""
+    tab = open_page()
+    _laid(tab)
+    switch(tab, on)
+    tab.evaluate('''() => { const pc = window.puzzleCanvas, c = pc.canvas;
+        pc.fragments['A,1r'].rotate(20); pc.fragments['B,1r'].set({ flipX: true });
+        c.setActiveObject(new fabric.ActiveSelection([pc.fragments['A,1r'], pc.fragments['B,1r']], { canvas: c })); c.renderAll(); }''')
+    drag_corner(tab, -80)
+    tab.evaluate('() => window.puzzleCanvas.canvas.getActiveObject().rotate(15)')
+    seen_at = places(tab)
+    saved = json.loads(tab.evaluate('() => window.puzzleCanvas.getState()'))
+    for key in (A, B, U):
+        assert (saved[key]['scaleX'], saved[key]['centerX'], saved[key]['centerY']) == \
+            pytest.approx((seen_at[key]['x'], seen_at[key]['cx'], seen_at[key]['cy']), abs=1e-3)
+    matrices = '() => Object.values(window.puzzleCanvas.fragments).map((o) => o.calcTransformMatrix()).flat()'
+    held = tab.evaluate(matrices)
+    tab.evaluate('(saved) => { window.puzzleCanvas.canvas.discardActiveObject(); window.puzzleCanvas.restoreState(saved); }', saved)
+    assert tab.evaluate(matrices) == pytest.approx(held, abs=1e-3)
+
+
 def test_turned_on_it_brings_those_resized_one_by_one_to_one_scale(open_page):
     tab = open_page()
     first = _laid(tab)
@@ -490,20 +616,6 @@ def test_with_no_known_size_they_are_still_resized_together(open_page):
     now = places(tab)
     assert now[U]['x'] / before[U]['x'] == pytest.approx(0.72 / before[M]['x'])
     assert (seen(tab)['bar'], seen(tab)['line']) == (None, TOGETHER + ' Undo')
-
-
-def test_one_added_after_all_were_resized_is_not_undone_with_them(open_page):
-    tab = open_page()
-    _laid(tab)
-    tab.evaluate("""(key) => { const pc = window.puzzleCanvas, o = pc.fragments[key];
-        pc.canvas.setActiveObject(o); pc.setSelectedScale(2 * o.scaleX); }""", A)
-    tab.wait_for_timeout(100)
-    assert seen(tab)['line'].endswith(' Undo')
-    add(tab, M, at=(300, 100))
-    before = places(tab)
-    assert 'Undo' not in seen(tab)['line']
-    tab.evaluate('() => document.querySelectorAll(".puzzle-size-line button").forEach((b) => b.click())')
-    assert places(tab)[M] == before[M]
 
 
 def turn(tab, key, by=1):

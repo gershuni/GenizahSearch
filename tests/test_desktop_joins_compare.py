@@ -35,7 +35,7 @@ def pane(monkeypatch, made):
         setattr(window, name, value)
     window._candidate_pane, window.pane, out.wb = out, out, window
     window.anchor_library_and_title = lambda: ("CUL", "הגדה של פסח")
-    window.anchor_page = lambda: 2
+    window.anchor_page, window.anchor_volume = lambda: 2, lambda: ""
     window.done = []
     for name in ("open_result_in_browse", "open_result_in_puzzle", "open_result_as_join", "work_from"):
         setattr(window, name, lambda c, name=name: window.done.append((name, c.sys_id)))
@@ -61,6 +61,19 @@ def test_both_are_opened_at_their_pages(pane, made):
     assert (window.anchor.card.shelfmark(), window.found.card.shelfmark()) == ("T-S NS 157.175", "T-S 2")
     assert window.anchor.card.said.full_text == "Your fragment" and "הגדה של פסח" in window.anchor.card.what.full_text
     assert window.where.text() == "2 of 3"
+
+
+def test_a_result_of_a_later_volume_is_shown_from_that_volume(pane, made, monkeypatch):
+    from dataclasses import replace
+
+    from desktop import joins_workers
+    monkeypatch.setattr(joins_workers, "get_volumes_for_sys_id", lambda s: ["two", "of them"] if s == sid(1) else [])
+    pane.wb.filtered = [replace(pane.results[0], uid="IE2_P000001_FL21"), *pane.results[1:]]
+    window = _open(pane)
+    assert made["PageReader"][-1].args[-1] == "IE2" == window.found.pages.volume
+    assert "volume_ie=IE2" in window.found._link_buttons[-1].toolTip()
+    window.nxt_btn.click()
+    assert made["PageReader"][-1].args[-1] == "" == window.found.pages.volume
 
 
 def test_the_words_found_are_marked_on_the_result_alone(pane, made):
@@ -179,6 +192,27 @@ def test_a_fit_is_said_of_a_result_of_the_tear(pane):
     assert _open(pane).found.card.said.full_text == "2 of 3 places"
 
 
+def test_why_a_result_is_there_is_said_beside_it(pane):
+    from dataclasses import replace
+    beside, alike = replace(pane.results[0], via_other_side=True), replace(pane.results[1], via_vs=True)
+    pane.wb.filtered = [beside, alike, *pane.results[2:]]
+    pane._runs["text"].fits = {alike.key: {"places": 2, "of": 3, "lines": []}}
+    window = _open(pane)
+    assert window.found.card.said.full_text == "other side"
+    window.nxt_btn.click()
+    assert window.found.card.said.full_text == "visual similarity · 2 of 3 places"
+
+
+def test_the_material_of_both_is_said_with_their_size(pane, made, monkeypatch):
+    window = _open(pane)
+    details = {"width_cm": 13.2, "height_cm": 18.4, "material": "Parchment"}
+    window.found._details_came(sid(1), 1, details)
+    assert "Parchment" in window.found.card.what.full_text
+    english(monkeypatch, "he")
+    window.found._details_came(sid(1), 1, details)
+    assert "קלף" in window.found.card.what.full_text
+
+
 def test_nothing_opens_without_a_fragment_or_past_the_results(pane):
     pane.open_compare(17)
     pane.wb._anchor_sid = None
@@ -189,7 +223,7 @@ def test_nothing_opens_without_a_fragment_or_past_the_results(pane):
 def test_what_compare_needs_is_what_the_window_has():
     """The stand-in window above has the names of the real one."""
     from desktop.join_workbench import JoinWorkbenchWindow
-    for name in ("anchor_library_and_title", "anchor_page", "anchor_shelfmark", "open_result_in_browse", "open_result_in_puzzle",
+    for name in ("anchor_library_and_title", "anchor_page", "anchor_volume", "anchor_shelfmark", "open_result_in_browse", "open_result_in_puzzle",
                  "open_result_as_join", "open_result_in_list", "work_from", "_anchor_browse", "mark", "_cancel_images",
                  "read_other_page", "form_opened"):
         assert callable(getattr(JoinWorkbenchWindow, name)), name

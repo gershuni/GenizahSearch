@@ -93,12 +93,16 @@ EXTRACTED_MODULES = [
     "shared/word_positions.py",  # a transcription's words matched to their places on the photograph
     "shared/word_positions_service.py",  # word positions sidecar reader
     "shared/image_scale.py",             # the size of a photograph in millimetres, for a scale on it
-    "shared/line_measure.py",            # a photograph's lines of writing: lengths, distances, written area
-    "shared/fgp_writing.py",             # FGP's measurements of a page's writing
-    "shared/gap_letters.py",             # how many letters of a page's hand fit a gap in it
     "shared/line_spacing.py",            # how far apart the lines of two manuscripts stand
     "shared/line_guides.py",             # where a page's lines of writing go on past the writing
     "shared/same_book.py",               # whether two manuscripts may be leaves of one book
+    "shared/lab_measures.py",            # what the Joins Lab says of these two, and the reader's own measurement
+    "shared/line_measure.py",            # a photograph's lines of writing: lengths, distances, written area
+    "shared/fgp_writing.py",             # FGP's measurements of a page's writing
+    "shared/image_ruler.py",             # the scale bar's and the measuring line's sums, as the website's
+    "shared/line_press.py",              # a line of writing pressed on the image: which, its letters, its words
+    "shared/gap_letters.py",             # how many letters of a page's hand fit a gap in it
+    "shared/gap_tool.py",                # what fits in a gap: what the two apps' tools have in common
     "shared/shelfmark_tree_view.py",     # shelf tree names, starts, places for both apps
     "shared/shelfmark_tree_columns.py",  # the picker columns both apps draw
     "shared/shelfmark_tree_selection.py",  # the picker's multiple choice, both apps
@@ -188,9 +192,11 @@ EXTRACTED_MODULES = [
     "shared/puzzle_export.py",
     "shared/puzzle_image_ids.py",       # saved fragments' NLI ids found again by their page (GS-318)
     "shared/puzzle_image_service.py",
+    "shared/puzzle_line_guides.py",      # the puzzle's lines of writing, drawn on past a fragment
     "shared/puzzle_model.py",
     "shared/puzzle_publish_service.py",
     "shared/puzzle_service.py",
+    "shared/puzzle_true_size.py",        # the puzzle's fragments at one scale
     "shared/reading_desk_document.py",  # the desk's document mode, both apps: a document's text once (GS-307)
     "shared/reading_desk_model.py",
     "shared/reading_desk_puzzles.py",   # the desk's puzzle images: which puzzles, which shown (GS-294)
@@ -263,6 +269,7 @@ EXTRACTED_MODULES = [
     # What's New as places to see, in both apps: the rules and the stops.
     "shared/whats_new_tour.py",
     "shared/whats_new_stops.py",
+    "shared/new_controls.py",
 ]
 
 # Compound statement types whose bodies run at import time

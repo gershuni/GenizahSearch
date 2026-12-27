@@ -1489,10 +1489,6 @@ class SupabaseCorrectionsClient:
         except Exception as e:
             return False, str(e)
 
-    def get_pending_corrections(self, page: int = 1, page_size: int = 20) -> Tuple[List[Correction], int]:
-        """Get pending corrections for review."""
-        return self.get_all_corrections(status='pending', page=page, page_size=page_size)
-
     def review_correction(
         self,
         correction_id: int,

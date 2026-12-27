@@ -7,6 +7,7 @@ The real window on a stand-in program, off the screen; its workers are stand-ins
 from __future__ import annotations
 
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -88,6 +89,24 @@ def test_work_from_a_result_opens_it_at_its_page(lab):
     show(lab.pane, [candidate(5, page=4)])
     lab.pane.cards[0].actions["work"].click()
     assert (lab._anchor_sid, lab.anchor_page()) == (sid(5), 4)
+
+
+def test_a_page_of_a_later_volume_is_worked_from_there(lab, monkeypatch):
+    from desktop import joins_workers
+    monkeypatch.setattr(joins_workers, "get_volumes_for_sys_id", lambda _sid: ["two", "of them"])
+    lab.set_anchor(opened(1))
+    show(lab.pane, [candidate(5, page=4, uid="IE2_P000004_FL24")])
+    lab.pane.cards[0].actions["work"].click()
+    assert lab.anchor_volume() == "IE2" == lab.made["PageReader"][-1].args[-1]
+    asked = []
+    lab._texts.read = lambda *what: asked.append(what)
+    lab.read_other_page(3, print)
+    assert asked == [(sid(5), 3, print, lab._panel.pages.version, "IE2")]
+    state = lab.to_state()
+    again = make_lab(monkeypatch)
+    again.restore_state(state)
+    assert again.anchor_volume() == "IE2"
+    again.close()
 
 
 def test_the_box_opens_the_shelfmark_typed(lab, monkeypatch):
@@ -209,6 +228,34 @@ def test_a_results_buttons_reach_the_program(lab):
     assert app.show_add_to_list_menu.call_args.args[0] == [{"sys_id": sid(5), "fl_id": "", "img": 3}]
     app.open_anchors_in_puzzle.assert_called_once_with([sid(1), sid(5)])
     app.open_anchor_as_join.assert_called_once_with(sid(1), "T-S 1", partner_sys_id=sid(5), partner_shelfmark="T-S 5")
+
+
+def _headed(sys_id, page, volume_ie=None):
+    """A page's own header, which names its image and its volume; page 9 has no transcription and gives the one before it."""
+    page = min(page, 8)
+    return {"p_num": page, "full_header": f"{sys_id}_{volume_ie or 'IE1'}_P{page:03d}_FL{page}", "total_pages": 9}
+
+
+def test_browse_opens_the_page_on_show_in_its_volume(monkeypatch):
+    """It opened the manuscript at its first image: nothing told Browse which page, or which volume."""
+    from desktop import joins_workers
+    monkeypatch.setattr(joins_workers, "get_volumes_for_sys_id", lambda sys_id: ["IE1", "IE2"] if sys_id == sid(5) else [])
+    lab = make_lab(monkeypatch, searcher=SimpleNamespace(get_browse_page=_headed))
+    monkeypatch.setattr(lab, "searcher", lab._app.searcher)
+    seen = []
+    lab._app.open_result_in_browse_from_table = lambda res: seen.append((res.get("raw_header"), lab._app._browse_open_image))
+    lab.set_anchor(opened(1))
+    show(lab.pane, [candidate(5, page=3, uid="IE2_P003_FL3"), candidate(6, page=2)])
+    lab.pane.cards[0].actions["browse"].click()
+    lab.pane.cards[0]._card_page = 4                    # turned to another page
+    lab.pane.cards[0].actions["browse"].click()
+    lab.pane.cards[1]._card_page = 9                    # to one with no transcription: its number says which
+    lab.pane.cards[1].actions["browse"].click()
+    lab._panel.pages.page = 2
+    lab._anchor_browse()
+    assert seen == [(f"{sid(5)}_IE2_P003_FL3", None), (f"{sid(5)}_IE2_P004_FL4", None), ("", 9),
+                    (f"{sid(1)}_IE1_P002_FL2", None)]
+    lab.close()
 
 
 def test_a_look_alike_has_no_page_and_opens_at_its_first(monkeypatch):
@@ -369,6 +416,9 @@ def test_the_program_sees_the_searches_that_are_running(lab):
     assert lab._search_thread is lab.made["SearchThread"][-1]
     lab.close()
     assert lab._search_thread is None
+    given_up, = lab.made["SearchThread"]
+    given_up.isRunning = lambda: True                               # it was told to stop, and still reads
+    assert lab._search_thread is given_up
 
 
 # -- the window itself -------------------------------------------------------------------------------------------------

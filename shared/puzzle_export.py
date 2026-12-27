@@ -207,6 +207,8 @@ def _image_and_canvas_width(frag: PuzzleFragment, image_service, export_size: in
         is_cul=bool(frag.shelfmark and frag.shelfmark.upper().startswith(('T-S', 'OR.', 'ADD.'))),
         image_url=frag.image_url,
     )
+    if frag.image_width:
+        return data, frag.image_width
     own = _width_of(data) if frag.image_url else 0
     if not own:
         return data, asked
@@ -218,7 +220,8 @@ def compose_puzzle_export(fragments: List[PuzzleFragment],
                           export_size: int = 3000,
                           margin: int = 20,
                           progress_callback: Optional[Callable[[int, int, str], None]] = None,
-                          check_cancel: Optional[Callable[[], bool]] = None) -> Optional[Image.Image]:
+                          check_cancel: Optional[Callable[[], bool]] = None,
+                          frame: Optional[dict] = None) -> Optional[Image.Image]:
     """Compose full-resolution RGBA PNG from positioned fragments.
 
     Uses a single global resolution multiplier so all fragment positions
@@ -231,6 +234,9 @@ def compose_puzzle_export(fragments: List[PuzzleFragment],
         margin: Padding in pixels around the auto-cropped result (default 20).
         progress_callback: Optional callback receiving (current, total, message).
         check_cancel: Optional callable returning True when the export should abort.
+        frame: Optional dictionary, filled with where the canvas lies in the picture, for what is
+            drawn on it after: the canvas's point (x, y) is at (x * scale - left, y * scale - top);
+            ``drawn``: the places in ``fragments`` of those whose image was there.
 
     Returns:
         PIL RGBA Image with transparent background, or None if no fragments rendered.
@@ -243,6 +249,7 @@ def compose_puzzle_export(fragments: List[PuzzleFragment],
 
     # Step 1: Transform each fragment and compute placement coordinates
     placed = []  # list of (paste_x, paste_y, rotated_img)
+    drawn = []
 
     total = len(fragments)
     for idx, frag in enumerate(fragments, start=1):
@@ -320,6 +327,7 @@ def compose_puzzle_export(fragments: List[PuzzleFragment],
         paste_y = center_y - rotated_img.height / 2.0
 
         placed.append((paste_x, paste_y, rotated_img))
+        drawn.append(idx - 1)
         if progress_callback:
             progress_callback(idx, total, f"Composed {idx}/{total}")
 
@@ -346,6 +354,9 @@ def compose_puzzle_export(fragments: List[PuzzleFragment],
         y = int(round(paste_y - min_y))
         canvas.alpha_composite(img, dest=(x, y))
 
+    if frame is not None:
+        frame.update(scale=global_scale, left=min_x, top=min_y, drawn=drawn)
+
     # Step 4: Auto-crop to content + margin
     bbox = canvas.getbbox()
     if bbox is None:
@@ -357,6 +368,8 @@ def compose_puzzle_export(fragments: List[PuzzleFragment],
     right = min(canvas_w, right + margin)
     bottom = min(canvas_h, bottom + margin)
     canvas = canvas.crop((left, top, right, bottom))
+    if frame is not None:
+        frame.update(left=min_x + left, top=min_y + top)
 
     return canvas
 
