@@ -28,6 +28,7 @@ from bisect import bisect_left
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
 
 from shared.dictionary_switch import OFF, ON, read_switch
+from shared.misbound_volumes import misbound_header
 from shared.thread_local_db import sqlite_file_uri
 
 LOGGER = logging.getLogger("genizah." + __name__)
@@ -100,6 +101,7 @@ class Readings:
         try:
             used = {str(b) for (b,) in con.execute("SELECT DISTINCT batch FROM readings")}
             con.execute("SELECT uid, text FROM readings LIMIT 1").fetchone()
+            self._has_header = any(row[1] == "header" for row in con.execute("PRAGMA table_info(readings)"))
         finally:
             con.close()
         if not used <= set(self.batches):
@@ -125,8 +127,11 @@ class Readings:
         try:
             for i in range(0, len(wanted), 500):
                 part = wanted[i:i + 500]
-                for uid, batch, text in con.execute(
-                        "SELECT uid, batch, text FROM readings WHERE uid IN (%s)" % ",".join("?" * len(part)), part):
+                header = "header" if self._has_header else "NULL"
+                for uid, batch, text, source in con.execute(
+                        f"SELECT uid, batch, text, {header} FROM readings WHERE uid IN (%s)" % ",".join("?" * len(part)), part):
+                    if misbound_header(source):
+                        continue
                     batch = str(batch)
                     out[uid] = {"text": text, "batch": batch, "added": self.batches[batch]["added"]}
         finally:

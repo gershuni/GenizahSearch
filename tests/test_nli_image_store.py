@@ -273,6 +273,25 @@ def _empty_memory_caches(request):
 
 
 class TestProxyUsesTheStores:
+    def test_unverified_record_does_not_serve_a_cached_book(self, seam):
+        sid = '990002038410205171'
+        store.thumb_put(sid, 0, 300, 1, JPEG)
+        assert seam['fetch_fl_ids_from_nli'](sid) == []
+        assert seam['_fetch_nli_image_bytes'](sid, 0, width=300) is None
+
+    def test_verified_pair_ignores_stale_book_thumbnails(self, seam):
+        sid = '990002035650205171'
+        store.thumb_put(sid, 0, 300, 1, JPEG)
+        nli = _FakeNli({}, iiif_ok=['162812604', '162812605'])
+        p1, p2 = nli.patches()
+        with p1, p2:
+            assert seam['fetch_fl_ids_from_nli'](sid) == ['162812604', '162812605']
+            read = seam['_fetch_nli_image_bytes']
+            assert read(sid, 0, width=300)[2] == '162812604'
+            assert read(sid, 1, width=300)[2] == '162812605'
+            assert read(sid, 2, width=300) is None
+            assert read(sid, 0, width=300, suffix=2) is None
+
     def test_resolved_fl_ids_outlive_the_five_minute_memory_cache(self, seam, request):
         # The bug: resolving B six minutes after A rewrote the file from memory,
         # which no longer held A.

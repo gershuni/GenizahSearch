@@ -36,6 +36,7 @@ from shared.tantivy_commit import (
     finish_build, is_access_denied, remove_folder, start_build)
 from shared.text_normalize import strip_search_diacritics
 from shared.browse_map_utils import dedupe_browse_map
+from shared.misbound_volumes import misbound_header
 from shared.index_format import write_index_format
 from shared.index_provenance import input_files, write_provenance
 from shared.index_swap import (
@@ -428,7 +429,7 @@ class Indexer:
                         if cid and ctext:
                             yield cid, chead, label, "\n".join(ctext)
                         chead = line.replace("==>", "").replace("<==", "").strip() if label == "V0.8" else line
-                        cid = self.meta_mgr.extract_unique_id(line)
+                        cid = None if misbound_header(chead) else self.meta_mgr.extract_unique_id(line)
                         ctext = []
                     else: ctext.append(line)
                     if progress_callback and processed_lines % 1000 == 0:

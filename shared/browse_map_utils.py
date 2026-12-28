@@ -13,6 +13,7 @@ import re
 
 from shared.genizah_translations import LIBRARY_CODES_HE
 from shared.config import Config
+from shared.misbound_volumes import CORRECTIONS, corrected_volumes, is_misbound
 
 LOGGER = logging.getLogger("genizah." + __name__)
 
@@ -362,7 +363,7 @@ def _load_ie_volume_map():
         if os.path.exists(vol_path):
             try:
                 with open(vol_path, 'r', encoding='utf-8') as f:
-                    _load_ie_volume_map._cache = json.load(f)
+                    _load_ie_volume_map._cache = corrected_volumes(json.load(f))
                 return _load_ie_volume_map._cache
             except Exception as e:
                 LOGGER.debug('Could not load ie_volume_map.json: %s', e)
@@ -386,7 +387,7 @@ def _load_ie_volume_map():
                         "primary_ie": entry.get("primary_ie", ""),
                         "volumes": volumes,
                     }
-                _load_ie_volume_map._cache = converted
+                _load_ie_volume_map._cache = corrected_volumes(converted)
             except Exception as e:
                 LOGGER.debug('ie_volume_map.json parse failed, using empty cache: %s', e)
                 _load_ie_volume_map._cache = {}
@@ -443,7 +444,8 @@ def _repair_missing_ie_pages(browse_map):
     for sid, vol_info in ie_volume_map.items():
         if sid not in browse_map:
             continue
-        expected_ies = {v['ie_id'] for v in vol_info.get('volumes', [])}
+        expected_ies = {v['ie_id'] for v in vol_info.get('volumes', [])
+                        if not is_misbound(sid, v['ie_id'])}
         existing_ies = {_extract_ie_from_header(p.get('full_header', '')) for p in browse_map[sid]}
         missing = expected_ies - existing_ies
         if missing:
@@ -555,6 +557,16 @@ def dedupe_browse_map(browse_map):
     changed = repair_count > 0
 
     for sid, pages in browse_map.items():
+        if sid in CORRECTIONS:
+            # Old maps may have a header, a bare IE_P_FL uid, or just an IE.
+            kept = [p for p in pages if not is_misbound(
+                sid, _extract_ie_from_header(p.get('full_header') or p.get('uid')) or p.get('ie_id'))]
+            if len(kept) != len(pages):
+                changed = True
+                if not kept:
+                    # Missing from browse_map triggers the metadata-only view.
+                    continue
+                pages = kept
         is_multi_ie = sid in ie_volume_map
 
         if not is_multi_ie:

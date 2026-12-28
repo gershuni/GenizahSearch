@@ -40,6 +40,7 @@ from shared.text_normalize import strip_nikud, strip_search_diacritics
 from shared.query_clean import (clean_query, clean_words, strip_format_chars,  # noqa: F401 (clean_query: re-exported for genizah_app)
                                 strip_leading_invisible)
 from shared.browse_map_utils import natural_sort_key, dedupe_browse_map, _extract_ie_from_header
+from shared.misbound_volumes import misbound_document, misbound_header
 from shared.search_tokenizer import register_search_tokenizers
 from shared.indexer import Indexer, in_edge_lines
 from shared.index_format import read_index_format, seam_index_path
@@ -3965,6 +3966,8 @@ class SearchEngine:
                     found = self.searcher.search(q, 8)       # the page, under its V0.8 and V0.7 copies
                     for _score, addr in found.hits:
                         doc = self.searcher.doc(addr)
+                        if misbound_document(doc):
+                            continue
                         if doc['unique_id'][0] == uid and doc['source'][0] == source:
                             text = doc['content'][0]
                             break
@@ -4048,6 +4051,8 @@ class SearchEngine:
         pages = []
         for score, doc_addr in res.hits:
             doc = self.searcher.doc(doc_addr)
+            if misbound_document(doc):
+                continue
             full_header = doc['full_header'][0]
 
             # Verify this doc really belongs to the sys_id (strict check)
@@ -4327,6 +4332,8 @@ class SearchEngine:
                     early_at, early_rows = time.perf_counter(), len(results)
                 try:
                     doc = self.searcher.doc(doc_addr)
+                    if misbound_document(doc):
+                        continue
                     scope = (self._get_field(doc, 'scope', ['page']) or ['page'])[0]
 
                     # Aggregates (sys:/part: uids) are tested by page below.
@@ -5599,6 +5606,8 @@ class SearchEngine:
             nonlocal document_load_seconds, candidate_match_seconds
             load_started = time.perf_counter()
             doc = self.seam_searcher.doc(doc_addr)
+            if misbound_document(doc):
+                return 0
             document_load_seconds += time.perf_counter() - load_started
             content = self._get_field(doc, 'content', [""])[0]
             cut = int(self._get_field(doc, 'cut', [0])[0])
@@ -5792,6 +5801,8 @@ class SearchEngine:
                         continue
                     load_started = time.perf_counter()
                     doc = self.searcher.doc(doc_addr)
+                    if misbound_document(doc):
+                        continue
                     document_load_seconds += time.perf_counter() - load_started
 
                     scope_list = self._get_field(doc, 'scope', ['page']) or ['page']
@@ -6517,6 +6528,8 @@ class SearchEngine:
                             progress_callback(i, total_chunks)
                             last_tick = time.monotonic()
                         doc = self.searcher.doc(doc_addr)
+                        if misbound_document(doc):
+                            continue
 
                         # Pre-search filter: skip manuscripts outside the restrict set
                         if restrict_uids is not None:
@@ -7137,7 +7150,10 @@ class SearchEngine:
         try:
             q = self.index.parse_query(f'unique_id:"{uid}"', ["unique_id"])
             res = self.searcher.search(q, 1)
-            if res.hits: return self.searcher.doc(res.hits[0][1])['content'][0]
+            if res.hits:
+                doc = self.searcher.doc(res.hits[0][1])
+                if not misbound_document(doc):
+                    return doc['content'][0]
         except MemoryError:
             raise
         except Exception as e:
@@ -7150,7 +7166,7 @@ class SearchEngine:
         try:
             hits = self.searcher.search(self.index.parse_query(f'unique_id:"{uid}"', ["unique_id"]), 8).hits
             docs = [self.searcher.doc(address) for _score, address in hits]
-            return [doc['content'][0] for doc in docs if doc['unique_id'][0] == uid]
+            return [doc['content'][0] for doc in docs if doc['unique_id'][0] == uid and not misbound_document(doc)]
         except MemoryError:
             raise
         except Exception as e:
@@ -7197,6 +7213,8 @@ class SearchEngine:
             # header need hold: read the edition by its uid.
             sys_id, kind, eid, _page = edition
             return self.get_full_text_by_id(edition_uid(kind, eid, sys_id))
+        if misbound_header(full_header):
+            return None
         try:
             q = self.index.parse_query(f'full_header:"{full_header}"', ["full_header"])
             res = self.searcher.search(q, 5)

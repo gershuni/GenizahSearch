@@ -20,6 +20,7 @@ from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from shared.config import Config
+from shared.misbound_volumes import CORRECTIONS
 from shared.upstream_fetch import MANIFEST_TIMEOUT, guarded_get
 from shared.nli_circuit_breaker import (
 
@@ -1483,6 +1484,9 @@ class MetadataManager:
         from shared.synthetic_sys_id import is_synthetic_sys_id
         if is_synthetic_sys_id(system_id):
             return {'physical_desc': '', 'canvas_map': {}, 'attribution': ''}
+        fix = CORRECTIONS.get(system_id)
+        if fix and (not fix.image_fls or suffix != 1):
+            return {'physical_desc': '', 'canvas_map': {}, 'attribution': ''}
 
         # Check manifest-only cache first (aged with the disk store's TTL)
         cache_key = (system_id, suffix)
@@ -2013,6 +2017,15 @@ class MetadataManager:
         else:
             current_meta.pop('nli_stale_from', None)
 
+        fix = CORRECTIONS.get(system_id)
+        if fix:
+            # Do not mix old cached canvases or the book's representative FL
+            # into the verified manuscript. Preserve attribution and labels.
+            labels = nli_iiif_data.get('canvas_map') or {}
+            nli_iiif_data = dict(nli_iiif_data, canvas_map={
+                fl: labels.get(fl) or str(i) for i, fl in enumerate(fix.image_fls, 1)
+                if suffix == 1
+            })
         if nli_iiif_data.get('canvas_map'):
             sorted_map = sorted(nli_iiif_data['canvas_map'].items(), key=lambda x: x[0])
             for fl_id, label in sorted_map:
@@ -2368,6 +2381,9 @@ class MetadataManager:
                         # This is the "Cover Image" or main representative FL
                         rep_fl = None
                         for df in root.findall("marc:datafield[@tag='907']", self.ns):
+                            fix = CORRECTIONS.get(system_id)
+                            if fix and df.findtext("marc:subfield[@code='c']", "", self.ns) == fix.foreign_ie:
+                                continue
                             sf = df.find("marc:subfield[@code='d']", self.ns)
                             if sf is not None and sf.text:
                                 clean_fl = sf.text.strip()
@@ -2450,7 +2466,11 @@ class MetadataManager:
 
     def _extract_fl_ids(self, root):
         fl_ids = []
+        sid = root.findtext("marc:controlfield[@tag='001']", "", self.ns)
+        fix = CORRECTIONS.get(sid)
         for df in root.findall("marc:datafield[@tag='907']", self.ns):
+            if fix and df.findtext("marc:subfield[@code='c']", "", self.ns) == fix.foreign_ie:
+                continue
             for sf in df.findall("marc:subfield[@code='d']", self.ns):
                 val = (sf.text or "").strip()
                 if val.startswith("FL"):

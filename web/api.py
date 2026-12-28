@@ -13,6 +13,7 @@ import requests
 import requests.adapters
 
 from shared.nli_fetch import RedirectNotAllowed, nli_image_get, nli_refused
+from shared.misbound_volumes import CORRECTIONS
 from shared.puzzle_image_service import RedirectNotFollowed
 import re
 import os
@@ -793,6 +794,11 @@ def init_api_routes(app_override=None):
         3. NLI IIIF manifest network fetch (all pages)
         4. NLI MARC API fallback (typically 1 FL ID)
         """
+        # These legacy records can have a printed book as their first MARC
+        # 907 or in the old cache. Only the verified IIIF pair is usable.
+        fix = CORRECTIONS.get(system_id)
+        if fix:
+            return list(fix.image_fls) if suffix == 1 else []
         import time as _time
 
         cache_key = f"{system_id}:{suffix}" if suffix != 1 else system_id
@@ -1184,6 +1190,12 @@ def init_api_routes(app_override=None):
         """
         width = max(100, min(width, 2000))
         cache_key = (sys_id, page, width, suffix)
+        fix = CORRECTIONS.get(sys_id)
+        if fix:
+            if suffix != 1 or not 0 <= page < len(fix.image_fls):
+                return None
+            # Evade thumbnails cached for the former volume at this position.
+            cache_key += (fix.image_fls[page],)
 
         def _answer(content, content_type, fl_id, kept):
             return (content, content_type, fl_id, kept) if with_kept else (content, content_type, fl_id)
@@ -1192,7 +1204,7 @@ def init_api_routes(app_override=None):
         if entry is not None:
             return _answer(*entry)
 
-        stored = nli_image_store.thumb_get(sys_id, page, width, suffix)
+        stored = None if fix else nli_image_store.thumb_get(sys_id, page, width, suffix)
         if stored is not None:
             return _answer(stored, 'image/jpeg', '', True)
 

@@ -22,6 +22,7 @@ import sqlite3
 import uuid
 from typing import Any, Callable, Dict, Iterable, Optional, Tuple
 
+from shared.misbound_volumes import misbound_header
 from shared.new_readings import DB_DIRNAME, META_FILENAME, TEXTS_FILENAME, Readings, _month
 from shared.thread_local_db import sqlite_file_uri
 
@@ -122,7 +123,8 @@ def build_generation(path: str, out_dir: str, meta_mgr, should_stop: Optional[Ca
             try:
                 for uid, header, text in con.execute(
                         "SELECT uid, header, search_text FROM readings ORDER BY header"):
-                    yield uid, header, "V0.8", text
+                    if not misbound_header(header):
+                        yield uid, header, "V0.8", text
             finally:
                 con.close()
 

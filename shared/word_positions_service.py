@@ -37,6 +37,7 @@ from typing import Any, Callable, Iterable, Optional
 
 from shared import data_location
 from shared.line_measure import Page, Strip, measure, strips_of
+from shared.misbound_volumes import CORRECTIONS, is_misbound
 from shared.thread_local_db import ThreadLocalConnection, sqlite_file_uri
 from shared.word_positions import (Fit, Mark, PlacedLine, PlacedWord, Point, Polygon, Reading, marks_for,
                                    on_image, straightened)
@@ -235,18 +236,23 @@ class WordPositionsService:
         them, whose page numbers do not tell them apart."""
         rows = self._conn.execute("SELECT p_num, ie FROM page WHERE sys_id = ? ORDER BY p_num", (str(sys_id),)
                                   ).fetchall() if self.is_available() else []
+        if str(sys_id) in CORRECTIONS:
+            rows = [(p, i) for p, i in rows if not is_misbound(sys_id, f"IE{i}")]
         return [p_num for p_num, _ie in rows[:most]] if len({ie for _p_num, ie in rows}) == 1 else []
 
     def _page(self, sys_id: str, ie: Any, p_num: int) -> Optional[int]:
         """The page's row. Without an *ie* (a manuscript with one series names none), only where
         the file has one series for that page number."""
         if not ie:
-            rows = self._conn.execute("SELECT id FROM page WHERE sys_id = ? AND p_num = ?",
+            rows = self._conn.execute("SELECT id, ie FROM page WHERE sys_id = ? AND p_num = ?",
                                       (str(sys_id), int(p_num))).fetchall()
-            return rows[0][0] if len(rows) == 1 else None
+            kept = [row_id for row_id, i in rows if not is_misbound(sys_id, f"IE{i}")]
+            return kept[0] if len(kept) == 1 else None
         try:
             number = int(str(ie).removeprefix("IE"))
         except ValueError:
+            return None
+        if is_misbound(sys_id, f"IE{number}"):
             return None
         rows = self._conn.execute("SELECT id FROM page WHERE sys_id = ? AND ie = ? AND p_num = ?",
                                   (str(sys_id), number, int(p_num))).fetchall()

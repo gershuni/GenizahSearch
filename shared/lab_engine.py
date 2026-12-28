@@ -20,6 +20,7 @@ except ImportError:
     raise ImportError("Tantivy library missing. Please install it.")
 
 from shared.config import Config
+from shared.misbound_volumes import misbound_document, misbound_header
 from shared.lab_settings import LabSettings
 from shared.tantivy_commit import (
     CountOutOfMemory, IncompleteCommit, build_unfinished, commit as commit_index, discard_incomplete,
@@ -330,7 +331,7 @@ class LabEngine:
                                 progress_callback(total_docs, estimated_total)
 
                         chead = line.replace("==>", "").replace("<==", "").strip() if label == "V0.8" else line
-                        cid = self.meta_mgr.extract_unique_id(line)
+                        cid = None if misbound_header(chead) else self.meta_mgr.extract_unique_id(line)
                         ctext = []
                     else:
                         ctext.append(line)
@@ -737,6 +738,8 @@ class LabEngine:
 
         # --- Shared per-doc processing (Genizah + LOCAL) ---
         def _process_lab_doc(doc, is_local):
+            if not is_local and misbound_document(doc):
+                return
             content = doc['content'][0]
             uid = doc['unique_id'][0]
 
@@ -1191,6 +1194,8 @@ class LabEngine:
                 for score, doc_addr in iterator:
                     try:
                         doc = self.lab_searcher.doc(doc_addr)
+                        if misbound_document(doc):
+                            continue
                         content = doc['content'][0]
                         uid = doc['unique_id'][0]
 

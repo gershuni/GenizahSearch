@@ -32,6 +32,7 @@ import numpy as np
 from rapidfuzz.distance import Levenshtein
 
 from shared.passage_index import PassageIndex
+from shared.misbound_volumes import misbound_header
 from shared.passage_normalize import K, gram_codes, norm_stream
 from shared.passage_policy import (
     BUDGET_NO_CAP, BUDGET_RAREST_FIRST, DEFAULT_POLICY,
@@ -575,8 +576,11 @@ def search_passage(idx: PassageIndex, query_text: str,
         if matched < floor:
             report.rejected_below_floor += 1
             continue
+        record_id = idx.record_id(ri)
+        if misbound_header(record_id):  # also for previously distributed indexes
+            continue
         hits.append(PassageHit(
-            record=ri, record_id=idx.record_id(ri),
+            record=ri, record_id=record_id,
             matched_letters=matched,
             best_density=min(d for *_x, d in spans),
             n_spans=len(spans), spans=spans, score=float(matched),

@@ -41,6 +41,7 @@ import tantivy
 
 from shared.composition_phrase_switch import phrase_candidates_enabled
 from shared.config import Config
+from shared.misbound_volumes import misbound_document
 from shared.search_engine import (
     _BRACKET_AFFIXES, _PROGRESS_TICK_SECONDS, SearchBudgetExceeded, _add_bracket_variants,
     _note_search_cutoff, _query_has_brackets, _Span, _strip_brackets, _top_hits, _unstripped_span,
@@ -322,6 +323,8 @@ def collect_chunk(engine, doc_hits, run, chunk_index, plan, regex, text_filtered
         for score, addr in hits:
             run.tick(chunk_index)
             doc = searcher.doc(addr)
+            if not local and misbound_document(doc):
+                continue
             if not local and run.restrict_uids is not None and doc['unique_id'][0] not in run.restrict_uids:
                 continue
             content, match_content = verify(doc)
@@ -367,6 +370,8 @@ def _crossings(engine, run, chunk_index, searcher, hits, regex, verify, pages, f
     for score, addr in hits:
         run.tick(chunk_index)
         doc = searcher.doc(addr)
+        if misbound_document(doc):
+            continue
         content, match_content = verify(doc)
         boundaries = None
         for m in overlapping_matches(regex, match_content):

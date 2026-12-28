@@ -33,6 +33,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 EXTRACTED_MODULES = [
     "shared/config.py",
     "shared/browse_map_utils.py",
+    "shared/misbound_volumes.py",
     "shared/text_normalize.py",
     "shared/variants.py",
     # Stage 2 batch 2: moved out of the repository root.

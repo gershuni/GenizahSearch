@@ -24,6 +24,7 @@ import re
 from typing import Callable, Iterable, Iterator, Optional
 
 from shared.passage_index import BuildCancelled
+from shared.misbound_volumes import misbound_header
 
 HEADER_RE = re.compile(r'^==>\s*(\S+)\s*<==\s*$')
 
@@ -49,6 +50,8 @@ def iter_records(path: str, *, encoding: str = 'utf-8') -> Iterator[tuple]:
                 if record_id is not None:
                     yield record_id, '\n'.join(lines)
                 record_id = m.group(1)
+                if misbound_header(record_id):
+                    record_id = None
                 lines = []
             elif record_id is not None:
                 lines.append(line)
