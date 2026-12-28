@@ -44,4 +44,11 @@ jobs:
       - run: |
           sed 's/;.*$//' requirements-lock.txt > "$RUNNER_TEMP/lock.txt"
           sed 's/;.*$//' requirements-atlas-bake.txt > "$RUNNER_TEMP/atlas.txt"
-          pip-audit --no-deps --disable-pip -r "$RUNNER_TEMP/lock.txt" -r "$RUNNER_TEMP/atlas.txt"
+          # orjson (pulled in by NiceGUI): PYSEC-2026-4403, -4405 and -4406 have no fix --
+          # every release through 3.13.0 is affected (published unpatched 2026-12-10), and
+          # upgrading adds PYSEC-2026-4404. Exposure and the removal of these ignores: the
+          # open issue "orjson advisories ignored" in docs/OPEN_ISSUES.md (build-ci).
+          pip-audit --no-deps --disable-pip -r "$RUNNER_TEMP/lock.txt" -r "$RUNNER_TEMP/atlas.txt" \
+            --ignore-vuln PYSEC-2026-4403 \
+            --ignore-vuln PYSEC-2026-4405 \
+            --ignore-vuln PYSEC-2026-4406
