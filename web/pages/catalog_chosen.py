@@ -138,9 +138,9 @@ def ask_excel(chosen: Chosen, shelfmark_of: Callable, read: Callable, page: ui.e
                 n=f'{EXPORT_MAX:,}')).classes('cat-export-note')
         name = ui.input(tr('File name'), value=file_name(f'Genizah - {suggested}')).props(
             'outlined dense suffix="\u200e.xlsx"').classes('w-full').mark('catalog-export-name')
-        ui.label(tr('For each shelfmark: library, domain, author and work, date, description, the beginning of its text, '
-                    'number of pages, whether it is printed, in PGP or has a scholarly transcription, how many catalog '
-                    'records and bibliography entries it has, and a link.')).classes('cat-export-note')
+        ui.label(tr('For each shelfmark: library, domain, author and work, date, description, the beginning of its text '
+                    'and whose text it is, number of pages, whether it is printed, in PGP or has a scholarly '
+                    'transcription, how many catalog records and bibliography entries it has, and a link.')).classes('cat-export-note')
         bibliography = ui.checkbox(tr('The bibliography too, on a sheet of its own'), value=True).props('dense').mark(
             'catalog-export-bibliography')
 

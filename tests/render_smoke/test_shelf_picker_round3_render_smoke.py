@@ -702,7 +702,8 @@ def test_the_pane_says_what_the_manuscript_has(tmp_path, monkeypatch):
     finally:
         svc.close()
     assert asked == [SYS['as2'][6]]
-    assert seen['text'] == ['Page 1', page.strip(), 'Page 3', 'שורה אחרונה']
+    whose = 'Automatic transcription (\u2068MiDRASH-v0.8\u2069)'           # it has no edition
+    assert seen['text'] == [f'Page 1 · {whose}', page.strip(), f'Page 3 · {whose}', 'שורה אחרונה']
     assert seen['lines']['pages'] == '<b>Pages</b>: 3 · <b>With text</b>: 2'
     assert seen['lines']['comments'] == '<b>Comments</b>: 4'
     assert seen['joins'] == ['990000000000123', 'ENA 2.2']

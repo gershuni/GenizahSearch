@@ -8712,11 +8712,11 @@ TRANSLATIONS.update({
     "File name": "שם הקובץ",
     "A file has up to {n} shelfmarks. This one will have the first {n}.":
         "בקובץ אחד יש עד {n} מספרי מדף. בקובץ הזה יהיו {n} הראשונים.",
-    "For each shelfmark: library, domain, author and work, date, description, the beginning of its text, number of pages, "
-    "whether it is printed, in PGP or has a scholarly transcription, how many catalog records and bibliography entries it "
-    "has, and a link.":
-        "לכל מספר מדף: ספרייה, תחום, מחבר וחיבור, תאריך, תיאור, תחילת הטקסט, מספר העמודים, אם הוא דפוס, אם הוא ב-PGP ואם "
-        "יש לו תעתיק מדעי, כמה רשומות קטלוג ופריטי ביבליוגרפיה יש לו, וקישור.",
+    "For each shelfmark: library, domain, author and work, date, description, the beginning of its text and whose text it "
+    "is, number of pages, whether it is printed, in PGP or has a scholarly transcription, how many catalog records and "
+    "bibliography entries it has, and a link.":
+        "לכל מספר מדף: ספרייה, תחום, מחבר וחיבור, תאריך, תיאור, תחילת הטקסט ומקורו, מספר העמודים, אם הוא דפוס, אם הוא "
+        "ב-PGP ואם יש לו תעתיק מדעי, כמה רשומות קטלוג ופריטי ביבליוגרפיה יש לו, וקישור.",
     "The bibliography too, on a sheet of its own": "גם הביבליוגרפיה, בגיליון נפרד",
     "The file could not be made. Try again in a moment.": "הקובץ לא נוצר. נסו שוב בעוד רגע.",
     "About this file": "על הקובץ",

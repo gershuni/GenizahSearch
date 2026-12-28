@@ -14,6 +14,7 @@ import pytest
 import web.main as web_main  # noqa: F401  (registers /catalog-browse)
 from nicegui import events, ui
 from nicegui.testing.user import User
+from shared.best_text import V08, TextCredit
 from tests.render_smoke.test_catalog_browse_criteria_render_smoke import _patched, _run_with, _until
 from tests.render_smoke.test_catalog_browse_initial_load_render_smoke import _FakeFjms, _page_text
 from web.components import results_trail
@@ -435,6 +436,49 @@ def test_what_a_row_says_is_escaped(drawn):
     for raw in ('<b>T-S', 'Known <i>', '<script>', '<img src=x>', 'data-id="99"1"', '<catalog>'):
         assert raw not in drawn, raw
     assert html.escape(ROW['shelfmark']) in drawn
+
+
+def test_the_words_of_a_text_have_whose_they_are_at_the_lines_end(monkeypatch):
+    monkeypatch.setattr(catalog_rows, 'tr', lambda s: s)
+    drawn = catalog_rows.card_html({**ROW, 'credit': TextCredit('pgp', who='A. "B" <Editor>')})
+    assert 'title="PGP edition (\u2068A. &quot;B&quot; &lt;Editor&gt;\u2069)">PGP</span></div>' in drawn
+    automatic = catalog_rows.card_html({**ROW, 'credit': TextCredit(V08)})
+    assert '>MiDRASH-v0.8</span></div>' in automatic
+    assert 'cat-whose is-edition' in drawn and 'is-edition' not in automatic                     # a phone names editions alone
+    assert 'cat-whose' not in catalog_rows.card_html(ROW)                                        # not known
+    assert 'cat-text' not in catalog_rows.card_html({**ROW, 'text': '', 'credit': None})
+
+
+def test_the_list_the_window_and_the_excel_file_have_the_best_text_and_the_titles_read_none(monkeypatch):
+    """Each manuscript's text is asked for with ``BestTexts``; the panel of the selected ones shows no text."""
+    asked, best = [], object()
+    monkeypatch.setattr('web.components.shelfmark_tree_picker._best_texts', lambda: best)
+
+    def details(ids, lang='en', *, best=None, chars=0, **_k):
+        asked.append((best, chars))
+        return {sid: {'snippet': f'words of {sid}', 'credit': TextCredit('fgp', who='An editor')} for sid in ids}
+    monkeypatch.setattr(catalog_rows, 'row_details', details)
+
+    async def look(user, _fake):
+        assert await _until(lambda: _shown(user))
+        drawn = ''.join(e.content for e in user._client.elements.values() if 'catalog-items' in e._markers)
+        assert f'words of {ALL[0]}</span><span class="cat-whose is-edition"' in drawn and '>FGP</span>' in drawn
+        assert asked == [(best, 0)]
+        user.find(marker='catalog-tick-all').trigger('change', {'on': True})
+        assert await _until(lambda: f'{TOTAL} selected' in _page_text(user))
+        next(e for e in _one(user, 'catalog-chosen').descendants() if isinstance(e, ui.menu)).open()
+        assert await _until(lambda: len(asked) == 2) and asked[1] == (None, 0)
+        made = []
+        monkeypatch.setattr(catalog_chosen, '_excel', lambda ids, _chosen, read, _bib: made.append(read(ids)) or _none())
+        user.find(marker='catalog-chosen-excel').click()
+        await user.should_see(marker='catalog-export-save')
+        user.find(marker='catalog-export-save').click()
+        assert await _until(lambda: made) and asked[2] == (best, catalog_browse.EXCEL_TEXT_CHARS)
+        assert made[0][0]['credit'].name == 'FGP'
+
+    async def _none():
+        return None
+    _run_page('/catalog-browse?domain=Letters', look)
 
 
 def _bare(text):

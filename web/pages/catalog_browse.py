@@ -569,7 +569,7 @@ def create_catalog_browse_page(
     def _read_rows_blocking(results, chosen_domain='', kept=None, **detail):
         """What the list says of each of *results* (catalog_rows.read_rows, *detail* too). ``kept``: what
         Browse's bar is to have (``_trail_of``). Runs in io_bound."""
-        from web.components.shelfmark_tree_picker import _page_count, _page_texts
+        from web.components.shelfmark_tree_picker import _best_texts, _page_count, _page_texts
         from web.state import state
         trail = None
         if kept:
@@ -579,7 +579,7 @@ def create_catalog_browse_page(
         name_domains(results, fjms)
         return read_rows(results, lang, domain_name=domain_tree['ref'].name, chosen_domain=chosen_domain,
                          meta_mgr=state.meta_mgr, page_count=_page_count(), page_texts=_page_texts(),
-                         counts=read_counts([r['sys_id'] for r in results], fjms), trail=trail, **detail)
+                         counts=read_counts([r['sys_id'] for r in results], fjms), trail=trail, **{'best': _best_texts(), **detail})
 
     def _trail_of(data) -> tuple:
         """What Browse's bar has of the list read: the manuscripts around this page, the place of the page
@@ -732,7 +732,7 @@ def create_catalog_browse_page(
     async def read_titles(ids) -> None:
         """What each of *ids* is, as its card says it."""
         try:
-            for row in await run.io_bound(_chosen_rows_blocking, ids):
+            for row in await run.io_bound(_chosen_rows_blocking, ids, best=None):
                 titles[row['sys_id']] = ' · '.join(dict.fromkeys(filter(None, (row['identification'], row['about']))))
         except Exception:
             logger.warning('catalog_browse: the titles of the selected ones were not read', exc_info=True)

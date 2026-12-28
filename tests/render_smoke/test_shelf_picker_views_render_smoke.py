@@ -22,6 +22,7 @@ import time
 from nicegui import ui
 from nicegui.testing.user_interaction import UserInteraction
 
+from shared.best_text import TextCredit
 from shared.shelfmark_tree_rows import FIELDS, STORAGE_KEY
 from shared.shelfmark_tree_service import ShelfmarkTreeService
 from tests.render_smoke.test_search_url_open_dispatch import _app, _connect, _get_page, _run
@@ -108,6 +109,7 @@ def _fake_rows(sys_ids, lang='en', *, thumb_of=None, **_kw):
         row = dict.fromkeys(FIELDS)
         row.update({'title': f'Title of {sid}', 'snippet': f'snippet {sid}', 'domains': ['Letters', 'Bible'],
                     'pages': n + 1, 'printed': n == 0, 'pgp': n == 1, 'edition': n == 2,
+                    'credit': TextCredit('fgp', who='An "editor"') if n == 0 and _kw.get('best') else None,
                     'thumb': thumb_of(sid) if thumb_of else None})
         out[sid] = row
     return out
@@ -188,6 +190,7 @@ def test_the_table_keeps_the_last_column_its_details_read_once_off_the_loop(tmp_
     assert seen['calls_after'] == 1
     first, second, third = ids[0], ids[1], ids[2]
     html_first = seen['cells'][first]
+    assert f'title="snippet {first}\n\nFGP edition (\u2068An &quot;editor&quot;\u2069)"' in html_first     # whose text it is
     for part in (f'Title of {first}', f'snippet {first}', '>Letters<', '>+1<', 'data-cell="pages">1<',
                  'class="stp-printed"'):
         assert part in html_first, part

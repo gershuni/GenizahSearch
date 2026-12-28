@@ -79,7 +79,7 @@ Double-click a manuscript (on a touch screen, press it) to see it in **Quick Vie
 [[desktop]]
 Double-click a manuscript to see it in the Manuscript Viewer.
 [[/desktop]]
-A right click shows all that can be done with it: open it in Browse, see its catalogue records and its bibliography, look for joins, and more.[[desktop]] In **Image and text**, the name at the end of a text's opening words is that of its source.[[/desktop]]
+A right click shows all that can be done with it: open it in Browse, see its catalogue records and its bibliography, look for joins, and more. In **Image and text**, the name at the end of a text's opening words is that of its source.
 
 [[web]]
 A band over Quick View says what the list is of and where you are in it. Its arrows, and the pictures of **The manuscripts around this one**, go to the others without closing it. **Hide the toolbars** leaves more room for the text and the image.
@@ -97,7 +97,7 @@ A band at the top of the viewer says what the list is of and where you are in it
 [[desktop]]
 לחצו לחיצה כפולה על כתב יד כדי לראות אותו במציג כתבי היד.
 [[/desktop]]
-לחיצה ימנית מציגה את כל מה שאפשר לעשות בו: לפתוח אותו בעיון, לראות את רשומות הקטלוג ואת הביבליוגרפיה שלו, לחפש לו צירופים ועוד.[[desktop]] ב**תמונה וטקסט**, השם שבסוף המילים הפותחות הוא של מקור הטקסט.[[/desktop]]
+לחיצה ימנית מציגה את כל מה שאפשר לעשות בו: לפתוח אותו בעיון, לראות את רשומות הקטלוג ואת הביבליוגרפיה שלו, לחפש לו צירופים ועוד. ב**תמונה וטקסט**, השם שבסוף המילים הפותחות הוא של מקור הטקסט.
 
 [[web]]
 פס מעל המבט המהיר אומר של מה הרשימה והיכן אתם בה. החיצים שבו, והתמונות של **כתבי היד הסמוכים**, עוברים אל האחרים בלי לסגור אותו. **הסתרת סרגלי הכלים** מפנה מקום לטקסט ולתמונה.
@@ -114,12 +114,12 @@ title: Several at once | כמה כתבי יד יחד
 @en
 Tick the manuscripts you want, or **Select the whole list** for all its pages. The selection stays when you turn the page or change the filters, so you can gather from several lists. Press the number selected to see them and take some out.
 
-The buttons over the list then open them [side by side](#reading-desk) or one after another,[[web]] search only in them,[[/web]] put them in [a list](#lists-keep)[[if puzzle]] or on the [Fragment Puzzle](#puzzle)[[/if puzzle]], or save them as an **Excel** file: a line for each, with its details, the beginning of its text and a link.[[web]] **The bibliography too, on a sheet of its own** adds the publications.[[/web]]
+The buttons over the list then open them [side by side](#reading-desk) or one after another,[[web]] search only in them,[[/web]] put them in [a list](#lists-keep)[[if puzzle]] or on the [Fragment Puzzle](#puzzle)[[/if puzzle]], or save them as an **Excel** file: a line for each, with its details, the beginning of its text and its source, and a link.[[web]] **The bibliography too, on a sheet of its own** adds the publications.[[/web]]
 
 @he
 סמנו את כתבי היד הרצויים, או **בחירת כל הרשימה** לכל העמודים שלה. הבחירה נשארת כשעוברים עמוד או משנים מסננים, ולכן אפשר לאסוף מכמה רשימות. לחצו על מספר הנבחרים כדי לראות אותם ולהוציא מהם.
 
-בכפתורים שמעל הרשימה אפשר אז לפתוח אותם [זה לצד זה](#reading-desk) או בזה אחר זה,[[web]] לחפש רק בהם,[[/web]] להוסיף אותם ל[רשימה](#lists-keep)[[if puzzle]] או ל[פאזל הקטעים](#puzzle)[[/if puzzle]], או לשמור אותם כקובץ **Excel**: שורה לכל כתב יד, ובה פרטיו, תחילת הטקסט שלו וקישור.[[web]] **גם הביבליוגרפיה, בגיליון נפרד** מוסיף את הפרסומים.[[/web]]
+בכפתורים שמעל הרשימה אפשר אז לפתוח אותם [זה לצד זה](#reading-desk) או בזה אחר זה,[[web]] לחפש רק בהם,[[/web]] להוסיף אותם ל[רשימה](#lists-keep)[[if puzzle]] או ל[פאזל הקטעים](#puzzle)[[/if puzzle]], או לשמור אותם כקובץ **Excel**: שורה לכל כתב יד, ובה פרטיו, תחילת הטקסט שלו ומקורו, וקישור.[[web]] **גם הביבליוגרפיה, בגיליון נפרד** מוסיף את הפרסומים.[[/web]]
 
 @section computed-identifications
 title: Computed Identifications (Beta) | זיהויים מחושבים (בטא)

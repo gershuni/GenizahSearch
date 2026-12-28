@@ -21,6 +21,7 @@ import time
 from nicegui import ui
 from nicegui.testing.user_interaction import UserInteraction
 
+from shared.best_text import TextCredit
 from shared.shelfmark_tree_details import field_lines
 from shared.shelfmark_tree_service import ShelfmarkTreeService
 from shared.shelfmark_tree_signs import SIGN_LABELS
@@ -113,7 +114,8 @@ def _details_of(joins_for_here):
                'links': []}
         if leaf.sys_id == HERE:
             out.update({'others': ['Or. 1081 J 1'], 'title': 'A letter of the Gaon',
-                        'pages': 2, 'text': [{'page': 1, 'text': 'first line\n  second line\nthird line'},
+                        'pages': 2, 'text': [{'page': 1, 'text': 'first line\n  second line\nthird line',
+                                              'credit': _kw.get('best') and TextCredit('pgp', who='S. D. Goitein')},
                                              {'page': 2, 'text': 'שורה ראשונה\nשורה שנייה'}],
                         'transcriptions': ['pgp'], 'catalogue': 3, 'bibliography': 5,
                         'joins': [dict(j, sources=list(j['sources'])) for j in joins_for_here],
@@ -139,6 +141,18 @@ def _join_rows(user) -> dict:
                                        any(isinstance(k, ui.link) for k in kids),
                                        [k.text for k in kids if isinstance(k, (ui.label, ui.link))])
     return out
+
+
+def test_the_texts_are_the_websites_own(monkeypatch):
+    """The index once it is ready, and FGP's editions by the website's own switch."""
+    from web.components import shelfmark_tree_picker as picker
+    from web.state import state
+    monkeypatch.setattr(state, 'searcher', 'the engine')
+    for ready, switch in ((True, '1'), (False, '0')):
+        monkeypatch.setattr(state, 'is_ready', lambda r=ready: r)
+        monkeypatch.setenv('WEB_FGP_ENABLED', switch)
+        one = picker._best_texts().manuscript('1', 'en')
+        assert (one._engine, one._include_fgp) == ('the engine' if ready else None, ready)
 
 
 # -- the pane as labelled fields ------------------------------------------------------------------
@@ -181,8 +195,8 @@ def test_the_pane_is_labelled_fields_in_their_order(tmp_path, monkeypatch):
         svc.close()
     assert seen['fields'] == ['sm', 'others', 'title', 'text', 'joins', 'links']
     texts, dirs, tabindex, label = seen['box']
-    # every page's text as stored, each under its number: its line breaks and its spaces kept
-    assert texts == ['Page 1', 'first line\n  second line\nthird line', 'Page 2', 'שורה ראשונה\nשורה שנייה']
+    # every page's text as stored, each under its number and whose text it is: its line breaks and its spaces kept
+    assert texts == ['Page 1 · PGP edition (\u2068S. D. Goitein\u2069)', 'first line\n  second line\nthird line', 'Page 2', 'שורה ראשונה\nשורה שנייה']
     assert dirs == ['auto', 'auto'] and tabindex == '0' and label == 'Text'
     # the field lines as field_lines has them, with the comments counted by the community's read
     want = seen['want']

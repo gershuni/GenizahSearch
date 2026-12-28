@@ -29,7 +29,7 @@ from docx.shared import Pt
 # Imported early: `CREDITS_TEXT` below spreads it at module scope, above the
 # bulk `shared_export_utils` import further down.
 from shared.docx_export import _set_paragraph_rtl, has_latin
-from shared.export_utils import MIDRASH_CREDIT_LINES
+from shared.export_utils import MIDRASH_CREDIT_LINES, site_name
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 
 
@@ -621,14 +621,14 @@ def get_cell_alignment(align_type: str) -> Alignment:
         return Alignment(horizontal="left", vertical="top")
 
 
-def add_excel_credits(ws) -> None:
-    """Add standard credits section at the bottom of the worksheet."""
+def add_excel_credits(ws, lines=CREDITS_TEXT, title: str = 'Credits') -> None:
+    """Add a credits section (the standard one, or *lines*) at the bottom of the worksheet."""
     ws.append([])
     ws.append([])
     credits_start_row = ws.max_row + 1
-    ws.append(['Credits'])
-    for credit_line in CREDITS_TEXT:
-        ws.append([credit_line])
+    ws.append([title])
+    for credit_line in lines:
+        ws.append([sanitize_text_for_excel(credit_line)])
 
     # Style credits
     credits_font = Font(italic=True, color="555555")
@@ -661,20 +661,24 @@ def save_workbook_to_bytes(wb) -> bytes:
 _MANUSCRIPT_COLUMNS = (
     ('Shelfmark', 'shelfmark', 24, 'ltr'), ('Library', 'library_name', 34, ''), ('Domain', 'domain', 36, ''),
     ('Identification', 'identification', 40, ''), ('Date', 'date', 14, 'ltr'), ('Description', 'about', 70, ''),
-    ('Text', 'text', 80, 'rtl'), ('Pages', 'pages', 8, 'ltr'), ('Printed', 'printed', 9, ''), ('PGP', 'pgp', 7, ''),
+    ('Text', 'text', 80, 'rtl'), ('Source', 'source', 44, ''), ('Pages', 'pages', 8, 'ltr'),
+    ('Printed', 'printed', 9, ''), ('PGP', 'pgp', 7, ''),
     ('Scholarly transcription', 'edition', 14, ''), ('Catalog Records', 'catalog', 12, 'ltr'),
     ('Bibliography', 'bib', 12, 'ltr'), ('Link', 'link', 50, 'ltr'), ('System ID', 'sys_id', 22, 'ltr'))
 #: Every word it asks ``say`` for.
 MANUSCRIPTS_EXCEL_WORDS = (*(name for name, *_rest in _MANUSCRIPT_COLUMNS), 'Shelfmarks', 'Yes', 'About this file',
-                           'Selected in', 'Exported on')
+                           'Selected in', 'Exported on', 'PGP edition', 'FGP edition', 'Automatic transcription',
+                           'Whose edition each text is stands beside it, under "Source".')
 
 
 def manuscripts_excel(rows: List[Dict[str, Any]], say, *, lang: str, lists=(), bibliography: bool = False) -> bytes:
     """The manuscripts selected in Browse by Identification (``web/pages/catalog_rows.py::read_rows``), one
-    line each; their *bibliography* on a sheet of its own; and on the last, the *lists* they were selected
-    in (name, how many), the date and the credits. ``say``: ``MANUSCRIPTS_EXCEL_WORDS`` in the page's language."""
+    line each, with whose its text is (``credit``); their *bibliography* on a sheet of its own; and on the
+    last, the *lists* they were selected in (name, how many), the date and the credits of the texts.
+    ``say``: ``MANUSCRIPTS_EXCEL_WORDS`` in the page's language."""
     from genizah_core import get_library_display as library_name
-    from shared.export_dossier import bibliography_header_row, build_bibliography_rows, sheet_titles
+    from shared.best_text import credit_lines
+    from shared.export_dossier import bibliography_header_row, build_bibliography_rows, search_meta_labels, sheet_titles
     hebrew = lang == 'he'
     aligned = {way: get_cell_alignment(way or ('rtl' if hebrew else 'ltr')) for way in ('', 'ltr', 'rtl')}
 
@@ -694,6 +698,7 @@ def manuscripts_excel(rows: List[Dict[str, Any]], say, *, lang: str, lists=(), b
     for row in rows:
         row = {**row, 'link': f'https://genizahsearch.com/browse?sys_id={row["sys_id"]}',
                'library_name': library_name(row['library'], short=False, lang=lang) if row['library'] else '',
+               'source': row['credit'].in_words(say) if row.get('credit') else '',
                **{name: say('Yes') if row[name] else '' for name in ('printed', 'pgp', 'edition')},
                **{name: row[name] or None for name in ('pages', 'catalog', 'bib')}}
         add(ws, [row[key] for _name, key, _width, _way in _MANUSCRIPT_COLUMNS], ways)
@@ -718,7 +723,8 @@ def manuscripts_excel(rows: List[Dict[str, Any]], say, *, lang: str, lists=(), b
         add(ws, [say('Selected in'), re.sub('[\u2066-\u2069]', '', name), count], ['', '', 'ltr'])
     add(ws, [say('Exported on'), datetime.now().strftime('%Y-%m-%d')], ['', ''])
     set_excel_column_widths(ws, {'A': 24, 'B': 80, 'C': 10})
-    add_excel_credits(ws)
+    add_excel_credits(ws, credit_lines((row.get('credit') for row in rows), lang, say, site_name()),
+                      search_meta_labels(lang)['credits_section_title'])
     return save_workbook_to_bytes(wb)
 
 

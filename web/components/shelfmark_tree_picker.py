@@ -49,6 +49,7 @@ from typing import Any, Callable, Optional
 
 from nicegui import background_tasks, run, ui
 
+from shared.best_text import BestTexts
 from shared.shelfmark_tree_columns import (NODE_ROWS, WIDE_COLUMNS, leaf_in_view, leaf_tooltip, load_view,
                                            passed_through, settle)
 from shared.shelfmark_tree_details import add_joins, field_lines, is_microfilm, item_details, opening_image
@@ -135,7 +136,7 @@ _CSS = """
 .stp-d-page { font-size: 11px; font-weight: 600; color: var(--text-secondary, #5b6270); margin-top: 6px; }
 .stp-d-page:first-child { margin-top: 0; }
 /* a page's text lines up with its own direction (Hebrew to the right in an English page) */
-.stp-card .stp-d-textbox .stp-d-pagetext { white-space: pre-wrap; overflow-wrap: anywhere; text-align: start; }
+.stp-card .stp-d-textbox .stp-d-pagetext { unicode-bidi: plaintext; white-space: pre-wrap; overflow-wrap: anywhere; text-align: start; }
 .stp-d-lines { display: flex; flex-direction: column; gap: 3px; }
 .stp-d-lines b { font-weight: 600; }
 .stp-d-join { display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -477,9 +478,9 @@ def _places_of(service, sys_ids) -> dict:
     return out
 
 
-def _pane_info(service, leaf, lang: str, meta, pages_of, texts_of):
+def _pane_info(service, leaf, lang: str, meta, pages_of, texts_of, best):
     """The pane's contents (``item_details``) and the places of its join partners. Off the loop."""
-    info = item_details(service, leaf, lang, meta_mgr=meta, page_count=pages_of, page_texts=texts_of)
+    info = item_details(service, leaf, lang, meta_mgr=meta, page_count=pages_of, page_texts=texts_of, best=best)
     return info, _places_of(service, [j.get('sys_id') for j in (info or {}).get('joins') or ()])
 
 
@@ -1299,7 +1300,8 @@ def _cells_html(row: dict, det: Optional[dict], marks: tuple, lang: str) -> str:
     cells.append(f'<span class="stp-c stp-c-clamp" data-cell="title" dir="auto" title="{_attr(title)}">'
                  f'{html.escape(title)}</span>')
     snip = det.get('snippet') or ''
-    cells.append(f'<span class="stp-c stp-c-clamp stp-c-snip" data-cell="snippet" dir="auto" title="{_attr(snip)}">'
+    whose = f"\n\n{det['credit'].in_words(tr, on_screen=True)}" if snip and det.get('credit') else ''
+    cells.append(f'<span class="stp-c stp-c-clamp stp-c-snip" data-cell="snippet" dir="rtl" title="{_attr(snip + whose)}">'
                  f'{html.escape(snip)}</span>')
     domains = det.get('domains') or []
     dom = ''
@@ -1434,6 +1436,14 @@ def _page_texts():
         return searcher.page_texts
     except Exception:   # noqa: BLE001 -- the pane without a preview
         return None
+
+
+def _best_texts() -> BestTexts:
+    """The text each page opens on in Browse, and whose it is (``shared/best_text.py``), with the website's
+    own FGP switch; its automatic texts are there once the index is ready."""
+    from web.feature_flags import web_fgp_enabled
+    from web.state import state as app_state
+    return BestTexts(lambda: app_state.searcher if app_state.is_ready() else None, include_fgp=web_fgp_enabled())
 
 
 def _community(sys_id: str):
@@ -2064,14 +2074,17 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         return thumb
 
     def draw_text(pages: list):
-        """Every page's text as stored, each under its number: line breaks kept, nothing cut, in a
-        read-only box that scrolls (the keyboard too: it takes the focus)."""
+        """Every page's text as stored, each under its number and whose text it is: line breaks kept, nothing
+        cut, in a read-only box that scrolls (the keyboard too: it takes the focus)."""
         box = ui.element('div').classes('stp-d-textbox').props(
             'tabindex="0" role="region" data-testid="shelf-details-text"')
         box.props['aria-label'] = tr('Text')
         with box:
             for page in pages:
-                ui.label(tr('Page {n}').format(n=page.get('page'))).classes('stp-d-page')
+                said = [tr('Page {n}').format(n=page['page'])] if page.get('page') else []
+                if page.get('credit'):
+                    said.append(page['credit'].in_words(tr, on_screen=True))
+                ui.label(' · '.join(said)).classes('stp-d-page')
                 ui.label(page.get('text') or '').classes('stp-d-pagetext').props('dir="auto"')
 
     def fill_fields(info: dict):
@@ -2150,7 +2163,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         show_on_bar(leaf)
         pane.update(pages=[], page=0, nav=None, img=None, zoom=None)
         meta, pages_of, texts_of = _meta_mgr(), _page_count(), _page_texts()
-        info, places = await run.io_bound(_pane_info, service, leaf, lang, meta, pages_of, texts_of)
+        info, places = await run.io_bound(_pane_info, service, leaf, lang, meta, pages_of, texts_of, _best_texts())
         if gen != pane['gen'] or details.is_deleted or not info:
             return
         pane['info'], pane['places'] = info, dict(places)
@@ -3163,7 +3176,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
                 for batch in batches:
                     thumb_of = ((lambda s, w=width, n=names: _thumbnail_src(s, n.get(s, ''), w)) if width else None)
                     got = await run.io_bound(row_details, batch, lang, meta_mgr=meta, page_count=pages_of,
-                                             page_texts=texts_of, thumb_of=thumb_of)
+                                             page_texts=texts_of, thumb_of=thumb_of, best=_best_texts())
                     for sid, det in (got or {}).items():
                         det = dict(det)
                         thumb = det.pop('thumb', None)

@@ -217,8 +217,8 @@ Curated pointers, not a listing.
   [desktop/catalog_start.py](../../desktop/catalog_start.py), whose choices both apps share
   ([shared/catalog_start.py](../../shared/catalog_start.py)) with their pictures, which come with the code
   (`shared/subject_pictures/`, written by `scripts/build_subject_pictures.py`). The text shown of a
-  manuscript, there, in its Excel file and in the shelf picker's details, is the one its page opens on,
-  with whose it is ([shared/best_text.py](../../shared/best_text.py)). What it reads ahead at start-up is in
+  manuscript, there, in its Excel file and in the shelf picker's details, in both apps, is the one its page
+  opens on, with whose it is ([shared/best_text.py](../../shared/best_text.py)). What it reads ahead at start-up is in
   [desktop/catalog_warmup.py](../../desktop/catalog_warmup.py).
   [desktop/all_pages.py](../../desktop/all_pages.py) is Browse's All pages: it reads the manuscript's
   pages, puts their images beside their text, each the one the page alone shows, and keeps the two

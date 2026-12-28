@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import openpyxl
 import pytest
 
+from shared.best_text import DICTA, V08, TextCredit
 from web import export_service
 from web.pages import catalog_chosen, catalog_selection
 from web.pages.catalog_selection import Action, Chosen, keep, kept_for, narrow_search, panel_html
@@ -171,6 +172,29 @@ def test_the_file_has_what_is_known_of_each_and_where_it_was_selected(monkeypatc
     assert len(book.sheetnames) == 3
     assert [row[0] for row in book.worksheets[1].iter_rows(values_only=True)][1:] == ['992']   # 991 has none counted
     assert len(sheets([ROW], bibliography=True).sheetnames) == 2
+
+
+def test_the_file_says_whose_each_text_is_and_credits_those_alone():
+    def read(*credits, lang='en'):
+        rows = [{**ROW, 'text': 'א' if credit else '', 'credit': credit} for credit in credits]
+        words = export_service.MANUSCRIPTS_EXCEL_WORDS
+        made = export_service.manuscripts_excel(rows, {word: word for word in words}.get, lang=lang)
+        book = openpyxl.load_workbook(io.BytesIO(made))
+        head, *lines = book.worksheets[0].iter_rows(values_only=True)
+        at = head.index('Source')
+        assert head[at - 1] == 'Text'
+        return [line[at] for line in lines], [row[0] for row in book.worksheets[-1].iter_rows(values_only=True) if row[0]]
+
+    goitein, automatic = TextCredit('pgp', who='S. D. Goitein'), TextCredit(V08)
+    sources, last = read(goitein, automatic, None)
+    assert sources == ['PGP edition (S. D. Goitein)', 'Automatic transcription (MiDRASH-v0.8)', None]
+    assert 'Credits' in last and any('Princeton Geniza Project (1)' in line for line in last)
+    assert any(line.startswith('Citation') for line in last)                        # MiDRASH's
+    _sources, last = read(goitein, TextCredit('fgp', who='An editor'))
+    assert any('Friedberg Genizah Project (1)' in line for line in last)
+    assert not any(line.startswith(('Citation', 'Data Source')) for line in last)   # no text of MiDRASH's
+    assert any('Dicta' in line and '2026' in line for line in read(TextCredit(DICTA, added='2026-11'))[1])
+    assert 'קרדיט' in read(automatic, lang='he')[1]
 
 
 def test_the_page_translates_every_word_the_file_asks_for():

@@ -2,7 +2,7 @@
 """Browse by Identification: the manuscripts listed, in one of three views, and the ones ticked.
 
 * **Image and text** (the default): a card for each, with its image, what the catalogue or PGP says it
-  is, and the first line of its text;
+  is, and the first line of the best text there is of it, with whose text that is (``shared/best_text.py``);
 * **Images**: the images alone, in four sizes, with the shelfmark and what it is under each;
 * **Table**: a line for each.
 
@@ -128,7 +128,8 @@ def read_rows(listed: list, lang: str, *, domain_name: Callable, chosen_domain: 
             'identification': identification(r, lang), 'trail': trail and (trail[0], trail[1] + at),
             'url': f'/browse?sys_id={sid}' + (trail_params(trail[0], trail[1] + at) if trail else ''),
             'catalogued': r.get('catalogued') is not False, 'date': date,
-            'about': about(found, lang), 'text': found.get('snippet') or '', 'pages': found.get('pages'),
+            'about': about(found, lang), 'text': found.get('snippet') or '', 'credit': found.get('credit'),
+            'pages': found.get('pages'),
             'printed': bool(found.get('printed')), 'pgp': bool(found.get('pgp')),
             'edition': bool(found.get('edition')), 'starred': False,
             **{name: (counts or {}).get(name, {}).get(sid, 0) for name in COUNTED},
@@ -385,6 +386,17 @@ def _about(row: dict, tag: str) -> str:
     return f'<{tag} class="cat-about" dir="auto" title="{_attr(whole)}">{shown}</{tag}>'
 
 
+def _text(row: dict) -> str:
+    """The first line of its text, and at the line's end whose text it is: in short, and whole in the tooltip.
+    A phone names the editions alone."""
+    if not row['text']:
+        return ''
+    credit = row.get('credit')
+    whose = (f'<span class="cat-whose{" is-edition" if credit.edition else ""}" dir="ltr" title="{_attr(credit.in_words(tr, on_screen=True))}">'
+             f'{html.escape(credit.name)}</span>') if credit else ''
+    return f'<div class="cat-text" dir="rtl"><span class="cat-said" {VERBATIM_ATTR}>{html.escape(row["text"])}</span>{whose}</div>'
+
+
 def _open_tip() -> str:
     return tr('Double-click or Enter to open, Space to select')
 
@@ -392,11 +404,10 @@ def _open_tip() -> str:
 def card_html(row: dict, on: bool = False) -> str:
     """Image and text: one manuscript."""
     sid = _attr(row['sys_id'])
-    text = (f'<div class="cat-text" dir="rtl" {VERBATIM_ATTR}>{html.escape(row["text"])}</div>' if row['text'] else '')
     return (
         f'<article class="cat-item" data-id="{sid}">{tick_html(row, on)}{image_html(row, THUMB_WIDTH["m"], _open_tip())}'
         f'<div class="cat-bd"><div class="cat-head">{_shelfmark_html(row)}<div class="cat-badges">{_badges(row)}</div>'
-        f'<div class="cat-icons">{_counts(row)}{_buttons(row)}</div></div>{_about(row, "div")}{text}</div></article>')
+        f'<div class="cat-icons">{_counts(row)}{_buttons(row)}</div></div>{_about(row, "div")}{_text(row)}</div></article>')
 
 
 def tile_html(row: dict, on: bool = False, size: str = 'm') -> str:

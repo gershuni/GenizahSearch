@@ -3588,9 +3588,11 @@ button.cat-badge:hover { box-shadow: inset 0 0 0 1px var(--of); }
 .cat-about b { font-weight: 600; }
 .cat-about.is-none { color: var(--text-tertiary); }
 .cat-text {
-    background: var(--bg-tertiary); border-radius: 6px; padding: 3px 10px; white-space: nowrap; overflow: hidden;
-    text-overflow: ellipsis; text-align: right; color: var(--text-primary);
+    display: flex; align-items: baseline; gap: 12px; background: var(--bg-tertiary); border-radius: 6px; padding: 3px 10px;
+    white-space: nowrap; color: var(--text-primary);
 }
+.cat-said { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+.cat-whose { flex: none; font-family: 'Heebo', 'Segoe UI', sans-serif; font-size: .75rem; color: var(--text-secondary); }   /* whose text it is */
 /* Images: how many across is the size chosen, fewer where there is no room. */
 .cat-grid { --across: 5; --tall: 172px; display: grid; grid-template-columns: repeat(var(--across), minmax(0, 1fr)); gap: 10px; }
 .cat-grid.is-s { --across: 7; --tall: 118px; }
@@ -3764,6 +3766,7 @@ button.cat-badge:hover { box-shadow: inset 0 0 0 1px var(--of); }
     .cat-sm, .cat-badge { min-height: 0; }
     .cat-item .cat-icons, .cat-item .cat-badge:not(.is-library) { display: none; }
     .cat-text { padding: 2px 8px; }
+    .cat-whose:not(.is-edition) { display: none; }          /* the short line is the text's; the window says it */
     .cat-grid, .cat-grid.is-s { --across: 2; --tall: 150px; }
     .cat-grid:is(.is-l, .is-xl) { --across: 1; --tall: 380px; }
     .cat-views, .cat-sizes { display: none; }
