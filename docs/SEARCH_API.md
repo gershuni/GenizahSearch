@@ -1,6 +1,6 @@
 # GenizahSearch Search API
 
-> Contract `schema_version: 1` · Last updated: 2026-12-23
+> Contract `schema_version: 1` · Last updated: 2026-12-31
 
 A public, read-only HTTP API over the GenizahSearch corpus of Cairo Genizah manuscripts. It
 searches the transcriptions (exact words, letter-confusion variants, near spellings, Responsa
