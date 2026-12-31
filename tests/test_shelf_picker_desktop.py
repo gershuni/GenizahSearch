@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import os
 import time
+from types import SimpleNamespace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -33,7 +34,7 @@ from PyQt6.QtWidgets import QApplication, QLabel, QPushButton, QWidget
 import genizah_core
 import desktop.widgets.shelfmark_tree_picker as picker
 from shared.shelfmark_tree_service import ShelfmarkTreeService
-from tests.shelfmark_tree_fixture import SYS, build_fixture
+from tests.shelfmark_tree_fixture import SYS, build_fixture, settle_loads
 
 pytestmark = pytest.mark.gui
 
@@ -86,6 +87,7 @@ def _open(svc, start=None):
 def _close(dialog):
     dialog.reject()
     dialog.deleteLater()
+    settle_loads(_APP)
     _APP.processEvents()
 
 
@@ -515,7 +517,7 @@ class _Host:
                "_shelf_outcome", "_shelf_add_to_list", "_shelf_add_to_puzzle",
                # navigate_manuscript asks it since the Browse prefetch: None here, as the
                # stand-in meta_mgr has no enriched_recently.
-               "_browse_fresh_meta")
+               "_browse_fresh_meta", "_browse_let_images_go")
 
     def __init__(self, app, sid=None):
         gui = app.GenizahGUI
@@ -540,6 +542,7 @@ class _Host:
         self.current_browse_internal_idx = 0
         self.current_browse_volume_ie = None
         self.browse_tab = object()
+        self.browse_viewer = SimpleNamespace(let_go=lambda: None)
         self.loads = []
         self.infos = []
         self.rendered = []
@@ -911,6 +914,8 @@ def test_in_hebrew_the_place_reads_right_to_left(svc, monkeypatch):
     assert text.count("</a>\u200f \u203a \u200f<a ") == 2               # each separator held to the line
     assert "\u200f \u00b7 \u200f" in text                              # and the position too
     assert ">\u200eT-S AS 2\u200e</a>" in text                         # a Latin level in its own direction
+    number = svc.path_of(SYS["as2"][0])[0].leaf.label                  # the whole shelfmark ends it, no link
+    assert f"</a>\u200f \u203a \u200f\u200e{number}\u200e\u200f \u00b7 " in text, text
 
 
 def test_every_row_is_as_tall_as_its_name_at_the_width_it_is_drawn_at(svc):

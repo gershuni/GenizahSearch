@@ -20,7 +20,8 @@ from __future__ import annotations
 
 import asyncio
 import re
-from unittest.mock import AsyncMock, MagicMock, patch
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
 import pytest
 from nicegui import events, ui
@@ -106,6 +107,16 @@ def test_a_place_in_a_link_must_look_like_one():
         f'/browse?sys_id={PICKED_SID}&place=inv%3A4242%3A{PICKED_SID}')
     assert shelf_pick.browse_url_for_pick({'sys_id': PICKED_SID, 'placement_id': 'x y'}) == (
         f'/browse?sys_id={PICKED_SID}')
+
+
+def test_the_image_chosen_goes_with_the_manuscript(monkeypatch):
+    chosen = shelf_pick.corpus_selection({'sys_id': PICKED_SID, 'shelfmark': 'X', 'placement_id': PLACEMENT, 'image': 4})
+    assert chosen['image'] == 4
+    assert shelf_pick.browse_url_for_pick(chosen) == f'/browse?sys_id={PICKED_SID}&page=4&place=inv%3A4242%3A{PICKED_SID}'
+    monkeypatch.setattr(shelf_pick, 'first_volume', lambda _sid: 'IE7')        # of several volumes: the first's
+    assert '&page=4&volume_ie=IE7&place=' in shelf_pick.browse_url_for_pick(chosen)
+    for bad in (0, -1, '4', None):
+        assert 'image' not in shelf_pick.corpus_selection({'sys_id': PICKED_SID, 'image': bad})
 
 
 def test_the_button_is_absent_while_the_tree_is_not_served(monkeypatch):
@@ -217,7 +228,6 @@ def test_browse_takes_the_place_a_link_names_and_keeps_it(tmp_path, monkeypatch)
     try:
         with patch.object(browse, 'get_service', return_value=service), \
                 patch('shared.nli_crossref_service.get_nli_crossref_service', return_value=crossref), \
-                patch.object(browse, 'load_connected_fragments_into', AsyncMock()), \
                 patch.object(browse.GlobalAuthState, 'is_logged_in', return_value=False):
             _run_home_smoke(driver, lang='en')
     finally:
@@ -303,6 +313,38 @@ def _join_form_run(monkeypatch, driver, created=None, created_several=None):
     monkeypatch.setattr(joins_panel, 'create_fragment_joins',
                         created_several or MagicMock(return_value={'success': True, 'joins': []}))
     _run_home_smoke(driver, lang='en')
+
+
+def test_the_fragment_itself_under_another_name_is_refused(monkeypatch):
+    """From a list, saved under the shelfmark its library has since replaced: left out, as the record it is; and
+    another manuscript of the same shelfmark is offered."""
+    created = MagicMock(return_value={'id': 1})
+    lists = SimpleNamespace(data={}, get_items_in_list_sync=lambda _list: [
+        {'sys_id': FRAGMENT_A, 'shelfmark': 'Ms. 222'}, {'sys_id': PICKED_SID, 'shelfmark': 'T-S A1.1'}])
+    alike = SimpleNamespace(is_available=lambda: True, has_suggestions=lambda _sys_id: True,
+                            get_suggestions=lambda _sys_id, _most: [{'alma_id': FRAGMENT_A}, {'alma_id': SID_P}])
+    monkeypatch.setattr('shared.visual_similarity_service.get_vs_service', lambda **_k: alike)
+
+    def cards(user, text):
+        return [e for e in _elements(user) if isinstance(e, ui.card) and 'cursor-pointer' in e.classes
+                and any(isinstance(d, ui.label) and d.text == text for d in e.descendants())]
+
+    async def driver(user):
+        from web.components import joins_panel
+        monkeypatch.setattr(joins_panel, 'state', SimpleNamespace(lists_mgr=lists, meta_mgr=SimpleNamespace(
+            csv_bank={FRAGMENT_A: {'shelfmark': 'Ms. 9'}, SID_P: {'shelfmark': 'T-S 7.7'}})))
+        await user.open('/_test/join-form')
+        await _until(lambda: cards(user, 'T-S A1.1'))
+        assert not cards(user, 'Ms. 222')
+        await _until(lambda: cards(user, 'T-S 7.7'))                # what looks like it
+        assert not cards(user, 'Ms. 9')
+        _click(user, cards(user, 'T-S A1.1')[0])
+        await _until(lambda: 'Selected fragment:' in _labels(user))
+        _click(user, _create_button(user))
+        await _until(lambda: created.called)
+        assert created.call_args.kwargs['fragment_b_sys_id'] == PICKED_SID
+
+    _join_form_run(monkeypatch, driver, created=created)
 
 
 def test_a_join_takes_fragment_b_from_the_shelf(picker, monkeypatch):

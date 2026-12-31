@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 
 from desktop.show_me import NOT_IN_SIGHT, NOT_NOW, NOT_OFFERED, OPEN_FIRST, WAITS, WAY_THERE
-from desktop.tour_examples import LIST, MANUSCRIPT, WORDS
+from desktop.tour_examples import LIST, MANUSCRIPT, OF_CONTROL, WORDS
 from desktop.whats_new_tour import EXAMPLE_COMES
 from shared.genizah_translations import TRANSLATIONS
 from shared.whats_new_stops import DESKTOP
@@ -34,11 +34,9 @@ WINDOWS = [(lang, menu) for lang in ('en', 'he') for menu in ('tabs', 'side')]
 NAMES = {
     'browse-all-pages': ['All pages'],
     'reading-desk': ['Reading Desk', 'All pages'],
-    'text-size': [],
     'texts-to-search': ['Transcriptions'],
     'manuscript-features': ['Focus Search'],
     'filter-texts': ['Filter texts'],
-    'cite-page': ['Cite'],
     'witnesses': ['Letter-level search', 'Witnesses'],
     'letter-level': ['Search method', 'Letter-level search'],
     'word-places': ['Words on image'],
@@ -46,9 +44,10 @@ NAMES = {
     'new-results': ['Matched in'],
 }
 #: What this window, with no manuscript, no results and no data, does not show.
-NOT_HERE = {'browse-all-pages': 'page', 'reading-desk': 'page', 'cite-page': 'page', 'word-places': 'page',
+NOT_HERE = {'browse-all-pages': 'page', 'reading-desk': 'page', 'word-places': 'page',
+            'reading-differences': 'page',
             'measure': 'page', 'gap': 'page', 'identification-list': 'list', 'visual-similarity': 'page', 'improved-transcriptions': 'page', 'new-results': 'results',
-            'results-line': 'results', 'column-filters': 'results', 'witnesses': '', 'shelf-picker': ''}
+            'witnesses': '', 'shelf-picker': ''}
 
 
 def _probe(window):
@@ -58,7 +57,17 @@ def _probe(window):
                           timeout=240)
     line = next((line for line in done.stdout.splitlines() if line.startswith('PROBE ')), None)
     assert line, done.stdout[-3000:] + done.stderr[-6000:]
-    return json.loads(line[len('PROBE '):])
+    return _without_examples(json.loads(line[len('PROBE '):]))
+
+
+def _without_examples(seen):
+    """What the probe *seen*, each stop's sentences without the line of examples under them."""
+    if isinstance(seen, dict):
+        return {key: _without_examples(value) for key, value in seen.items()}
+    if isinstance(seen, list):
+        return [_without_examples(value) for value in seen]
+    heads = tuple('<br>' + _tr('Examples:', lang) for lang in ('en', 'he'))
+    return min((seen.split(head)[0] for head in heads), key=len) if isinstance(seen, str) else seen
 
 
 @lru_cache(maxsize=1)
@@ -140,6 +149,10 @@ def test_the_tour_opens_a_manuscript_of_its_own(window):
     # After "Show me" its example stays, and the tour after it gives back what was open then.
     assert seen['after_show_me'] == [MANUSCRIPT, '990000000000000002']
     assert seen['edited'] == theirs
+    # A hole to try "What fits in a gap" on, for that stop only; and what was open before the tour is back after it.
+    hole = OF_CONTROL['btn_b_gap']
+    assert seen['walk'] == [MANUSCRIPT, hole, MANUSCRIPT, theirs, 2]
+    assert seen['gap'] == [hole, theirs]
 
 
 def test_the_tour_runs_a_search_of_its_own_and_keeps_no_record_of_it(window):
@@ -154,6 +167,19 @@ def test_the_tour_runs_a_search_of_its_own_and_keeps_no_record_of_it(window):
     assert not said.endswith(tuple(_tr(text, lang) for text in (EXAMPLE_COMES, *OPEN_FIRST.values())))
     assert seen['again'] == [WORDS]
     assert seen['modes'] == [0, 4]      # its own, and then the user's again
+
+
+def test_an_example_that_is_pressed_opens_in_place_of_the_users_and_theirs_comes_back(window):
+    """A page in its volume, whatever is open; a search, whatever is typed, once the one that runs has ended."""
+    (lang, _menu), seen = window
+    seen, theirs = seen['examples'], '990000000000000001'
+    assert seen['example_page'] == ['990000000000000003', 2, 'IE33', True]
+    ran, said = seen['example_waits']
+    assert ran == [] and _tr(EXAMPLE_COMES, lang) in said and _tr(NOT_IN_SIGHT, lang) not in said
+    assert seen['example_words'] == [['abc'], 'abc', 0]
+    assert seen['example_found'] == [True, True, True]
+    assert seen['example_next'] == [True, MANUSCRIPT]                   # the next stop's own
+    assert seen['example_back'] == [theirs, None, 4, []]
 
 
 def test_the_tour_searches_again_when_the_scholarly_transcriptions_are_ready(window):

@@ -132,7 +132,8 @@ def _volume_of(sys_id, ie_id) -> tuple[int, Optional[int], bool]:
     have is not known (its manifest cannot be told from volume 1's)."""
     try:
         from shared.browse_map_utils import _load_ie_volume_map
-        volumes = (_load_ie_volume_map().get(sys_id) or {}).get('volumes') or []
+        from shared.same_manuscript import with_pages
+        volumes = (_load_ie_volume_map().get(with_pages(sys_id)) or {}).get('volumes') or []
     except Exception:
         volumes = []
     if not volumes:
@@ -1020,6 +1021,11 @@ def serialize_browse_payload(
     }
     if edition_out is not None:
         envelope['edition'] = edition_out
+    reading = getattr(page, 'reading', None) or {}
+    if text_source == 'snippet' and reading.get('only'):
+        # The page has no MiDRASH-v0.8 text (shared/new_pages.py): whose text this is.
+        from shared.new_readings import name_of  # noqa: PLC0415
+        envelope['automatic_text'] = {'name': name_of(reading), 'added': reading['added']}
     return envelope
 
 

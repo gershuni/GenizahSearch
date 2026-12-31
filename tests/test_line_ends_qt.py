@@ -9,6 +9,7 @@ GUI lane: run with `python scripts/run_gui_tests.py` (one file per process).
 from __future__ import annotations
 
 import os
+import sys
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -20,6 +21,7 @@ from PyQt6.QtWidgets import QApplication, QTextBrowser  # noqa: E402
 
 from desktop import edit_mode  # noqa: E402
 from desktop.widgets import text_lines_to_html  # noqa: E402
+from desktop.widgets.line_ends import LineEnds  # noqa: E402
 from desktop.widgets.line_number_text_edit import apply_line_numbered_text  # noqa: E402
 
 pytestmark = pytest.mark.gui
@@ -208,6 +210,18 @@ def test_it_ends_with_the_edit():
     QTest.mouseClick(pane.viewport(), _LEFT, pos=_past(pane, y))
     assert _at(pane) == end + 1                                   # Qt's own answer again
     edit_mode.end(pane)                                           # twice is no harm
+
+
+def test_a_pane_that_is_let_go_while_edited_asks_nothing_of_the_filter(monkeypatch):
+    """The collector empties the filter before the pane's last events reach it; an error there ends the program."""
+    errors = []
+    monkeypatch.setattr(sys, "excepthook", lambda *error: errors.append(error[1]))
+    pane = _pane(_LINES)
+    [ends] = pane.findChildren(LineEnds)
+    vars(ends).clear()                                            # as the collector does
+    pane.hide()
+    _APP.processEvents()
+    assert errors == []
 
 
 def test_a_right_click_leaves_the_caret_where_it_was():

@@ -26,7 +26,7 @@ import shared.nli_circuit_breaker as breaker
 import shared.nli_fetch as nli_fetch
 from shared.shelfmark_tree_rows import STORAGE_KEY
 from shared.shelfmark_tree_service import ShelfmarkTreeService
-from tests.shelfmark_tree_fixture import build_fixture
+from tests.shelfmark_tree_fixture import build_fixture, settle_loads
 
 pytestmark = pytest.mark.gui
 
@@ -113,6 +113,7 @@ def _open(svc):
 def _close(dialog):
     dialog.reject()
     dialog.deleteLater()
+    settle_loads(_APP)
     _APP.processEvents()
 
 

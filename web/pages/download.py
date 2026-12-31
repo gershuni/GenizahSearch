@@ -52,7 +52,7 @@ def create_download_page():
         info_list([
             ('o_desktop_windows', tr('Windows 10 or Windows 11')),
             ('o_memory', tr('8 GB RAM minimum')),
-            ('o_storage', tr('Up to about 15 GB for the indexes and research data, on any drive; you choose which parts')),
+            ('o_storage', tr('Up to about 28 GB for the indexes and research data, on any drive; you choose which parts')),
         ], one_column=True)
 
         info_h2(tr('Installation Steps'))

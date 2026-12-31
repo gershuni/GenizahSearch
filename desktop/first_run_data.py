@@ -20,8 +20,12 @@ databases come through the signed update list (``shared/data_manifest.py``). At 
    restart; nothing installs now) or **Later** (nothing installs, nothing more is shown);
    the restart question follows when a database went in. Whatever is still missing afterwards
    (a pack that did not verify, an incomplete set) goes on to the steps below.
-3. With only databases missing and "Do not ask again" ticked earlier (app config
-   ``data_setup_declined``), nothing is shown. While the index is missing the window always shows.
+3. With only databases missing, and each of them one that "Do not ask again" was ticked for (app
+   config ``data_setup_declined`` and ``data_setup_declined_names``), nothing is shown: the answer
+   was about those, and a database that a later version adds is offered once more. While the index
+   is missing the window always shows. With the index here, the update list is read before the
+   window opens, for up to ``LIST_WAIT_MS``, and a list that offers none of the missing databases
+   opens nothing (:func:`_run_at_startup`): there is nothing to choose. The next start asks again.
    Which version a user comes from is settled before it opens (``desktop/whats_new.py``): this
    window may restart the program, and a new installation gets no What's New bar.
 4. The window (:class:`FirstRunDialog`), modal while the user chooses, reads the update list in a
@@ -88,7 +92,7 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
-from PyQt6.QtCore import QEvent, QObject, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QEvent, QEventLoop, QObject, Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (QCheckBox, QDialog, QFrame, QHBoxLayout, QLabel, QLayout, QLineEdit, QMessageBox,
                              QProgressBar, QPushButton, QVBoxLayout, QWidget)
 
@@ -106,12 +110,18 @@ from shared.offline_pack import PACKS_URL, beside_packs, newest_generation
 logger = logging.getLogger("genizah." + __name__)
 
 DECLINED_KEY = 'data_setup_declined'
+#: The databases the window offered when "Do not ask again" was ticked (:func:`declined_names`).
+DECLINED_NAMES_KEY = 'data_setup_declined_names'
+#: Those it could offer up to 12.7.0, which kept the answer alone.
+DECLINED_BEFORE_NAMES = ('pgp.db', 'fjms_enrichment.db', 'nli_crossref.db', 'fgp_transcriptions.db',
+                         'catalog_text.db', 'shelfmark_tree.db', 'libraries_translations.db')
 #: Set once data went in from this window (a download, a build, files brought): the user has seen
 #: where the data is kept (the "Kept in:" row) and chose it. Pack files found beside the program
 #: install without a window; while this is unset, they ask first (data location, d3b).
 LOCATION_CONFIRMED_KEY = 'data_location_confirmed'
 INDEX_NAME = next(s.name for s in dc.SPECS if s.kind == dc.INDEX)
 LETTER_NAME = dc.LETTER_LEVEL_NAME        # the letter-level index (decision 0013, 2026-12-07)
+LIST_WAIT_MS = 5000                       # how long the start waits for the list before the window opens without it
 MIN_WIDTH = 640                           # the window's least width; wider when a row needs it
 
 # The window's answers (FirstRunDialog.choice)
@@ -187,7 +197,7 @@ def offered_items(list_result, index_absent: bool, data_dir: Optional[str] = Non
                 not_offered.append(s.name)
             continue
         disk = int(offer.extra.get('unpacked_bytes') or 0) if s.kind in dc.INDEX_KINDS else offer.bytes
-        items.append(Item(s.name, s.kind, s.recommended, offer.download_bytes, disk))
+        items.append(Item(s.name, s.kind, s.with_the_databases, offer.download_bytes, disk))
     return items, not_offered
 
 
@@ -400,10 +410,12 @@ def heading_text(index_absent: bool, databases_absent: bool) -> str:
 
 def part_label(key: str, names: Iterable[str] = ()) -> str:
     """The plain name of a line: an item, or the missing recommended databases (``names``)
-    together; one alone goes by its own name."""
+    together; one or two go by their own names (after an update, those the version added)."""
     names = list(names)
     if key == DATABASES and len(names) == 1:
         key = names[0]
+    if key == DATABASES and len(names) == 2:
+        return ", ".join(part_label(name) for name in names)
     if key == DATABASES:
         return tr("Research databases ({count})").format(count=len(names))
     s = dc.spec(key)
@@ -417,7 +429,7 @@ def item_label(key: str, names: Iterable[str] = ()) -> str:
     if key == LETTER_NAME:
         return tr("Letter-level search index")
     s = dc.spec(key)
-    if key == DATABASES or s is None or s.kind == dc.INDEX or s.recommended:
+    if key == DATABASES or s is None or s.kind == dc.INDEX or s.with_the_databases:
         return part_label(key, names)
     return f"{tr(s.label)}: {tr(s.powers)}"
 
@@ -498,6 +510,7 @@ class FirstRunDialog(QDialog):
         self.needs_restart = False
         self.part_labels: Dict[str, QLabel] = {}
         self._threads = []
+        self._waiting: Optional[QEventLoop] = None
         self.setWindowTitle(tr("Set up the research data"))
         self.setModal(True)
         self.setMinimumWidth(MIN_WIDTH)
@@ -738,8 +751,28 @@ class FirstRunDialog(QDialog):
             self.items, self.not_offered = offered_items(result, self.index_absent, self.data_dir, self.index_dir)
         else:
             self.items, self.not_offered = [], []
+        if not self.index_names():
+            # The transcriptions file is there to build an index from: with none missing it has no row.
+            self.items = [it for it in self.items if it.name != dc.CORPUS_NAME]
         self._fill_items()
         self.refresh()
+        if self._waiting is not None:
+            self._waiting.quit()
+
+    def wait_for_list(self, ms: int) -> None:
+        """Wait up to ``ms`` for the list being read, with this window not shown. The main window keeps
+        painting, and what is clicked in it meanwhile comes after."""
+        if self.list_result is not None:
+            return
+        self._waiting = QEventLoop()
+        QTimer.singleShot(ms, self._waiting.quit)
+        self._waiting.exec(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
+        self._waiting = None
+
+    def nothing_to_offer(self) -> bool:
+        """The list was read, and offers none of the missing databases that this window is about."""
+        return (self.list_result is not None and self.list_result.status == data_manifest.VERIFIED
+                and not self.index_absent and not any(it.name in self.absent for it in self.items))
 
     def _fill_items(self):
         """One panel: the indexes, with the transcriptions they can be built from, and the research
@@ -1524,7 +1557,7 @@ class FirstRunInstall(QObject):
     def parts(self) -> List[Tuple[str, str, str]]:
         """``(key, words, state)`` for each line: the index, the recommended databases together,
         then each other item."""
-        databases = [n for n in self.names if dc.spec(n).kind == dc.SQLITE and dc.spec(n).recommended]
+        databases = [n for n in self.names if dc.spec(n).kind == dc.SQLITE and dc.spec(n).with_the_databases]
         lines = []
         for index in (INDEX_NAME, LETTER_NAME):
             if index in self.names:
@@ -1552,6 +1585,21 @@ class FirstRunInstall(QObject):
 def _run_modal(box: FirstRunDialog) -> None:
     box.start_list()
     box.exec()
+
+
+def _run_at_startup(box: FirstRunDialog) -> bool:
+    """The window at startup, which nobody asked for: False, and nothing shown, when there is nothing
+    to choose in it. Without the index it opens at once; a list that could not be read, or not in
+    time, opens it too, to say why."""
+    box.start_list()
+    if not box.index_absent:
+        box.wait_for_list(LIST_WAIT_MS)
+        if box.nothing_to_offer():
+            box.done(0)
+            box.deleteLater()
+            return False
+    box.exec()
+    return True
 
 
 def offer_setup(win, *, data_dir: Optional[str] = None, index_dir: Optional[str] = None,
@@ -1587,20 +1635,31 @@ def offer_setup(win, *, data_dir: Optional[str] = None, index_dir: Optional[str]
             return PACKS
         logger.info("First run: still missing after the data pack files: %s",
                     ", ".join((['main-index'] if index_absent else []) + absent))
-    if not index_absent and load_app_config().get(DECLINED_KEY):
+    if not index_absent and set(absent) <= declined_names(load_app_config()):
         logger.info("First run: %s missing; not asked (Do not ask again)", ", ".join(absent))
         return None
     logger.info("First run: %s missing; asking", ", ".join((['main-index'] if index_absent else []) + absent))
     box = FirstRunDialog(win, index_absent, absent, data_dir=data_dir, index_dir=index_dir, volume=volume)
-    (run_box or _run_modal)(box)
+    if (run_box or _run_at_startup)(box) is False:
+        logger.info("First run: the update list offers none of them now; not asked")
+        return None
     return act(win, box)
+
+
+def declined_names(config: dict) -> set:
+    """The databases the reader asked not to be asked about again."""
+    if not config.get(DECLINED_KEY):
+        return set()
+    names = config.get(DECLINED_NAMES_KEY)
+    return set(names if isinstance(names, list) else DECLINED_BEFORE_NAMES)
 
 
 def act(win, box: FirstRunDialog) -> str:
     """Do what the window's answer asks."""
     choice = box.choice or LATER
     if not box.index_absent and box.dont_ask.isChecked():
-        save_app_config({DECLINED_KEY: True})
+        names = declined_names(load_app_config()) | set(box.absent)
+        save_app_config({DECLINED_KEY: True, DECLINED_NAMES_KEY: sorted(names)})
     if choice in (DOWNLOAD, BUILD) or (choice == FROM_FILE and box.picked):
         save_app_config({LOCATION_CONFIRMED_KEY: True})     # the place shown under "Kept in:"
     if choice == DOWNLOAD:

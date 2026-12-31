@@ -10,16 +10,24 @@ published name with other content (another size, or the same size and another ha
 pruning keeps everything the newest two lists and the legacy file name.
 """
 import copy
+import datetime
 import hashlib
 import json
 import os
 import sqlite3
+from pathlib import Path
 
 import pytest
 
-from scripts import build_data_manifest, publish_data_release, sign_data_manifest, verify_data_release
+from scripts import (
+    build_data_manifest,
+    export_pgp_sidecar,
+    publish_data_release,
+    sign_data_manifest,
+    verify_data_release,
+)
 from scripts.data_release_client import asset_url
-from shared import data_manifest, data_signing
+from shared import data_catalog, data_manifest, data_signing
 from tests.data_release_fakes import manifest_bytes, new_key
 
 KEY_ID, KEY, KEYS = new_key('gs-test-1')
@@ -420,6 +428,44 @@ def test_the_list_carries_unchanged_entries_over_and_the_app_installs_from_it(tm
     assert manifest['sequence'] == 2 and set(manifest['artifacts']) == {'pgp.db', 'nli_crossref.db'}
     offer = data_manifest.parse_offer('pgp.db', manifest['artifacts']['pgp.db'])
     assert offer.compression == 'zstd' and offer.version == '1.0.0'
+
+
+def test_another_file_under_the_last_lists_version_is_refused(tmp_path):
+    """An app takes only a newer version, so the readers of the last list would never get the file."""
+    _out, env = generation(tmp_path, 'g1', '1.1.0')
+    again = tmp_path / 'src-g1'
+    build_data_manifest.build(str(again), str(tmp_path / 'same'), previous=env, level=3, app='', log=lambda *a: None)
+    path = again / 'pgp_data' / 'pgp.db'
+    conn = sqlite3.connect(str(path))
+    conn.execute("CREATE TABLE more (x)")
+    conn.commit()
+    conn.close()
+    with pytest.raises(ValueError, match='its version 1.1.0 is not above 1.1.0'):
+        build_data_manifest.build(str(again), str(tmp_path / 'other'), previous=env, level=3, app='',
+                                  log=lambda *a: None)
+    dated = export_pgp_sidecar.file_version(datetime.datetime(2026, 12, 27))
+    _out, env2 = generation(tmp_path, 'g2', dated, previous=env)
+    assert build_data_manifest.read_previous(env2)['artifacts']['pgp.db']['version'] == '2026.12.27'
+
+
+def test_the_new_transcriptions_and_the_word_places_carry_their_credit(tmp_path, monkeypatch):
+    """The list names whose work the two files are, and the offline pack's README takes it from there."""
+    from shared import readings_data
+    src = tmp_path / 'src'
+    (src / 'readings_data').mkdir(parents=True)
+    readings_data.write_file(str(src / 'readings_data' / 'readings.db'), version='1.0.0', batches={'1': '2026-12'},
+                             rows=[('u1', 'h1', '1', 'text', 'text')])
+    (src / 'word_positions_data').mkdir()
+    (src / 'word_positions_data' / 'word_positions.db').write_bytes(b'x')
+    checked = data_catalog.check_sqlite_file
+    monkeypatch.setattr(data_catalog, 'check_sqlite_file', lambda path, spec, **kw: (
+        (data_catalog.INSTALLED, '1.0.0', '') if spec.name == 'word_positions.db' else checked(path, spec, **kw)))
+    monkeypatch.setattr(build_data_manifest, 'checkpoint', lambda spec, path: None)
+    path = build_data_manifest.build(str(src), str(tmp_path / 'out'), level=3, app='', log=lambda *a: None)
+    artifacts = json.loads(Path(path).read_text(encoding='utf-8'))['artifacts']
+    readings, places = (artifacts[n]['attribution'] for n in ('readings.db', 'word_positions.db'))
+    assert 'improved by Dicta' in readings['text'] and 'zenodo.17734473' in readings['text']
+    assert readings['license'] == 'CC BY 4.0' and 'Kraken' in places['text']
 
 
 def test_a_database_the_reader_refuses_is_not_put_in_a_list(tmp_path):

@@ -82,6 +82,15 @@ def page_label(page_index: int, pages_in_fragment: int) -> str:
     return str(page_index + 1)
 
 
+def page_volumes(sys_id: str, pages: List[Any]) -> List[int]:
+    """The image list each of *pages* is in: in a manuscript of several volumes each volume has a list of
+    its own, and its pages are numbered from 1."""
+    from genizah_core import get_volumes_for_sys_id
+    from web.pages.browse_all_pages import volume_suffix
+    volumes = get_volumes_for_sys_id(sys_id) if pages else []
+    return [volume_suffix(getattr(p, 'full_header', '') or '', volumes) if len(volumes) > 1 else 1 for p in pages]
+
+
 def desk_images(entries: List[Dict[str, Any]], library_for: Optional[Callable[[str], str]] = None) -> List[Dict[str, Any]]:
     """Every page image of every fragment on the desk, in desk order.
 
@@ -99,23 +108,26 @@ def desk_images(entries: List[Dict[str, Any]], library_for: Optional[Callable[[s
             except Exception:
                 library = ''
         oxford = is_oxford_manuscript(shelfmark, library)
-        page_numbers = [getattr(p, 'p_num', i + 1) for i, p in enumerate(entry.get('pages') or [])] or [1, 2]
+        pages = list(entry.get('pages') or [])
+        page_numbers = [getattr(p, 'p_num', i + 1) for i, p in enumerate(pages)] or [1, 2]
+        volumes = page_volumes(sys_id, pages) or [1, 1]
         for pg_i, p_num in enumerate(page_numbers):
-            pg_idx = max(0, (p_num or 1) - 1)
+            pg_idx, volume = max(0, (p_num or 1) - 1), volumes[pg_i]
             fallback = f'/api/oxford_image/{sys_id}?page={pg_idx}'
             if oxford:
                 # PGP writes "Bodl. MS heb. f 56/59"; the Bodleian's image name is built
                 # from the shelfmark without that prefix. Through the website (GS-255).
-                url = (get_oxford_image_src(shelfmark, pg_idx)
-                       or get_oxford_image_src(_BODL_PREFIX.sub('', shelfmark), pg_idx) or fallback)
+                # A later volume is a later leaf (get_oxford_direct_image_url).
+                url = (get_oxford_image_src(shelfmark, pg_idx, volume - 1)
+                       or get_oxford_image_src(_BODL_PREFIX.sub('', shelfmark), pg_idx, volume - 1) or fallback)
             elif is_synthetic_sys_id(sys_id):
                 url = ''  # a catalogue-only record has no NLI image
             else:
-                url = f'/api/nli_image_by_sysid/{sys_id}?page={pg_idx}'
+                url = f'/api/nli_image_by_sysid/{sys_id}?page={pg_idx}' + (f'&suffix={volume}' if volume > 1 else '')
             images.append({
-                'key': f'{sys_id}:{pg_idx}', 'viewer_id': f'rd-viewer-{frag_idx}-{pg_i}',
+                'key': f'{sys_id}:{pg_idx}' if volume == 1 else f'{sys_id}:{pg_idx}:{volume}', 'viewer_id': f'rd-viewer-{frag_idx}-{pg_i}',
                 'frag_idx': frag_idx, 'sys_id': sys_id, 'shelfmark': shelfmark,
-                'page_index': pg_idx, 'label': page_label(pg_idx, len(page_numbers)),
+                'page_index': pg_idx, 'page_at': pg_i, 'label': page_label(pg_idx, len(page_numbers)),
                 'url': url, 'oxford': oxford, 'fallback': '' if oxford else fallback,
             })
     return images

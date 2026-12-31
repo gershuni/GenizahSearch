@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 # the browser applies it at once (web/static/manuscript_viewer.js carries the
 # same numbers; tests/test_browse_zoom_steps.py keeps the two in step). The
 # page only hears the level afterwards, through the ``browse_zoom`` event, so a
-# rebuilt page (Prev/Next, Show Metadata, Edit) draws the image at the zoom the
+# rebuilt page (Prev/Next, Edit) draws the image at the zoom the
 # reader sees.
 ZOOM_FACTOR = 1.5
 ZOOM_MIN = 0.25

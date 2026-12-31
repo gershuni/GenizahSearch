@@ -169,7 +169,7 @@ class StartPage(QScrollArea):
         column.addSpacing(4)
         special = QLabel(tr("Out of the ordinary"))
         special.setFont(bold(special.font()))
-        column.addWidget(line(special, after=(QuietLabel(tr("Images: Cambridge University Library"), whole=True),)))
+        column.addWidget(line(special, after=(QuietLabel(tr("Images: University of Pennsylvania Libraries"), whole=True),)))
         row = FlowWidget(margin=0, h_spacing=8, v_spacing=8)
         self.features = {}
         for choice in catalog_start.FEATURES:

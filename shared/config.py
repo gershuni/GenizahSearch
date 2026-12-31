@@ -203,8 +203,10 @@ class Config:
     REGEX_VARIANTS_LIMIT = 8000
     WORD_TOKEN_PATTERN = r"[\w֐-׿\']+"
     # A word a query's gap may pass over: never the break of a reading's search text
-    # (shared/new_readings.py::BREAK_WORD), or a phrase would be found across a lacuna.
-    NOT_A_BREAK = r"(?!xbreakx\b)"
+    # (shared/new_readings.py::BREAK_WORD), nor what stands for a piece taken out of a page
+    # (shared/text_corrections.py), or a phrase would be found across a lacuna.
+    REMOVED_TEXT_MARK = chr(0x5FF)      # no text has it: the Hebrew block's last code point, unassigned
+    NOT_A_BREAK = r"(?!xbreakx\b|\u05ff)"
     GAP_WORD_PATTERN = NOT_A_BREAK + WORD_TOKEN_PATTERN
     # Responsa: the most terms one query's lookup may hold, counted as they are made
     # (shared/responsa_match.py::expand_under_guard). Measured on the local

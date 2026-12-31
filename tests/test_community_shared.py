@@ -299,5 +299,18 @@ def test_a_citation_of_an_anonymous_post_names_no_one():
         'Anonymous, "Post 2", Dicta Genizah Search, Community, 2 November 2026, https://genizahsearch.com/discoveries/2')
 
 
+@pytest.mark.parametrize('saved, said', [
+    (((3,),), '1. This cannot be undone.'),
+    (((3,), (4,)), '2. This cannot be undone.'),                       # each saved once: the pages say it
+    (((3, 5, 6),), '1. Saved versions that will be deleted: 3. This cannot be undone.'),
+    (((3, 5), (4,), ()), '3. Saved versions that will be deleted: 4. This cannot be undone.'),
+])
+def test_the_question_before_deleting_a_correction_counts_what_goes(saved, said):
+    pages = tuple(model.CorrectedPage(n, Place(MS_A, 'T-S 1', n), 'א', 'ב', versions=ids)
+                  for n, ids in enumerate(saved, start=1))
+    asked = words.deletion_note(model.CorrectedManuscript(pages), str)
+    assert asked == f'Pages of this manuscript corrected by this reader: {said}'
+
+
 def test_an_empty_community_is_nothing():
     assert len(Community()) == 0 and words.joined(Community()) == []

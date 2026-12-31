@@ -368,6 +368,12 @@ def ensure_alias_index() -> bool:
     return _CUDL_ALIAS_INDEX is not None
 
 
+def alias_index_pending() -> bool:
+    """True while the alias index is deferred and not built: off the UI thread a lookup would
+    build it first (seconds)."""
+    return _CUDL_ALIAS_INDEX is None and _ALIAS_SOURCE is not None
+
+
 def lookup_cudl(classmark: str) -> Optional[Dict[str, str]]:
     """Map a CUDL classmark to a libraries.csv row.
 

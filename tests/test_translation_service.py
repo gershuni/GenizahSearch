@@ -109,6 +109,12 @@ class TestTranslateText:
         assert payload["max_tokens"] == 1024
 
     @patch("shared.dicta_client.requests.post")
+    def test_an_example_the_model_goes_on_with_is_not_part_of_the_translation(self, mock_post):
+        from shared.dicta_client import translate_text
+        mock_post.return_value.json.return_value = {"choices": [{"text": " תפילות\nEnglish: Hello\nHebrew: שלום"}]}
+        assert translate_text("Prayers", "English: Hello\nHebrew: שלום", direction="en2he") == "תפילות"
+
+    @patch("shared.dicta_client.requests.post")
     def test_translate_text_handles_api_error(self, mock_post):
         """Returns None on HTTP error, logs warning."""
         from shared.dicta_client import translate_text
@@ -320,6 +326,26 @@ class TestTranslationServiceFjms:
         """Returns English translation for known free description."""
         result = fjms_service.get_fjms_free_desc_en("ALMA001", 42)
         assert result == "Fragment from the Torah"
+
+    def test_a_text_translated_both_ways_gives_the_one_asked_for(self, tmp_path):
+        """A text in two languages has a translation into each, under the same words."""
+        from shared.translation_service import TranslationService, ensure_fjms_translations_table
+        path = tmp_path / "both.db"
+        conn = sqlite3.connect(str(path))
+        ensure_fjms_translations_table(conn)
+        conn.executemany(
+            "INSERT INTO fjms_translations (alma_id, field_name, original_text, translated_text, direction, translated_at) "
+            "VALUES ('A1', 'RunningTitle', 'Laws of חליצה', ?, ?, '2026-03-04')",
+            [("דיני חליצה", "en2he"), ("Laws of release", "he2en")])
+        conn.commit()
+        conn.close()
+        svc = TranslationService(fjms_db_path=str(path))
+        try:
+            for way, said in (("en2he", "דיני חליצה"), ("he2en", "Laws of release")):
+                assert svc.get_fjms_translations_by_text("RunningTitle", ["A1"], way) == {"A1": {"Laws of חליצה": (said, way)}}
+            assert len(svc.get_fjms_translations_by_text("RunningTitle", ["A1"])["A1"]) == 1
+        finally:
+            svc.close()
 
     def test_get_fjms_translation_missing(self, fjms_service):
         """Returns None for unknown alma_id."""

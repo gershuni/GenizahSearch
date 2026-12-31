@@ -8,7 +8,7 @@ import sqlite3
 import pytest
 
 from shared.fjms_service import FjmsService
-from shared.image_scale import PhotoSize, image_scale_enabled, image_width_mm, page_photo_size, photo_size
+from shared.image_scale import CUL_NEAR_600, PhotoSize, image_scale_enabled, image_width_mm, page_photo_size, photo_size
 from shared.nli_crossref_service import NliCrossrefService
 
 SYS = '990000000010205171'
@@ -58,12 +58,12 @@ def data(tmp_path):
 
 def test_the_size_is_the_whole_photographs_at_the_resolution_it_was_measured_at(data):
     # 200 is its DpiGrid, which is not its resolution
-    assert data.photo('412345', 'T-S_1.1__L1_S1').size('412345') == PhotoSize(25.4 * 8, 25.4 * 10)
+    assert data.photo('412345', 'T-S_1.1__L1_S1').size('412345') == PhotoSize(25.4 * 4800 / 602, 25.4 * 6000 / 602)
 
 
 def test_the_number_that_lost_its_first_digit_is_not_the_photographs(data):
     data.photo('412345', 'T-S_1.1__L1_S1').photo('12345', 'T-S_2.2__L1_S1', dpi=300, shelfmark='T-S 2.2')
-    assert data.size('412345').width_mm == pytest.approx(203.2)
+    assert data.size('412345').width_mm == pytest.approx(202.5, abs=.1)
     assert data.size('12345').width_mm == pytest.approx(406.4)
 
 
@@ -72,7 +72,7 @@ def test_the_number_that_lost_its_first_digit_is_not_the_photographs(data):
     ('AIU', 604, True), ('AIU', 453, True), ('AIU', 450, True), ('AIU', 452, False), ('AIU', 182, False),
     ('CUL', 453, False), ('Mosseri', 450, False),                       # 4/3 is AIU's alone
     ('Mosseri', 600, True), ('Budapest, MTA', 298, True), ('Budapest, MTA', 450, False),
-    ('Manchester', 600, True), ('Manchester', 852, True),               # its camera has no one resolution
+    ('Manchester', 600, False),                 # by the ruler in the photograph: tests/test_manchester_scale.py
     ('London, BL', 600, False), ('BL', 600, False), ('Oxford', 600, False), ('', 600, False),
     ('JTS', 600, True), ('JTS', 582, True), ('JTS', 618, True), ('JTS', 309, True),
     ('JTS', 581, False), ('JTS', 619, False), ('JTS', 451, False), ('JTS', 310, False),
@@ -80,6 +80,12 @@ def test_the_number_that_lost_its_first_digit_is_not_the_photographs(data):
 def test_only_the_libraries_whose_measurements_were_found_reliable(data, library, dpi, known):
     small = (2.0, 3.0)
     assert bool(data.photo('4', 'x__L1_S1', library=library, dpi=dpi, page=small).size('4')) is known
+
+
+@pytest.mark.parametrize('library, given, really', [
+    ('CUL', 584, CUL_NEAR_600), ('CUL', 600, CUL_NEAR_600), ('CUL', 612, CUL_NEAR_600), ('CUL', 300, 300), ('Mosseri', 588, 588)])
+def test_cambridges_photographs_near_600_are_all_at_the_one_measured(data, library, given, really):
+    assert data.photo('4', 'x__L1_S1', library=library, dpi=given).size('4').width_mm == pytest.approx(25.4 * 4800 / really)
 
 
 @pytest.mark.parametrize('given, really', [(450, 600), (453, 604), (604, 604)])
@@ -123,7 +129,7 @@ def test_every_page_measured_on_a_photograph_counts(data):
 def test_an_unmeasured_side_takes_the_other_sides_resolution(data, library, known):
     data.photo('4', 'x__L1_S1', library=library).photo('5', 'x__L1_S2', library=library, size=(5000, 6100), dpi=None)
     size = data.size('5')
-    assert (size and round(size.width_mm, 1)) == (211.7 if known else None)
+    assert (size and round(size.width_mm, 1)) == ({'CUL': 211.0}.get(library, 211.7) if known else None)
 
 
 @pytest.mark.parametrize('name, more', [
@@ -145,7 +151,7 @@ def test_the_other_sides_resolution_passes_the_same_rules(data):
 def test_a_pages_photograph_is_the_one_at_its_place(data):
     data.photo('4', 'x__L1_S1', size=(4800, 6000)).photo('5', 'x__L1_S2', size=(4900, 6000))
     services = data.services()
-    assert [round(image_width_mm(SYS, n, 2, **services), 1) for n in (1, 2)] == [203.2, 207.4]
+    assert [round(image_width_mm(SYS, n, 2, **services), 1) for n in (1, 2)] == [202.5, 206.7]
     assert page_photo_size(SYS, 1, 2, volume_suffix=2, **services) is None, "a later volume's pages are not told apart"
     assert page_photo_size('', 1, **services) is None
     assert page_photo_size('990000000020205171', 1, 1, **services) is None
@@ -157,9 +163,9 @@ def test_without_the_sidecars_nothing_is_known(tmp_path):
     assert page_photo_size(SYS, 1, 1, **none) is None
 
 
-@pytest.mark.parametrize('value, on', [(None, False), ('', False), ('0', False), ('false', False), ('maybe', False),
-                                       ('1', True), ('true', True), (' ON ', True)])
-def test_the_switch_is_off_unless_it_is_turned_on(monkeypatch, value, on):
+@pytest.mark.parametrize('value, on', [(None, True), ('', True), ('1', True), ('true', True),
+                                       ('0', False), ('false', False), ('no', False), (' OFF ', False)])
+def test_the_switch_is_on_unless_it_is_turned_off(monkeypatch, value, on):
     if value is None:
         monkeypatch.delenv('IMAGE_SCALE_ENABLED', raising=False)
     else:

@@ -364,13 +364,11 @@ def test_the_numbers_of_the_domains_come_from_the_corpus_off_the_ui_thread(monke
     assert said == [(2, {"Letters": 1})]
 
 
-def test_browses_line_of_domains_leads_to_the_one_it_names(monkeypatch):
-    service = SimpleNamespace(is_available=lambda: True, get_domains=lambda sys_id: [
-        {"domain": "Other", "domain_heb": "", "parent_domain": "Kabbalah"},
-        {"domain": "Letters", "domain_heb": "", "parent_domain": "Documentary"}])
-    monkeypatch.setattr(fjms_service, "get_fjms_service", lambda thread_safe=False: service)
-    html = GenizahGUI._build_fjms_domain_html(SimpleNamespace(), "990001", "black")
-    assert "href='domain:Other (Kabbalah)'" in html and "href='domain:Letters'" in html
+def test_a_domain_in_the_info_leads_to_the_one_it_names():
+    from shared.manuscript_info import _domains
+    said = _domains([{"domain": "Other", "domain_heb": "", "parent_domain": "Kabbalah"},
+                     {"domain": "Letters", "domain_heb": "", "parent_domain": "Documentary"}], False)
+    assert [one.href for one in said] == ["domain:Other (Kabbalah)", "domain:Letters"]
 
 
 def test_a_number_that_is_no_domain_cannot_be_chosen(tab, asked):

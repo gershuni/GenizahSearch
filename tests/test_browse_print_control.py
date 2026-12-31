@@ -2,8 +2,7 @@
 """The Print / Save as PDF control must be reachable without opening a panel.
 
 This exists because of a real miss. The button was added beside
-"Export Word", which sits in the Export group -- inside the metadata panel,
-which `create_browse_page` starts COLLAPSED (`show_metadata = {'value': False}`).
+"Export Word", in the metadata panel of the time, which started COLLAPSED.
 So a reader had to click "Show Metadata" before the control existed at all, and
 the feature was reported missing. It was, in every way that matters.
 
@@ -22,7 +21,6 @@ has to bite.
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 BROWSE = Path(__file__).resolve().parents[1] / 'web' / 'pages' / 'browse.py'
@@ -34,68 +32,16 @@ def _lines():
     return BROWSE.read_text(encoding='utf-8').splitlines()
 
 
-def _metadata_panel_span(lines):
-    """The line range of the collapsed metadata-panel block, by indentation.
-
-    Returns (start, end) as 0-based indices, end exclusive. The block begins at
-    ``if show_metadata['value']:`` and ends at the first following non-blank
-    line indented no deeper than that ``if``.
-    """
-    start = None
-    for i, line in enumerate(lines):
-        if re.match(r"\s*if show_metadata\['value'\]:", line):
-            start = i
-            break
-    assert start is not None, (
-        "could not find `if show_metadata['value']:` -- has the metadata panel "
-        "been restructured? This guard needs re-pointing, not deleting.")
-    indent = len(lines[start]) - len(lines[start].lstrip())
-    for j in range(start + 1, len(lines)):
-        stripped = lines[j].strip()
-        if not stripped:
-            continue
-        if (len(lines[j]) - len(lines[j].lstrip())) <= indent:
-            return start, j
-    return start, len(lines)
-
-
 def test_a_print_control_exists_at_all():
     lines = _lines()
     hits = [i for i, ln in enumerate(lines) if PRINT_CALL in ln]
     assert hits, 'no Print / Save as PDF control on the browse page'
 
 
-def test_the_print_control_is_reachable_without_opening_the_metadata_panel():
-    """The defect, pinned. `show_metadata` starts False, so anything only inside
-    that block is invisible on arrival."""
-    lines = _lines()
-    start, end = _metadata_panel_span(lines)
-    hits = [i for i, ln in enumerate(lines) if PRINT_CALL in ln]
-    assert hits, 'no Print / Save as PDF control on the browse page'
-    outside = [i for i in hits if not (start <= i < end)]
-    assert outside, (
-        'every Print control (lines %s) is inside the metadata panel '
-        '(lines %d-%d), which starts collapsed -- the reader cannot see it. '
-        'Put one on the always-visible toolbar.'
-        % ([i + 1 for i in hits], start + 1, end)
-    )
-
-
-def test_the_metadata_panel_really_does_start_collapsed():
-    """The control test above is only meaningful while this holds. If the panel
-    is ever opened by default, that assertion stops proving anything -- so this
-    is the control for it, not a restatement."""
-    text = BROWSE.read_text(encoding='utf-8')
-    assert re.search(r"show_metadata\s*=\s*\{'value':\s*False\}", text), (
-        'the metadata panel no longer starts collapsed; re-read '
-        'test_the_print_control_is_reachable_without_opening_the_metadata_panel '
-        'before trusting it')
-
-
 def _toolbar_print_button(lines):
     """The toolbar's print button declaration, as (index, its own source chain).
 
-    Keyed to `icon='print'` OUTSIDE the metadata panel, then the following few
+    Keyed to `icon='print'`, then the following few
     lines of its `.props(...).classes(...).tooltip(...)` chain.
 
     NOT a fixed window around every `window.print()` call: the button now owns a
@@ -105,9 +51,8 @@ def _toolbar_print_button(lines):
     check (the control is print-hidden) was still perfectly true. A test that
     fails on a refactor it should not care about teaches you to ignore it.
     """
-    start, end = _metadata_panel_span(lines)
     for i, ln in enumerate(lines):
-        if "icon='print'" in ln and not (start <= i < end):
+        if "icon='print'" in ln:
             return i, '\n'.join(lines[i:i + 8])
     return None, ''
 
@@ -119,7 +64,7 @@ def test_the_print_control_does_not_print_itself():
     refactor of either.)"""
     lines = _lines()
     i, chain = _toolbar_print_button(lines)
-    assert i is not None, 'no toolbar print button found outside the metadata panel'
+    assert i is not None, 'no toolbar print button'
     assert 'print-hide' in chain, (
         'the visible Print control at line %d is not print-hide, so it can '
         'appear on its own output' % (i + 1))
@@ -141,7 +86,7 @@ def test_the_control_is_labelled_for_a_screen_reader_and_a_tooltip():
     it has."""
     lines = _lines()
     i, chain = _toolbar_print_button(lines)
-    assert i is not None, 'no toolbar print button found outside the metadata panel'
+    assert i is not None, 'no toolbar print button'
     assert 'aria-label' in chain and 'tooltip' in chain, (
         'the visible Print control has no aria-label + tooltip pair; an '
         'icon-only button with neither is unnameable')

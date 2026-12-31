@@ -168,7 +168,8 @@ def test_one_that_is_turned_still_fits_and_the_other_goes_with_it(compare):
     leaf = window.anchor
     before = per_mm(leaf)
     window.found.pages.scroll_area.rotate_view(90)
-    assert per_mm(leaf) == pytest.approx(before) and whole(window.found) < 0.95, 'the upright one still sets the scale'
+    # (The two views are not of one height where the fonts make the heads over them differ by a few pixels.)
+    assert per_mm(leaf) == pytest.approx(before, rel=0.02) and whole(window.found) < 0.95, 'the upright one still sets the scale'
     leaf.pages.scroll_area.rotate_view(90)                  # both lie on their side: there is more room
     assert per_mm(leaf) > before * 1.05 and at_one_scale(window)
     assert whole(leaf) == pytest.approx(0.94, abs=0.02)
@@ -288,7 +289,8 @@ def test_what_is_said_on_the_images_can_be_closed(compare, world):
     t.settle(80)
     assert scale.isVisible() and lines.isVisible()
     assert lines.geometry().center().x() == pytest.approx(window.found.pages.scroll_area.width() / 2, abs=8) and lines.y() < 20
-    window.resize(720, size.height())                       # narrower than the words: on two rows, and inside
+    scale.words.setText(f"{UNKNOWN} {UNKNOWN}")               # wider than the view in every font ...
+    window.resize(720, size.height())                       # ... which is narrower now: on two rows, and inside
     t.settle(80)
     assert scale.geometry().right() <= window.found.pages.scroll_area.width() and scale.words.wordWrap()
     assert scale.words.height() >= scale.words.heightForWidth(scale.words.width())

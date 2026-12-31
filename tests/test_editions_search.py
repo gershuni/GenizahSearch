@@ -357,6 +357,21 @@ def test_restriction(world):
     assert _members(rows) == {"ED:fgp:4": ["ED:fgp:4"]}
 
 
+@pytest.mark.parametrize("query, edition, kw", [
+    ("עליכם סוף", "ED:fgp:2", {}),
+    ("עליכם סוף", "ED:fgp:2", {"responsa_options": R}),
+    ("רבותי | דבר", "ED:fgp:1", {"responsa_options": R}),
+])
+def test_a_search_within_the_record_with_images_reads_the_other_records_editions(world, monkeypatch, query, edition, kw):
+    from shared import same_manuscript
+    assert _search(world["eng"], query, sources="editions", restrict_sys_ids={MS3}, **kw) == []
+    monkeypatch.setattr(same_manuscript, "listed", lambda: {MS1: MS3})
+    monkeypatch.setattr(same_manuscript, "_without_pages", lambda: {MS3: MS1})
+    for record in (MS1, MS3):
+        rows = _search(world["eng"], query, sources="editions", restrict_sys_ids={record}, **kw)
+        assert [m["uid"] for r in rows for m in r["members"]] == [edition], record
+
+
 # --- locating ----------------------------------------------------------------------------------
 
 def test_locating_is_strict_on_the_first_character(world):
@@ -622,6 +637,26 @@ def test_a_page_whose_automatic_text_matched_keeps_its_result():
     rows = group_results(main, eds[:2] + [_ed("pgp", 7, "990B"), _ed("pgp", 7, "990C")])
     assert [a["sys_id"] for a in rows[0]["also_in"]] == ["990C"]
     assert rows[1]["folded"] == 1 and "also_in" not in rows[1]
+
+
+def test_an_edition_of_a_manuscripts_other_record_joins_its_result(monkeypatch):
+    """Yevr. II A 157/1 has the edition, 157 the images and the automatic text: one manuscript, one result, under
+    the record with the images, in either order; the early results are the same."""
+    from shared import same_manuscript
+    from shared.editions_search import counterparts, manuscripts_found, result_sys_ids
+    monkeypatch.setattr(same_manuscript, "listed", lambda: {"99A": "99B"})
+    edition = _ed("fgp", 1, "99A", shelf="157/1")
+    pages = [{"uid": f"99B_p{n}", "display": {"id": "99B", "shelfmark": "157", "source": "V0.8"}} for n in (1, 2)]
+    other = {"uid": "99C_p1", "display": {"id": "99C", "shelfmark": "158", "source": "V0.8"}}
+    assert counterparts([edition])[1] == {"99B"}
+    for main in ([pages[0], other, pages[1]], [other, pages[0], pages[1]]):
+        rows = group_results(copy.deepcopy(main), [copy.deepcopy(edition)])
+        joined, = [r for r in rows if r["edition_match"]]
+        assert len(rows) == 3 and joined["uid"] == "99B_p1" and joined["display"]["shelfmark"] == "157"
+        assert joined["sources"] == ["automatic", "fgp_edition"] and "also_in" not in joined
+        assert result_sys_ids([joined]) == {"99A", "99B"} and manuscripts_found(rows) == 2
+    alone, = group_results([], [edition])
+    assert alone["display"]["id"] == "99A" and result_sys_ids([alone]) == {"99A"}
 
 
 def test_an_unplaced_second_match_of_an_edition_is_not_folded_by_manuscript():

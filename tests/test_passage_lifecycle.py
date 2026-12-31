@@ -1662,6 +1662,7 @@ def test_a_bare_memory_error_still_says_what_failed(tmp_path, monkeypatch,
     logger such as 'genizah', so a test that makes it propagate sees every
     record twice."""
     c = _Corpus(tmp_path)
+    monkeypatch.setattr(logging.getLogger('genizah'), 'propagate', True)     # off once genizah_core is imported
 
     def _out_of_memory(*a, **k):
         raise MemoryError()

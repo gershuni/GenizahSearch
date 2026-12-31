@@ -121,7 +121,8 @@ def test_sparse_katz_transcription_uses_scan_id_on_load_navigation_and_fallback(
     meta = {'external_provider': 'katz', 'images_ext': penn, 'images_nli': nli}
     widget = ManuscriptViewerWidget()
     dialog = SimpleNamespace(current_sys_id='S', current_fl_id='FL40', current_p_num=2, current_metadata_only=False,
-                             meta_mgr=SimpleNamespace(nli_cache={'S': meta}), ms_viewer=widget)
+                             meta_mgr=SimpleNamespace(nli_cache={'S': meta}, get_meta_for_id=lambda _s: ('Ms. 1', '')),
+                             ms_viewer=widget, _images_of_the_page=lambda meta, _shelf: (meta, 1, None))
     try:
         ResultDialog.sync_external_view(dialog)
         assert widget.active_list[widget.current_idx] == penn[3]

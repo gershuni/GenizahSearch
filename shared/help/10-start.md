@@ -170,6 +170,13 @@ The MiDRASH transcriptions are published under the CC BY 4.0 licence: you may us
 **Cite this page**, on the Browse by Shelfmark toolbar, gives a citation of the page you are reading, with its text's source. **Copy Citation**, at the foot of the main window, gives one of the program.
 [[/desktop]]
 
+[[if word_places]]
+The places of the words and lines on the images are the Friedberg Genizah Project's or were found with [Kraken](https://kraken.re), by Benjamin Kiessling, and two models, all under the Apache 2.0 licence:
+
+- [PP-OCRv6 medium](https://doi.org/10.5281/zenodo.21788410), by Benjamin Kiessling, read the words. Its training was funded by the European Union under grants 101132163 (ATRIUM) and 101071829 (MiDRASH).
+- [The Cairo Genizah segmenter](https://huggingface.co/isaacmg/kraken-genizah-segmenter) of isaacmg found the lines. It was trained on pages from Ktiv, the National Library of Israel, starting from [Kiessling's general model](https://doi.org/10.5281/zenodo.22879549), whose training was funded under the first of these grants.
+[[/if word_places]]
+
 The manuscripts in this Help's pictures are in the Katz Center; the University of Pennsylvania Libraries provided the photographs.
 
 @he
@@ -185,5 +192,12 @@ The manuscripts in this Help's pictures are in the Katz Center; the University o
 [[desktop]]
 **צטט דף זה**, בסרגל הכלים של עיון לפי מספר מדף, נותן הפניה לעמוד שאתם קוראים, עם מקור הטקסט שלו. **העתק ציטוט**, בתחתית החלון הראשי, נותן הפניה לתוכנה.
 [[/desktop]]
+
+[[if word_places]]
+מקומות המילים והשורות בתמונות הם של פרויקט הגניזה ע״ש פרידברג, או שנמצאו בעזרת [Kraken](https://kraken.re) של Benjamin Kiessling ושני מודלים, כולם ברישיון Apache 2.0:
+
+- [PP-OCRv6 medium](https://doi.org/10.5281/zenodo.21788410) של Benjamin Kiessling קרא את המילים. האימון שלו מומן בידי האיחוד האירופי, במענקים 101132163 ‏(ATRIUM) ו-101071829 ‏(MiDRASH).
+- [המודל לזיהוי שורות בכתבי הגניזה הקהירית](https://huggingface.co/isaacmg/kraken-genizah-segmenter) של isaacmg מצא את השורות. הוא אומן על דפים מאתר ״כתיב״ של הספרייה הלאומית, על בסיס [המודל הכללי של Kiessling](https://doi.org/10.5281/zenodo.22879549), שאימונו מומן במענק הראשון.
+[[/if word_places]]
 
 כתבי היד שבתמונות של העזרה הזאת נמצאים במרכז כ״ץ; התצלומים באדיבות ספריות אוניברסיטת פנסילווניה.

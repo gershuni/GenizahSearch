@@ -32,14 +32,15 @@ logger = get_logger(__name__)
 #   scholarly_transcriptions DISTINCT manuscripts: PGP %Edition% ∪ FGP 'Digital Edition'
 #   automatic_transcriptions DISTINCT manuscripts in the deduped GENIZAH browse_map
 # scholarly_transcriptions re-verified 2026-10-28 against the v9.11.0 FGP sidecar (gate-4 candidate caeacabf),
-# and 2026-12-26 after the PGP refresh (upstream be851097). compute_live_stats() reads the
+# and 2026-12-26 after the PGP refresh (upstream be851097); 2026-12-31: a manuscript with two records
+# (shared/same_manuscript.py) is counted once. compute_live_stats() reads the
 # FIRST pgp.db that get_pgp_service finds: a stale %LOCALAPPDATA%\GenizahSearchPro\data copy
 # wins over the repository's pgp_data/, and gives the number of the refresh before.
 CORPUS_STATS: Dict[str, int] = {
     "manuscripts": 255_723,
     "catalog_entries": 731_354,
     "images": 1_019_886,
-    "scholarly_transcriptions": 33_190,
+    "scholarly_transcriptions": 33_186,
     "automatic_transcriptions": 232_450,
 }
 
@@ -133,7 +134,9 @@ def _count_image_records() -> int:
 
 def _count_scholarly_transcriptions() -> int:
     """DISTINCT manuscripts with a scholarly edition/transcription: PGP %Edition% ∪
-    FGP 'Digital Edition' (editions only -- translations are NOT counted here)."""
+    FGP 'Digital Edition' (editions only -- translations are NOT counted here). One with two
+    records is one manuscript."""
+    from shared.same_manuscript import with_pages
     sys_ids: set = set()
     try:
         from shared.document_service import get_pgp_service
@@ -161,7 +164,7 @@ def _count_scholarly_transcriptions() -> int:
                 sys_ids.update(row[0] for row in cur if row[0])
     except Exception:
         logger.debug("stats: FGP edition count failed", exc_info=True)
-    return len(sys_ids)
+    return len({with_pages(sys_id) for sys_id in sys_ids})
 
 
 def _count_automatic_transcriptions() -> int:
@@ -174,7 +177,8 @@ def _count_automatic_transcriptions() -> int:
         from web.state import state
         searcher = getattr(state, "searcher", None)
         if searcher is not None:
-            browse_map = searcher._load_browse_map()
+            # Not _load_browse_map: that has a manuscript the catalogue has twice under both its records.
+            browse_map = (getattr(searcher, "base_browse_map", None) or searcher._load_browse_map)()
             if browse_map:
                 return len(browse_map)
     except Exception:

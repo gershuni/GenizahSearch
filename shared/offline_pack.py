@@ -9,7 +9,7 @@ files of at most :data:`PACK_LIMIT` each. At its root a file holds only:
 * whole parts, each under its release asset name (the basename of the part's link in the signed
   list);
 * ``README.txt``, English and Hebrew: how to install, the set's file names with the parts each
-  holds, and the CC BY attribution the list carries for the index and the corpus.
+  holds, and the attribution the list carries for the index, the corpus and the databases that have one.
 
 Four sets, each in its own files, ``GenizahSearch-data-<seq>-<set>[-<k>of<n>].zip``: ``index``,
 ``databases`` (the recommended ones), ``visual`` (the optional ones) and ``corpus``. Members are
@@ -129,14 +129,14 @@ def offline_tag(sequence: int) -> str:
 
 def set_of(spec: dc.ArtifactSpec) -> str:
     """The set an artifact is packed in: the index, the letter-level index, the recommended
-    databases, the optional ones (visual similarity), or the corpus."""
+    databases (with those that complete them), the optional ones (visual similarity), or the corpus."""
     if spec.kind == dc.INDEX:
         return 'index'
     if spec.kind == dc.PASSAGE:
         return 'letter-level'
     if spec.kind == dc.FILE:
         return 'corpus'
-    return 'databases' if spec.recommended else 'visual'
+    return 'databases' if spec.with_the_databases else 'visual'
 
 
 def part_name(url: str) -> str:
@@ -231,7 +231,7 @@ def readme_text(sequence: int, set_name: str, files: Sequence[Tuple[str, Sequenc
         *listing,
     ]
     if credit:
-        lines += ["", "Attribution (CC BY):", *credit]
+        lines += ["", "Attribution:", *credit]
     lines += [
         "",
         "----------------------------------------------------------------------",
@@ -251,7 +251,7 @@ def readme_text(sequence: int, set_name: str, files: Sequence[Tuple[str, Sequenc
         "רשימת הקבצים של ערכה זו, והחלקים שבכל אחד מהם, מופיעה למעלה.",
     ]
     if credit:
-        lines.append("הייחוס (CC BY) מופיע למעלה.")
+        lines.append("הייחוס מופיע למעלה.")
     return '\n'.join(lines) + '\n'
 
 

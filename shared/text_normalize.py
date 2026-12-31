@@ -48,6 +48,16 @@ def _separator_gap(match) -> str:
     return ""  # beside punctuation with no space (הדבר׃) -> הדבר)): it separates by itself
 
 
+#: Alef and lamed written as one sign, and the two letters it stands for.
+ALEF_LAMED, ALEF_LAMED_LETTERS = "\uFB4F", "\u05D0\u05DC"
+
+
+def spell_alef_lamed(text: str) -> str:
+    """*text* with alef-lamed written as one sign (U+FB4F) in its two letters, as the transcriptions that are
+    searched have it. A page's text keeps the sign: this is for what is looked up in them."""
+    return text.replace(ALEF_LAMED, ALEF_LAMED_LETTERS) if text else text
+
+
 def strip_nikud(text: str) -> str:
     """Remove Hebrew points and cantillation marks; keep words apart at the separators.
 

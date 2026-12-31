@@ -94,7 +94,7 @@ def test_each_image_has_its_own_tool_and_compare_is_a_pair(joins_lab_smoke_runne
 
 
 def test_nothing_of_it_while_the_switch_is_off(joins_lab_smoke_runner, monkeypatch):
-    monkeypatch.delenv('IMAGE_SCALE_ENABLED', raising=False)
+    monkeypatch.setenv('IMAGE_SCALE_ENABLED', '0')
 
     def check(drawn, asked, told):
         assert (drawn['measure'], drawn['rows'], drawn['strips'], drawn['pairs'], drawn['same']) == ([], 0, 0, 0, [])

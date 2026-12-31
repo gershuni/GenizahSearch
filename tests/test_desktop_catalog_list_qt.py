@@ -1554,7 +1554,7 @@ def test_the_subjects_pictures_are_there_at_once_and_with_no_network(tab, asked,
         assert len(colours) > 20, tile.choice.label
         seen.add(tile._piece[0].cacheKey())
     assert len(seen) == len(tiles) == 12
-    said = [label for label in tab._catalog_start.findChildren(QLabel) if label.text() == "Images: Cambridge University Library"]
+    said = [label for label in tab._catalog_start.findChildren(QLabel) if label.text() == "Images: University of Pennsylvania Libraries"]
     assert len(said) == 1 and said[0].isVisible()                    # whose they are
     monkeypatch.setattr(choices, "PICTURES", Path("nowhere"))        # a file gone: the name and the number still stand
     tiles[0]._piece = None

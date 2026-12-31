@@ -362,6 +362,10 @@ def test_async_wait_keeps_event_loop_responsive_and_cancels_worker(queue, monkey
         assert not task.done()
         with queue.condition:
             job = next(iter(queue.active))
+        # A busy machine can take longer than those ticks to start the process.
+        deadline = time.monotonic() + 30
+        while job.process is None and time.monotonic() < deadline:
+            await asyncio.sleep(0.02)
         pid = job.process.pid
         task.cancel()
         with pytest.raises(asyncio.CancelledError):

@@ -8,6 +8,4335 @@ which is not public.
 
 ---
 
+## [13.0.0] - 2027-01-01 — Improved transcriptions and rebuilt tools
+
+**Website and desktop release.** Its main item is MiDRASH-Dicta: MiDRASH's automatic
+transcriptions improved by a large language model (Gemini 3.8 Flash), added gradually as a second
+version. A search reads both versions and says in which text a result was found; MiDRASH-v0.8
+stays beside the new version. This release adds 541,000 transcriptions. Word places on the image come with it, for the
+images that have them. New tools measure on the image, show what fits in a gap, and compare or arrange
+fragments at one scale. The Joins Lab, Browse by Identification, the Community, My Lists (website),
+the Reading Desk, Search and Browse were rebuilt or rearranged, Help was rewritten as one text for
+both apps, and What's New shows what changed since the reader's version, with a tour.
+
+New data: the readings (`readings.db`), pages that had no automatic transcription (`new_pages.db`),
+the first corrections to MiDRASH's own transcriptions (`text_corrections.db`), the word places (`word_positions.db`), PGP to upstream `be851097` and the
+catalogue text built from it. The desktop offers them at its next start, through signed data list 4.
+Deploy: the code first, then PGP (which rebuilds the editions index), the catalogue text, the readings,
+the corrections and the word places, then the two switches (`NEW_READINGS_ENABLED`,
+`WORD_POSITIONS_ENABLED`); before the second, purge the image cache or wait a week. Measuring and
+the gap tool are on by default (`IMAGE_SCALE_ENABLED`, `GAP_TOOL_ENABLED`), and so are the marks where
+the readings differ (`READING_DIFFERENCES_ENABLED`), which come with the word places.
+
+### Browse: Info beside the text (web)
+
+#### Changed
+
+- **What is known of a manuscript is in one pane, Info, as in the desktop app** (`web/pages/browse_info.py`,
+  `web/components/info_pane.py`, from `shared/manuscript_info.py`). It replaces the Metadata panel over the page and
+  the buttons Bib. FJMS, Bib. Ktiv, Catalog rec. and Measurements of the page's bar.
+  - Four tabs: In brief, Catalogues, Bibliography, Measurements. A word typed in the box finds a record or a
+    publication; Copy copies the list, or what was found; "Compare in a table" opens the catalogues side by side.
+  - A switch on the page's bar, Image | Info | Text, shows and hides each. With room for three they stand beside each
+    other; in a narrower window Info has the image's place; a phone shows one at a time.
+  - Info stays open from one manuscript to the next and on the next visit. It is read only while it is open.
+  - "Export Info (Word)" saves all that Info says (`web/info_docx.py`). The text's own Word file is in the menu of the
+    Print button over the text.
+- Related fragments are under Joins, on the page's bar; the Metadata panel repeated them.
+- The page's bar, in a window between a phone's and a wide one, keeps the pager and the view on one line, and on a phone the
+  page's tools begin a line of their own.
+- Info has the provenance of Oxford's parts, on the desktop too (`shared/manuscript_info.py`).
+- Info's measurements have the letters' height and the text density, in both apps and in the Word file. The density of
+  Manchester's photographs is corrected by the ruler in them, as their lengths are (`shared/manchester_scale.py`).
+- On a phone the tour of What's New shows the pane that a stop's control is in (`web/static/js/whats_new_tour.js`).
+
+### Browse: the green card, rearranged (web)
+
+#### Changed
+
+- **Browse's green card says what the manuscript is on one side and what can be done on the other** (`web/pages/browse.py`,
+  `web/pages/browse_toolbars.py`). One under the other from one edge: the place on the shelf, the shelfmark, larger, with
+  previous and next beside it and the place among the shelf's manuscripts between them, then the title. The go-to box, Pick
+  from the shelf, Recently Viewed and Start over are one control; the manuscript's links and actions are under it.
+- The card is three lines on a wide window, where it was four. A narrower one has the controls on a line of their own.
+- On a phone, a tap on a shelfmark that is cut shows all of it, and another cuts it again.
+
+#### Fixed
+
+- In a window a little wider than a phone, the go-to box lay over a long shelfmark (`tests/test_browse_card_browser.py`).
+
+### The pinned taskbar icon stays after an upgrade (desktop)
+
+- Windows keeps a pinned icon by a name the program gives it, and that name had the version in it: after every
+  upgrade the pinned icon stayed behind, the window opened under a second one, and the program had to be pinned
+  again. The name is now the same in every version, in the program and in its Start menu and desktop shortcuts. It
+  is the one 12.7.0 had, so an icon pinned in 12.7.0 stays.
+
+### Pick from the shelf: the text and Open follow the image (web + desktop)
+
+#### Fixed
+
+- **The text beside the picture in Pick from the shelf is the text of the image on show.** It stayed at the
+  manuscript's first page with a text while the reader went through its images. An image without a transcription
+  says "No text for this page". A manuscript just chosen shows its beginning, as before; a microfilm, which opens
+  on a middle image, that image's text.
+- **Open, Add to Puzzle and Add to List take the image the reader chose** (by a click on its thumbnail, or the
+  arrows under the picture, in the quick look too); they took the manuscript's first. With no image chosen
+  nothing changes, nor when several shelfmarks are ticked. A list gets the page where the image has one, else the
+  manuscript. A manuscript of several volumes opens in its first, whose images the picker shows.
+
+Shared: `shared/best_text.py` (`page_of_image`, `first_volume`, `BestTexts.of_image`). Website:
+`web/components/shelfmark_tree_picker.py` (`text_of`, `chosen_image`), `web/components/shelf_pick.py` (`page` in the
+address), `web/pages/browse.py`, `web/pages/puzzle.py` (the image named as `/puzzle?add=` names one). Desktop:
+`desktop/widgets/shelfmark_tree_picker.py`, `desktop/browse_hit.py` (`open_shelf_pick`, `list_entries`),
+`desktop/puzzle.py` (`_chosen_folio`). Tests: `tests/test_best_text.py`,
+`tests/test_shelf_picker_desktop_every_image.py`, `tests/test_shelf_picker_desktop_hosts.py`,
+`tests/test_puzzle_staging_handoff.py`, `tests/render_smoke/test_shelf_picker_every_image_render_smoke.py`,
+`tests/render_smoke/test_shelf_pick_hosts_render_smoke.py`.
+
+### Searches no longer fail when the server's file cache is full (web)
+
+#### Fixed
+
+- **"The search worker could not complete this query"** on search after search. The memory free for a search
+  worker was read from the service's memory limit less its usage, and that usage counts file cache the kernel
+  frees on demand. After a few hours of reading data files the cache filled the limit, and each worker was
+  given less memory than the catalogue takes to load. The cache now counts as available
+  (`shared/research_limits.py`), and no worker starts with less than 1024 MB: the search waits for memory
+  instead, or takes a worker that stands idle (`web/research_jobs.py::MIN_WORKER_MB`).
+
+### Editions open at the page on show, and a manuscript entered twice shows its images (web + desktop)
+
+- **A text with page headings opens at the page on show.** An FGP text that covers a whole manuscript was shown in
+  full on every page, even where its editor wrote "4v", "5r" above each page. It is now cut at those headings, and
+  each image gets the part whose words agree with MiDRASH's reading of that image. Images are not counted off: one
+  photograph often holds two pages. A text whose parts cannot be placed is shown whole, as before, and a search hit
+  still opens the whole text. About 2,900 manuscripts have such texts (`shared/fgp_page_headings.py`).
+- **A manuscript with two records shows its images and texts under both.** Yevr. II A 157/1 is Yevr. II A 157: one
+  record had the edition and no images, the other the images and no edition. 983 such records are listed in
+  `shared/same_manuscript.csv` (`scripts/build_same_manuscript.py`): a record without images, whose number the same
+  library gives to exactly one record with images. Each keeps its own shelfmark, catalogue entries and address
+  (`shared/same_manuscript.py`). The 105 Oxford records get the text and the links
+  to the Bodleian's own images: the leaves are read by the numbers now in use (arch. O.d.8/23 is MS heb. d.32/23).
+- **One search result for both records.** An edition found under one record and the automatic text found under the
+  other are one result, under the record with the images, as with any manuscript that has several versions.
+  Corrections, comments, PGP texts, word places and volumes are the same under both, searching within one record searches
+  both, and a manuscript left out of a search or of Parallels Search is left out under both.
+- **The home page counts such a manuscript once**: scholarly transcriptions 33,190 -> 33,186
+  (`web/stats_service.py::CORPUS_STATS`).
+
+### What Ktiv says of each work of a codex (web + desktop)
+
+**What a reader sees.** In a codex's table of contents each work opens, in place, what Ktiv says of it: author, date,
+language, script, people, subjects, notes, colophon, bibliography, links and collection, with a link to its own page in
+Ktiv. The same records stand under Ktiv in Catalogues, are searched, copied and exported there, and their bibliography is
+in the Bibliography tab. A codex that has works in Ktiv and no written table gets its table from them. In both apps.
+
+**How.** A work is a record whose field 773 names the codex: one request to NLI's public catalogue gives them all
+(`shared/codex_contents.py::fetch_works`), made only when Info is open, the record has a table and the pane is already
+drawn. It goes through `guarded_get` with a circuit breaker of its own (`only_host`), is kept 180 days in
+`nli_metadata.db`, and where it fails the list stays without links. A work is joined to its line by the leaves first
+and by the name second; a line with no sure match stays plain text. The works' records are read whole (`_full`), and are
+`Record`s of the Ktiv source with a `work` number (`shared/manuscript_info.py::_works`, `of_line`). In the desktop app
+their texts are translated on a press only, not with the rest. Of our manuscripts 117 have a table and 19 more have only
+works.
+
+### The table of contents of a codex of several works (web + desktop)
+
+**What a reader sees.** A manuscript that the National Library catalogues as a collection of works now has its
+table of contents in Info, on Browse in both apps and in the desktop's Manuscript Viewer: each work with its leaves. It
+is in **In brief** and under Ktiv in **Catalogues**, in what **Copy** copies, and in the website's Word file. More than
+ten works show the first ten, with **Show more**.
+
+**How.** `shared/codex_contents.py`. The table is field 505 of the MARC record that is fetched anyway
+(`MetadataManager.fetch_marc_data`, `contents`). A record kept on disk from before is used as it is: NLI's own note on
+it tells whether there is a table, and only then does an open Info pane ask for that one record again, once the pane is
+drawn. Where NLI does not answer the pane stays as it was. 117 manuscripts have a table. The leaves are shown tidily ("עמ' 1-:10" is 1-10) and the names as they are written. A manuscript
+that has two records shows the table under both.
+
+### An article once, by its whole name (web + desktop)
+
+- **Names in the bibliography have their letters back.** The Friedberg list reached us with a "?" where a letter had a
+  dot, a line or an accent ("Sefer Hama?ranut"). 551 names of articles, books and authors have them again
+  (`shared/bibliography_names.csv`, `scripts/build_bibliography_names.py`), and a name that is not among them takes
+  them from Ktiv's list where Ktiv has it whole.
+- **An article is shown by its name in the reader's language** where the list has it by both, with the other name
+  beside it: 577 names, for example articles of Tarbiz and Zion that the list has in English in one row and in
+  Hebrew in another.
+- **An article that the list has in two rows, one by its name and one by its journal, author and page alone, is there
+  once** (`shared/manuscript_bibliography.py`), with the pages and the transcription of both.
+
+### "Pick from the shelf" has a manuscript under its own library's number (web + desktop)
+
+- **A manuscript stands on the shelf of the library that holds it, under the shelfmark it is shown by.** JTS Ms. 9690
+  stood only at "Sassoon 222", its former owner's number, and nothing under JTS led to it; 407 manuscripts were so, 398
+  of them JTS's (`MS R929` for Ms. 6741, `ENA 3217` for Ms. 8305). Each has a place by its own library's number now, and
+  keeps the other (`scripts/build_shelfmark_tree.py::without_own_number`, `place_by_own_number`).
+- **That place is its first.** Browse's place on the shelf, previous / next and the picker opened from a manuscript go
+  by it; so do the manuscripts FGP itself has at two places
+  (`shared/shelfmark_tree_service.py::ShelfmarkTreeService.path_of`).
+- **Data:** `shelfmark_tree.db` is rebuilt (267,080 places for 255,612 manuscripts). Code and file go in either order:
+  each works with the other's earlier version. The file's gate asks for the new places, so the earlier file fails it.
+
+### Pick from the shelf: previous / next shelfmark in the details (web + desktop)
+
+#### Added
+
+- **Arrows to the previous and next shelfmark in the details of Pick from the shelf** (a reader's request). The
+  details had arrows for the manuscript's images alone; those for the shelfmarks were only in the quick look (Q).
+  - They stand on the two sides of the shelfmark, over the image, and stay there while the rest scrolls and
+    changes, so an arrow can be pressed again and again. In Hebrew they are mirrored.
+  - The shelfmark they reach is chosen in the list, as a click chooses it, so Open takes the one shown. With
+    "Open more than one" on it is shown and never ticked.
+  - Past the list's last or first shelfmark they go on along the shelf, and the lists go to the next or previous
+    volume or collection; at the library's ends a notice says so.
+
+Website: `web/components/shelfmark_tree_picker.py::step_leaf` (the quick look's arrows share its `beside`).
+Desktop: `desktop/widgets/shelfmark_tree_picker.py::_DetailsPane.step_leaf`, `step_to`. Help says so. Tests:
+`tests/test_shelf_picker_desktop_pane_steps.py`, `tests/render_smoke/test_shelf_picker_pane_steps_render_smoke.py`.
+
+### Pick from the shelf: thumbnails of all the images (web + desktop)
+
+#### Added
+
+- **One image / All images, beside the thumbnails' size in Pick from the shelf** (a reader's request: one hand on
+  one side of a leaf and another on the other, or two unrelated leaves under one shelfmark). One image each stays
+  the default; the choice is kept.
+  - Each image is a tile of its own, beside the others of its shelfmark and numbered ("T-S AS 2.3", 2/4). They
+    are one shelfmark still: a click on any of them chooses (or ticks) it, all of them are marked, and the
+    details open on the image clicked.
+  - A long manuscript shows eight images (nine when it has nine), then "+42 more". A click on that shows the rest
+    in place, among the thumbnails, for as long as the picker is open. The images are
+    in order from the first, a microfilm's too, whose one thumbnail shows a middle image.
+  - Only what is in sight is asked of the library, a few at a time as before, and nothing more is asked while one
+    image each is shown. Until a manuscript's image list comes, grey places stand for the pages the text index
+    has; one in sight asks for the list, so a reader who stops below a manuscript's first image sees its images
+    too. A list that does not come leaves the manuscript its one image, and is asked for again.
+
+Shared: `shared/shelfmark_tree_rows.py::every_images`. Website: `web/components/shelfmark_tree_picker.py`
+(`_every_image`, `_others_html`, `images_wanted`, `show_rest`). Desktop: `desktop/widgets/shelfmark_tree_picker.py`
+(`_LeafPanel._draw_images`, `show_rest`, `_fetched`). Help says so. Tests: `tests/test_shelf_picker_desktop_every_image.py`,
+`tests/test_shelf_picker_every_image_browser.py`, `tests/render_smoke/test_shelf_picker_every_image_render_smoke.py`,
+`tests/test_shelfmark_tree_rows.py`.
+
+### A search result's window goes along the shelf (web + desktop)
+
+#### Added
+
+- **Previous / next shelfmark in the window opened from a search** (a reader's request): Quick View on the website,
+  the Manuscript Viewer on the desktop. Their arrows went through the results and through one manuscript's images;
+  to see the shelfmark beside a result one had to open Browse.
+  - Two arrows before the shelfmark go to the previous and next one on the shelf, as Browse's do, whether or not
+    the search found it. Each names the shelfmark it goes to; at the shelf's ends it is off.
+  - The results stay. Next / Previous Result go on from the result one left, and **Back to T-S ...** opens it
+    again at its hit; so does an arrow that comes back to its manuscript.
+  - The windows opened from Browse by Identification have them too. "Select this one" is hidden while the
+    manuscript shown is not one of the list's.
+  - No arrows for a file of My Library, for a manuscript with no place on the shelf, or without the shelf tree;
+    on the website, not while a page is being edited.
+
+#### Fixed
+
+- **Desktop: paging out of a result's manuscript wrote the next manuscript over the result.** Past its last image
+  the viewer goes on into another manuscript, and the result's row took that one's number and text: Previous
+  Result then opened the wrong manuscript. The row now stays the result's, and Back to ... shows there as well.
+
+Website: `web/pages/quick_view_shelf.py`, `web/pages/search_results.py::open_advanced_dialog` (`_step_shelf`,
+`load_result(off_list=)`), `web/pages/search_state.py::AdvancedViewState.shown_result`. Desktop:
+`desktop/viewer_shelf.py`, `desktop/result_dialog.py::load_page(sys_id=)`, `_rd_align_data_with_page`. Help says so.
+Tests: `tests/render_smoke/test_quick_view_shelf_render_smoke.py`, `tests/test_viewer_shelf_qt.py`.
+
+### Browse's place on the shelf ends with the whole shelfmark (web + desktop)
+
+- **The place on the shelf ends with the shelfmark as it stands there.** "New York, JTS › MS · 142 of 146" read as a
+  number cut short: "MS" is the name of the collection. It is now "… › MS › MS 9690 · 142 of 146", on the website (also
+  in the phone's menu) and in the desktop app (`shared/shelfmark_tree_view.py::number_at`,
+  `web/pages/browse_toolbars.py::card_foot`, `desktop/widgets/shelfmark_tree_picker.py::place_line`).
+
+### A manuscript its library numbered twice is shown by the number in use (web + desktop)
+
+- **Of two numbers one library gave a manuscript, the one in use is shown.** Both apps showed the shorter, which is
+  mostly the old one: Mosseri's "Ms. L 241" is Ms. VII 173.3, the Freer's "Ms. F 43" is Ms. F 1908.44QQ, St. Petersburg's
+  "Ms. EVR IV 5:3" is one of its EVR ARAB II manuscripts. It changes 1,706 manuscripts: 1,181 of Mosseri's, 194 in
+  Budapest, 158 in St. Petersburg, 49 of the Freer's, 38 in Cambridge and 86 elsewhere. 1,417 of them had their old number
+  in common with another manuscript of the same library ("Ms. 7877" was 15 of JTS's); 6 still have.
+- **Which one is in use** is taken from FGP's shelf, since the catalogue does not say it, and kept in
+  `shared/current_shelfmarks.csv` (`scripts/build_current_shelfmarks.py`). A manuscript FGP has under several unlike
+  numbers stays as it was.
+- **The old number still finds the manuscript**, in the way a former owner's does.
+- **Data:** `shelfmark_tree.db` is rebuilt with these shelfmarks; its gate refuses a file made without them.
+
+### An edit stays with its page; the picker's thumbnails open at the chosen shelfmark (web + desktop)
+
+- Website, the window opened from a search result or a list: while a transcription was edited, Previous and
+  Next (and the arrow keys) went to another manuscript with the edit still open, and Save or Submit filed the
+  text there. They are off until the edit is submitted or cancelled. In Browse by Identification, pressing
+  another manuscript in the list beside the window says to finish editing first. No edit begins while another
+  manuscript is on its way, and a page that arrives after an edit began does not replace the edited one.
+- Desktop, Pick from the shelf: opened in the thumbnails, or switched to them, it could stand at the end of the
+  shelf and not at the chosen shelfmark, because the scroll was set before the thumbnails had their full width.
+  It is set again when their room changes, unless something was scrolled meanwhile; and a change of view keeps
+  the chosen shelfmark in sight where it was in sight before.
+
+### The updated Princeton data reaches a desktop that has the older file (desktop)
+
+- **`pgp.db` carries the day it was made as its version** (2026.12.27; `scripts/export_pgp_sidecar.py::file_version`). Every
+  export since September said 1.1.0, and the program takes only a newer version, so a desktop with the older file would
+  not have been offered this one.
+- `scripts/build_data_manifest.py` refuses a changed database whose version is not above the previous list's.
+
+### The home page's line on a new release says what is in it (web)
+
+- **The line names the release's main gains in a few words each**, and no longer the first two titles of What's New: the
+  second, "Only the new results", belongs to the first, the improved transcriptions. A stop says its words in `line`
+  (`shared/whats_new_tour.py::line_stops`); a release whose stops have none is named by their titles, as before.
+
+### What's New lists what was improved in the texts, with examples to open (web + desktop)
+
+#### Added
+
+- **The main item of What's New lists each improvement of the texts** with its number and examples: the improved
+  transcriptions, pages that had none, passages of other manuscripts taken out, the Princeton Geniza Project's update, the
+  words' places on the image, and printed books kept out. The numbers are counted in the data the app has
+  (`shared/whats_new_gains.py`), so an update of the data changes them; what the data does not have is left out, and so is
+  an example whose page it does not have.
+- **The tour has the examples at that step**: each opens its page, or runs its search, and the tour goes on from there. On the
+  website an example has an address (`tour_look`); on the desktop it is a link in the tour's bar, and a manuscript that was
+  open before comes back at the end, as after the tour's other examples (`desktop/tour_examples.py`).
+
+### A search waits less for its worker (web)
+
+#### Fixed
+
+- **The first search with the scholarly editions waited for their worker to load the catalogue.** Only the main index's
+  workers were started with the website; the editions' were started by the first search, which waits for both. Both now
+  start with it (`web/research_jobs.py::start_workers`).
+- **Each search read the whole file of MiDRASH-Dicta's readings as it opened it.** The readings are counted, and their
+  batches checked, once, as their index is made (`shared/readings_data.py::count_dated`); a waiting worker also loads
+  what the first pattern of a process needs (`shared/research_worker.py::preload`).
+
+### Room for pages that MiDRASH-v0.8 has no text of (web + desktop)
+
+#### Added
+
+- **Pages MiDRASH-v0.8 has no text of.** Some manuscripts it otherwise covers have such pages, and Browse passes
+  over them. Both apps can now show such a page once there is a reading of it: it stands in its place in the manuscript,
+  opens from a search, counts among the pages, and its reading is named as the text's source on screen, in
+  citations, in exports and in the API (`automatic_text`). Pages that had no automatic
+  transcription are being added gradually. They were read from the photographs by AI (Gemini 3.8 Flash), with the help
+  of Kraken's automatic reading. Their transcription is named Dicta.
+- Such a reading is named **Dicta**, not MiDRASH-Dicta, since nothing of MiDRASH's is in it. Its credit and citation
+  say how it was made: by Dicta from the photographs with Gemini 3.8 Flash, with Kraken's automatic reading as an
+  aid, and whose Kraken's models are. MiDRASH is not cited for it, nor for a reader's correction of it.
+- A page is added only in a manuscript and a volume that have pages, and only where no page is. The index's own page
+  map is not written.
+- The pages come in a small file, `new_pages.db`, beside `readings.db`: on the website inside the readings' folder, on
+  the desktop through the signed data list. A file adds pages or withdraws them, without another release of the app. A
+  file that does not say what its readings were made from is not used.
+- `NEW_PAGES_ENABLED` (on by default) turns them off (`shared/new_pages.py`).
+
+### Corrections to pages of MiDRASH's transcriptions (web + desktop)
+
+#### Added
+
+- **Both apps leave out of a page a piece of another manuscript's text**, where such a piece was found in MiDRASH-v0.8 and
+  its limits are certain.
+  `[…]` stands in its place, and no search finds the page by it. This covers the page on screen, every search mode, the
+  letter-level search, Parallels Search, the lists, the API and the exports. The text as MiDRASH published it stays one of
+  the page's versions, "(Original)" beside "(Corrected)". All pages, the Reading Desk and the exports say beside such a
+  page that its text is corrected, and its credit and citation say that Dicta corrected it.
+- The corrections come in a small file, `text_corrections.db`, checked against the text of each page. The transcriptions
+  file and the search index are not changed, and nothing is indexed again.
+- The first file is part of this version's data. Every other page is as MiDRASH published it. The website gets the file by
+  its own deploy, the desktop through the signed data list, after the search index it belongs to. A later file adds or
+  withdraws corrections, without another release of the app.
+- `TEXT_CORRECTIONS_ENABLED` (on by default) turns them off (`shared/text_corrections.py`).
+
+### Browse: where the automatic readings of a page differ (web + desktop)
+
+On in both apps wherever the word places are on; `READING_DIFFERENCES_ENABLED=0` turns it off.
+
+#### Added
+
+- **"Where the readings differ"**, a button over the text on Browse, underlines each word of the MiDRASH-Dicta
+  or MiDRASH-v0.8 transcription on show that no other automatic reading of the page has (MiDRASH-v0.8,
+  MiDRASH-Dicta, Kraken), and tints the space where all the others have one more word. A press on a marked word
+  opens a line under the text: the word cut from the photograph, what each reading has there, the letters that
+  differ in colour, and arrows to the previous and the next marked word, which stay in one place. With it the
+  word is also enlarged in a corner of the image. The keyboard does the same. The marks are pale and on from the
+  start; one press turns them off, and the choice is kept. They are not there over an edition, a
+  correction or a translation, nor on a page Kraken has not read, or read as other writing
+  (`shared/reading_differences.py`, `web/components/reading_differences.py`,
+  `web/static/js/reading_differences.js`, `desktop/reading_differences.py`).
+- Help has a section on it, shown only while it is on. What's New tells of it, and its button is marked as new; a
+  tour now visits nine changes at most, where it had eight.
+
+### The Joins Lab in a tour (web)
+
+#### Fixed
+
+- **A reader's last results stay theirs.** Someone who pressed something while the tour's Joins Lab page was still
+  opening had the results of their last search replaced by the fragments that look like the tour's own example
+  (`web/pages/joins_lab.py`).
+
+### Translate a field into Hebrew (web + desktop)
+
+#### Fixed
+
+- **A translation no longer ends with a text that is not its own.** The service sometimes went on with one of the
+  examples it is sent (`shared/dicta_client.py`).
+
+### Browse: fewer lines over the text, and more of the text (desktop)
+
+#### Changed
+
+- **The bar over the text is one row**, and two where the text's pane is narrow: Edit, Comment and Corrections are
+  icons, as are the switches of the line numbers, the marks and the words on the image, each with its name in its
+  tooltip. **Find** is an icon that opens its box (Ctrl+F); left empty, the box goes.
+- **The page bar keeps to one row** in a much narrower window, or with larger letters. Its buttons give up their words in
+  turn: first Joins, Find joins, Visual Similarity and Add to Puzzle, then Cite and Print, then Text, Info and Image. The
+  numbers of joins and of similar images stay. Page, All pages and Reading Desk always keep their words.
+- **The manuscript's card is two rows** in a narrow window too (`desktop/bar_lines.py`, `desktop/browse_bars.py`).
+
+### A page with two automatic transcriptions in the index (web + desktop)
+
+#### Fixed
+
+- **A page's text could be the older transcription.** An index that holds a page twice, from MiDRASH-v0.7 and from
+  v0.8, gave whichever came first where a page's text is read by its number: Browse, an export, the Joins Lab. It
+  gives v0.8, and v0.7 only for a page that has no other (`shared/search_engine.py::get_full_text_by_id`).
+
+### A phone's keyboard in the search boxes (web)
+
+#### Fixed
+
+- **On Android the keyboard's key could go to the next box and search nothing.** Chrome there shows "Next" in place
+  of Enter where another box follows on the page: from the box at the top it went to Browse's own. Each box in which
+  Enter does something now names its key (`enterkeyhint`): the search boxes, the shelfmark and page number boxes, the
+  filters, signing in, and the boxes that add or save. Where several boxes make one search (the Joins Lab's words, the
+  tabular search), "Next" still goes from word to word.
+- **A press on the words of a folded search opens the form**, as the arrow beside them does. On a phone the form folds
+  to one line when a search starts, and a press on its words did nothing.
+
+### Browse by Identification and Pick from the shelf: the best text there is, and whose it is (web)
+
+As in the desktop app.
+
+#### Changed
+
+- **The words beside each manuscript in the list** are the beginning of the text its page opens on: a PGP or
+  FGP edition, else MiDRASH-Dicta, else MiDRASH-v0.8 (`shared/best_text.py`). They were MiDRASH-v0.8's in
+  every row. The name stands at the end of the line, and its tooltip says whose edition it is; a phone
+  names the editions alone.
+- **The Excel file** has the same text, a "Source" column beside it ("PGP edition (S. D. Goitein)"), and
+  the credits of the texts that are in it; it credited MiDRASH alone
+  (`web/export_service.py::manuscripts_excel`).
+- **Pick from the shelf** shows the same text, with whose it is over each page in the details and in the
+  tooltip of the table's snippet. A manuscript that only an edition has text for shows that text.
+- Help says so for both apps (`shared/help/60-catalog.md`): the name at the end of the opening words was
+  explained for the desktop alone; the Excel file's source is named.
+
+### Keep unrelated printed books out of manuscript results (web + desktop)
+
+Text search, letter-level search, Parallels Search and Browse now skip scans of unrelated
+printed books attached to 25 catalogue records. The records remain in the catalogue.
+Browse uses the verified manuscript images where available. Word highlighting also
+checks the volume when two sets of images have the same page numbers.
+
+- **A copy kept from before no longer brings the book's photographs back** (`shared/misbound_volumes.py::corrected_manifest`):
+  the list of a record's images, kept on the computer or in the server's memory, is corrected when it is read, so the next and
+  previous image are the manuscript's too. What was kept of these records' details is read again.
+- Browsers and Cloudflare may keep the corrected images, as they keep any other record's (`web/api.py`).
+
+### Oxford's descriptions in Hebrew (web + desktop)
+
+In the Hebrew interface, the Bodleian's description of a manuscript (title, contents, provenance) has an automatic Hebrew
+translation, on the website's Browse and in the desktop's Info (title and contents), and the English is a press away.
+It comes with the new `libraries_translations.db` (`scripts/translate_oxford_metadata.py`). A few long descriptions, whose
+translation lost something on the way, stay in English.
+
+### What is known about a manuscript is in one place, and the Manuscript Viewer has clearer toolbars (desktop)
+
+#### Added
+
+- **Info**, a pane beside the text in Browse and in the Manuscript Viewer (`desktop/info_pane.py`, `desktop/info_html.py`), holds
+  what was in five buttons and five windows: the catalogues, the bibliography of FJMS and of Ktiv, the description, the
+  library's own record, Princeton's, and the measurements. **In brief** has the main points of each and a page for each has
+  the whole. A long list can be filtered and copied; the mere mentions of a long bibliography start closed.
+- **A publication that several lists have is there once** (`shared/manuscript_bibliography.py`), with every page and every list
+  that names it, and with what it has of the manuscript: a transcription, a discussion, a mention. Another edition of a book
+  is an entry of its own, with its own pages.
+- **An article has its own year** (`shared/manuscript_bibliography.py::_give_its_year`): the volume's, the list's date of it, or
+  Ktiv's. Every article of Tarbiz was dated 1930, when the journal began, and those of Zion, Pe'amim and Cathedra alike; where
+  no other year is known, none is shown.
+- What is known is read off the window's thread (`shared/manuscript_info.py`), after the text and the image, and only while the
+  pane is open. The pane starts closed and stays as it was left. In a narrow window it takes the image's place.
+- **A Catalog search's result opens Info at the record where its words were found** (`desktop/catalog_in_info.py`,
+  `shared/catalog_in_info.py`), with the words marked; a catalogue without them stays folded, and a text that has them only in its
+  translation is shown translated. The box **Found in the catalogue records** has what Info does not show, such as some notes.
+  Info opens by itself for these results alone: that does not change how the reader left it, and once it is closed on one it
+  stays closed for the rest of that search.
+
+#### Changed
+
+- **The Manuscript Viewer's toolbars** (`desktop/viewer_bars.py`): a card of the manuscript, a bar of the page, and the text's own
+  row. **Open in...** has every website the manuscript is on, Dicta's Genizah website first; **Copy** has the citation, the
+  address and the numbers; **Joins** has the known joins, Find joins, Visual Similarity and the Puzzle. **Parallels** says
+  **Search for parallels**, as in Browse. With the card hidden, every tool is still there, and so are the switches of the text and the image.
+  Over the text there is one row, two where the text is narrow, built as Browse's (`browse_bars.head_over_text`).
+- **Browse opened from the Manuscript Viewer has "Back to the viewer"** at its top, which opens the viewer again at the same
+  result and page (`desktop/back_to_viewer.py`). It goes once Browse is opened from somewhere else, or a new search is made.
+- **Text, Info and Image** are one switch in the page bar of Browse and of the Manuscript Viewer: each shows or hides its part,
+  and one at least stays in sight. Browse can hide its text too (`desktop/browse_info.py`); Find, and a result opened at its
+  hit, bring it back.
+- **Browse's bar** has Visual Similarity beside Find joins; Catalog Records, Bibliography and Measurements are in the pane.
+
+#### Fixed
+
+- **Ktiv: this image** opened a page by the number its transcription goes by, which Ktiv no longer uses. It now goes by Ktiv's own
+  list of the manuscript's images, and is the manuscript's page where that is not known (`viewer_bars.ktiv_image`).
+- **The measurements of a photograph** are those of the page on screen, also where one photograph shows two leaves
+  (`FjmsService.get_measurements`), and none are given for a page of a later volume, whose photographs were not measured apart.
+- **A catalogue text that was translated both into Hebrew and into English** is shown in the reader's language: one of its two
+  translations hid the other (`TranslationService.get_fjms_translations_by_text`).
+- **A text pane that is closed while it is edited** no longer raises an error as it goes (`desktop/widgets/line_ends.py`).
+- **The image comes back in the Viewer** after a manuscript that has none, and one that the reader hid stays hidden.
+- **The icons of a results row, and of a row of My Lists,** are always those of the row under the pointer. When it moved fast they
+  stayed on another row: over the snippet, and over the icons themselves, the table was not told of the move (`desktop/row_icons.py`).
+- **Compare in a table** opens as large as its table, and the columns fill the window at any size. They had a fixed width: beside
+  one or two catalogues half of the window was empty, and with several the texts stood in narrow strips. The sizes of a leaf
+  said "mm" of centimetres, and a part of the table in which no catalogue says anything has no heading (`FjmsCatalogDialog`).
+- **Browse's buttons over the text and over the image** light up under the pointer in the dark theme too.
+
+### Catalogue records that have only a title, or only a script, are shown (web + desktop)
+
+- **A catalogue record of which only another table says something**, a running title, the passages, the language, the script or the
+  material, was in none of the windows of catalogue records, though the button counted it and the Catalog search found it: the
+  window could open with nothing in it. It is there now with the catalogue it is from (`FjmsService.get_catalog_detail`), on the
+  website, in Info and in the desktop's comparison of catalogues.
+- **A window closed while one of its texts is being translated** no longer raises an error when the translation comes
+  (`desktop/info_pane.py::_Translator`, desktop).
+- **The plain page of a manuscript** (`/manuscript/<number>`) names the catalogue of these records, where it said that the source
+  was not named, and gives the persons, places and works that a record mentions.
+- **A catalogue text that was translated both into Hebrew and into English** is shown in English in the website's catalogue window
+  too, when the site is in English.
+
+### A shelfmark is found by its words, and looking for one no longer stops the program (web + desktop)
+
+#### Added
+
+- **Words may be left out of a shelfmark's front or middle.** `Tischendorf Ms. 17` opens Constantin von Tischendorf
+  Collection Ms. 17. It works where a shelfmark is typed to open a manuscript, when nothing else answers to what was
+  typed; several are listed to choose from (`shared/catalog_shelfmark.py::with_the_words`).
+
+#### Fixed
+
+- **The desktop program goes on while a shelfmark is looked up.** Typed soon after the program started, a shelfmark could
+  stop the window for many seconds. In Browse, the box at the top of the window, the Reading Desk and the Joins Lab it is
+  now looked up in the background, and the status bar says so when it takes a moment
+  (`desktop/shelfmark_lookup.py`).
+- **The website and the Joins Lab say "Shelfmark not found"**, not "No manuscript found", when a shelfmark is not there.
+- **A page's number where some pages of the manuscript have no transcription** (web + desktop). Browse's list on the
+  website showed the last row for every page past the gap, and the row chosen could open another page: it now has a row
+  for each page there is. In Quick View, Next was off on such a page and its number could not be typed. There, in the
+  Joins Lab and in the desktop's Manuscript Viewer the number is now "of" the last page's number.
+- **Alef and lamed written as one sign (U+FB4F)** in a transcription are found, marked, copied into a search and
+  looked up in the dictionaries as the two letters (web + desktop).
+- **Browse's list of volumes says how many pages each volume has here** (web + desktop). A long volume could say 253
+  pages where the page list went on past them, since it counted only the pages that had a transcription when the list of
+  volumes was made (`SearchEngine.volume_page_counts`).
+
+### Browse fits a narrow window with the measuring tools (desktop)
+
+- **Measure and What fits in a gap are a group of their own in the image's bar** (`desktop/viewers.py`), which moves to a second
+  line where there is no room. At the largest text size they had made Browse wider than an 800-pixel window.
+
+### Measuring and what fits in a gap are on by default (web + desktop)
+
+#### Changed
+
+- **`IMAGE_SCALE_ENABLED` and `GAP_TOOL_ENABLED` are on unless they are turned off** (0, false, no or off), in both apps: the scale
+  bar, **Measure**, one scale in the Joins Lab's Compare, the line spacing there, the Puzzle at true size, and what fits in a gap.
+
+### What's New shows its tools on fragments that suit them (web + desktop)
+
+#### Changed
+
+- **What fits in a gap** opens a leaf of the Amida with a hole in it, between האל and הגבור, so the lost word can be guessed and
+  tried. On the desktop too, in place of the manuscript that is open, which comes back at the end (`desktop/tour_examples.py`).
+- **The Joins Lab's measurements** open on T-S NS 224.13, a sheet torn across; its other part, T-S NS 224.14, is among the results.
+- **The Puzzle at true size** opens with both parts of that sheet, one beside the other (`/puzzle?example=1`,
+  `web/puzzle_add_link.py`). A puzzle of the reader's that is not saved is asked about first, as with any join. The two parts
+  of any join that is sent to an empty Puzzle now stand side by side too; the second covered the first.
+- **The other stops on Browse's image** open on a whole page, not on the torn first one.
+- **Tests:** `tests/test_tour_examples_data.py` checks the examples against the data of each release.
+
+### The pictures of Browse by Identification's first page are the Katz Center's (web + desktop)
+
+#### Changed
+
+- **The twelve pictures of subjects** (`shared/subject_pictures/`) are details of manuscripts of the Katz Center, from images of the
+  University of Pennsylvania Libraries, which mark them "No Copyright - United States". The line under the tiles credits them.
+  They were details of Cambridge manuscripts, from images whose rights are reserved.
+
+### The scale of Manchester's and Cambridge's photographs, checked against the rulers in them (web + desktop)
+
+Behind `IMAGE_SCALE_ENABLED`, as the scale bar is.
+
+#### Fixed
+
+- **Manchester's photographs are measured by the ruler in each.** The resolution recorded for them is wrong in 454 of 8,784,
+  most of them by exactly two, so the scale bar, **Measure** and the true sizes of the Puzzle would have been wrong with it. It is
+  now read from the ruler's own marks (`shared/manchester_scale.py`, `shared/manchester_photo_dpi.csv`); the 76 whose ruler could
+  not be read for certain have no scale.
+- **The line spacing of those pages**, which the Joins Lab compares, was wrong by the same factor and is corrected with it.
+- **Cambridge's photographs near 600 dpi are all taken at the one resolution their labels give** (602). The figure recorded for
+  each was off by more than 3% in one T-S photograph of six, and this one is in one of thirty.
+
+### Joins Lab: Enter in an empty box, how much is searched, and results counted as results (web + desktop)
+
+#### Fixed
+
+- **Enter, or Open, with an empty shelfmark box does nothing** in the desktop's Joins Lab. It closed the fragment at work,
+  with the marks made on its results. **Start over** still closes it.
+
+#### Changed
+
+- **"Fill in the missing words" says when it does not search all that was written.** The search reads the first 12 words of a
+  box, and the first 24 boxes that have words. With more than that, a line under the boxes says so, in both apps
+  (`shared/torn_lines.py::limits_note`).
+- **The number above the results reads "12 results"**, not "12 fragments", in both apps, and so does the website's export
+  while it is prepared. A search finds pages, so one manuscript may be counted twice; what is counted is the same.
+
+### A condition's text may be ten times longer (desktop)
+
+#### Changed
+
+- **A condition's text in Parallels Search, and a quoting text, may now have 100,000 letters** instead of 10,000
+  (`shared/compound_query.py::MAX_VERSION_LETTERS`). A long text is searched in overlapping pieces of 10,000 letters
+  (`shared/passage_parallels.py::CONDITION_PIECE_LETTERS`) and answered as one, each piece with the limit on checked
+  places that a whole text had before. A long text takes longer, by how much is searched and how common its words are.
+  Measured with 95,000 letters of prayers and a main text found on 1,299 pages: about 20 seconds on the same or an
+  adjacent image; almost six minutes over the whole manuscripts (43,000 pages), where one piece reached that limit, so
+  pages without a match there are not fully checked. The search can be stopped.
+- **The Excel file of the results has the whole text searched for and every condition's**, continued on further rows where
+  one cell cannot hold it: past 32,767 characters the rest was left out without a word.
+- A main text over 10,000 letters is read in the same way when it protects its own pages from a "must not appear" text.
+
+### A manuscript is shown by its library's own shelfmark (web + desktop)
+
+Both apps showed each manuscript by the shortest of its call numbers, and in many records that is a former owner's
+number: JTS Ms. 9690 was shown as "Ms. 222", its number in the Sassoon collection, and British Library Or. 10578A.2 as
+"Ms. 1342.2", its number in Gaster's.
+
+#### Changed
+
+- **The number at the library that holds the manuscript is shown**, wherever the catalogue writes that number out under
+  the library's name (`shared/shown_shelfmark.py`). It changes 11,211 of the 255,709 records: 5,228 at JTS, 3,144 at the
+  British Library, 1,988 at Manchester, 794 of Cambridge's Lewis-Gibson collection and 57 elsewhere. For 3,872 of the JTS
+  records only the series is added: "Ms. ENA 153.6" for "Ms. 153.6". Where the catalogue does not say what the library's
+  own number is, the shelfmark stays as it was.
+- **The number shown until now still finds the manuscript**: in the Shelfmark search, Go to and the completion list,
+  the joins, the page addresses and the filters of results and lists. A saved list, a join, a Puzzle, a Community post, the
+  computed identifications and "Pick from the shelf" show the current shelfmark without being saved or built again.
+- **A number that two manuscripts share since the change** ("Ms. 1860", one's now and another's before) names neither by
+  itself: the desktop's Go to, the new-join form and a joined fragment opened from its list ask which is meant, and the
+  lists of manuscripts to exclude say that it was not found. A join's fragments open by their records, so two of one
+  number are both there, in the desktop's Joins menus and on the Reading Desk.
+- **A join form knows a fragment by its record**, so a manuscript is not joined to itself under its other number, and two
+  manuscripts of one number can be joined (web + desktop).
+- **539 records of the Gaster collection at Manchester** are shown by their numbers ("Gaster Printed series 205") in the
+  desktop app too, instead of all as "Gaster, Moses Collection".
+
+### Browse: a page never gets another page's image (web + desktop)
+
+#### Fixed
+
+- **When the National Library did not send a manuscript's list of images, every page showed the same one.** The website
+  fell back on the library's catalogue record, which names one image for each volume: often the binding, and for page 2
+  the first image of volume 2. It went on for five minutes after a single request that took too long. Now a page
+  gets its own image from the list saved with the manuscript's details, and where none is saved Browse says that the
+  library is not answering and tries again. The catalogue record's image is used only for page 1 of a manuscript that has
+  no list at all, and a page past the end of the list has no image instead of another page's (`web/api.py`).
+- **The same on the desktop**, in Browse, the Manuscript Viewer, All pages, the Reading Desk and the Puzzle: without a list, the
+  catalogue record's image stood on every page. A list that did not come is asked for again by itself, up to five
+  times, a minute apart (`shared/metadata_manager.py`, `desktop/viewers.py`).
+- **Images in the library's own order (desktop).** They were put in the order of their numbers, which in a few
+  manuscripts is not the order of the pages: there, pages had one another's images.
+- **Each volume with its own images (web + desktop).** On the desktop, choosing a volume whose list did not come left the first
+  volume's images beside its pages; a page of a later volume opened by its image number, and the Manuscript Viewer
+  whatever the volume of the result, showed the first volume's. On the website's Reading Desk a later volume's pages
+  had the first volume's images, and in Quick View the National Library's image that stands in for another library's
+  did (`web/pages/browse_desk_images.py`). On the desktop's Reading Desk an image has its own volume's text beside it.
+- **The image goes with the page (desktop).** On the way to another manuscript or volume, the last one's image stayed
+  beside the new text until the new image came. An image pane closed, and opened again on another page, showed
+  the page it was closed on. Both now show the page's own.
+- **A page the library did not photograph (desktop).** Where a library's list ends before the page, its last image was
+  shown. Now the National Library's is, or none; and the Puzzle no longer takes another page's image for it.
+  So too the back of a leaf of which Cambridge has only the front: it had the next leaf's image. And choosing Cambridge's
+  images, or the National Library's in place of them, keeps the page: it could go to the other side of the leaf.
+- **Oxford's leaves, front and back (desktop).** Where the Bodleian numbers a manuscript's images by leaf, the back of a
+  leaf, and the leaves of a second volume, opened on the front of the first one. A Manchester or a National Library
+  shelfmark that begins "Ms. heb." is no longer read as an Oxford one, its last number as a leaf's.
+- **The Manuscript Viewer and Browse choose a page's image by one rule (desktop)**, so the two show the same one: the viewer
+  counted some pages by their folio.
+
+### Browse: an image without a transcription, a correction's versions, drafts after signing out (web + desktop)
+
+- **An image that has no transcription.** A link, a community post or a list entry can name such an
+  image. Browse still opens the page before it (the first page, where there is none), and now says so:
+  "Image 5 has no transcription; image 4 is shown." On the website in a notification; on the desktop in the status
+  bar, and for a list entry in the Manuscript Viewer's line under the page's controls
+  (`shared/image_note.py`, `web/image_note.py`, `desktop/browse_hit.py`).
+- **Deleting a correction that was saved several times.** The question before deleting says how many
+  saved versions are deleted, beside the number of pages (`shared/community_words.py::deletion_note`).
+  What is deleted has not changed.
+- **Drafts after signing out.** On the desktop a reader's drafts, and their corrections that are
+  waiting or were declined, stayed in Browse and in the Manuscript Viewer after Logout. They go now,
+  and the page's own text takes the place of one on screen; logging in again brings them back. Text
+  that is not saved is asked about before Logout, as before leaving a page
+  (`desktop/edit_mode.py::signed_out`, `signed_in`).
+- On the website, text being edited in Browse was lost on Logout. It is saved as a draft first, and a
+  reader whose text cannot be saved stays signed in and is told (`web/sign_out.py`).
+
+### The new transcriptions and the word places are offered to every desktop reader (desktop)
+
+`readings.db` (MiDRASH-Dicta) and `word_positions.db` (word places on the images) are now recommended
+databases (`shared/data_catalog.py`): the window at the start of the program offers them, ticked, to a
+new installation and after an update. Until now they were only in Manage data.
+
+- A reader who had ticked "Do not ask again" is asked once more, about the databases that answer was
+  not about. The answer now keeps their names (`desktop/first_run_data.py::declined_names`,
+  `data_setup_declined_names`); an answer given up to 12.7.0 stands for the databases there were then.
+- One or two missing databases go by their names in that window, not as "Research databases (2)".
+- With the search index installed, that window opens only when the update list offers a database that is
+  missing; it used to open with "0.0 MB to download" (`desktop/first_run_data.py::_run_at_startup`).
+- The signed data list and the offline pack's README give the credit of both files
+  (`scripts/build_data_manifest.py::ATTRIBUTIONS`).
+- A desktop build with this change needs a data list that offers both files:
+  `scripts/check_thin_bundle.py --online` checks it.
+
+### The website reads and writes JSON with Python's own library (web)
+
+`orjson`, which NiceGUI uses for its pages and its socket, has two security faults with no fixed version
+(GHSA-x24x-6cph-g679, GHSA-8w9h-qcf8-jg86). `web/nicegui_json.py` puts Python's `json` in its place for
+all that NiceGUI reads and writes; what is written is the same. NiceGUI requires the package, so it stays
+installed.
+
+### Words on image: one button with a menu, also by the image (web)
+
+#### Changed
+
+- **Words on image is one button with a menu**: turn it on or off, and choose how a word is shown. Before, a second button with
+  sliders stood beside the switch, in another colour and with no sign of what it belonged to
+  (`web/components/word_positions.py::Choices`).
+- **The same button is among the image's tools** on Browse, and on a phone in their ⋮ menu. A choice made in one place shows
+  in the other.
+
+#### Fixed
+
+- **While Measure is on, no word is enlarged**, where it stands or in the corner: the enlarged word covered the lines to be
+  measured. It comes back when Measure is closed (`web/static/js/word_positions.js`).
+
+### What fits in a gap, on Browse's image (web)
+
+Behind `GAP_TOOL_ENABLED`, on by default.
+
+#### Added
+
+- **What fits in a gap**, a tool on Browse's image (on a phone, in the image's menu). A drag across a hole, from one letter in
+  sight to the next, says about how many letters it held, counting spaces, as a range. The letters are measured by the
+  scribe's own hand on that page, line by line; no scale is needed (`shared/gap_letters.py`).
+- **Do these words fit?** Typed words are shown over the gap as wide as this hand would write them, and the tool says that
+  they fit, or are too long or too short and by about how many letters; near the edge it says "perhaps".
+  They are drawn in Keter Aram Tsova, a square hand after the Aleppo Codex by Yoram Gnat (GPL v2 with the font exception),
+  served from `web/static/fonts/keter-aram-tsova/` with its licence and fetched only when the tool is opened.
+- **Copies laid over the gap.** A press on a word, or a box round any piece of the image, gives a copy of its ink alone, in
+  blue, to move, turn and remove; the next word goes beside the one before it. The photograph is not changed, and the
+  copies stay in the reader's browser, for that page only. Over a dark or blue ground, as in Cambridge's photographs, a copy
+  is pale yellow.
+- A page without an automatic reading is measured by an edition whose words were placed on the image. Where nothing is
+  known, the reader marks some clear writing and types what is written there, or how many letters and spaces it has. On a page
+  whose words are known a reader may measure by other writing too: the words there are filled in, to correct.
+- The range is made to hold about nine times in ten: each page's own words are hidden and guessed, and a page that is harder
+  to guess gets a wider range.
+- `WordPositionsService.readings` gives a page's automatic readings, and `editions` the editors' with their text; `lines` is
+  built on the first.
+- The number on the image stands where it hides the least writing: over the gap, under it, or past one of its ends. It can be
+  dragged elsewhere, or closed with ×; the row under the image keeps saying it, and has a button that brings it back.
+- One tool at a time: this one and Measure turn each other off.
+
+### What's New tour: new results while the scholarly transcriptions are prepared, and whole messages (desktop)
+
+#### Fixed
+
+- "Matched in / What's new" is offered only for a search of the scholarly transcriptions too, and after an update of
+  their data the program prepares them for search again, for some minutes. A search made meanwhile had no such filter,
+  and the tour (and a tip's "Show me") said only that it was not on the screen. They now say why: that the
+  transcriptions are being prepared, that they are ready and the search can be run again (with a ring round "Search"),
+  or that another choice is needed in "Transcriptions". The tour's own search is run again by itself once they are ready.
+- A line over the tabs whose message grows is always shown whole. After a search its second line could stay cut off
+  until the window was resized.
+
+### The website: faults found in a review (web)
+
+#### Fixed
+
+- **Fragment Puzzle: a fragment from Cambridge's library shows the page its label names.** The first image was found by
+  the place in Cambridge's own list, and the pages turned to by the record's: in some Mosseri manuscripts, whose list is
+  longer, another page's photograph stood under the label, or none (`web/puzzle_folios.py`, `/api/puzzle_ext_image`).
+- **Fragment Puzzle: fragments that are selected together are saved as they are seen.** Resized or turned as one
+  selection, and saved while still selected, they opened again at another size and angle.
+- **Fragment Puzzle, with "Same scale" on:**
+  - a fragment added after all were resized together is not moved or resized by Undo;
+  - a saved fragment whose image comes late, or not at all, keeps its place among the others when they are resized;
+  - resizing all together stops before a fragment becomes too small to be saved, or too large to be drawn.
+- **Fragment Puzzle, "Extend the lines":** the lines of a photograph that the library gives upside down are turned
+  with it, and there are none where the writing does not lie under them.
+- **Browse and Quick View do not show Cambridge's image under the National Library's name** for a moment, where the National
+  Library gives none. The small image drawn first was taken for one of a list, which says nothing of its source.
+- **Joins Lab: a link has the line spacing the reader measured only for its own fragment.** After going on to another
+  fragment, the link and the address still held the number and the measurement of the one before.
+- **Joins Lab, Compare:** the note on an image can be closed also while the measuring tool is on.
+- **The tour of What's New leaves other tabs alone.** Its example search took the place of the reader's own results in the
+  export files, and a join that waited for its sign-in in another tab was dropped. The example's results are exported once the
+  reader has done something on its page.
+- **The tour's ring stays** when the next step points at the same button, as on a phone; and its steps on measuring are shown
+  only where the word places are there, and the Puzzle's only where the Puzzle is on.
+- **Community, "Mine", says when the updates could not be read**, as the desktop does; it showed nothing.
+- **The amber marks on new controls:** what is used in two open tabs is remembered from both.
+
+#### Changed
+
+- `/api/puzzle_photo_size` and `/api/puzzle_lines` count against the image limits per address, as `/api/puzzle_folios` does
+  (`web/image_proxy_limits.py`).
+
+### The measuring tools: faults found in a review (web + desktop)
+
+#### Fixed
+
+- **Manchester's images are those of the page.** The list of a manuscript's images is in the order of their
+  names, leaf 10 before leaf 2, and a page's number was taken as a place in it. In 85 manuscripts (665 pages) the
+  desktop's Joins Lab showed another leaf's image, and the Puzzle could give a fragment another leaf's size. The
+  image is now found by the page's own photograph; the Puzzle gives no size where the image's leaf is not certain
+  (`shared/library_images.py`, `shared/puzzle_true_size.py`).
+- **Browse, both apps: the image of the page in 88 Manchester manuscripts.** Those of ten leaves or more showed
+  another leaf's image beside the text, for the same reason (`shared/nli_crossref_service.py`).
+- **Puzzle, desktop, with "Same scale" on:**
+  - a saved fragment whose image did not come keeps its place among the others when they are resized and saved;
+  - a fragment that is deleted and put back goes through the resizes made meanwhile;
+  - resizing all together stops before a fragment becomes too small to be saved, or too large to be drawn.
+- **Puzzle, desktop, "Extend the lines":** the lines of a photograph that the library gives upside down are turned
+  with it. A fragment whose list of images did not come can have a line drawn on it by hand.
+- **Puzzle, desktop, the exported picture** has no lines of a fragment whose image could not be fetched, and says
+  that not all is at one scale while a size is still being looked up.
+- **Puzzle, desktop: the background is stored as it is seen.** Taken away or put back with the slider, it was
+  not so when the puzzle was opened again, nor in an exported picture. Turning the page of a Bodleian photograph no
+  longer takes its background away.
+- **Scales set by hand are not lost** when another program holds the settings file for a moment as the program reads it.
+- **What fits in a gap, desktop:** Delete pressed while a copy of a word is being dragged no longer raises an error or
+  moves another copy.
+- **Full screen, desktop,** does not open the last page's image, under this page's scale, while a page is loading.
+- **Joins Lab, line spacing:** it is computed for photographs delivered turned a quarter too, and a page whose
+  place on its bifolio FGP marks as an error is not relied on (26 pages).
+- **Tips, desktop:** "Extend the lines" and pressing a line of writing are told of only where the places of the
+  words are there.
+
+### Joins Lab: corrections after a review (desktop)
+
+#### Fixed
+
+- **A page of a manuscript's second or later volume shows its own text, corrections and image** on its card, in Compare,
+  in the missing words of the other page, and when it is opened from Browse or with Work from it. It had those of the
+  page with the same number in the first volume.
+- **Browse, in the Joins Lab, opens the page on show, in its volume**: of a result, of the page its card or Compare was
+  turned to, and of your own fragment. It opened the manuscript at its first image.
+- The text of the last page no longer stands under the next one's number while that one is read.
+- A page found by the leaf's other side never has a neighbouring page's text, and the fragment itself is no longer among
+  the results of a search of both sides.
+- A search that was stopped, or dropped for another one, says so, in the export too: "Partial results", and where it
+  applies "The other side was not checked".
+- A chosen library or domain stays chosen while a search runs, and is dropped only when the finished results do not
+  have it.
+- When more results come, the list stays where the reader scrolled to.
+- One way's results no longer stand under another's name for a moment.
+- A page that fits the tear in two ways is explained by the better one, which is the one it is ranked by.
+- The words typed at the tear are kept with the session for every page, and for a side that was taken off.
+- After Sign out, the drafts of the reader who was signed in are no longer in the lab's lists of versions.
+- Lines kept by version 12.7.0 and earlier are searched as they were: options set on a box of several words, and
+  phrases with "or" between them.
+- A search of signs with no word (`|/|`) no longer raises an error.
+- The material is said on the results' cards, in Compare and beside the fragment, and Compare says why a result is there
+  (other side, visual similarity).
+
+### Community, Browse by Identification and the What's New tour: faults found in review (web + desktop)
+
+#### Fixed
+
+Browse by Identification (desktop):
+
+- The menu of a manuscript's "More" and of a right click opens again. It named a command that is gone, and nothing
+  happened. Its comment entry reads "Comment or ask...", as in the search results.
+- "Browse manuscript" opens the manuscript that was pressed, also where another shelfmark or image number was still
+  typed in Browse.
+- A correction begun in the Manuscript Viewer while the next page of the list is on its way is kept.
+- "Clear" pressed while a whole list is read to be ticked leaves nothing ticked, and "Stop" pressed while the Excel
+  file is made writes no file.
+- The tooltip of the chosen manuscript no longer shows signs such as `&quot;`.
+
+Community:
+
+- Saving an edited post writes only what was changed, in both apps. A second image of the same manuscript and the notes
+  beside a manuscript were lost, and the kind of an old post was changed.
+- In the desktop, a reply that is on its way is not sent a second time when the discussion is left and opened again.
+- The window of a comment or a post stays open until it is known whether it was saved; a post is not sent while its
+  shelfmark is being looked up, and a shelfmark typed meanwhile stays; closing an edited post asks also where only its
+  kind, its manuscripts or its name was changed; a comment begun under one account is not sent from another unasked.
+- "Comment or ask" opens also from the comments of a manuscript shown in the Manuscript Viewer.
+- "Open all in the Reading Desk" asks before it takes the place of a desk that is open.
+- Where only some of the versions of a correction or the pairs of a join could be deleted, the tab says so and shows
+  what is left.
+- Updates that could not be read are said to be so, and not "Nothing here yet".
+- After a sign-out, what is kept on the computer no longer tells whose an anonymous post of that account is.
+- An image number that a manuscript does not have shows no picture, and not that of its last image.
+- A title with signs such as `<b>` is shown in the list's tooltip as it was written.
+
+What's New tour (desktop):
+
+- It gives back the volume of the manuscript that was open, also on its first page, and the search mode that was chosen.
+
+### The Fragment Puzzle: fragments at their true size (web)
+
+Behind `IMAGE_SCALE_ENABLED`, on by default, with the scale bar of Browse's image.
+
+#### Added
+
+- **Fragments whose photographs were measured come in at one scale**, so that their sizes can be compared and a
+  fit tried. The first one comes in as before and sets the scale; when a later one does not fit in view, the
+  canvas is zoomed out. The size follows the image: the other side, another page, the background, a crop
+  (`web/static/js/puzzle_true_size.js`, `web/components/puzzle_true_size.py`).
+- **"Same scale", a switch on the toolbar.** On, resizing one fragment resizes them all by the same factor and about
+  the same point, so that an arrangement holds together; turning it on brings the measured fragments to one scale, each
+  where it stands. Off, each is resized alone. One Undo takes back a whole step. A new puzzle starts with it on, a saved
+  one as it was saved.
+- **A scale bar** on the canvas and under the exported picture.
+- **A mark under a fragment** whose size is not known, or that was sized by hand, with a button that gives it its
+  true size back; and one line on the canvas while not all fragments are at one scale, with the switch.
+- **Each of these texts can be closed**, and then does not come back for the same fragments until "Same scale" is turned
+  on or a puzzle is opened.
+- **A saved puzzle opens exactly as it was saved.** `join_documents` has a new column, `same_scale`, and a published
+  puzzle the same key while it is on; a desktop app without them reads and saves both as before.
+- `/api/puzzle_photo_size/{sys_id}`: how many millimetres the photograph covers that the canvas asks for; an answer only
+  where the manuscript has as many images as FGP has photographs of it.
+
+### Fragment Puzzle: page turns, thumbnails and handles (web + desktop)
+
+#### Fixed
+
+- **Turning the page of a Mosseri fragment shows the other side.** It asked for the same image again and changed only
+  the label, and so did every fragment from a private collection in Cambridge's library, and those of Oxford's that are
+  shown from their part. The page that adds a fragment and the list its pages are turned by now have one answer
+  (`web/puzzle_folios.py`), and a page turned to one of NLI's images drops the library's address.
+- **Thumbnails, published pictures and the export the server draws show JTS's, Manchester's, Mosseri's and Oxford's
+  fragments at the size and place they have on the canvas.** The drawing took every image for 800 pixels wide, while the
+  website's canvas has another library's at up to 2000: such fragments came out small and scattered. It now counts the
+  width the image has (`shared/puzzle_export.py`), in the desktop too, whose Bodleian images come in one size. A
+  picture made before is replaced when its puzzle is next saved or published.
+- **The selected fragment's handles stay on its corners** after the scale and rotation sliders and "Fit all".
+
+### Fragment Puzzle: extend the lines of writing (web)
+
+#### Added
+
+- **A switch "Extend the lines" in the Fragment Puzzle** (behind two settings, off by default). Each fragment's lines of writing go on as thin lines past its
+  two sides, across a neighbour, so that the reader sees which line meets which. They move and turn with the fragment,
+  each fragment has its own colour, and they are faint on the fragment itself. The switch is off when the page opens;
+  nothing of the lines is saved with a puzzle, and an exported picture has them only while it is on. It is there with
+  `IMAGE_SCALE_ENABLED` and `WORD_POSITIONS_ENABLED` both on and the word places file present.
+- **A fragment whose lines are not known has none, and the switch says how many such there are.** The reader can draw one
+  by dragging along a line of writing ("Draw a line").
+- The lines are those of the automatic reading (`shared/line_measure.py`). A line goes on in the direction of its outer half
+  and its neighbours'; between two columns it does not (`web/components/puzzle_line_guides.py`).
+
+### No green frame after a tap on a phone (web)
+
+#### Fixed
+
+- **A tap on a phone no longer leaves a green frame** around a button, a menu, a list row or a tick box, in any theme. It was the
+  keyboard's focus ring: when a finger is lifted the framework moves the focus by script, and the browser counts that as
+  the keyboard's. `web/static/js/shortcuts.js` marks the page while the last thing used was a finger or a pen, and
+  `common.css` draws no ring then; Tab, the arrows, Home, End and the page keys bring it back
+  (`tests/test_touch_focus_ring_browser.py`, with the framework's own controls).
+
+### New buttons are marked for a while (web + desktop)
+
+#### Added
+
+- **A new button or switch has an amber dot for the first month after its release**, on the website and in the
+  desktop program, until the reader uses it; at most three things at once in one part of an app. A phone's ⋮ has
+  the dot while an entry in it is new. The website keeps what was used in the reader's browser (`/reset-hints`
+  forgets it), the desktop in the program's settings. A stop of What's New names its controls in `mark`; the rule is
+  `shared/new_controls.py`, the marks `web/new_controls.py` and `desktop/new_controls.py`.
+- What's New on the website has the measuring tools: Measure on the image, What fits in a gap, the Joins Lab's
+  comparison by measurements, and the Fragment Puzzle's true size.
+
+### A press on a line of writing measures it, on Browse's image (web)
+
+Behind `IMAGE_SCALE_ENABLED` (on by default) and `WORD_POSITIONS_ENABLED` together.
+
+#### Added
+
+- **While Measure is on, a press on a line of writing** (without dragging) marks the line on the image and shows its length,
+  the height of its letters and the distance to the next line. A drag between two points works as before
+  (`web/static/js/line_measure.js`, `web/components/line_measure.py`).
+- **The page in figures**, under the image: the number of lines, the average line spacing, the height of the letters, and the
+  width and height of the written area; for two columns or two pages, each one's lines and area.
+- What was measured is said on the image where it hides the least writing, can be dragged elsewhere, and is closed with × until it
+  is asked for again; it is said outside the image either way (`web/static/js/image_tag.js`, for a line that is drawn too).
+- Where the size of the photograph is not known the row says so and points to the scale set by hand; where the lines are not
+  marked it says that, and gives the Friedberg Genizah Project's figures for the page where there are any
+  (`shared/fgp_writing.py`, `FjmsService.get_photo_writing`).
+- `shared/line_measure.py`: the geometry alone, from outlines of lines and words. A line is measured along itself, slanted or
+  curved; the distance between lines across the writing, and never between columns; an addition between two lines, a pencilled
+  shelfmark and stains are not counted. `WordPositionsService.lines` gives a page's, from the automatic reading.
+- The height of the letters is measured on the image's own pixels: the outlines run from the highest stroke to the lowest,
+  1.2 to 2.3 times the height of the letters.
+
+### Joins Lab: a page like your fragment's (web)
+
+Behind `IMAGE_SCALE_ENABLED`, on by default.
+
+#### Added
+
+- **"Similar page: perhaps the same book"** on a result whose page is written as the fragment's is: the same line
+  spacing, height of letters, written width and height and number of lines, each within 10%. On the cards, the rows
+  and the table, and in Compare; and a sort that brings these first. It hides nothing, and a fragment whose page is
+  torn, or was not measured, has no such marks.
+- `shared/same_book.py`: the rule and the measurements it was chosen from. Two leaves of one book have the mark in 54
+  of 100 cases, look-alikes with no known join in 6, two manuscripts at random in 1.
+
+### Joins Lab: Compare shows both fragments at one scale (web)
+
+Behind `IMAGE_SCALE_ENABLED`, on by default; with it off the lab is as it was.
+
+#### Added
+
+- **Same scale in Compare**: where the size of both photographs is known the two fragments are shown at one scale,
+  both whole, with one scale bar for the pair. A zoom of either is a zoom of both; dragging and rotating stay
+  each its own. Another page or another candidate finds the scale anew. The switch "Same scale" turns it off. On a
+  phone the switch is in the window's head, and each image keeps its own bar.
+- **Where the size of one is not known** that image says so, the zooms stay separate, and "Set the scale by hand"
+  opens the tool that sets it by a ruler in the photograph; the two are then at one scale.
+- **The scale bar and Measure on the lab's own image** and on each of Compare's, as in Browse. A scale set by hand
+  in one place holds in the other.
+- `web/static/js/image_scale.js` serves any number of images on a page, each with its own row and bar;
+  `window.imageScale.scaleOf(img)` gives the millimetres an image's width covers and who said so.
+
+### Joins Lab: line spacing beside your fragment's (web)
+
+Behind `IMAGE_SCALE_ENABLED`, on by default; with it off the lab is as it was.
+
+#### Added
+
+- **Each result says how far apart its lines stand** beside those of the reader's fragment, in millimetres:
+  similar, different, both numbers with no verdict, or not measured. On the cards, the rows and the table, and in
+  Compare over the two images.
+- **A sort by line spacing**, the similar ones first, and **a filter in "More filters…" that hides the different
+  ones**, off at first. What was not measured always stays, and the page says how many are hidden.
+- **Where the reader's own fragment was not measured** the page says so, and the reader can measure it on the
+  image: a line drawn over a few gaps between its lines, and how many they are. The marks, the sort and the
+  filter then follow that number, with wider bounds, and a link carries it. Where the photograph's scale is not
+  known it is set first.
+- `shared/line_spacing.py`: the rule and the measurements it was chosen from. Only a page of 8 lines or more
+  that another such page of its manuscript bears out counts, and two manuscripts are compared by their closest
+  pages: within 15% they are similar, more than 35% apart they are different, which 3 of 100 known physical
+  joins are; beside a measurement by hand, 20% and 45%. `FjmsService.get_line_pages_batch` reads the pages of many manuscripts at once.
+
+### Joins Lab: the lines of writing drawn on, in Compare (web)
+
+Behind `IMAGE_SCALE_ENABLED`, on by default; it needs `WORD_POSITIONS_ENABLED` and `word_positions.db` too.
+
+#### Added
+
+- **"Extend the lines"** in the Joins Lab's Compare, off until the reader turns it on: every line of writing is drawn
+  on to the edge of its image, so that one fragment can be dragged until its lines meet the other's. The lines move,
+  zoom and turn with the image. An image whose lines are not known says so. On a phone it is there when the phone is
+  held on its side, where the two images stand side by side.
+- `shared/line_guides.py`: where a page's lines go on past the writing, in the direction in which it and its
+  neighbours end.
+
+### Joins Lab: free rotation, line spacing without a ruler, Browse from your fragment, Esc in Compare (web)
+
+#### Added
+
+- **Free rotation in the Joins Lab**, for both images of Compare and for the fragment: the **Rotation** button under
+  an image opens a slider with its angle, as in Browse, so that the lines of two fragments can be laid level with each
+  other. The arrow keys turn it by half a degree; the 90° buttons and Reset View move it. Each image has its own angle,
+  and another page or result begins at 0. On a phone the 90° buttons are beside the slider.
+- **What is said on Compare's images can be closed**: that the photograph's scale is not known, or its lines.
+- **View in Browse** beside the fragment's name in the Joins Lab: the page on show opens in Browse, in a new tab, as
+  from each result.
+
+#### Fixed
+
+- **Esc closes Compare** after a button in it was pressed as well. It did so only until the first click: NiceGUI's
+  key listener leaves out a key pressed while a button has the focus. Esc is now one of the window's own keys
+  (`web/components/result_keys.py`), beside the arrows. A menu, another window over Compare and an image in full
+  screen are closed first.
+
+#### Changed, behind `IMAGE_SCALE_ENABLED` (on by default)
+
+- **The line spacing is computed** where FGP has none to rely on, from the lines the automatic reading found and the
+  size of the photograph, so far fewer readers are asked to measure their fragment themselves. A computed page counts
+  only when another page of its manuscript, computed or FGP's, says the same. It is then known for 34% of the
+  fragments, instead of 27%. Needs `WORD_POSITIONS_ENABLED` and `word_positions.db`; without them it is as before.
+- **The page says that line spacing is not known for every fragment**, as it does of visual similarity: over the
+  results when they are sorted or filtered by it, and as the tooltip of each mark. The sort by similar page says so
+  too. The Help Center's Joins Lab section describes both, while they are on.
+- **The filter by line spacing stands over the results**, beside "Only visual similarity suggestions", instead of in
+  More filters…: "Hide a different line spacing", with how many of the results it hides or would hide. On a phone it is
+  behind the Filter button.
+- In Hebrew, line spacing is "מרווח בין השורות", as in Browse.
+
+### Help in pages, one text for both apps (web + desktop)
+
+#### Changed
+
+- **Help on the website is a page for each topic** instead of one long page: `/help` lists the topics with their sections
+  and has a box that finds words in all of them, `/help/<topic>` is a topic with its contents beside it, and `/help/all`
+  has everything on one page, to print or to read through. Links to the old page's sections still lead to them.
+- **The texts are rewritten, in both languages and both apps:** shorter, by what one wants to do, without what only
+  the program's makers need. The names of buttons are those on the screen.
+- **The header's Help opens at the page one is on**, the tools' titles have a "?" to their topic, and the card of keys
+  (**?**) links to Help for the page.
+- **One source, `shared/help/*.md`** (`shared/help_source.py`): the website draws its pages from it, and
+  `scripts/build_help.py` writes the desktop's `Help.html`. What only one app has, and what waits for a switch, is marked in the
+  text itself. `tests/test_help_source.py` holds the two languages to the same parts, every link and every "?" to a section
+  that is there, and `Help.html` to its source.
+- **Eight pictures of the screen in Help, in each app and each language**: the image's tools with their names, a line measured,
+  a word laid over a gap, the results of the Joins Lab, two leaves at one scale, the Puzzle with its lines drawn on, the
+  results of a search and of Parallels Search. A press opens one larger. `scripts/build_help_pictures.py` (the website) and
+  `scripts/build_help_pictures_desktop.py` take them from the running programs, to be taken again when a screen changes. They
+  show the Katz Center's photographs alone, which the University of Pennsylvania Libraries say are free of copyright.
+
+### Help says what the programs do (web + desktop)
+
+#### Fixed
+
+- **Help, both apps:** the Fragment Puzzle's chapter told of a double-click and of arrow keys that do something else;
+  a query with too many forms of its words was said to be cut at 500, which has not been the number for long; the website's
+  chapter on the Reading Desk described the desk as it was before it was rebuilt; the domain and author labels on Browse were
+  said to open a search. The desktop's said that the Joins Lab's lines are always MiDRASH-v0.8's, and told every reader to
+  rebuild the index for searching by place in the line.
+- **Help in Hebrew, website:** the names of buttons are those on the screen, and a transcription has one name throughout.
+
+### Help and tips on the measuring tools (web + desktop)
+
+#### Added
+
+- **Help, in both apps, tells of the new tools**: Measure and What fits in a gap under Browse by Shelfmark; Same scale, true
+  size and Extend the lines under Fragment Puzzle; on the website also Extend the lines in the Joins Lab's Compare. Each is
+  there only while its tool is (`web/pages/help.py::_measuring_bullets`, `_puzzle_sizes`; in `Help.html` between the
+  `IMAGE_SCALE` and `GAP_TOOL` marks, which `desktop/help_window.py` reads).
+- **Eleven new startup tips in the desktop app**, before the others: the new results, words on the image, Measure, what
+  fits in a gap, the Joins Lab's missing words, Compare, scale and line spacing, the Puzzle's scale, the views of Browse by
+  Identification, and Print. A tool's tip is shown only where the tool is, and not once its button was used while the amber dot
+  was on it (`desktop/startup_tips.py::offered`).
+- **The tips start again with a version that has new ones, from the new ones** (`record_start`; tips that were turned off stay
+  off), and **Previous tip** goes back along the tips already shown, those of earlier starts too (`TipStrip.step`).
+- **A tip after What's New**: at a start that shows the What's New line, the tip comes when the line is closed.
+
+#### Fixed
+
+- **Six tips named buttons that are gone**: the Joins Lab's three, Community's, Ktiv's and Browse by Identification's. A test
+  now looks for every name in a tip among the words on the screen.
+- **Show all tips again** in Settings showed nothing while the What's New line, or another one, was over the tabs: the tip
+  waited behind it. It is now in sight at once (`desktop/notice_order.py::OneAtATime.put_first`).
+- The desktop's Help told of a second button beside Words on image; it is one button with a menu.
+
+### Words on image: one button with a menu (desktop)
+
+#### Changed
+
+- **Words on image is one button with a menu**, as on the website: whether words are shown on the image, and how. The
+  second button beside it, an icon with no words, is gone (`desktop/word_place_mark.py::Options`).
+
+### What fits in a gap, on the desktop's images (desktop)
+
+Behind `GAP_TOOL_ENABLED`, on by default, as on the website. It needs no `IMAGE_SCALE_ENABLED`.
+
+#### Added
+
+- **What fits in a gap**, a button among the image's tools in Browse, the Manuscript Viewer and the Joins Lab's own fragment. A
+  drag across a hole, from one letter in sight to the next, says about how many letters it held, counting spaces, as a range
+  (`desktop/gap_tool.py`).
+- **Do these words fit?** Typed words are drawn over the gap as wide as this hand would write them, and the row under the image
+  says that they fit, perhaps, or are too long or too short and by about how many letters. They are drawn in Keter Aram Tsova, as
+  on the website: `shared/fonts/keter-aram-tsova/` has the released TTF, which Qt reads (it does not read the website's WOFF2),
+  with its licence, and the file is read when the tool is first opened.
+- **Copies laid over the gap.** A press on a word, or a box round any piece of the image, gives a copy of its ink alone, to move,
+  turn and remove with the mouse or the keyboard; the next goes beside the one before it. The photograph is not changed.
+- What was laid on an image is there when the image is opened again, in any window, also after the program was closed. It is kept
+  in a small file of the program's own (`gaps.json`), for the last 40 images, and is in no list, note or export.
+- The number on the image stands where it hides the least writing, can be dragged elsewhere, and is closed with × until it is asked
+  for again; the row under the image says it either way.
+- A page without word places is measured by an edition whose words were placed, else by clear writing the reader marks; on any page
+  the reader may measure by other writing.
+- One tool at a time: this one and Measure turn each other off. The image keeps its size when the row opens, changes and closes.
+- The sums are the website's, in Python (`shared/gap_tool.py`); a test gives both the same numbers.
+
+#### Changed
+
+- What Measure and this tool have in common moved from `desktop/image_measure.py` to `desktop/image_tool.py`, with nothing changed
+  for the reader. The website's reading of a page's hand moved to `shared/gap_tool.py::page_hands`.
+
+### The Fragment Puzzle of the desktop app: true size, and the lines of writing (desktop)
+
+What the website's Puzzle has, behind the same switches: `IMAGE_SCALE_ENABLED`, on by default, and for the lines
+also the word places file (`WORD_POSITIONS_ENABLED`, on in the desktop app when unset).
+
+#### Added
+
+- **Fragments whose photographs were measured come in at one scale.** The first comes in as before and sets the scale;
+  when a later one does not fit in view the canvas is zoomed out. The size follows the image: the other side, another
+  page, the background, a crop (`desktop/puzzle_true_size.py`).
+- **"Same scale", a switch on the toolbar.** On, resizing one fragment (its handles, the wheel, the slider, the buttons)
+  resizes them all by the same factor about the same point; turning it on brings the measured fragments to one scale,
+  each where it stands. Off, each is resized alone. Undo on the canvas, or Ctrl+Z, takes back a whole common resize. A new puzzle
+  starts with it on, a saved one as it was saved, on the website too.
+- **A scale bar** on the canvas and under the exported picture; **a mark** under a fragment whose size is not known or was
+  changed by hand, with a button that gives it its true size back; one line while not all fragments are at one scale.
+  Each can be closed, and then does not come back for the same fragments until "Same scale" is turned on or a puzzle is
+  opened.
+- **"Extend the lines", a switch.** Each fragment's lines of writing go on as thin lines past its two sides, in its own
+  colour, and move and turn with it. It is off when the window opens and nothing of it is saved; an exported picture has
+  the lines only while it is on. How many fragments have no known lines is said beside it, and the reader can draw one by
+  dragging along a line of writing (`desktop/puzzle_line_guides.py`).
+
+#### Fixed
+
+- **A puzzle with another library's image opens the same in both apps.** The two have such an image at different widths,
+  and the numbers of a saved fragment count its pixels: the width is now kept with it. Puzzles saved before this open as
+  they did (web and desktop).
+- **A fragment resized by its handle goes with the mouse** at any zoom and any angle.
+- **A crop leaves what remains of the fragment in its place**, also when it is resized, turned or flipped.
+- **Another library's image keeps its own address** when its page is turned or its background is processed again: the
+  image did not come before.
+
+### The print preview in Hebrew (desktop)
+
+#### Fixed
+
+- The arrows of the print preview's pages point the way the pages go: in Hebrew the next page is at the left.
+- "Show facing pages" there is all in Hebrew (Qt's own translation left half of it in English), and the window's title keeps "PDF"
+  at its end.
+
+### Joins Lab: line spacing and similar pages (desktop)
+
+Behind `IMAGE_SCALE_ENABLED`, on by default, as on the website; with it off the lab is as it was and nothing is read.
+
+#### Added
+
+- **Each result says how far apart its lines stand** beside those of the reader's fragment, in millimetres: similar,
+  different, both numbers with no verdict, or not measured; and **"Similar page: perhaps the same book"** where a page
+  of it is written as the fragment's is. With the images, in two columns of the table, and in Compare.
+- **Sorts by line spacing and by similar page**, and beside "Only visual similarity suggestions" **a box that hides a different
+  line spacing**, with how many. What was not measured stays, and the lab says how many are hidden and that
+  line spacing is not known for every fragment.
+- Where FGP has no line spacing it is computed, for the first 300 results, after the results are on show. Needs
+  `WORD_POSITIONS_ENABLED` and `word_positions.db`; without them only FGP's is there.
+- The lab can take the reader's own measurement of a fragment (`JoinWorkbenchWindow.take_line_spacing`), and keeps it
+  with its session; the button for it shows once the lab is given a measuring tool (`measure_tool`).
+- `shared/lab_measures.py`: what is read and said of these, without a window; `desktop/joins_measures.py` draws it.
+- Help describes them in the Joins Lab section, while they are on.
+
+#### Fixed
+
+- The grey words of the Joins Lab follow a change between light and dark while it is open.
+
+### A scale bar and Measure on the desktop's images (desktop)
+
+Behind `IMAGE_SCALE_ENABLED`, on by default, as on the website.
+
+#### Added
+
+- **A scale bar on the image** in Browse, the Manuscript Viewer, the Joins Lab (the fragment, and both sides of Compare), the
+  fullscreen window, All pages and the Reading Desk: 10, 5, 2 or 1 cm by the zoom, millimetres closer in. It follows the zoom
+  and the rotation, and is credited beside the image's credit, or on the bar where there is no room for that
+  (`desktop/image_scale.py`).
+- **Measure**, a button among the image's tools in Browse, the Manuscript Viewer and the Joins Lab: a drag between two points shows
+  the distance in centimetres and the angle to the horizontal; either end can be moved again. While it is on, Ctrl and the
+  wheel zoom as before, and the middle button, or Space with a drag, moves the image. Esc or the button ends it
+  (`desktop/image_measure.py`).
+- **A press on a line of writing**, while Measure is on, shows the line's length, the height of its letters and the distance to the
+  next line, and the row under the image gives the page in figures. This needs the file of the words' places.
+- What was measured is said on the image where it hides the least writing, can be dragged elsewhere, and is closed with × until it
+  is asked for again; the row under the image says it either way (`desktop/image_tag.py`, `shared/image_tag.py`).
+- **Where the size of the photograph is not known** there is no bar: Measure says so, still shows angles, and offers to set the scale
+  by a known length on the ruler in the photograph. It is kept in the program's settings for that photograph only, and every
+  window that shows the photograph has it at once.
+- The image keeps its size when Measure's row opens and closes, and while Measure is on the words of the text are not enlarged over it.
+- The sums are the website's, in Python (`shared/image_ruler.py`, `shared/line_press.py`); a test gives both the same numbers.
+
+### Go to, in sight beside the tabs (desktop)
+
+#### Added
+
+- **Go to**, a box beside the tabs, as at the top of the website: a shelfmark or a system number opens in Browse, other words are
+  searched, from whichever tab is in front, with **Pick from the shelf** beside it (`desktop/top_go_to.py`). Until now it was only a
+  key, Ctrl+G, and an entry in the menu; both stay.
+- Where the tab names leave no room for the box, a magnifying glass in its place opens the window of Ctrl+G. No tab's name is
+  shortened for it; the button of the website shows its icon alone before the box gets narrower.
+
+### The desktop Joins Lab's Compare: one scale, the lines of writing, and free rotation (desktop)
+
+What the website's lab has, behind the same switches: `IMAGE_SCALE_ENABLED`, on by default, and for the lines also the
+word places file (`WORD_POSITIONS_ENABLED`, on in the desktop app when unset). The free rotation needs neither.
+
+#### Added
+
+- **Compare shows the two fragments at one scale** where both photographs were measured: the switch "Same scale", one scale
+  bar for the two, and a zoom of either zooms both. Dragging and turning stay each image's own, and an image can be
+  dragged also when it is whole. Where one was not measured, or the image is not the photograph that was, the image says so and
+  a button under it opens the way to set its scale by hand (`desktop/joins_pair.py`).
+- **"Extend the lines", a switch in Compare**, off at first. Each fragment's lines of writing go on as thin lines, in a colour
+  of its own, past its edges and across into the other image as far as the writing there; they follow the zoom, the drag and the
+  rotation of both (`desktop/joins_line_guides.py`).
+- **Free rotation of each image in Compare**: a slider among its tools with the angle beside it, half a degree at a time by the
+  wheel or the arrow keys, for laying the lines of two fragments level. Zoomed in, the image turns about what is seen of it
+  (`desktop/image_turn.py`).
+- **"Measure it on the image"** beside the line that says the lab's fragment was not measured: a drag across some lines of
+  writing and the number of the gaps between them give its line spacing, which the marks, the sort and the filter then use
+  (`desktop/measure_spacing.py`).
+- Help describes them in the Joins Lab section.
+
+#### Fixed
+
+- **A new page or fragment is shown upright in the Joins Lab** after the one before it was turned: it was drawn at the old
+  angle, while the program held it to be upright (`desktop/viewers.py`).
+- The fullscreen window opens at the image's exact angle, and turning it there by a quarter keeps the half degree.
+
+#### Changed
+
+- `shared/puzzle_true_size.py` takes the length of a scale bar from `shared/image_ruler.py`; no number changed.
+
+### Browse: Save says so again with Lab Mode on (desktop)
+
+- With Lab Mode on, saving a manuscript from Browse wrote its pages but then stopped with an error, without the Lab Mode
+  settings at the end of the file and without saying that it was saved. Two of the settings it asked for no longer exist
+  (`genizah_app.py::_get_lab_config_block`).
+
+### Website: a list's small images when the National Library gives none; the Download page's Hebrew title (web)
+
+- **A list of results shows Cambridge's image of a page when the National Library's server does not
+  give one.** That server sometimes answers, of images it has, that the record does not exist. Such
+  an answer opens no breaker, so the Joins Lab's results said "no image" one after another while the
+  fragment being compared, whose image comes from Cambridge, showed. `/api/nli_image_by_sysid` now
+  sends a small image (up to 320 pixels wide, the first volume) of a manuscript Cambridge holds to
+  `/api/cambridge_image`, which pairs pages by leaf and side; `nli=false` there keeps it from asking
+  the National Library again. A large image is still the National Library's or none.
+- **The Download page's title in the browser's tab is in the page's language**, and its description
+  is the page's own first sentence.
+
+### PGP data refreshed to upstream be851097 (web + desktop)
+
+The Princeton Geniza Project data is refreshed from `princetongenizalab/pgp-metadata` commit
+`be851097` (2026-12-25), replacing `8879d566` (2026-11-26). Upstream added 281 documents, changed
+1,679 and withdrew 12 (kept, as upserts never delete). `pgp_data/pgp.db` now holds 37,310 documents,
+10,739 sources, 24,227 footnotes and 38,186 fragment links (sidecar schema unchanged, 1.1.0). 59 more
+documents have a transcription, 39 more a translation, and 40 more join several manuscripts. About
+1,200 fragments of the AIU and the British Library gained their image links at the National Library
+of Israel. The PGP Hebrew translations stay withheld.
+
+- `web/stats_service.py::CORPUS_STATS`: scholarly transcriptions 33,129 -> 33,190.
+- `scripts/export_pgp_sidecar.py`: the export's last check counts the rows in Supabase, and that count
+  ended in a statement timeout, which threw a complete export away. It is asked again after 5, 15 and
+  30 seconds, for a statement timeout only; a count that never comes, any other error and a wrong
+  count still fail the export. A failed export also removes its unfinished `pgp.db.new` on Windows,
+  where the file was still open and that refusal hid the real error
+  (`tests/test_export_pgp_sidecar_end_to_end.py`).
+
+### A result with many breaks no longer stops the program (web + desktop)
+
+#### Fixed
+
+- **A search that found a page of the newer automatic readings could stop for good**, and on the desktop the whole
+  program with it. The snippet of such a result is written again as the page has it, with its points
+  (`shared/new_readings.py::as_written`), by a pattern with a gap for each break in the text; where the page did
+  not hold the snippet, it tried every combination of the gaps. It is found by its letters now, each piece once at
+  each place. A snippet that begins with a break no longer begins with the points of the word before it.
+- **Joins Lab, the other side of the leaf (Narrow):** the other side's words are looked for in the manuscripts
+  that the first side found, and not in the whole Genizah (`shared/joins_lab.py::apply_cross_side`). A common word
+  there takes seconds, and every page that has it counts. Widen asks the whole Genizah, as before.
+- **Tests:** `tests/test_new_readings.py`, `tests/test_cross_side_contract.py`.
+
+### A scale bar and a measuring tool on Browse's image (web)
+
+Behind `IMAGE_SCALE_ENABLED`, on by default.
+
+#### Added
+
+- **A scale bar on the image in Browse** (10, 5, 2 or 1 cm by the zoom, millimetres closer in), which follows the zoom and the
+  rotation, credited "Scale: FGP measurements" beside the image's credit
+  (`web/static/js/image_scale.js`, `web/components/image_scale.py`).
+- **Measure**, a button on the image's tools (in a phone's menu on the image): a drag between two points
+  shows the distance in centimetres and the angle to the horizontal; either end can be moved again. The line stays
+  on its place through zoom and rotation.
+- **Where the size of the photograph is not known there is no bar**: the tool says so, still shows angles,
+  and offers to set the scale by hand, by a known length on the ruler in the photograph. A scale set by hand is
+  kept in the reader's browser for that image only.
+- `shared/image_scale.py`: how many millimetres a page's photograph covers, from FGP's measurements
+  (`FjmsService.get_photo_measurements`, `NliCrossrefService.get_photo`), only for the libraries and the
+  resolutions found reliable: about 39% of the photographs, mostly Cambridge's, JTS's and AIU's. AIU's are given
+  at three quarters of their resolution, as the rulers in them show, and are corrected. The bar is drawn only
+  when the image shown is the page's own and has the photograph's proportions.
+
+### Desktop: the library's own image where the National Library's does not load (desktop)
+
+#### Fixed
+
+- **The Joins Lab's pictures came from the National Library alone.** When its picture does not load, the holding
+  library's own image of the same page is shown (Cambridge, Manchester, Princeton, Penn, Oxford): on the results,
+  the start page, the known joins, the fragment and both sides of Compare. Where a library's list of images lacks
+  some of the pages it cannot be told which is which, and none is shown. While the National Library is down, only
+  the first pictures wait for it (`shared/nli_circuit_breaker.py`). Oxford's images are still asked through the
+  website alone.
+- A picture that did not come says **"The library's image server is not answering."** when that is why, and "No
+  image" only when there is none.
+- **An Oxford leaf in the lab** showed an image of its volume's first leaves, and could be paged through the
+  volume: it shows its own images, and ends with its own pages.
+- **"No image" in an image's place** was written a few pixels high. It has the size of the program's text, in the
+  lab, Browse and the Manuscript Viewer, and a long message is wrapped.
+
+`shared/library_images.py::library_page_image` finds the address and `ImageLoaderThread(url, instead)`
+(`desktop/image_loader.py`) asks for it after a failure. Tests: `tests/test_library_images.py`,
+`tests/test_library_image_instead_qt.py`, `tests/test_desktop_page_versions.py`,
+`tests/test_desktop_follows_window_theme.py`.
+
+### What's New since your version, with a tour: the website (web)
+
+#### Added
+
+- **A quiet sign that there is news**, for a returning reader only: one line on the home page under the search
+  block, on three different days at most, a dot, and a link in the header (on a phone, a row of the side
+  menu and a dot on the bar's Menu). Nothing opens or moves by itself. Closing the line, opening the page or
+  taking the tour ends it everywhere (`web/whats_new.py`, `web/components/whats_new_sign.py`).
+- **`/whats-new` since any version** (`?since=12.4.0`; Earlier and Later move it): a card for each change that can be
+  pointed at, with "Show me", then every version's changes, each in a block that opens. Links to a version
+  (`/whats-new#v12.4.0`) open its block. The page starts from the version the reader last saw.
+- **The tour**: the site goes to each place, rings the control, and a strip at the foot of the screen says what is
+  new. It points and never acts, and what the pages it opens do by themselves is not taken for the reader's
+  place, last search or history; what the reader does on them is. Only a tour's page loads its script (`web/static/js/whats_new_tour.js`).
+  "Show me" on a card opens the tour of all the cards at that one, with Previous and Next to the others. Its card is
+  small, at the foot's right, and can be minimized: a small tab stays on the pages the reader goes on to, and leads
+  back to the same stop (`web/static/js/whats_new_tab.js`).
+- **A reader away for more than the session's 14 days** still gets their news: a copy of what they have seen is kept in the
+  browser's own storage. No new cookie.
+
+#### Changed
+
+- The stops' sentences say what the page says, on a phone too (`shared/whats_new_stops.py`). A stop for the list of
+  Browse by Identification: its three views, and selecting manuscripts in it. In Hebrew "Show me" addresses the
+  reader in the plural, as the rest of the site does.
+- `/reset-hints` forgets what the reader has seen of the news as well.
+
+#### Removed
+
+- The dated lines of the header's New Features! menu and its card on a phone (`web/release_announcement.py`, the
+  version keys and gates in `web/main.py`), with their translations. What a reader had opened there is
+  read once, so it is not news again. The launch of an AI listing is a stop, shown while it is live;
+  `AI_LAUNCH_ANNOUNCE_UNTIL` now decides the home page's AI tools card alone.
+
+#### Tests
+
+- `tests/test_whats_new_web.py`, `tests/render_smoke/test_whats_new_render.py` (in place of `test_whats_new_banner.py`),
+  `tests/test_whats_new_tour_browser.py` (a real browser).
+- The desktop makes its own tab bar (`genizah_app.py::init_ui`): on Linux PyQt would not measure the names of
+  the one Qt makes, and two tests of the names' width failed there.
+
+### What's New since a version: the stops and the rules both apps share (web + desktop)
+
+#### Added
+
+- **The visible changes since 9.0.0 as stops** (`shared/whats_new_stops.py`): one control or page each, with a
+  title and a sentence that says where it is, in English and Hebrew. 27 on the website (13 of them in the coming release,
+  five of which wait for their data or listing) and 24 in the desktop app (twelve in the coming release). A stop
+  describes the app as it is now: a changed control's stop is reworded, a removed one's deleted.
+- **A release's main item** (`MainItem`) has a card of its own over the others, in both apps: what was gained in
+  figures, one line before and after, and how it was measured. This release's is the improved transcriptions.
+- **The rules** (`shared/whats_new_tour.py`), with no import of either app: the stops since a version, by area; a
+  tour of at most eight, the newest release first; and when the sign that there is news shows. It shows on
+  three different days at most, ends as soon as the news is opened or closed, and starts again no sooner than 30
+  days later, except for an X.0.0 release. A new reader, a fresh installation and a release with nothing to see
+  get none. Data that arrives after its release is news from the next time the sign may show.
+- **Earlier and Later** move What's New's version a step, in both apps: to the nearest version since which there is
+  more, or less, to see, so every press changes what is shown (`steps`).
+- **`GENIZAH_WHATS_NEW_PREVIEW=X.Y.Z`** shows the coming release's stops before the bump
+  (`docs/guides/ENV_VARS.md`).
+
+#### Changed
+
+- **`scripts/bump_version.py` writes the version into the coming release's stops**; with `--web-only`, into
+  the website's alone. Run again at the same version, it does the desktop's half, for a desktop release that
+  follows the website's with the same number: its stops, and the installer the README names.
+- **Tests:** `tests/test_whats_new_tour.py` (new), `tests/test_bump_version.py`.
+
+### Community: every image of a manuscript can be chosen (web)
+
+- In the form of a finding or a question, an image can now be chosen for a manuscript without a transcription (about
+  23,000 of them, where the library has images), and the last images are offered where the index skips one. The arrows
+  beside a post's picture reach the same images.
+- A manuscript in several volumes, added to the form by its shelfmark, was offered the images of all of them as one run.
+  It is now offered the first volume's, and an image chosen is posted with that volume. A place that was in the post
+  before it was edited stays as its writer left it.
+- A count that failed is asked for again when a manuscript is added, removed or changed, instead of being kept as "no
+  images" (`web/pages/community_share.py::ShareForm._count_images`).
+- The image the form was opened on is always shown in the choice, since it is posted with it.
+- `shared/shelfmark_tree_details.py::image_count` counts the images of a manuscript, or of one volume of it, as Browse
+  numbers them; `page_image_urls` takes the volume.
+
+### Browse by Identification: selecting, coming back from Browse, and more to do on each manuscript (web)
+
+#### Added
+
+- **One press marks a manuscript and brings up the bar of what can be done with it**: Browse, search in it,
+  Add to List, the Puzzle, Excel. The arrow keys move the mark, Enter or a double click opens the window,
+  Space selects (`web/pages/catalog_rows.py::TICKS_JS`). On a touch screen one press opens it, as before.
+- **What is selected can be seen and cleared.** "12 selected" opens the shelfmarks with their titles, each under the list
+  it was selected in, to unselect one, a list or all (`web/pages/catalog_selection.py`). The selection stays
+  through other lists, Browse and a reload.
+- **The box over the list selects the whole list**, not only the page shown (`FjmsService.get_browse_sys_ids`).
+- **Search in them**: the search page, finding only in the shelfmarks selected (`/search?chosen=`).
+- **Browse has the bar it has after a search**, with what the list is of, the previous and the next
+  manuscript of it, and **Back to the list**, which returns to the manuscript read
+  (`web/components/results_trail.py`, source `catalog`).
+- **Export to Excel asks for the file's name**, suggested by what is selected, and the file has more: the
+  description, the beginning of the text, the pages, what each one has, links, the bibliography on a sheet
+  of its own and where each was selected (`web/export_service.py::manuscripts_excel`).
+- **Catalog and Bibliography on each manuscript**, with how many records and entries it has, in all three
+  looks of the list (`web/pages/catalog_rows.py::COUNTED`; `FjmsService.get_bibliography_counts`). A press
+  opens the same windows as in Browse.
+- **A right click on a manuscript opens a menu** (`web/pages/catalog_row_menu.py`): Quick View, Browse,
+  catalogue, bibliography, select, Add to List, the Puzzle, Joins Lab, a comment, Ktiv, and its link and
+  shelfmark to copy.
+- **The Images look has the row's buttons too**: the eye, Browse and Add to List.
+- **The window's header says what the list is of** ("Domain: Polemics, Library: The National Library of
+  Russia"), with the place in it (`web/pages/catalog_filters.py::list_title`), and how many are selected,
+  which opens what they are and what can be done with them.
+
+#### Changed
+
+- **The filters stay at the top of the screen** as the list scrolls, and so does the bar of what is selected.
+- **The pictures of the manuscripts around this one are at the top of the window**, on the header's
+  ground, the selected ones marked. At the foot they read as the pages of the manuscript shown.
+- **A button in the window gives the manuscript more room**: it puts away those pictures and all of the
+  manuscript's bars but one line, its name, Browse and the pages (`.cat-less` in `web/static/common.css`).
+- **The start page's pictures are files of the site** (`shared/subject_pictures/`, written by
+  `scripts/build_subject_pictures.py`): they show at once, whatever the libraries' servers do, and are
+  credited under the tiles.
+- **An address in an Excel file opens with a press**: this page's file, Computed Identifications' and the
+  Joins Lab's (`web/export_service.py::link_cell`), as in the search results' file.
+- **A manuscript opens on the image its picture in the list shows** (`web/pages/catalog_window.py::opens_on`):
+  for a microfilm of the National Library of Russia, its middle image and not the START target.
+- **"Side by side" is now Browse for one manuscript and Reading Desk for several.** Browse has the book
+  icon it has in the search results; the shelf is the shelfmark picker's.
+- **The Puzzle takes up to 15 shelfmarks at once** (`shared/shelfmark_tree_limits.py::PUZZLE_AT_ONCE`), and
+  says so when more are selected.
+- **The page opens where the reader left it**: after a visit to any other page, the same tab has its list
+  again, at the same place on the screen (`web/pages/catalog_start.py::RESUME_HEAD`,
+  `web/pages/catalog_rows.py`). The opening page is for a new tab, **Start over** beside the title, the
+  menu pressed on the page itself, and the browser's Back.
+- **The list stays where it is** when the first manuscript is selected and the bar opens over it.
+
+### Excerpts of a manuscript do not open as its transcription (web + desktop)
+
+#### Fixed
+
+- **FGP excerpts** (`shared/fgp_service.py::choose_default_source`): what the cataloguers of the Firkovich
+  manuscripts copied out of one ("העתקות", "אתחלתא") opened as its text wherever it had a third of the
+  letters or more, or belonged to a bigger manuscript that the shelfmark is a part of. It now opens by
+  itself only when it is about as long as the manuscript (0.8 to 1.5 of the automatic transcription). Of
+  214 manuscripts that opened on one, 171 now open on the automatic transcription; the excerpts stay in
+  the list of versions.
+
+#### Changed
+
+- The letters of a long manuscript are counted faster, and its images are read once for all its pages.
+
+### What's New since your version, with a tour (desktop)
+
+#### Added
+
+- **After an update, one quiet line** says how many new things there are since the version the user had.
+  "Take the tour" goes round them in the same row over the tabs: what is new and where it was before,
+  Previous and Next, and a ring round the control itself. Nothing covers the window, the tour opens and
+  changes nothing, and it ends on the tab it began on. Esc ends it while the keyboard is in the strip;
+  elsewhere Esc still stops a running search. The line shows on three days at most and goes once the news
+  is opened or closed (`desktop/whats_new_tour.py`, `desktop/whats_new.py`).
+- **The tour opens what a control waits for**: a manuscript chosen for it, or a search, once the program has
+  loaded (`desktop/tour_examples.py`). The user's own manuscript stays when it has the control, and comes back at the
+  end when it did not. An edit, a Reading Desk and a file of My Library are not left, nor words typed in the search
+  box replaced. Neither example goes into Recently Viewed, the search history or the usage counts.
+- **A stop for the words' places on the image**, for whoever has their file (`desktop/whats_new.py::is_ready`).
+- **What's new, in the menu, is a window** that counts from the user's version, which Earlier and Later move: the
+  things to see, each with "Show me", then every change in words, then the earlier versions
+  (`desktop/whats_new_window.py`).
+- **The ring** (`desktop/show_me.py`), for the tour and the startup tips alike: two lines, which show on a
+  light and a dark window; only the part of a control that is in sight; the More button for a control that
+  did not fit its row; the side menu's entry when the menu is at the side. For a control that waits for a
+  search's results or a manuscript, with no example to open, the search box or Browse's Go to box is ringed until there are some,
+  and the ring then moves to the control by itself. None for a control that is off or out of sight; the
+  strip says so.
+
+#### Changed
+
+- **One notice at a time over the tabs** (`desktop/notice_order.py`): a version to install, What's New, the
+  usage-statistics question, the tip. The question is not counted as asked while another line is up. A line
+  that takes another's place ignores the mouse for a double-click's time, so a second click does not close
+  it unseen.
+- **The version a user comes from is settled before anything at startup asks** (one new setting,
+  `whats_new_state`; the old `whats_new_seen` is read once and no longer written). A user whose index is
+  missing keeps their news. While the settings file cannot be read (another program holds it), nothing is
+  decided or saved, so one failed read does not make a returning user a new one.
+- **A startup tip about search results or a manuscript** says to run a search, or to open a manuscript, when
+  there is none, and rings the way there.
+- **The notice of a newer version** takes the theme's colours (`desktop/version_history.py`). Its history of
+  every version is the new window's.
+
+#### Fixed
+
+- **Muted text follows a switch between light and dark** while the window is open (Browse, the Search
+  results' note): it kept the colours it was made with.
+
+#### Removed
+
+- The per-release What's New bar text and dialog (`WhatsNewDialog`, `WHATS_NEW_CONTENT_VERSION`), and
+  their translations.
+
+#### Tests
+
+- New: `tests/test_desktop_whats_new.py`, `test_show_me_qt.py`, `test_notice_order_qt.py`,
+  `test_whats_new_tour_qt.py`, `test_whats_new_window_qt.py`, and `test_whats_new_stops_qt.py`, which
+  finds every stop's control in the real window, in both languages and with the menu in tabs and at the side.
+
+### Desktop: the Joins Lab rebuilt after the website's (desktop)
+
+#### Changed
+
+- **Three ways to find the other piece, as on the website**: Visual similarity, Fill in the missing words, and
+  Search the texts (one box, or line by line). They were a mode menu, a grid of lines and a toggle, all on show at
+  once. Each way keeps its own results, and the reader goes from one to another without a new search.
+- **What is searched is said in a sentence** under the form. When the search runs the form folds into that
+  sentence, with the progress and Stop beside it; Change the search opens it again.
+- **The fragment stands at the side**, its image over its text, with its known joins in a second tab.
+- **The results** show the matching lines beside each picture (or the pictures alone, or a table), and every
+  button of a result has its name where there is room. The marks are Fits, Maybe and No, and set the colour of the
+  result's edge.
+- **Compare** goes from one result to the next itself: the separate "Browse results" window is gone. Each side has
+  its image over its text, and the words found are marked.
+- "Re-anchor" is "Work from it", "Candidates" are results, and the rest of the wording is the website's
+  (`shared/genizah_translations.py`).
+
+#### Added
+
+- **Fill in the missing words** (`desktop/joins_fill_form.py`): the fragment's own lines, with a box wherever the
+  leaf is torn. The search is the website's (`shared/torn_lines.py`), run on the reader's computer.
+- **The places of words on the image**, in the fragment's panel and on both sides of Compare.
+- **The Version list** over the fragment's text and on both sides of Compare (`desktop/page_versions.py`): the
+  versions, order and default of Browse and the Manuscript Viewer. Compare opens a result on the version that has
+  the words found. The form of the missing words has the lines of the version chosen, and says whose they are; when
+  another version is chosen, the words typed move to the line that has the same text.
+- **A start page** with torn fragments to try the lab on, and the manuscripts viewed lately.
+- The first results are shown while the search still runs.
+- **Only visual similarity suggestions**, beside the words to search as well as over the results, whenever the
+  fragment has suggestions: only what looks like the fragment too. Chosen before the search, those fragments alone
+  are searched, so a common word takes seconds and none of them is missed.
+- **Start over** in the lab's top bar closes the fragment and goes back to the start page; **Clear search**, in the
+  forms, clears only what was typed and found.
+
+- **`|word word|` in Fuzzy** finds the words where they are a whole line (`text_position='whole_line'` in
+  `execute_search`; the website's forms do not ask for it yet).
+
+#### Removed
+
+- **The "size mismatch" warning** on a result. The sizes themselves are still on every result.
+
+The lab was one file; it is now `desktop/join_workbench.py` (the window) and fourteen `desktop/joins_*.py`
+modules, listed in `docs/architecture/OVERVIEW.md`. Help's Joins Lab section is rewritten in both languages. Tests:
+`tests/test_desktop_joins_*.py`, `tests/test_join_workbench*.py`, with `tests/joins_lab_desktop.py` as their helper.
+
+### The Community tab, rebuilt, and Helpful raises a post (web + desktop)
+
+- The desktop's Community tab is the website's Community page, in the window's own shape: one list of questions, findings,
+  joins, corrected readings and notes, each kind with its true number, and the chosen item open beside it with its
+  picture. It was four panels, each with its own small lists, and a separate window for each kind. An open question
+  comes first. A kind with nothing in it has no number, and a tab with nothing to show says how to take part.
+- A corrected reading shows what changed, word by word, in one text or side by side; "Mark the changes" takes the marks
+  off. The unchanged lines are folded.
+- Beside an item stands its manuscript, from the top of the pane: its **Text**, in the version that Browse opens it on and with
+  the list of the others, its **Info**, or its **Image**, as in Browse. The image comes first, and the choice stays from one item
+  to the next (`desktop/community_manuscript.py`).
+- Answers to a question or a finding are shown and can be written. The desktop always said "Responses (0)" and refused
+  every answer (GS-32). A writer can edit and delete their own post, and mark a question answered (GS-145).
+- "Mine" opens with what is new for the reader: answers to their posts, further answers in a discussion they joined,
+  and reviewed corrections. The tab no longer shows a reputation number.
+- The comment button of Browse and of the Manuscript Viewer, and the right-click menu of a search result, are "Comment or
+  ask": one window writes a comment, a question or a finding, and for the last two goes on to the form with the
+  manuscript and the words in it. The separate "Share Discovery..." of the menu is gone.
+- One form shares a finding or asks a question: a typed shelfmark, the shelf, or a manuscript opened recently, with its
+  image and the volume where there are several. Closing it with something written asks first.
+- Without a connection the tab shows what was saved on this computer and says so; after a sign-out it no longer says that
+  the computer is offline (GS-79). Reads, writes and pictures stay off the window's thread.
+- Who wrote an item is called "Anonymous" only where they asked for it, not where the name could not be read.
+- In both apps "Helpful" raises a post: each reader it helped moves it up the list, as if it were a week newer. A post pinned
+  by an administrator still stands first, and the open question with the highest place leads.
+- What both apps follow is now shared code: `shared/community.py` (the model and the order), `community_store.py` (the
+  writes, checked for rows that did not change; in the desktop, hiding a post reported success either way, GS-33),
+  `community_words.py`, `community_notices.py`. The tab: `desktop/community_tab.py`, `community_panes.py`,
+  `community_parts.py`, `community_pictures.py`, `community_actions.py`, `community_refresh.py`,
+  `community_share.py`. The old dialogs, the panels in `genizah_app.py`, their client methods and 131 translations that only
+  they used are removed.
+
+### Desktop: check boxes and radio buttons show in dark mode, and the ticks of the Parallels Search results in both (desktop)
+
+#### Fixed
+
+- **In Windows' dark mode an unticked box was close to invisible**, in every window: Fusion draws its
+  edge from the window's colour, darkened (`#333333` on a `#1e1e1e` window or a `#2d2d2d` card), and
+  Windows gives a check box and a radio button the darkest shade of the user's accent colour for a
+  fill. A box in a list, a table, a table's header or a menu had no fill to see at all.
+- The program's style is now Fusion with one thing drawn again (`desktop/box_style.py`, given to the
+  application by `theme.fusion()`): in a dark window a box and a radio button have the text boxes'
+  fill and a light grey edge (`theme.BOX_EDGE`, 5.4:1 on a card, 6.6:1 on the window), a dimmer
+  one when disabled, the theme's green with the keyboard focus. It covers check boxes, radio buttons,
+  group boxes, and the ticks of lists, trees, tables, the table header and menus. Light or dark is
+  read as each box is drawn, so a change of Windows' theme while the program is open is followed.
+- The shelfmark picker's own remedy for its lists (`box_palette`) is gone: the style does it.
+- **In the Parallels Search results a ticked row looked like an unticked one** in light mode, and in
+  dark mode a ticked box was a grey square with no tick. The ticks decide what "Search again" and the
+  exports take. The results tree had boxes of its own (a style string whose tick was a wash of white);
+  the string is gone and the program's style draws them, with a tick, in both themes.
+- **Light mode is otherwise as it was**: every tab and Settings page of the program, drawn in Fusion
+  and in this style, is the same to the pixel. Windows' high contrast keeps Fusion's boxes.
+
+#### Tests
+
+- `tests/test_box_style_qt.py` measures the painted pixels of eight kinds of box: 3:1 or more
+  unticked, the tick and the half tick against the empty box in both themes, disabled, on a card,
+  light windows equal to Fusion's to the pixel, and an open window through a change of theme; and no
+  widget may have an `::indicator` rule of its own. Tried: eight changes to `box_style.py`, each
+  failed at least one test.
+- `tests/test_parallels_search_layout_qt.py` draws a result of the real tab ticked, half ticked and
+  unticked, in both themes; with the old style string it fails in both.
+
+### Corrected readings: what changed is marked side by side too (web)
+
+- With the two readings side by side, the words that differ have a pale mark in each, and **Mark the changes** takes
+  the marks off (`shared/text_changes.py::sides`, `web/components/changed_words.py`): on a correction's page and in
+  My Edits & Comments. A page read anew almost whole opens without them, since they would cover it.
+- The other view is now called **In one text**; it was "Changes marked", which both views now are.
+
+### Browse by Identification: a page to start from, the manuscripts in pictures, and every filter in sight (web)
+
+The page is arranged as the desktop's tab of the same name, with its words.
+
+- The page opens with what to choose from, not with the whole catalogue as a table: twelve subjects, each with a piece of a manuscript, then works, authors and unusual manuscripts, every one with how many it lists; the whole tree of domains; and the way back to the last list, which this browser keeps. Each choice is a link to a list of its own. An address with no filters is this page; `?all=1` is the whole list, and a list whose last filter is taken away goes back to the start. The numbers count what the reader's own library, PGP and transcription choices leave.
+- A list has three looks: image and text (the picture, the catalogue's description and the first line of the text), images in four sizes, and the table. The details of a manuscript were a row that opened under it, one at a time.
+- Each manuscript has a box to select it, and the line over the list one for the page. What is selected stays through the pages, and a bar says what to do with it: side by side in the Reading Desk, one by one in the window, to a list, to the Puzzle, or an Excel file.
+- A press on a manuscript opens Quick View over the list: the arrows go through the whole list, turning its page behind the window, and a strip under the image and the text shows the ones around, each with its box.
+- In Quick View, here and in the search, a word of the text shows its place on the image and a place its word, as in Browse (while `WORD_POSITIONS_ENABLED` is on).
+- One card over the list holds what narrows any list: the words of the catalogue's description, the library, PGP, the scholarly transcription and the manuscript features. Each says what it is set to ("PGP: with a record"); PGP and the transcription are picked from a menu, where a button went round their states. Under them, while something is on, one line of chips: every filter that is on has one, the library too, which had none. A chip is one button that removes it; a red one leaves manuscripts out.
+- The words of the description are read as an exact phrase, unless the list beside the box says all words, any of the words or without the words. A phrase goes into the address as `text_phrase`, once for each, so one with a comma comes back whole; `text_all`, `text_any` and `text_not` work as before.
+- The column beside the list holds only the domain, the author and the work, all three in sight. The domains are one tree, the numbers at the ends of its rows. It was seven cards that scrolled, the filters used most often at their foot.
+- The authors and the works to choose from follow every filter that is on, so that a name never leads to an empty list and its number is what choosing it lists. They followed the domain only. "Other" is chosen, and called on its chip and in the list, as the one of its own domain ("Other (Kabbalah)"); Browse's link and the menu of a domain's badge in the search open that one too.
+- One line over the list: how many shelfmarks, which are shown and the arrows to the next, and the two searches in these results. Their tooltips say which of the filters the search does not apply, or what to choose first. That was a notice that the next page replaced before it could be read.
+- On a phone the manuscripts are cards, and the filters open from one button that says how many are on. The table was scrolled sideways.
+- A picture is fetched as it comes into sight. The page asked for the pictures of all fifty rows as it opened.
+- A list that could not be read offers to try again.
+- Help's section on the page is rewritten.
+
+`web/pages/catalog_start.py` and `shared/catalog_start.py` (the start page and its choices), `web/pages/catalog_rows.py` (the list's three looks and the boxes), `web/pages/catalog_chosen.py` (the bar), `web/pages/catalog_window.py` (the window), `web/pages/search_results.py::open_advanced_dialog` (`host`), `web/components/word_positions.py`, `web/pages/catalog_filters.py` (the chips, the tree, the line over the list), `web/components/choice.py` (a button that says its state), `web/pages/catalog_browse.py`, `web/components/criteria_panel.py`, `web/static/common.css`.
+
+### MiDRASH-Dicta: newer automatic readings beside MiDRASH-v0.8 (web + desktop)
+
+#### Added
+- **A second automatic transcription, in dated batches.** Pages with a MiDRASH-Dicta reading are searched in
+  it and in MiDRASH-v0.8 together: one result per page, which says in which text it was found. The page
+  opens on the newer reading unless a scholarly edition leads it, and the version chooser has both
+  (`shared/new_readings.py`; website: `NEW_READINGS_ENABLED`, off by default).
+- **The order of the results** (`new_readings.merge`): a page stands where the text that puts it higher has it.
+  A page that has only one of the two texts is not pushed below the pages that were found in both.
+- **What is new.** A result that neither v0.8 nor a scholarly edition has is marked, with the month its text
+  was added, and "Matched in" can show the new results only, or those since a month.
+- **Desktop.** The readings are one download (`readings.db`, `shared/readings_data.py`); their search index is
+  built on the computer in the background (`desktop/readings_index.py`). Until it is ready, and without the
+  file, everything is as before.
+- **Word places on the image** work on the new readings as on v0.8, in Browse and in the desktop's Manuscript Viewer. On the desktop their file
+  (`word_positions.db`) is a download of its own, and whoever has it sees them: no switch to set.
+- **The marked word is easy to see on the image** (website and desktop): its line is lit by a light band and the
+  word is yellow, as in the text. A button beside the switch can also enlarge the word, in its place or in a corner of
+  the image, sets how many times, and turns the band off.
+- In MiDRASH-Dicta, [..] or [....] marks letters or words that were not read. Help says so, beside what […] marks in MiDRASH-v0.8.
+- The credits in citations, copies, prints and exports name MiDRASH and Dicta where the text is theirs.
+- **Help** describes the two automatic transcriptions and the words on the image, in both apps and both
+  languages; the website's only while each is served (`web/pages/help.py`, `Help.html`).
+
+### "Line starts" and "Line ends" find a phrase wherever it opens or closes a line (web + desktop)
+
+- **Most pages were missing.** With the text position "Line starts" or "Line ends", a search for two words or more
+  gave only the pages where each of the words opened (closed) some line of its own. Exact, `ברוך אתה` at a line's
+  start: 787 pages; now 3,712. At a line's end: 237, now 1,505. The same in Variants and Fuzzy, on the Search page
+  and in the desktop app. What was found was right, and is still found.
+- Not changed: a single word, "Start of text" and "End of text", Advanced, Regex, and lines named by number (`L3:word`).
+
+#### Internals
+- `SearchEngine._execute_search_leg`: the position's own field holds a line's first (last) word alone, so several words
+  are looked up as with no position, and each match is held to its place as before; a whole manuscript then gives only
+  matches over a page break, held to the place too. Faster than before on the searches timed (9.8 to 5.2 s, 11.4 to 7.5 s).
+- Checked on the main index against every match of the same search with no position: none missed, none out of place.
+- Tests: `tests/test_line_place_of_a_phrase.py`.
+
+### Desktop: a word's place on the image on the Reading Desk and in All pages (desktop)
+
+On for whoever has the word places file, unless `WORD_POSITIONS_ENABLED` turns it off.
+
+- **The Reading Desk** ("One at a time" and "All images") **and All pages** mark a word's place on its
+  own page's image, and a place's word in the text, as Browse does for one page. The same switch, beside
+  the line numbers, serves them. A click brings the other side to the place, and the side clicked on
+  stays where it is. The arrow keys walk from one page's words into the next one's.
+- **The switch says what it is, "Words on image"**: it was an icon alone, and off, nothing told that there was
+  something to turn on. New string: "Words on image".
+- **A text drawn again is not looked up again.** Browse and the desk draw the same text more than once as a
+  page opens, and each drawing asked anew, a second or two each while the program starts.
+- **`desktop/word_places.py::WordPlaces` holds any number of texts and image views** (`show_texts`); in Browse, one of
+  each (`show`). `desktop/word_places_views.py` (new) says what each text and image of the two views is. A
+  text is looked up once a page of it has its image, all of them by one worker, and no lookup is
+  started where the position file is not there (`shared/word_positions_service.py::file_is_here`).
+- **An edition of a whole fragment, or of a PGP document, is cut where it says its pages begin, and each part
+  goes to the page whose words it has** (`word_places.find_places`): the words say it better than the
+  edition's own page numbers. Of the 1,251 times a part of a PGP edition was accepted on a page, 67 were on
+  another page than its number says, and in most of those the number was wrong. None of 1,711 texts was
+  accepted on a page of an unrelated manuscript. Compared with what Browse finds page by page: 334 of 410 PGP
+  editions have places, against 322; of 1,944 FGP ones, the same 1,892.
+- Nothing is marked in the puzzle images, in a translation, on the desk for a manuscript of several volumes
+  (its image list does not say which volume it is of), or on an image that stands in for one that did not load.
+
+Tests: `tests/test_word_places_views_qt.py` (which page a text is on; the two views in the real Browse tab).
+
+### Desktop: the Reading Desk rebuilt, one bar to add manuscripts from (desktop)
+
+#### Changed
+
+- **The way in is "Reading Desk", beside Page and All pages** in Browse by Shelfmark. It opens with the
+  manuscript on show, and with the one typed in the Go to box. It was "Add to View" on the
+  manuscript's card.
+- **The desk has one bar** (`desktop/reading_desk_bar.py`, new) in the place of the manuscript's card and
+  the page bar, which stayed over it and acted on one manuscript: how many manuscripts are on the
+  desk, the ways to add one beside each other, the Puzzle and Back to Page View. What was added is said
+  in the status bar and brought into sight.
+- **The images** (`desktop/reading_desk_images.py`): the three views are over them, each image's controls
+  in one line above it, "Add a manuscript" under the thumbnails. The images' side is drawn in the
+  window's own light or dark theme; it was dark in both.
+- **Over each text is one line**: the shelfmark, which opens the manuscript in Browse, and its version,
+  which opens the list of its versions. It had words in brackets and a window to choose in.
+- **All images: the two sides go manuscript by manuscript.** They went by their whole lengths, and the
+  images of one manuscript stood beside another's text.
+
+#### Added
+
+- **Add from what was viewed lately**: "Recently Viewed" on the desk's bar, and from there the whole list.
+- The desk's box takes a system number and an FL number too, as Browse's does.
+
+#### Fixed
+
+- A manuscript still loading when the desk was opened drew its page over the desk's texts.
+- "Loading..." stands in the place of images whose list is on its way; it said there were none.
+- A text with several spaces in a row, as in many editions, had no line numbers.
+- Browse's keys for the next page and manuscript do nothing on the desk.
+
+Help's Reading Desk section, the startup tip and the architecture page say so. Tests:
+`tests/test_desktop_reading_desk_bar_qt.py`, `tests/test_desktop_reading_desk_qt.py`.
+
+### Desktop: the Reading Desk opens quickly with large manuscripts (desktop)
+
+#### Fixed
+
+- **All images draws and fetches what is in sight** and a window's height around it, then the others as
+  they are reached; the list's thumbnails come three at a time (`desktop/reading_desk_images.py`). It did so
+  for every image as it opened: three manuscripts with 129 images held the window up for some 40 seconds.
+- **The line numbers of a long text no longer slow it down** (`desktop/widgets/line_number_text_edit.py`):
+  every line of the text was placed again at each paint. Those near the ones in sight are placed, and the
+  rest only counted.
+
+### Desktop: a calmer Search tab, with a page before the first search (desktop)
+
+#### Changed
+
+- **The controls are on one card** (`desktop/search_bars.py`, new): what is searched, the mode, where, Search
+  and New Search on the first line; how it is read and what is left in or out on the second. A line of its
+  own shows only in a mode that has one. The mode list and Search keep their place in every mode. Every
+  control is in sight and says what it is; a narrow line wraps whole groups.
+- **What is on stands as chips** (`desktop/search_chips.py`, new) under the search box: a search within
+  results, the filters of Focus Search, the shelfmarks left out, one for each source. A press takes one
+  away. The row wraps, where many filters needed a wider window.
+- **What works on the results is on the line above them**: the count, the filters, "Matched in", Search within
+  the results, Add to list, and the four exports, which were on a row under the table. That row is gone.
+- **Passing messages are in the status bar.** Several were written over the count of the results.
+
+#### Added
+
+- **Before a search** (`desktop/search_idle.py`, new), in the table's place: what to type in the mode chosen,
+  the last searches, examples that run on a click, Tabular Search, the catalogue and the shelf. Recent
+  searches may be private: an x hides them for now or for good, and a setting brings them back.
+- **Nothing found**: the same words in another mode or place, one click each. Where the filters or the
+  shelfmarks left out hide every result, a button takes those away.
+- **What the search did by itself** (`desktop/search_hints.py`, new), as on the website: a shelfmark typed as words
+  is searched as one, with "Search as text instead"; a system number opens its manuscript; after a short
+  search, how many shelfmarks' catalogue records mention the words; the near spellings searched too.
+
+#### Fixed
+
+- The notice of Browse's edition, the letter-level index's download and a cancelled index build wrote over the
+  count of the results, or were not shown.
+- "Type words or a phrase to search the transcriptions" had an unusual word for transcriptions in Hebrew.
+
+Help's Search and Settings sections and the architecture page say so. Tests: `tests/test_desktop_search_idle_qt.py`,
+`tests/test_desktop_search_hints_qt.py`, `tests/test_desktop_search_chips_qt.py`,
+`tests/test_desktop_mode_list_place_qt.py`, `tests/test_text_fits_its_room_qt.py`.
+
+### Desktop: Browse says how to start, and small faults of its bars (desktop)
+
+#### Added
+
+- **Browse by Shelfmark with nothing open shows how to start** (`desktop/browse_idle.py`, new), where some
+  thirty greyed controls stood over two empty panes: what to type, three shelfmarks that open on a click,
+  the last manuscripts opened, Pick from the shelf, Browse by List and Browse by Identification. A click on
+  the tab puts the cursor in the Go to box. A shelfmark that was not found leaves the page, with the text
+  selected to be mended; the tab used to stay at "Loading".
+- **The last manuscripts can be hidden**, as the recent searches of the Search tab: one x, one setting for
+  both (`desktop/start_page.py`, new, the page the two tabs share).
+
+#### Changed
+
+- **One outline goes round the buttons of one choice**: Page, All pages and Reading Desk; the image's two
+  sources (`desktop/widgets/list_switch.py`).
+- **Parallels Search's filter chips wrap** onto a second line, as Search's do. Eight filters were each cut at
+  1,280 px, and needed a wider window at the largest text.
+
+#### Fixed
+
+- A shelfmark opened in the first seconds after the program starts, while the catalogue is being read, failed
+  with "dictionary changed size during iteration" (GS-304). It now waits and opens when the catalogue is read,
+  and the page says so. An index built from a partly read catalogue is no longer kept.
+
+### Desktop: Browse by Identification rearranged (desktop)
+
+#### Changed
+
+- **What narrows the list is on one card over it** (`desktop/catalog_browse.py`, new): the words of the
+  catalogue's description, library, PGP, scholarly transcription and the manuscript features. Each button
+  says what it is set to and opens its choices; the PGP and transcription ones went round three states at
+  each press. What is on stands under them, one chip each, with Clear the filters after the last.
+- **The column is domain, author and work**, all three in sight, each list scrolling by itself. The three
+  were in a scroll area with five more controls. A row's number stands at the end of the row, and the
+  domains open closed.
+- **One line over the table** says how many shelfmarks there are and which are shown, with the arrows to
+  the next page beside it; the row of page buttons under the table is gone. A row's two buttons are
+  always in sight. Domain and Identification share the table's room.
+- **The description's text is an Exact phrase, All words, Any of the words or Without the words**, as in
+  the title filters. Exact phrase is first and the default. "ketubba Fustat" under All words was one
+  phrase; now each is a word of its own, and commas keep phrases together.
+
+#### Fixed
+
+- **The list no longer stays on "Loading..."** when the tab is the first one opened, and the domains
+  appear once they are read, not seconds later. In Hebrew the first list right after the start took two to
+  three times as long as in English: the features' Hebrew names were read beside the catalogue, and now
+  wait for the list (`desktop/catalog_warmup.py`).
+- **"Search in these results" carries the description's words** (GS-284); it searched the manuscripts the
+  words had left out too. PGP, scholarly transcription and left-out libraries are not applied there, and
+  the program says so.
+- A domain's chip is in the interface's language.
+- A catalogue that could not be read offers Retry.
+
+### Desktop: Browse by Identification with images, a page to start from, and selecting (desktop)
+
+As the website's page of the same name.
+
+#### Added
+
+- **A page to start from** (`desktop/catalog_start.py`, new): with nothing chosen, the tab shows twelve
+  subjects, each with a piece of a manuscript of its kind, and six kinds of out-of-the-ordinary
+  manuscripts, all with how many there are; the whole list; and the way back to the last one. It opened
+  with the whole catalogue as a table. The last list is not kept where recent searches are turned off.
+  The twelve pictures come with the program (`shared/subject_pictures/`, written by
+  `scripts/build_subject_pictures.py`): they are there at once, and with no network.
+- **Three ways to see the list** (`desktop/catalog_list.py`, new): Image and text (a picture, what the
+  manuscript is, the first words of its text), Images in four sizes, and the table. The choice is kept.
+- **Selecting** (`desktop/catalog_chosen.py`, new): a box on every manuscript and one that takes the whole
+  list, on all its pages, up to 60,000. The selection stays through pages, views and filters. Over the
+  list is then what to do with it: together in the Reading Desk (one already open is asked about), one by
+  one in the Manuscript Viewer, to a list, to the Puzzle (up to 15 at once), or an Excel file; one alone
+  is opened in Browse or in the viewer. What cannot take as many is off and says how many it takes.
+- **What is selected**: the number, over the list, on the page to start from and in the viewer, opens the
+  shelfmarks, with their titles, under the list each was selected in, to be taken out one by one, a list at a time or all.
+- **The best text there is, and whose it is** (`shared/best_text.py`, new): the first words beside each
+  manuscript, and the beginning of its text in the Excel file, are of the text its page opens on: a PGP
+  or FGP edition, else MiDRASH-Dicta, else MiDRASH-v0.8. The name stands at the end of the line. The
+  details in Pick from the shelf show the same text with the same credit; they had MiDRASH-v0.8 only.
+- **The Excel file** (`desktop/catalog_excel.py`, new) has each one's description, the beginning of its
+  text and its source ("PGP edition (S. D. Goitein)"), its pages, records and publications, the list it
+  was selected in and a link that opens it; its name is asked for, and the one offered says what is in it. It is built in the background, says how far it is
+  and can be cancelled.
+- **What is done with one manuscript**: beside each are the eye, the book and the star, and Catalog and
+  Bibliography with their numbers (`shared/fjms_service.py::get_bibliography_counts`, new); a double
+  click opens it; a right click gives all of it by name, with the Puzzle, joins, the community's
+  corrections and comments, Ktiv and the website. A click makes a manuscript the current one, with a line
+  around it: over the list are then its shelfmark and the same buttons as for one that is selected, and
+  the keys act on it.
+- **The Manuscript Viewer goes through the whole list** (`desktop/catalog_window.py`, new): a band at its
+  top says what the list is of ("Domain: Polemics, Library: The National Library of Russia") and the
+  place in it ("4 of 25,158 shelfmarks"), has a box that selects the manuscript, and shows the ones around
+  it, which can be hidden; the arrows go on past the page's fifty. A manuscript opens on the image its picture shows, such as
+  a microfilm's middle one, and not on its first.
+
+#### Changed
+
+- "Search in these results" and "Parallel search in these results" are Search in these and Parallels in
+  these, on the line with the number.
+- Ctrl+R lands in the view shown, and A+ and A- change its text.
+- **The Manuscript Viewer's toolbars** fold with Hide the toolbars, a button with its name that is always in
+  sight; it was a small unnamed arrow, which a narrow window put under More.
+- **The address of a manuscript in a Word export** is a link; it was plain text.
+
+#### Fixed
+
+- In the Search tab and in Parallels Search, the X of a subject, an author or a work that came with
+  "Search in these" did nothing: it is taken away now, and the status bar says that the results follow at
+  the next search. The chip says the author's or the work's name; it said a number.
+
+### Community: a new page, and what a correction changed (web)
+
+- The Community page (`/discoveries`) is new (`web/pages/community.py`, `community_post.py`, `community_share.py`,
+  `community_parts.py`; `web/pages/discoveries.py` is gone). An open question comes first, with the manuscript's
+  picture and a button to answer it; then findings, joins, corrected readings and notes, each with its own tab and
+  its true number. "Mine" shows a signed-in reader their own.
+- Each finding and question has a page of its own (`/discoveries/<id>`): the image beside the text, the answers, a
+  link to copy and a citation. Its author can edit it and mark a question answered.
+  An old post or correction opens at its address however many came after it.
+- A corrected reading shows what changed, word by word (`shared/text_changes.py`,
+  `web/components/changed_words.py`): on the Community page, on a page of its own
+  (`/discoveries/correction/<id>`), and in My Edits & Comments, for the reader and for the reviewer. The two
+  readings can also be seen side by side.
+- One form shares a finding or asks a question (`/discoveries/share`): typed shelfmark, the shelf, or a manuscript
+  opened recently, with its image; it shows how the post will look. What was written before signing in is kept.
+- Browse names the posts readers wrote about the manuscript, and so does its Comments window
+  (`web/components/readers_line.py`).
+- The comment button is now "Comment or ask" (`web/components/comment_dialog.py`): its window writes a comment, a
+  question or a finding, and for the last two goes on to the Community form with the manuscript and the words in
+  it. It opens from Browse, a search result, Parallels Search, the Joins Lab (with the fragments marked as fitting)
+  and the Fragment Puzzle (with all the fragments on it).
+- A comment written in English reads left to right in the Comments window.
+- A comment or a correction made from a Parallels Search result is about the page that matched, and its volume;
+  it was always saved on page 1.
+- Where a manuscript is in several volumes, a corrected page, a note and a post name the volume, show its image and
+  open it in Browse; so do a link pasted into a text, My Edits & Comments and the admin's waiting corrections, which
+  opened the same image number of the first volume.
+- The account menu opens with what is new for the reader (`web/community_notices.py`,
+  `web/components/user_menu.py`): an answer to their post, another answer in a discussion they joined, a correction
+  that was approved or not accepted. A number on the icon says how many are new; "Mine" on the Community page lists
+  them all. The menu also leads to sharing, asking and the reader's own contributions, and shows the questions that
+  wait for an answer and, for a reviewer, the corrections that wait.
+- A review from the Review tab now records who reviewed and when, as the admin page does.
+- My Edits & Comments no longer has a leaderboard, a reputation number, or the vote buttons that did nothing
+  (GS-104 d). Nothing stored was deleted.
+- Fixed: editing a post always failed; "delete", "hide" and "pin" reported success when nothing was changed
+  (GS-149, for posts, joins and puzzles); a post's manuscripts and images were not shown (GS-305, GS-306); a post
+  with many replies showed only the oldest (GS-326); signing in with Google to answer left the page and lost the
+  text.
+- The page's data is read once and kept for a minute (`web/community_feed.py`), instead of on every visit.
+
+### Browse by Identification: a domain lists all that stands under it, and its number says how many (web + desktop)
+
+#### Fixed
+
+- **A domain lists everything under it in the tree, at any depth.** It listed its own records and those of the
+  parts right under it: nine of the 25 top domains left out manuscripts of their third level, or of a part
+  recorded without its parent. Piyut and its Interpretation listed 24,452 manuscripts and its part Piyyut 51,302;
+  it lists 51,324. "Search in these results", Search's domain filter and the public API's `domains` read a domain
+  the same way (`shared/fjms_service.py::_domains_rows`), so they find more under such a domain, and leave out
+  more where it is excluded.
+- **The number beside a domain is the number of manuscripts it lists.** A manuscript in two parts of a domain
+  counted twice under it (Bible: Texts and Translations: 56,028 beside the name; 48,372). All 202 numbers of the
+  tree now equal their lists. They are counted again once, in about 2 s, and kept beside the catalogue.
+- **"Other" is one domain under each domain that has it.** On the desktop a click on any of the fifteen listed
+  all of them; the chip now names the one it is, "Other (Kabbalah)", and so does the link from Browse.
+
+### Browse by Identification: an author's number is what the author lists (web + desktop)
+
+#### Fixed
+
+- **The number beside an author is the number of manuscripts that choosing the author lists.** It counted
+  titles: a manuscript recorded under two works of Maimonides counted twice (6,832 in the list, 5,164
+  manuscripts). 33 authors named only in records that also have a work were missing from the list. The
+  whole list is also read faster, 0.4 s in place of 3 s (`shared/fjms_service.py`); the numbers kept
+  beside the catalogue are counted again once.
+- **The domains of a row keep one order**, the catalogue's; it was another one at each start of the program.
+
+#### Changed
+
+- **Desktop: the author and work lists follow every filter**, not the domain only: the words, PGP,
+  scholarly transcription, library and manuscript features. A name no longer leads to an empty list. The
+  chosen author or work stays marked, with 0 where the filters leave nothing of theirs.
+  `get_browse_authors` and `get_browse_works` take the filters of `get_browse_results`, through one WHERE
+  (`_browse_where`), so that the numbers and the list cannot differ.
+
+### Browse: a word of the text and its place on the image (web + desktop)
+
+Off by default (`WORD_POSITIONS_ENABLED`) and without data yet: the code and its tests only.
+
+- **Both ways, in both apps.** Pointing at a word of the transcription marks its place on the
+  photograph, and pointing at the photograph marks the word. A click brings the other pane to it.
+  With the keyboard, Tab into the text and the arrow keys walk its words. On a phone, a tap on a
+  word shows a strip cut from the photograph, and a tap on the photograph the line of text. A
+  switch beside the line numbers hides it; it shows only on a page that has places.
+- **One file, one set of rules** (`shared/word_positions_service.py`, `shared/word_positions.py`): a
+  read-only SQLite file with the readings of each photograph and the fit from the photograph to each
+  image the apps may show. FGP's own positions serve only the edition they were made for (sha256 of
+  its text). Any other text is matched, word by word, to the page's automatic reading.
+- **Word, then line, then nothing.** A word that cannot be matched is marked by its line, with a
+  paler colour and a dashed edge. A page whose text does not match, or whose image was not compared with the
+  photograph, or has other proportions than it had then, shows nothing.
+- **Marked as with a highlighter pen.** The paper takes the colour and the ink stays dark, in a box with
+  rounded corners. The recogniser's own cuts are uneven and stop about 0.7 of a letter short of a
+  word's right edge (59,538 words compared with FGP's hand-placed ones); `straightened` makes them
+  even boxes along the line and moves their ends out, never as far as the next word.
+- **An image upside down is noticed.** A library's own image is sometimes the same photograph turned
+  round, which its proportions do not show. Both apps look whether the words lie on ink
+  (`shared/word_positions.py::standing`): the places turn with the image, or are not shown.
+- **The image is known by the address Browse chose** (`web/components/word_positions.py::page_image`), or
+  the one the viewer turned to when that failed (`manuscript_viewer.js::turnTo`): a library may number
+  its images across volumes (Manchester), by leaf (Oxford) or by its own scans (Katz), so an address
+  alone does not tell whose page it is. The website's image answers say whether they are the page's own
+  (`Server-Timing: page-image`, `web/api.py`): NLI's address answers a page it lacks with another
+  page's image, which is never marked; nor is a Cambridge image chosen by its position alone, in either
+  app. The desktop knows a Katz page's image by the scan chosen for it (`ManuscriptViewerWidget.katz_place`). **An image kept by a browser or Cloudflare from before this
+  release says nothing**, so it shows no places until it is a week old or the cache is purged.
+- **The credit names the source of the places** (FGP, or Kraken with the PP-OCRv6 model), apart from
+  the credit of the text. Wherever word places or measured lines are credited it names the author of the
+  reading model, and whose model found the lines and on what that was trained
+  (`shared/word_positions_service.py::kraken_credit`), whole in a pane of any width under the desktop's Measure
+  (`desktop/browse_bars.py::QuietText`). The desktop's data list, and Help under Citing, add
+  links and licences; Help also names the grants.
+
+Tests: `tests/test_word_positions.py` (matching, geometry, the file), `tests/test_word_positions_web.py`
+with `tests/js/word_positions_check.js` (the page's script), `tests/test_word_places_qt.py` (the
+desktop's panes, and the real Browse tab).
+
+### Small faults on the website's pages (web)
+
+#### Fixed
+- **Reading Desk: a long edition's name stays in its column.** The version chooser on a fragment's row
+  was as wide as its name and ran up to 240 px past the column. It now takes the room the row leaves, on
+  one line where there is room, and the name is cut at its end, on a Hebrew page too
+  (`web/pages/browse_toolbars.py`).
+- **Text that faded in the dark theme**: Recto and Verso and the move and remove buttons on the Reading
+  Desk, the headings on What's New. A library code's chip in Browse's "Select Manuscript" window, the
+  shelfmark picker and the Joins Lab had no readable text in some themes: it has the theme's own ground
+  now (`gs-chip-primary`).
+- **Browse by Identification says it is loading**: its sign stays from the page's opening until the list
+  is drawn, and the list no longer waits for the authors' and works' names. `?lang=he` in its address is
+  no longer reported as a part that was not understood, and the reader's last filters come back with it.
+- **Community**: a Hebrew title that opens with a shelfmark keeps its quotation marks and colon in place
+  on the English page; a join's badge reads "Join", not "Join (noun)"; an item opens by "Details" with one
+  arrow, where there were two and no word.
+- **Joins Lab** with no fragment pinned: the start block is in the middle of the page.
+- Recently Viewed on Browse no longer writes a shelfmark twice for a manuscript with no catalogue title.
+- "Login Required" on My Profile and My Edits is centred over its button; Browse by Identification's title
+  is centred in Hebrew, as in English; "Select Manuscript" has its close button on the heading's line.
+
+#### Tests
+- `tests/test_web_page_details.py`, with additions to the Browse start page, Reading Desk and Browse by
+  Identification tests. `tests/test_search_api.py` and `tests/test_web_variant_settings_per_visitor.py` no
+  longer depend on whether this machine has the catalogue database: with it, the public API answers a
+  repeated search from the result it kept, and the tests' second search was never run.
+- `tests/test_browse_image_first_draw.py` waits for the page's second drawing instead of one second, which a
+  busy machine passed.
+
+### The words of a search stay at the top while its results scroll (web)
+
+#### Added
+- **The search's words in the bar that stays.** The form scrolls away with the page, and with it what
+  was searched for. From then on the results bar shows the words and their mode, like a search box, in
+  the free part of its page-number row, so the bar is no taller; with one page of results the row lies
+  over the list's first line. A click goes back to the form, open, with the cursor in the box
+  (`web/pages/search_words_bar.py`, `web/static/common.css` `.results-top-row`). The words are those of
+  the search shown, not what was typed in the box since.
+- **On a phone a bar stays at the top too**: the search's words alone. The count, the filters and the
+  page numbers scroll with the list, as before; the page numbers are also under the list.
+
+### The search page scrolls as one page; example searches before a search (web)
+
+#### Changed
+- **One scroll.** The results had a scroll box of their own under the form, so a window of
+  ordinary height showed two scrollbars and only a few results. The page now scrolls as one, at
+  every width: the form scrolls away, and the results bar (the count, the filters, Search within)
+  with the page numbers stays under the header (`web/pages/search.py` `results-sticky`,
+  `web/static/common.css`). On a phone, where room is shortest, the bar scrolls with the list,
+  as before. The page numbers over the list moved into that bar; a change of page brings the
+  list's first result back under it; Space pages by what shows under it.
+- The form no longer folds itself while the list scrolls (it folded as the results box scrolled;
+  with one scroll that made the page jump under the reader). Escape and its own button still fold
+  it, and a phone still folds it when a search starts.
+- Tidier: less space above and inside the form, and no empty progress row kept while no search
+  runs. At 1280 x 720 (Hebrew) the first result starts 347px from the top instead of 489px. From 1024px the
+  results bar's corner icons keep the end of its first line, so the bar takes two lines where it
+  took three (1100px, English).
+
+#### Added
+- **Example searches before a search.** The results area says what to type in the mode chosen and
+  offers four example searches of that mode, a click away (the search box's own examples,
+  `shared/search_mode_examples.py::mode_examples`); they change with the mode. Under them: Tabular
+  Search, Search the catalogue (where it is served) and Pick from the shelf
+  (`web/pages/search_empty_state.py::render_idle_state`). New Search shows the same. No empty
+  results bar before the first search. An example taken is counted (PostHog `search_suggestion`,
+  `kind=example`).
+
+### A search run again from an offer no longer hangs on an error (web)
+
+#### Fixed
+
+- **A search run again from an offer on the search page now ends as any search does when it
+  comes back with an error** (Fuzzy, Variants, Advanced or the catalogue after a search that found
+  nothing, another choice of transcriptions, "Did you mean", "Search as text instead"): its
+  message is shown, Search returns, and the next search runs. Before, the offer was gone by the
+  time a time limit or a refused query came back, the message could not be shown, and the page
+  stayed "running" and refused every new search until it was reloaded. Each offer now runs its
+  search from the search box's place on the page
+  (`web/pages/search_input_notice.py::InputNotice._box_slot`).
+
+### The badges on a search result open a menu (web)
+
+#### Added
+- **A menu on each coloured badge of a result**: library, PGP, scholarly transcription, domain (and
+  "+2" for a manuscript's further domains) and Printed. It offers "show only these", "hide these",
+  the way back from a filter that is on, and "Open in Browse by Identification" in a new tab. The
+  badges were plain labels inside the card's clickable area, so a click on one opened or closed the
+  card (`web/pages/search_badge_menus.py`; the menu is built when it opens).
+- **"Show only this domain".** The domain filter could only hide. Its button and the count line then
+  name the domain ("Piyyut only") instead of counting the hidden ones.
+- **Browse by Identification takes a library, PGP and scholarly transcriptions in its address**:
+  `library=CUL,JTS`, `pgp=yes|no`, `editions=yes|no` (`web/pages/catalog_browse.py::availability_from_address`).
+  Such an address is the whole state of the page: the last visit's filters do not come back with it,
+  and it is not saved over the reader's own. The page writes these filters into its address too.
+
+#### Changed
+- The scholarly transcription sign marks a manuscript, and its filter asks about the result's page.
+  Where that page has none, the menu says so and does not offer the filter, which would hide the
+  very result that was clicked.
+- Hiding a domain keeps results that also have another one, as before; a note now says so when the
+  result clicked is one of them.
+
+#### Fixed
+- **The library badge could not be read on the dark theme** (1.3:1; now 6.5:1), and the PGP badge had
+  no ground of its own in any theme (its colour names did not exist). All the badges are at least
+  4.5:1 in the three themes.
+- With a field of the filter panel set, the domain filter was dropped, and the excluded manuscripts
+  came back while their exclusion still showed as active (part of GS-293).
+- A result with a long domain name ran past the edge of the screen, and widened the page, from 641px
+  to about 1100px (the compact list). Its badges now go on to a second line.
+- Applying the library or the domain filter in its window brought back the results excluded from the
+  word search.
+- The test of the Space key on the results looked for the script the page had before it scrolled as one.
+
+### A phone's bar at the screen's foot (web)
+
+#### Added
+
+- **On a phone, Home, Search, Browse, Parallels and Menu are one tap away at the screen's foot**,
+  each an icon with its word (the side menu's icons and names), the page shown in the theme's
+  green (`web/phone_bar.py`). Menu opens the side menu. The bar hides while the page scrolls down
+  and comes back on the way up, as the header does; it is not shown in Browse's full screen or
+  reading mode, and it steps aside while a field is typed in. The page's end clears it, and the
+  "How to cite" chip and notices rise above it. Nothing changes above 640px.
+- **The header on a phone**: the site's name beside its mark where it fits, the go-to box (search,
+  the shelf), the language and sign-in. The side menu's button, What's New and the theme button
+  leave it: What's New is the side menu's first row after the pages, with its unread dot (on Menu
+  too), and opens the news in a card; the theme is chosen at the side menu's foot, as before. The
+  header's own 8px at each side give the name its room (NiceGUI's 16px around it are gone there).
+
+### Images of "Ms. Heb." manuscripts outside Oxford (web)
+
+- **451 manuscripts whose image never came.** Every "Ms. Heb." shelfmark was asked for at the Bodleian, those of
+  the National Library of Israel (439), the French national library (11) and Harvard (1) included. The library the
+  manuscript is in now decides (`is_oxford_manuscript` in `web/services.py`).
+
+### The Joins Lab shows three ways to look for the other piece (web)
+
+- **Three ways, side by side.** Beside the fragment stand three cards: **Visual similarity** (with how many
+  suggestions there are), **Fill in the missing words** and **Search the texts**. A fragment opens at the suggestions,
+  as large images; with none known, at the missing words.
+- **Fill in the missing words.** The lines of the fragment's page, with a box wherever the leaf breaks off: on the
+  left, on the right, above, below, or several of them at once (the sides are first read off the transcription).
+  The words typed are looked for where the tear would put them: at the start of the lines of a left piece, at the
+  end of a right one's, in the first lines of the piece below or of the next page, in the last of the one above or
+  of the page before. Any two of the places are enough, a line or two off does no harm, and the closest fit comes
+  first, with how many of the places it has. On 47 known joins, two words in each of four lines brought the
+  missing left piece first for 28 and into the first ten for 34.
+- **The first and the last line of a page.** Beside the fragment's first line a box says that it is the page's first
+  line, and beside its last line one says that it is the last. The words are then looked for only at about that height
+  on a page, and what is written above the first line, or below the last, at the end of the page before or the start of
+  the page after. When nothing stands there, one click searches the whole page. In the simple search, **Place on the
+  page** keeps to the first three or the last three lines. On 33 of the known joins whose lines stand level, one line
+  of words brought the missing piece first for 8 with the box and for 4 without.
+- **Prefixes, Suffixes, Gap between words** at the missing words: each word also with a grammatical prefix or suffix,
+  and up to three other words between two words typed beside one line. All are off at first.
+- **Search the texts**: a simple search, one box as on the Search page, or line by line. Line by line says in one
+  sentence what will be looked for; each line has its own place (anywhere in the line, starts it, ends it) and its
+  distance from the line before. Exact is the first kind of matching; the signs are read as signs in Advanced only.
+- **`|` for a line's start or end.** `|word` starts a line and `word|` ends one, in the simple search (Exact, Variants
+  and Advanced), line by line and at the missing words; `one| |two` is the end of a line and the start of the next.
+  A note beside the boxes says so. At the missing words the sign is exact: the words, all of them, begin or end the
+  line, one line after the other as on the leaf. When no page has them so, one click searches without the sign.
+- **Brackets at the missing words** are looked for as typed, as in the regular search: `]word` finds only a word that a
+  transcription has right after a hole, beside the other words typed with it. A word typed without a bracket is found
+  with and without: pages that have it only with one were missed. "Starts it" and "Ends it" with two words or more also find the pages they missed.
+- **The results come in sight as they are found.** Once a search runs its form folds into one line, what was asked
+  for, with "Change the search" beside it; under it how many pages are read, Stop, and the first results.
+- **The fragment's own panel** has three tabs, Image, Text and Known joins (with their number); the text and the
+  known joins used to be far down the page. A known join is a card with its image, Compare, and a way to work from it.
+- **Results.** A search's results are rows with the lines that matched, the words marked; look-alikes are cards.
+  Marks are words (Fits, Maybe, No), a second click takes one off, and they stay from one search to the next.
+  **Only visual similarity suggestions**, beside the count, narrows a search's results to those the visual similarity
+  also suggests, and says how many they are. The missing words, which give the 100 closest fits, are looked for in
+  every suggested fragment too, and those that fit come after the 100. A search with more than 300 results runs again
+  when the page is opened again: it came back with 300 of them, as if they were all. Images can be made larger or
+  smaller. The table shows what each fragment holds; a click on a shelfmark compares.
+- **What the suggestions are.** They come from an algorithm that went over about half of the Genizah fragments; the
+  page calls them suggestions and says so.
+- **No size filter.** "Exclude size mismatch" and Compare's "Size mismatch" warning are gone: they took two pieces
+  of unlike width for a poor match, and about half of the known physical joins are that unlike. An older link that
+  had the filter on opens without it.
+- **Compare**: the words found are marked in the text, and their lines stand right under the image as well; a click
+  goes to their place. A page with two machine readings shows the one the words were found in. The arrow keys go to
+  the previous and next result, and with Shift to the previous and next image, as in Quick View. The marks have their
+  words, "Add to Puzzle" can be seen, and Previous and Next, with their arrows, stand the right way round in Hebrew.
+- **Start over** clears the search and keeps the fragment and its marks; **Change** goes back to the start page.
+  They replace Reset.
+- **Faster line searches.** A search for lines of words keeps to one page at a time and no longer reads whole
+  manuscripts: 5 to 28 times faster on the searches timed. Lines that run on to the next page are not found in the lab.
+- **On a phone** the fragment is a strip at the top and the three ways are one row under it.
+- **The Help Center's Joins Lab page** is written anew for all this, in both languages. On the whole Help page a
+  Hebrew tip has its side line on the right.
+- Links and sessions from before open as they did: words typed at Line by line, Visual Similarity alone at the
+  first way.
+
+#### Internals
+- New: `shared/line_marks.py`, the `|` read; `shared/torn_lines.py` (`SearchEngine.search_torn_lines`, run in the search workers); `web/pages/joins_ways.py`,
+  `joins_fill.py`, `joins_sentence.py`; `web/components/joins_fragment_panel.py`, `candidate_cards.py`,
+  `joins_simple.py`, `joins_live.py`. `create_joins_lab_page` shrank by 250 lines; its
+  ceiling in `tests/test_size_ratchet.py` follows.
+- `shared/indexer.py`: the text positions `first_lines` and `last_lines` (`EDGE_LINES`), alone or with a place in the
+  line (`first_lines+line_start`); `execute_search` and an edition's page take them.
+- `shared/search_engine.py`: the `one_page` option of a line search leaves out the whole-manuscript documents; a line
+  search hands over its first rows while it runs, as the others do.
+- `web/components/result_keys.py`: Quick View's arrow keys, now Compare's too. `SearchEngine.get_page_readings(uid)`: the
+  text of every machine reading of a page.
+- A Joins Lab search whose page was closed ends, and frees its worker.
+- A shared link and the kept session carry `way`, `fill` and `t` (`web/joins_lab_link.py`, `web/joins_lab_storage.py`).
+- Tests: `test_line_marks.py`, `test_torn_lines.py`, `test_page_edge_lines.py`, `test_joins_live.py`, `test_joins_simple.py`, `test_candidate_cards.py`,
+  `test_joins_fill.py`, `test_joins_fragment_panel.py`, `test_joins_sentence.py`, `test_joins_ways.py`; the lab's
+  older tests follow the new page.
+
+### The Joins Lab says where to start (web)
+
+- **Torn fragments to try.** With no anchor pinned, the Joins Lab lists four torn fragments under its box, each
+  with a line on what is missing; a click pins one. No join is known for three of them; for the fourth one piece
+  has been found and the rest is still missing.
+- **Recently Viewed** beside them: the manuscripts opened in Browse, for guests too (a guest's are kept in the
+  browser alone); a click pins one.
+- **A link to the Joins Lab with a shelfmark that names nothing** left the page empty. It shows the start block
+  now, with the shelfmark in its box and "Fragment not found".
+- The "i" beside the Joins Lab's search types sat on the word Regex; it is in its own place now.
+
+#### Internals
+- `web/pages/joins_start.py` draws the block with Browse's start page's own pieces (`panel`, `clickable`,
+  `fill_recent`, `describe_manuscript`, `my_recent_items` in `web/pages/browse_start.py`).
+- Tests: `tests/test_joins_start.py`.
+
+### A search index whose build did not finish is no longer opened (desktop)
+
+#### Fixed
+
+- **An index built in place that stopped part way was opened at the next start**
+  (`shared/tantivy_commit.py`: `start_build`, `finish_build`). The main index built in place of
+  the current one -- Re-index when there is no room to build beside it, the first build on a
+  computer, the publisher's `build_index.py` -- and the Lab rebuild empty their folder and write
+  the new index there. When such a build stopped -- Cancel, an error, the program closed, the
+  machine switched off -- the folder held part of an index, and the program opened whatever
+  Tantivy found there: after a cancelled Re-index, an empty index, so every search said "No
+  results found"; after a failure past the main commit, an index without its seams or build
+  record. The desktop also took that folder for an installed index, so it offered neither the
+  download nor a build, and the Data Manager listed it as installed.
+  - Each build now writes `build_in_progress.txt` into its folder before it removes or writes
+    anything there, and removes it as its last step, once everything else is written. A folder
+    holding it is no index: `SearchEngine.reload_index` and `LabEngine._reload_lab_index` do not
+    open it, and the desktop's checks (`index_download.index_present`,
+    `data_catalog`'s view of the search index) take it for a missing index, so the start offers
+    the download or a build. A marker that cannot be looked for (access refused, a disk error)
+    counts as one.
+  - The desktop's checks also want the index's `meta.json`, without which Tantivy opens no index:
+    a folder left with only part of an index (a file held open while it was removed) is no longer
+    called installed.
+  - A marker that cannot be removed at the end (held open past about ten seconds of tries) fails
+    the build, with its folder named, rather than reporting an index the program would not open.
+  - The main build's emptying of its folder now goes file by file after the marker: a file of the
+    earlier index held open still fails the build, as before, and what is left of that index is
+    no index either. The Lab rebuild still builds over what it could not remove.
+  - After a retried commit came out short (`IncompleteCommit`), the removal of the short index
+    removes nothing while its `meta.json` stays held, so the marker stays with it.
+  - An index without the marker -- built by an earlier version, or downloaded -- opens as before.
+- Tests (`tests/test_index_build_unfinished.py`, on real Tantivy builds): a Re-index in place and a
+  first build cancelled part way, a build failing after its main commit, an earlier index that
+  could not be removed and a failed Lab rebuild each leave a folder the program does not open and
+  the desktop calls missing (each failed on the code before this change); a finished build, in
+  place and beside the current index, leaves no marker and opens, and so does a finished Lab
+  rebuild; a marker that cannot be looked for keeps the index shut; one held for a moment is
+  removed, one that stays fails the build; a short index whose `meta.json` stays held keeps its
+  marker. Two Lab tests (`tests/test_tantivy_commit.py`) now hold the earlier index's files open
+  rather than stubbing the folder's removal, which the rebuild no longer calls.
+
+### Hebrew: "enter" in the plural, as the site addresses its readers (web + desktop)
+
+#### Changed
+- The Hebrew strings that ask the reader to enter something (a search, a shelfmark, a name, an
+  email address, a password) said "הזן", the masculine singular; they now say "הזינו", the plural
+  the rest of the site uses, with the verbs beside them to match ("ומצאו"). 32 strings, in both
+  apps (`shared/genizah_translations.py`); "your email address" drops "שלך". Browse's lead line
+  also reads "לעיין" for "לדפדף". `tests/test_hebrew_enter_plural.py` fails a new string in the
+  singular.
+
+### Filter Results opens where the reader is (web)
+
+#### Fixed
+- **Filter Results opened out of sight.** Its button stays at the top while the results scroll, but the
+  panel opened over the list's start, so far down the list nothing seemed to happen. The panel now opens
+  in the bar that stays, under its button; taller than the window has room for, it scrolls inside
+  (`web/pages/search.py`, `web/static/common.css` `.results-filters-panel`).
+
+### Desktop: the Search and Browse toolbars follow the text size (desktop)
+
+#### Changed
+
+- **The Search tab's small print follows the text size** (`genizah_app.py::create_search_tab`): the
+  refine badge and its Cancel, the variants' value and estimate, the domain and exclusion notes,
+  Search within the results, the My Library note, the filters' count, the placeholder over the
+  results and Back to previous step kept 10, 11, 12 or 16 px in their stylesheets whatever
+  Settings > Display > Text size said. Their sizes are offsets from the program's size now
+  (`theme.follow_text_size`), and Gap's, the variants' fixed widths and the PGP tag list's grow
+  with the text, as Exclude words' greatest width does (`desktop/widgets::grow_with_text`).
+- **So does Browse's** (`create_browse_tab`): the record line, the place on the shelf, the folio,
+  the page count and the My Library note kept 11 or 12 px, the note under a record's name 11 px
+  (`desktop/browse_toolbar.py::note_span`), and FL and the Reading Desk's shelfmark box fixed
+  widths. The page and volume lists, which kept 100 and 170 px, are as wide as their rows
+  (`desktop/browse_toolbar.py::page_list`, `VolumeList`): the row over the text holds them at any
+  width, and their old widths grown with the text would have made it 1,163 px at the largest size,
+  in a text pane of some 800 px beside the image.
+
+#### Fixed
+
+- **Four places that still needed a wider window at the largest text size** (a 225% Windows font
+  and Largest), found after the text size first shipped:
+  - **Browse's volume list** stayed 170 px, so "כרך 1 (253 pages)" was cut: it is as wide as its
+    rows where the row over the text has room, and where it has not (the image shown at that size)
+    it shows the volume's name without its page count ("כרך 1"), the whole row in its tooltip
+    (`desktop/browse_toolbar.py::VolumeList`, `show_volumes`).
+  - **Search's status line** after an Advanced search ("Showing 133 of 133 results, in 113
+    shelfmarks (searching 42 expanded terms)") made the tab wider than a window 1,024 px wide: it
+    is shortened with an ellipsis where the row is narrower, whole in its tooltip.
+  - **A long tag** in My Lists' item details took most of the window: it is shortened the same way.
+  - **My Lists where the shelf tree is installed**: "Add from the shelf" made the tab wider than a
+    window 800 px wide; its label is shortened where its row is narrower, whole in its tooltip
+    (`desktop/widgets/shelf_pick_button.py`).
+- **What the text size first reached in these toolbars, made to fit as well:**
+  - **Browse's record line** wraps at its words: a catalogue title of 100 letters on one line made
+    the tab some 1,500 px wide (`desktop/browse_toolbar.py::record_line`). An Oxford part's note
+    in it is drawn again when the text size changes, not at the next record.
+  - **The place on the shelf** (library, collection, volume, position) wraps the same way: the
+    longest, a Lewis-Gibson volume's, made the tab some 1,400 px wide.
+  - **Search's exclusion summary** with a long file or list name is shortened where its row is
+    narrower, whole in its tooltip.
+  - **The Variants row** wraps its controls where the row is narrower (English at the largest
+    size needed some 860 px), and **PGP Tags' list** takes its width where the row has room and
+    less where it has not, so both fit beside the side menu in a window 800 px wide
+    (`desktop/widgets/flow_layout.py`, `desktop/widgets::CappedCombo`).
+  - **Focus Search's count** of the shelfmarks its filters leave, drawn again as the filters
+    change, kept 11 px: it follows the text size.
+
+### Desktop: A- / A+ beside the tabs size the program on Browse too (desktop)
+
+#### Changed
+
+- **A- / A+ beside the tabs, Smaller text / Larger text in the side menu, and Ctrl+= / Ctrl+- /
+  Ctrl+0 change the program's text size on every tab** (`genizah_app.py::_step_text_size`). On
+  Browse by Shelfmark they sized the transcription, a rule from when they sized only the result
+  lists: that tab had two pairs of buttons doing the same thing, and none for the program's text.
+- **The transcription keeps its own A- / A+ beside Find**, one size with the Manuscript Viewer as
+  before. In Browse their tooltips read Smaller transcription and Larger transcription and no
+  longer name the keys. In the Manuscript Viewer, a window of its own, the keys still size the
+  transcription.
+- Help's Text size section and the startup tip on text size say so.
+- Tests (`tests/test_text_size.py`): on the Browse tab the keys change the program's size and leave
+  the transcription's; Browse's own buttons change the one it shares with the viewer.
+
+### Exit Edit belongs to the page being edited, and can save; the "Version" chooser to the page shown (desktop)
+
+#### Changed
+- **Exit Edit asks before it drops what was typed, and can save it.** With something unsaved: "Save"
+  (a draft, as the Save button) and out, "Exit without saving", or "Keep editing". A save that does
+  not go through keeps the edit open. The same question comes before another page or version, before
+  the Manuscript Viewer closes (X, Esc, another result opened) and before the program quits.
+- **A message that asks for an account has a Login button** ("Please login to make corrections."):
+  signed in there, what was pressed goes on. Everywhere such a message is shown; Save and Submit
+  after a sign-out show it too.
+
+#### Fixed
+- **A click after the end of a Hebrew line puts the caret at that line's end**, while editing; it went
+  to the start of the next line. Up and Down onto a shorter Hebrew line did the same, and Up could
+  not get past it. In both windows, for lines the window wraps too.
+- **Browse's "Version" chooser is short, as the Viewer's.** It was as wide as its longest reference and
+  pushed Edit and the buttons after it out of sight. The whole row is in its tooltip and in the
+  opened list.
+- **Saving or sending a correction keeps the page's editions in "Version"**, in both windows, and
+  Browse's link to the page's Princeton record; the chooser names the correction whose text is shown.
+- **Another page no longer opens in edit mode, nor gets the last page's text.** Edit mode stayed on
+  when another page, volume, result or manuscript was shown, and Exit Edit then put the first page's
+  text under the new page's number. Now moving on, choosing another version, View All and the Reading
+  Desk end edit mode, in Browse and in the Manuscript Viewer. "Keep editing" stays on the page, with
+  the page list, volume, View All and "Version" as they were.
+- **Exit Edit gives back what was on screen, as it was drawn.** In the Viewer an edition's own
+  `*note*` lost its stars and turned red, an English translation was laid out right to left, and on
+  a page with no text what was typed stayed; Browse lost the marks of the search and the layout of
+  every version. After Save it gives back the saved draft, and "Version" names it.
+- **What arrives while editing leaves the edit alone.** The catalogue record, the editions or a
+  switch of Translations drew the page again over what was typed. Browse also took the edited text
+  for the page's V0.8.
+- **"Version" lists the shown page's versions only.** It kept the last page's corrections and
+  editions when the corrections server did not answer or the new page had no editions, and Find
+  Parallels could send them. In Browse an edition chosen on the second page could show the first
+  page's text, and switching volume left the first volume's editions. A page's own corrections are
+  there again on returning to it.
+- Choosing V0.8 on a page with no text empties the pane in both windows. Find Parallels from a My
+  Library file in the Viewer sends that file's text, not the page shown before it.
+
+#### Notes
+- New module `desktop/edit_mode.py`; `apply_line_numbered_text` ends edit mode before it draws
+  over an edit, so a way to another page that does not ask still cannot mix two pages.
+- `desktop/corrections_ui.py::signed_in` is the one place that asks for an account;
+  `desktop/browse_toolbar.py::VersionList` is the short chooser.
+- New module `desktop/widgets/line_ends.py`: Qt takes a point past the end of a right-to-left line for
+  the start of the next one; it corrects the click and the arrow keys while a text is edited.
+- Tests: `tests/test_edit_mode_page_change_qt.py`, both windows through their own handlers;
+  `tests/test_line_ends_qt.py`, which fails if Qt no longer needs the correction.
+- Left as an open issue: `docs/open_issues.d/2026-12-23-browse-edit-view-all.md`.
+
+### Desktop: the website's icons in the Joins Lab, the community windows, the puzzle and the rest of the program (desktop)
+
+- **What draws icons now** (Settings > Display > Icons: *Classic* still shows the emoji each one
+  had, except where words alone replaced a mark, listed below):
+  - **The Joins Lab**: the query rows' info, options and remove buttons; the cards' actions and
+    their right-click menu; the Visual Similarity toggle, Export and the bulk bar; the anchor's
+    image controls and actions; the known joins and their rows; the Compare window.
+  - **The community windows**: discoveries, comments, corrections, votes, pins, private notes,
+    the author's name, replies, hide and show, edit and delete, and the joins window.
+  - **The Fragment Puzzle's toolbar.** Publish is the website's arrow to a line, still on a
+    green button once the join is published.
+  - **The fullscreen image window** and the Reading Desk's image controls (rotate, reset, move,
+    close), the brightness and contrast sliders' signs, the shelf picker's image controls, and
+    its rows' signs: an amber document for a scholarly transcription and a link for joins, as on
+    the website, readable on a chosen row.
+  - **Search and Parallels Search**: pause, pausing and resume; in the Parallels tree, the link
+    of a match across paragraphs and the blue tag of a marked word, and the open book of a
+    manuscript's part, now beside the words and not inside them.
+  - **Community's** refresh buttons and the lists' messages (sign in, offline, an error), and
+    the buttons of the text filter, the compound search and Go to.
+- **A candidate's badge in the Joins Lab** is one icon, amber as on the website, at the end of
+  the shelfmark on the card, in the table and in Compare: an anchor for the anchor itself, two
+  arrows for a candidate found by its other side and, for a visual look-alike, the Visual
+  Similarity icon in place of an eye, which is View everywhere else. Its tooltip says which; the
+  first two are also said in a word, but for the table, whose narrow column cut it. The three
+  places take it from one rule; the card had a copy of its own.
+- **Parallels Search's main results and the flat list show the score's marks.** A match across
+  paragraphs, a marked word beside the match and a condition's page said so only in the Filtered
+  and Excluded groups: the rows loaded in batches wrote the bare score.
+- **The Joins Lab's cards and the comment and discovery lists' items** have one border, their own;
+  the same border was drawn round every label inside them. A card's action buttons stand together,
+  as the marks above them do; a wide card spread them over its width.
+- **For screen readers**: a sign beside words is named by what it says (Pinned, Private,
+  Responses, Community Rating), and every icon-only button in the puzzle, the fullscreen window
+  and the Joins Lab has a name.
+- **A crash as the program closes** (`desktop/qthread_exit.py::destroy_windows_at_exit`). PyQt
+  destroys the windows while it walks its own table of objects, and the table can grow under it:
+  the process then ends with an access violation. Whether it does turns on how many objects are
+  alive; the new icons brought one test file to that point. The windows are now destroyed just
+  before that step, in the program and in the tests.
+- **What stays text**: page and result arrows, the triage marks (✓ ? ✗), the variant levels, zoom's
+  - and +, table cells' ✓, and the reports, which are text files. The bibliography's headings, the
+  printed mark and "Translating..." lost their symbol and keep their words.
+- Help names these buttons in words, in both languages, where it showed the old symbol.
+- `desktop/widgets/icons.py::IconLabel` is a label that begins with a drawn icon, in the text's own
+  height and colour, in either direction and either style.
+- Tests: `tests/test_kept_qthreads_exit_cleanly.py` (PyQt's crash made to happen, and gone with the
+  windows destroyed first), `tests/test_desktop_icons.py` (no symbol left in any string of the desktop's code but a
+  short list, the icon label's place, colour, name and Classic emoji, the fullscreen window, the
+  puzzle's toolbar, the Joins Lab's buttons and badge, a discovery's hide button, a card's border),
+  `tests/test_comp_flat_markers_and_xlsx_columns.py` (the marks on rows loaded in batches),
+  `tests/test_join_workbench_vs.py` (the badge's order, icon and words, and its three places),
+  `tests/test_pause_resume_ui.py`, `tests/test_passage_cues_desktop.py`,
+  `tests/test_community_tab_off_ui_thread.py`, `tests/test_shelf_picker_desktop_round4.py`,
+  `tests/test_join_workbench_compare_details_qt.py`, `tests/test_join_workbench_rotate.py` and
+  `tests/test_desktop_accounts_without_username_qt.py` (the icons where the symbols were).
+
+### Desktop: a calmer Browse, four lines over the text instead of eight (desktop)
+
+#### Changed
+
+- **Browse by Shelfmark puts each control beside what it acts on** (`desktop/browse_bars.py`, new),
+  none of them in a menu. In a window 1,280 px wide the text and the image begin 190 px from the
+  top, where the text began at 279:
+  - **The manuscript's card**: its shelfmark between the arrows to its neighbours on the shelf, its
+    library and system number, its title and its place on the shelf; Info, Parallels, "Open in:" and
+    the other sites, lists, Add to View, Save, the link and Translations (Add to View and
+    Translations were icons without words).
+  - **One Go to box** takes a shelfmark, a system number or an FL number, in place of three.
+  - **The page bar**: the page, Page / All pages, Cite, Print; then what is known about the manuscript
+    (catalogue records, bibliography, measurements, visual similarity, joins), each shown only when
+    there is some, with its number. Thin lines part the page's controls from what is known, and that
+    from the joins.
+  - **Over the text**: its version, Edit, the comments, Find and the letters' size. The **#** button is
+    over the line numbers, on the right in both languages. "Find:" stands outside its box.
+  - **Over the image**: one bar with its source, zoom, rotation, the sliders and Hide Image.
+- **The arrows to the next page and the next manuscript** are the website's, larger than the marks
+  they replace; zoom in and out are magnifiers, in the Manuscript Viewer too.
+- **Buttons there have no frame** until the mouse is on them (`theme.FLAT_ROLE`); one that is on
+  keeps the green look of the toggles. A narrow window wraps whole groups onto another line.
+- **The image's sliders are closed at first** in the Manuscript Viewer too, on every screen, and hold
+  the rotation by any angle.
+- The image has two fifths of the width when a manuscript opens.
+
+- **All pages has the images** (`desktop/all_pages.py`, new), as on the website: every page's image
+  beside its text, with its own zoom, rotation and sliders and its credit under it. Scroll either
+  side and the other goes to the same page. Only the images near the page in sight are fetched and
+  held. It opens at the page Browse was on, and no longer closes when the manuscript's record arrives
+  after it. The page's version and Edit wait until the view is left.
+- **Browse's keys work wherever the cursor is** while it is in front, an empty Go to box included:
+  Ctrl+PgDown / Ctrl+PgUp the next / previous image, Ctrl+Shift+arrow the next / previous manuscript.
+  They worked only with the cursor on the page. Ctrl+arrow goes to the next / previous image too.
+  Once Go to has opened a manuscript, the cursor leaves the box.
+
+#### Added
+
+- **Print** (`desktop/print_page.py`, new), beside Cite, as on the website: this page's image and text,
+  either alone, or every page's text, with the shelfmark and how to cite it. A preview
+  opens first. An image has its library's credit under it, and an image alone no other.
+- **Recently viewed manuscripts**: the clock beside the Go to box, as on the website.
+- **The FL number** of the page on screen, with the shelfmark and the system number, in the copy
+  button's menu.
+
+#### Fixed
+
+- In Hebrew the manuscript's place on the shelf was read in the wrong order, and the right edge of
+  the text's frame was cut off.
+- A line of text that ends in spaces had the edge of its first letter cut at the right margin, mostly in
+  FGP and PGP transcriptions.
+- On a screen at 125% to 300% the last word of some labels was cut.
+- A My Library file no longer shows the page list and the records of the manuscript open before it.
+- At the largest text size Browse with the image fits a window 1,024 px wide; it needed 1,162 px.
+
+Help's Browse section, the startup tip and the architecture page say so. Tests:
+`tests/test_desktop_browse_bars_qt.py`, `tests/test_desktop_all_pages_qt.py`.
+
+### Desktop: every column filter reads an exact phrase, all the words or any of them (desktop)
+
+The title filter's three choices (`2026-12-21-title-filter-modes.md`) are now in the filter of every
+text column: Library, Shelfmark, Title, Snippet and Domain in the Search table; Library, Shelfmark,
+Title, Context and MS Context in Parallels Search. So one filter can keep "T-S 12, ENA 2" or the
+snippets that hold two words in any order.
+
+- One rule for all of them, `shared/title_filter.py`, unchanged: terms are split on spaces, or on
+  commas where the text holds one, for terms of several words, as most shelfmarks are. A filter saved
+  with an earlier session has no mode and reads as the exact phrase.
+- The line in the Manuscript Viewer that names the filters behind its list says the mode too.
+- Four faults beside it:
+  - The hint under the choices was cut in English, where it takes two lines.
+  - The snippet and context filters read the hit's marks (`*word*`), so a phrase that ran over the
+    edge of a hit was never found. They read the text as it shows.
+  - A Library filter in the Search table did not light the column's funnel.
+  - Parallels Search's Src column had a funnel whose filter nothing read; it is gone.
+- The website's shelfmark and text boxes still read one phrase.
+- Help says so, in both languages.
+- Tests: `tests/test_title_filter.py`, `tests/test_result_view_window.py`,
+  `tests/test_comp_viewer_filters.py`.
+
+### Browse with no manuscript open says where to start (web)
+
+#### Changed
+- **Browse's start page.** With no manuscript open, Browse showed one line and three shelfmarks in
+  an empty page. Under the shelfmark box it now says what to type, with three shelfmarks to click
+  and the NLI system number as the other way in, then three panels side by side, stacked on a
+  phone (`web/pages/browse_start.py`):
+  - **Recently Viewed**: a signed-in reader's Recently Viewed list (the one My Lists keeps, with a
+    link there); a guest's, the manuscripts opened in this browser (kept in the browser's own
+    storage, their system numbers alone; nothing is kept on the server). Each with its library and
+    catalogue title; none yet, a line saying they will be listed here.
+  - **Start from a collection**: the seven largest libraries in the shelf tree, with their
+    manuscript counts as Pick from the shelf shows them; a click opens Pick from the shelf at that
+    library. Not shown where the shelf tree is not served.
+  - **Not sure where to start?**: a random fragment (as on About) and three manuscripts with a
+    line on each.
+- Hebrew: the lead line reads "הזינו מספר מדף כדי לעיין בכתב היד" (plural, as the site addresses
+  its readers).
+
+#### Added
+- **Recently Viewed with a manuscript open.** A clock beside Pick from the shelf (on the green
+  card; a phone's in the lookup bar) opens the same list, read again each time it opens, the
+  manuscript open left out; a click opens one. Search has the same clock for its history.
+- **Start over / התחל מחדש.** Browse had no way back to its start page: `/browse` always opens the
+  last manuscript and Reading Desk again. Start over, on the green card's line (a phone's ⋮ menu,
+  last), closes the manuscript and the Reading Desk, forgets the place kept for the next visit and
+  shows the start page; what was open stays in Recently Viewed. The path line under the title
+  begins with the page's own name, Browse by Shelfmark, which does the same.
+
+### The Reading Desk in one bar (web)
+
+#### Changed
+
+- **The Reading Desk has one bar above its panes, where it had two** (`web/pages/browse_toolbars.py::desk_bar`,
+  `web/pages/browse.py`): the desk's green heading (its name, how many fragments, Open in Puzzle,
+  Back to Page View) and the add bar under it (the shelfmark box, Add, Pick from the shelf, Add
+  from List, and the count again) are one light bar, as the manuscript page's bars: the desk's name
+  and its count once; what adds to it; Open in Puzzle and Back to Page View. Nothing was removed.
+  Each group wraps whole: one line where it fits with every tool named; narrower, one line still,
+  Pick from the shelf, Add from List and Open in Puzzle as icons (their names kept as aria-label
+  and tooltip; measured for a desk with and without Open in Puzzle, in either language); narrower
+  still, two lines (the name and the way out, then what adds, named again); on a phone the name
+  and the way back on the first line, the box and its tools, as icons, on the second. At 1440px
+  the images start about 120px higher.
+- **Add to Reading Desk is in the page bar's view switch**: One page, All pages, Reading mode,
+  Reading Desk (`web/pages/browse_toolbars.py::view_switch`), where it was an icon among the
+  manuscript's actions on the green card. A phone keeps it in the
+  card's ⋮ menu. The page bar's tools give up their words for icons where the first line has room
+  for the icons only (re-measured with the new option), and wrap, named, where it has not.
+- **"1 fragment"**, where the count read "1 fragments" (Hebrew "קטע אחד"; `desk_count`).
+- **Each text's version chooser is on its fragment's row**, between the fragment's name and its
+  move and remove buttons, where it was a row of its own under it. A text pane narrower than about
+  540px gives it the row's second line; the move and remove buttons wrap together, never one alone.
+- New string: "1 fragment".
+
+### Quick View: each control beside what it acts on (web)
+
+#### Changed
+
+- **The search page's Quick View has its controls on two lines and two heads where they were in four places**
+  (`web/pages/search_results.py::open_advanced_dialog`, the bars' pieces in
+  `web/pages/quick_view_bars.py`, their CSS in `web/static/common.css`, `.qv-*`). Nothing was
+  removed; on a wider screen nothing went behind a menu.
+  - **The manuscript's row**: its name and title; Browse and Parallels Search (it was Find Parallels
+    in an Actions card at the foot) and the list's star; then what is known of it (the
+    bibliographies, the catalogue records, PGP, FJMS) and the joins (they were under the text), the
+    joins drawn as the others. The source, the page and the result's number were chips there: the
+    source is the text's head's now, the page the pager's, the result's number the green bar's.
+  - **The page's line**, under it: previous, the page, next, its words, Puzzle (Add to Puzzle; it was
+    in the manuscript's row, though it adds this page), and the subjects at its end (they had a line
+    of their own); a subject listed twice (Piyyut, under two Hebrew names) is shown once.
+  - **The text's head**, as Browse's: the version chooser (and beside it "Source:", the version the
+    search found the hit in, only while the chooser names another: the same name twice read as a
+    doubled label), the dictionaries' switch
+    (its hint in a small row under the head, while it is on), then copy, Edit and Send comment, and
+    the line numbers' button above the numbers; a narrow head wraps the line numbers' button with
+    the tools, never alone at the next line's other end. The chooser, the dictionaries and Send
+    comment were in a row under the text.
+  - **The image's head**: its tools first, Hide image at its end (it was in the manuscript's row);
+    hidden, Show image comes back at the end of the text's head, where the image was.
+  - **A phone**: the shelfmark, Browse (named now, not its icon alone), the star and a ⋮ on the
+    first line, the title and what is known on the second. The ⋮ holds what a wider screen has in
+    sight (Parallels Search, Add to Puzzle, Hide or Show image, the joins); Edit and Send comment are
+    their icons, keeping their names. The bars' buttons are 36px there and the tabs one short line
+    (an icon beside its name): the text starts 100px higher on a 390x844 phone.
+  - **FJMS and PGP**, opened from their buttons, come into sight: on a wide screen they are under the
+    text and the image, which fill the screen, and the button seemed to do nothing.
+  - The Actions card at the foot went: Browse the shelfmark, Find Parallels and Copy Text are in the
+    bars, and while editing the edit bar has Copy Text (the editor's text as typed).
+
+#### Fixed
+
+- **Quick View's full screen has one Exit**, the header's button (it reads Exit Fullscreen while on, and Esc
+  presses it): a second in full screen's own bar read as two.
+- **Quick View's text and image are in sight together under the bars**: the image's foot was 180 px
+  under the fold of a 1440x900 screen, the image's panel a fixed 70% of the screen tall. They fill
+  what the bars leave, however many lines the bars wrap to (the scroll area is a size container),
+  with 4px between a card's head and its text or image (16px each, and the text 40px more under).
+- **Quick View's full screen has the image's whole toolbar and its credit** (it had zoom, one turn and
+  reset, and no credit): the normal layout's image card, drawn once for both
+  (`open_advanced_dialog::_draw_image_card`). Its text fills its pane (it sat against the pane's far
+  side), and the empty bar over its own bar went, with the space under it. On a phone the text is
+  over the image, each the screen's width (side by side they were a third of it each).
+- **On the English site a Hebrew text filled Quick View's text pane** (it sat against the pane's
+  left, its line numbers in the middle), as on Browse.
+- **On a small phone Quick View's text and image cards ran past the screen's edge** (a rule making
+  every dialog's card the screen's width reached the cards inside it); the text has the width the
+  dialog's margin leaves it.
+
+### The manuscript page: three bars, each control beside what it acts on (web)
+
+#### Changed
+
+- **Browse's single page has three bars where it had four** (`web/pages/browse.py`, the bars'
+  pieces in `web/pages/browse_toolbars.py`, `web/pages/browse_reading.py`,
+  `web/components/plain_record_link.py`). Nothing was removed and
+  nothing went behind a menu on a wider screen: ten controls moved to the thing they act on.
+  - **The green card** ends the shelfmark's line with the go-to box and Pick from the shelf; the
+    lookup's own card above is hidden while the card has them, and comes back with what was typed
+    when nothing is found. Its second line is the manuscript's labelled links (Metadata, Parallels
+    Search, Ktiv, the library's pages), then its actions after a rule: a list, the Reading Desk
+    (from the page's bar), copy the shelfmark, copy the link. Its last line is the place on the
+    shelf, then the plain record (from the card's corner).
+  - **The page's bar**: the page and its arrows, then one switch for the view (One page, All
+    pages, Reading mode; on a wider screen the reading mode's button left the card); the page's own
+    tools, named (Print, Comments, List), their names giving way to their icons only where the bar's
+    first line has no room for them (the icon keeps the name in its tooltip); the facts about the page
+    at the end (catalogue records, measurements, Visual Similarity, Joins, then Puzzle beside the
+    joins), Joins and Puzzle named as the facts are. Comments and List draw their names at one size,
+    Joins and Puzzle at the facts' size. At 1440px the names take the bar to two lines, the facts on
+    the second.
+  - **The image's head**: the image's sources and their links beside the image they choose (they
+    were on the page's bar), then zoom; rotate, reset and the image adjustments; full screen and
+    Hide image (was Toggle Image on the page's bar).
+  - **The text's head**: the version; copy, print, Edit, Send comment; the text's size and the
+    dictionaries; line numbers above the numbers, at the text's start (the pane's right for a Hebrew
+    text in either language). While the image is hidden, Show image leads the head, on the image's
+    side, where Hide image was. One line wherever it fits (it was two below 440px, room or not); when
+    it does not fit, whole groups wrap. The head keeps its own height: shrunk inside the text's card,
+    its second line had run across its border. On the English site a Hebrew text now fills its pane,
+    its numbers at the pane's edge (they stood in the middle of the pane).
+  - A row too narrow for its controls wraps whole groups, never a single icon onto a line of its
+    own: the card's actions, the image's three groups and the text's head (version and reading
+    tools on one line, the actions on the next) each keep together. A narrow card shows Pick from
+    the shelf as its icon, its name in its tooltip.
+  - On a phone: the lookup's card stays, the card keeps its shelfmark, copy, share, reading mode
+    and ⋮, which now also has Add to Reading Desk and Joined Fragments. The card is two lines where
+    it was three (⋮ stood alone between previous and next): the shelfmark, its tools and ⋮, then
+    previous, the title and next; a long shelfmark is cut with "...". The page's bar is two lines
+    where it was three, with no ⋮ of its own: the pager and One page / All pages, then the page's
+    comments, its list and the puzzle, in sight, with the catalogue records, measurements and Visual
+    Similarity after them (in English, whose names are longer, the last of these can take a third
+    line). The page's name is out of sight there (its box shows the page), still read out. The
+    image's sources sit above its tools in the image's head, which has Hide image too; Show image
+    leads the text's head, and a page without a text has Show image and its print menu on the page's
+    bar. On a phone at 390px the image starts about 56px higher than before in Hebrew.
+- The comments and joins buttons take a name (`web/components/notes_display.py`,
+  `web/components/joins_panel.py`, `label=`), shown on the page's bar.
+- New strings: "Go to shelfmark", "Print" (`shared/genizah_translations.py`).
+
+### The dictionaries switch: its letters alone, no "New!", its hint under the text's head (web)
+
+#### Changed
+
+- **The dictionaries switch on Browse is its letters עع alone** (`web/components/blau_panel.py`,
+  `web/components/dictionary_lookup.py`, `web/static/common.css`): a round button as the text head's
+  other icons (copy, print, line numbers), in their colour and at their size, named "Judeo-Arabic
+  dictionaries" in its aria-label and its tooltip saying what a press does. It was a grey outlined
+  pill with the letters and a bold label from 640px. Turned on, it is tinted, as before.
+- **Its promotion has ended for good**: no amber highlight, no "New! ... !" label and no amber dot
+  on a phone until the visitor first turned the lookup on. The lookup itself is unchanged and still
+  starts off for each visitor. `/reset-hints` no longer has a dictionaries mark to forget, the
+  "New!" label's translation is gone, and the `dictionary_switch` event in PostHog sends `on` alone
+  (no `was_new`).
+- **While the lookup is on, its hint and "type a word" are a small row under the text's head**,
+  above the text ("Click a word to look it up in the dictionaries" and the keyboard button;
+  `DictionaryLookup.switch(..., hint_row=)`, `web/pages/browse.py`). In the head they took a line
+  of their own: at 1440px the head is now one line, on or off. The reading mode still moves the
+  switch and "type a word" into its bar and back (`browse_reading.place_dictionary` puts each back
+  where it was drawn), and hides the row.
+
+### Browse on a phone: the image higher, its head one line (web)
+
+#### Changed
+
+- **On a phone the manuscript's image starts higher on Browse**: 497px down the page in English and
+  457px in Hebrew at 390px (English: 547px before). Nothing was removed; on a wider screen nothing changed. A phone keeps the lookup's
+  own card: the site header's box is not the same (it takes "T-S NS" for a text search, where the card
+  offers the shelfmarks that begin so).
+  - **The image's head is one line**: its sources, zoom, full screen, and rotate left and right,
+    reset, the image adjustments and Hide image in sight where they fit that line (full screen, one
+    source, a wider phone), in a ⋮ beside full screen where they do not (they were a second line of
+    icons). The browser measures it (`browseFitImageHead` in Browse's page script) when the head is
+    drawn and when its width changes: shown, they must add no line to the head (whatever else is on
+    it, the Bodleian's links too) and run past nothing. Each ⋮ entry presses its own button, so it works as on a wider
+    screen; the ⋮ opens over full screen, and neither full screen nor the reading mode offers Hide
+    image, in sight or in the ⋮, as on a wider screen (`web/pages/browse_toolbars.py::_phone_image_menu`). Where the sources and the tools do not fit
+    one line (three sources, a narrow phone), the tools wrap whole to a line of their own.
+- **Reset Image is an icon of its own** in the image adjustments' rows (the panel's and the fullscreen
+  editor's), at every width, with its words beside it only where they add no line to the row (on a
+  phone they took a third line). Its icon is
+  not Reset View's (`web/pages/browse_image_tools.py::RESET_IMAGE_ICON`). On a phone the three
+  sliders share their line with Invert and Reset Image, none narrower than 44px.
+
+### The title filter reads an exact phrase, all the words or any of them (web + desktop)
+
+A user asked to filter search results by title for "תענית או תעניות או צום או צומות" in one go.
+The title filter applied after a search now has a mode beside its text:
+
+- **Exact phrase / ביטוי מדויק** (the default): the text as typed, one case-insensitive
+  substring of the title -- what the filter always did.
+- **All words / כל המילים**: every term is in the title.
+- **Any of the words / אחת המילים**: at least one is.
+
+In the two word modes the terms are split on spaces; when the text holds a comma, the commas
+split it instead, so a term may be several words ("צום גדליה, תענית"). Quotation marks group
+nothing, since Hebrew titles hold them inside words (שו"ת). Each term is still a substring
+("תענית" does not find "תעניות"). "Does not contain" negates the mode's verdict.
+
+- One rule, `shared/title_filter.py` (`title_terms`, `title_matches`), read by the website's
+  Filter Results panel (`web/pages/search.py`: the mode is a menu inside the title box, whose
+  column is now the wider one; a select under the box read as a separate control), the desktop
+  Search table's Title column (`desktop/result_view.py::text_matches`) and the desktop Parallels
+  Search Title column (`desktop/comp_view_filter.py::text_matches`).
+- Desktop: three choices in the Title column's filter dialog
+  (`desktop/column_filter_dialog.py`, `title_modes=`); the rule keeps its `mode`, saved with the
+  session. A rule saved before has none and reads as the exact phrase.
+- Only the title takes a mode here; the desktop's other columns follow in
+  `2026-12-23-column-filter-modes.md`.
+- Both apps show "words are separated by spaces; for terms of several words, separate them with
+  commas" while a word mode is chosen.
+- Website: Enter in the shelfmark, title or text filter box applies the filters, as the panel's
+  Apply Filters button does; before, it did not apply them.
+- Tests: `tests/test_title_filter.py`.
+
+### Community, Parallels Search and five dialogs in the theme's colours (web)
+
+- **Community, Parallels Search, the correction editor, the anchor viewer and the catalogue,
+  Visual Similarity and comment dialogs take their colours from the theme**, as Browse does since
+  the design review's first web item. In the dark theme they had kept light-theme colours: the
+  correction editor's white bars, whose title was white on white; Community's pale red and green
+  text boxes; the catalogue dialog's pale section bars; Visual Similarity's pale rank and library
+  badges; the anchor viewer's cream text panel. The anchor viewer's text panel is now the theme's
+  card in every theme (it was cream in all three), and the Puzzle Join dialog's head the site's
+  masthead colour (it was cyan).
+- The catalogue and Visual Similarity dialogs keep their own purple and orange heads, now named once
+  in `web/static/common.css` (`--dialog-catalog`, `--dialog-vs`) with a lighter text shade for the
+  dark theme.
+- New classes in `web/static/common.css` (`gs-muted`, `gs-ground`, `gs-on-frame`,
+  `gs-soft-negative`...) name the theme's colours for these pages; Quasar's theme colours
+  (`color=negative`, `text-positive`) replace its fixed ones (`color=red`, `text-green-500`).
+- `tests/test_page_colour_ratchet.py` pins what is left in each file (a list's default colour,
+  the anchor viewer's full-screen black and a join's red marks): a fixed colour added fails it.
+- **Parallels Search keeps Options, and Find Parallels, beside the text on a laptop screen.**
+  Below about 1430 px of window with the side menu open, the Options pane dropped under the text
+  and the run button went off the bottom of the screen: the text pane started from the one-line
+  width of its paragraph separator row. It now starts from nothing and keeps at least 24rem, so the
+  panes stack only on a narrow window or a phone
+  (`tests/render_smoke/test_parallels_panes_side_by_side_render_smoke.py`).
+- Not changed: the Search page and its results, the Fragment Puzzle, and every other layout.
+
+### A library that does not answer is no longer shown as a missing image (web)
+
+#### Fixed
+
+- **An NLI outage read as "Image not available", for good** (design review 2026-12, web item 0;
+  a reader's survey answer and session recording of 12 December). While NLI's circuit breaker was
+  open, its image routes answered 404, the answer for an image that does not exist, and the viewer
+  gave up.
+  - `/api/nli_image/{fl_id}` and `/api/nli_image_by_sysid/{sys_id}` answer 503 with `Retry-After`
+    when NLI did not answer: the breaker open, a timeout, a failed connection, a 5xx, a 429. 404
+    is kept for an image NLI does not have (an id it no longer knows is still not an outage).
+    `Retry-After` is the breaker's time left, or its 60-second window while it is still closed.
+  - A manuscript whose image list did not come because NLI did not answer is remembered as an
+    outage, not as having no images (the same 60 seconds as before): asked again meanwhile, the
+    route says 503, not 404.
+  - Each request learns whether NLI failed it from the breaker itself
+    (`shared/nli_circuit_breaker.py::watch_trouble`), which every NLI call site already reports
+    to; no helper passes a flag up.
+  - The same for Cambridge's fallback to NLI's image, and `/api/proxy_image` names its wait for
+    NLI's hosts. At Cambridge, Manchester, JTS and Katz a timeout or a failed connection answers
+    503 with `Retry-After`, as an open breaker there already did (it was 500, or 502 at Katz).
+- **The image viewer says so** (`web/static/manuscript_viewer.js`): when every source has failed,
+  it asks the website's route once more what happened. For a 5xx or a 429 it says "The library's
+  image server is not answering", tries again by itself after the route's wait (five times, about
+  a minute apart), and gives a "Try again now" link; the image then starts again from its first
+  address. If the route answers with the image (the library came back meanwhile), the image is
+  loaded again, once. A synthetic record, which skips NLI, is asked too: its library image comes
+  through the website's own route. When the last fallback has no image, the image's first
+  route is asked too: a library that is not answering (a Cambridge 503 before NLI's 404) is not
+  hidden by its fallback. A missing image still says "Image not available". Browse, its full screen and Quick
+  View carry the texts in the reader's language (`web/components/image_resolution.py::
+  failure_label_attrs`).
+
+#### Tests
+
+- `tests/test_image_outage_answers.py`: the routes' 503 and its wait, against 404 for a missing
+  image; a remembered outage stays 503; the other libraries' timeouts; the breaker's note of a
+  request's trouble (per thread, nesting). 12 of its 15 tests fail on the code before.
+- `tests/js/manuscript_viewer_credit_check.js`: the viewer's message, its wait from Retry-After,
+  "Try again now" putting the image back, the stop after five tries, an image shown again when the
+  route answers with it (once, and only for an image type), a synthetic record's Cambridge
+  image, the first library's outage or image behind a fallback's 404, 404 unchanged, and that a library's
+  own address is never asked from the page.
+
+### Joins Lab and the Joined Fragments dialogs in the site's look, in all three themes (web)
+
+#### Changed
+
+- **Joins Lab and the Joined Fragments dialogs take their colours from the theme** (design review
+  2026-12, web item 2), as Browse does. `web/pages/joins_lab.py`, `web/components/joins_builder.py`,
+  `joins_panel.py` and `known_joins_group.py` had 28 hex colours, 57 Tailwind colour shades and 22
+  of Quasar's colours by name (`color=green`, `text-white`), the same in the light, parchment and
+  dark themes; now none. No control moved and none does anything new.
+  - The heads of Joined Fragments and Join Fragment are the theme's masthead (green on light, brown
+    on parchment, deep green on dark, white on it); they were green in every theme.
+  - Joined Fragments, when the fragment has joins: the theme's main colour on its active ground,
+    with the theme's ring (it was green on pale green). The fragment on screen and the fragment
+    chosen to join: the active ground and the focus border.
+  - Their buttons, badges and links are in the main colour (they were Quasar's green, blue, purple
+    and orange); Delete and the join form's error in its negative colour; the quiet lines (a title,
+    the relationship, who recorded it, "No joins yet") in its muted text. On the dark theme those
+    lines were dark grey on the dark card.
+  - "Visual Similarity (n)" above the candidates is the theme's warning colour (it was amber, 2.1:1
+    on white).
+  - The fixed colours that were only fallbacks inside `var(...)` are gone.
+- **The site's drawn icons** (`web/tool_icons.py`): Joins Lab's empty page and the dialog's head and
+  its two links to the Lab (Joins), and Add to Puzzle in the Lab's selection bar (Puzzle). The Lab's
+  and the dialogs' other icons are the outlined face, as on Browse.
+
+#### Fixed
+
+- **Who recorded a join shows again.** The badges in Joins Lab's Known Joins were meant to be blue
+  for PGP, purple for FJMS and grey for the community, as on the desktop, but Quasar's primary
+  colour covered them all; they show now, and the Joined Fragments dialog uses the same badges
+  (white on each at 4.5:1 or more, the same in every theme: `--source-*` in `common.css`).
+- **Joins Lab's Reset is in the negative colour**, as meant: it read `--negative`, which no theme
+  defines, under Quasar's primary colour.
+
+#### Tests
+
+- `tests/test_joins_colour_ratchet.py`: no fixed colour in the four files (hex, Tailwind shades,
+  Quasar's colours by name, white or black as a class) nor in their rules in `common.css`; every
+  theme variable they read exists; white is 4.5:1 on each source badge in each theme.
+- The test that a joins count landing after a page turn leaves the dead button alone looks for the
+  tooltip the count would add (the neutral colour it checked for is gone).
+
+### An index build no longer fails when Windows refuses its commit for a moment (desktop)
+
+#### Fixed
+
+- **"Access is denied" at an index build's commit** (`shared/tantivy_commit.py`). Tantivy saves an
+  index's `meta.json` by renaming a temporary file over it, and Windows refuses that rename while
+  anything else has the file open (a virus scanner, a search indexer, a backup), whatever sharing
+  the other handle allows. The build then failed at its last step: Re-index in the desktop app, or
+  the publisher's build of the downloadable index, had to start again.
+  - Reproduced on Windows with a second thread that keeps opening `meta.json`: 55 % of 320
+    one-document commits refused at the first try (61 % when that handle allowed delete sharing);
+    real builds of the test index failed 4 times in 6 on `master-main`. A refused `meta.json`
+    loses nothing: tried again, every commit went through and every document was found.
+  - The main index's commit (`Indexer._build`), the editions index's (`editions_indexer.build_generation`) and
+    the lab index's rebuild now try again after growing pauses, about ten seconds in all, and report
+    Tantivy's own message only after that; any other error is raised at once, and so is error 5
+    on any system but Windows (on Linux it is EIO, a disk's input/output error). Cancel (the
+    editions build's Stop) is asked after each refusal, after each pause and before a retried
+    commit is counted: pressed while a commit waits, the build ends as cancelled, not with the
+    refusal nor with what a later try saved (which the desktop app showed as an indexing error).
+  - **A retried commit must hold every document the build wrote**, or the build fails as the
+    refusal made it fail before (`IncompleteCommit`). The same refusal can hit a writer thread:
+    every file it creates for a segment is first recorded in `.managed.json`, which Tantivy
+    rewrites by the same rename, and a refused one stops the thread and drops its documents; the
+    commit raises the refusal, and tried again it would go through without them. Each build says
+    how many documents it wrote (the main build counts its pages, manuscripts and parts as it
+    writes them), and the index is counted after any commit that needed a second try. A count that
+    cannot be taken then (the index's reload refused) is no check, and fails the same way.
+  - **A short index is not left where the program opens it.** By the time the count is taken the
+    retried commit has saved the index, and the program opens any index it finds in its place. A
+    build written there -- Re-index in place of the current index, and the Lab rebuild -- removes
+    that folder before reporting the error (`tantivy_commit.discard_incomplete`), so the next start
+    finds no index rather than one that silently misses manuscripts. Its `meta.json` goes first, at
+    each try: without it Tantivy opens no index there, so a folder that a file held open elsewhere
+    keeps from being removed is no index either. A build beside the current
+    index discards it as any failed build; the editions build stops before its meta and format
+    marker are written, so the generation check refuses it.
+  - The seam index is built again from the start instead (`Indexer._build_seams_retried`), its
+    refused attempt's folder removed first: the function that writes the seam documents is pinned to
+    the builder version, and changing it would make this build refuse every prebuilt index. An
+    attempt that lost a thread's documents goes with its folder; Cancel is honoured between
+    attempts, before the pause, between the tries of removing a folder something holds open (which
+    could take about ten seconds), again before the next build, and before the last attempt's
+    refusal is raised: the build ends as cancelled, not with the refusal.
+  - Measured afterwards, same load: 28 real builds of 28 finished, past 102 refusals; the last 8
+    were counted, each with every document of a build made without the second handle (8 pages,
+    3 seams). The publisher's build of the downloadable index runs the same code.
+  - The local library's indexer already tried again (`LocalIndexer._commit_writer_with_retry`); it
+    now shares the test of the error, which no longer takes "os error 50" for "os error 5", and
+    error 5 off Windows no longer for a refusal. Its retry is older than this change and checks no
+    count (`docs/open_issues.d/2026-12-22-local-commit-retry-count.md`).
+- Tests (`tests/test_tantivy_commit.py`, `tests/test_editions_indexer.py`,
+  `tests/test_local_commit_retry.py`): a retried commit short of (or past) the documents written
+  fails, on a fake and on a real index, and is not taken for another refusal, and one that cannot
+  be counted fails the same way, its index let go; a first-try commit
+  counts nothing; the main build, the editions build and the lab rebuild each go through a refused
+  commit with their true count; after a short retried commit, neither the in-place main build nor
+  the Lab rebuild leaves an index that opens (also when it could not be counted), a folder held
+  open opens no index once its `meta.json` is gone, and the editions generation is refused; a commit
+  goes through on its tenth try and never gets an eleventh; error 5 is a refusal on Windows only;
+  Cancel stops a seam retry before and after its pause, while its folder is held and during its
+  last attempt, and a refused commit of the main and the editions build, also during the last
+  pause; Cancel pressed during a pause stops before the next try (the main build's too), and one
+  pressed while a retried commit runs wins over its count; on Windows,
+  the retried commits record every document by its id. The Lab rebuild tests
+  (`tests/test_tantivy_commit.py`, `tests/test_lab_stop_reports_cut_off.py`) write the rebuild's
+  letter-frequency report into their own folder: before, the rebuild wrote it over the user's
+  own report in Documents. They open none of the program's log files either: the rebuild can be
+  the first to import `genizah_core`, which opened `genizah.log` and the Lab's log in the user's
+  data folder and wrote the tests' records there. A seam retry's progress estimate is recorded as an open issue
+  (`docs/open_issues.d/2026-12-22-seam-retry-progress-estimate.md`). An index whose build did not
+  finish in place, which the program still opened at its next start, has an entry of its own
+  (`changelog.d/2026-12-23-index-build-unfinished.md`).
+
+### Search engines are no longer refused whole texts for their rate (web)
+
+- **Verified Googlebot spends no per-minute browse limiter on the whole-text page**
+  (`/manuscript/<id>/text`). That page costs one /api/browse request for each text it shows, so
+  once Cloudflare stopped refusing Google's Browse fetches (2026-12-17) and its crawl grew
+  tenfold, the limiter alone refused Google 381-620 whole texts a day (2026-12-19..21), as a
+  429 that Search Console counts as a server error. Verified is unchanged: a Googlebot user agent
+  and an address in Google's published ranges, with `GOOGLEBOT_DAILY_EXEMPT_ENABLED` on
+  (`web/verified_googlebot.py`); `web/search_api.py::charge_browse` and `charge_browse_texts` take
+  `minute=False` from that page only.
+- Unchanged: the record page's 30-a-minute limiter (it never refused Google), /api/browse, each
+  transcribed page's own page, the details API and MCP, and every other caller of the
+  whole-text page.
+- Deploy: code only; the switch is already on in production, so the change applies at the
+  restart.
+
+### Desktop: the five bars over the tabs are one notification bar (desktop)
+
+The bars that can show over the tabs (a new version, What's New, the usage-statistics question,
+the tip and the search index's line) had five colour schemes and three heights (40, 40, 40, 32 and
+36 pixels), bold text in three of them, links in three styles, and stayed light in a dark window
+beside the dark buttons. Shown together they looked like five programs.
+
+They are now one widget, `desktop/widgets/info_bar.py::InfoBar`, with one look per kind named in
+`desktop/theme.py`:
+
+- **Info** (blue): a new version, the usage-statistics question, the tip, a build's progress.
+- **Action needed** (amber): no search index ("Set up the research data...").
+- **Success** (green): What's New after an update.
+
+Every bar has one height (36 pixels with the standard text; the tip and the usage-statistics
+question grow a line at a time when their text wraps), the kind's round mark before the message (i, !, a tick; drawn, so it looks the
+same in every font), the message in the window's own font, its main button with the main-button
+role, underlined links in the bar's text colour, and the close button at the end. In a dark window
+each kind has a dark look, and a switch between light and dark while the program is open redraws
+the bars. The index bar's button "Set up the research data..." is the main-button role in place of
+a look of its own.
+
+What each bar says and does is unchanged. Two small differences: a one-line bar's message may now
+be cut short rather than hold the main window wide (What's New already worked so; the update bar
+and the index line did not), and the tip's light bulb is the info mark. The usage-statistics
+question is never cut short: it is answered with Enable, so it wraps onto a second line in a
+narrow window, as the tip does. Tests (`tests/test_info_bar_qt.py`): the question is shown whole at
+the window's least width, left to right and right to left, and each button of the question and of
+What's New sends its own signal and no other.
+19 style strings fewer (494 -> 475, `tests/test_desktop_stylesheet_ratchet.py`).
+
+### Exit Edit in both windows; Visual Similarity is the program's toggle (desktop)
+
+#### Changed
+
+- **Editing a transcription, the Manuscript Viewer's button reads "Exit Edit" in red**, with the
+  drawn close icon, as Browse's does (it read "Editing..." in orange). Pressing it gives back the
+  text as it was, as Browse's does; before, it left the unsaved edit on screen, and a separate
+  Cancel gave the text back. **Exit Edit is the one way out in both windows:** the Viewer's Cancel
+  and the Cancel in Browse's edit bar (beside Save and Submit, doing what Exit Edit does) are gone.
+  Leaving edit mode asks for no account: signed out while editing, Exit Edit still leaves it and
+  gives the text back (entering still asks you to sign in).
+  - Exit Edit gives back the text that was on screen when Edit was pressed. **It stays usable while
+    editing wherever Edit is not offered**: on a My Library result or page (Edit off) and on a
+    synthetic record (Edit hidden), Exit Edit stays enabled and shown until edit mode ends, and then
+    the page's own offer is back.
+- **Browse's edit bar is one row high.** In edit mode it took half the free height (the scroll
+  area inside it is Expanding) and pushed the text down; it is now as tall as its buttons and the
+  text keeps the height.
+- **Visual Similarity in the Joins Lab is the program's toggle** (the toggle role,
+  `desktop/theme.py`): on, a pale green ground and a green border, as the Translations buttons.
+  It had a grey, bold "on" look of its own.
+- Tests (`tests/test_desktop_theme_roles_qt.py`): the Viewer's Exit Edit (label, drawn icon,
+  tooltip, red) gives the text back and is a plain Edit button again after it, and after a
+  correction sent through `_rd_save_correction`; Exit Edit works signed out, in both windows;
+  Exit Edit stays enabled and shown on a My Library result or page and a synthetic record while
+  editing (the Viewer's through `load_result_by_index`), and Edit is off or hidden there again
+  once out; Browse's edit bar has Save and Submit and no Cancel, and is one row high with the text
+  taking the free height. `setStyleSheet(` calls 474 -> 471 (ratchet pin lowered).
+- Open issues found in review, all from before this change (Cancel had them):
+  `docs/open_issues.d/2026-12-22-browse-page-turn-skips-page-corrections.md`,
+  `docs/open_issues.d/2026-12-22-desktop-corrections-page-and-draft.md`.
+
+### Desktop: the website's icons in place of emoji in the main window and the Manuscript Viewer, or the emoji as before (desktop)
+
+- **The side menu** draws the website's own tool drawings (Search, Parallels Search, Pick from
+  the shelf, Catalogue Search, Lists, Community, Fragment Puzzle, Find joins) and Material's
+  icons for the rest (My Library, Go to, Help, keyboard shortcuts, What's New, Settings, sign in,
+  language, the menu button), as on the website.
+- **The tab bar's corner**: the menu, keyboard shortcuts, Fragment Puzzle, Joins Lab and
+  Settings draw icons. The version is no longer there: the window's title, About and Settings
+  show it, Settings offers the update check, and a narrow window no longer gets a More menu that
+  holds the version alone. In a narrow window the website link shrinks to the program's icon
+  before anything moves into More. The side menu keeps its version line.
+- **The Manuscript Viewer and Browse**: Browse, Parallels, List (a star, hollow or full),
+  Puzzle, Find joins, Info, the image and text toggles, the translations toggle (the website's
+  translate icon in place of the globe), bibliography, Catalog, Measurements, copy link, joins,
+  cite, Comment, Corrections, comments, Edit (and Exit Edit in Browse), Save, Submit, Go to
+  Ktiv, Visual Similarity, the library and catalogue links, Add to View and closing the lists
+  panel draw icons; their labels keep their words. The image controls too: rotate, reset,
+  fullscreen, the adjustments (the website's tune icon in place of the gear), invert, Ktiv and
+  the library link, and the Reading Desk's adjustments. A correction's status in the version
+  chooser is the website's icon in its colour (draft, pending, approved, rejected), and it stays
+  when the scholarly transcriptions arrive and the chooser is filled again; each label says its
+  status in words, an approved correction's too ("Approved - name (date)", where only its ✅ said
+  it), so the closed chooser still says it. Visual
+  Similarity draws the website's look-alike icon, not the eye, which is View on the results'
+  rows. The joins button, when the page has joined fragments, has a green border twice as wide,
+  as the website rings its own: the pale green alone was easy to miss.
+- **The results tables**: the buttons on each row of the Search results, Browse by
+  Identification's results and Personal Lists draw the website's icons: view (an eye), Browse
+  (an open book), copy, add to the puzzle, remove, and the list star. The star is amber, hollow
+  or full, as on the website, on the rows and on Browse's and the Manuscript Viewer's List
+  buttons; the List buttons of Search and Parallels Search, which add the checked rows, keep a
+  hollow star. The search history's star, which saves a search, keeps its row's colours (grey,
+  gold when saved, white on the highlighted row); in Classic it is the ☆ / ★ it was, text that
+  takes those colours, not the list star's ⭐ emoji.
+  Personal Lists' Edit, Delete and Add from the shelf, and the Recent list, draw icons too.
+- **The Search tab**: its settings, the paragraph search's settings and Search within the results.
+- **Community**: each post's kind is the website's icon in its colour (a discovery's light bulb,
+  a question, an identification, a note); pinned posts say so in words before the title, where
+  the 📌 stood, so a long title cut at the row's end keeps it in sight, and the tooltip says it
+  after the kind ("[hidden]", for the admins, beside it). A correction's status,
+  each comment (a speech bubble), the joins and puzzles lists, the empty lists and the
+  right-click menus draw icons.
+  The account line above the lists is words alone.
+- An icon is painted in the colour of its button's label: the role's or the marked look's, the
+  palette's otherwise, grey when disabled, and it follows a switch between light and dark. In
+  right-to-left, icons that point along the line (Submit's arrow) are mirrored; the tool drawings
+  never are.
+- A row short of room still shrinks a button with a drawn icon to the icon alone, as it did to
+  the emoji, before anything moves into More (`desktop/widgets/overflow_row.py`).
+- **Settings > Display > Icons** chooses the style: *Modern* (the default, the website's
+  icons) or *Classic*, the emoji the buttons showed before. One painter draws both in the same
+  place, so labels, sizes and rows short of room behave the same in each, and the switch applies
+  at once; Cancel and Restore defaults put it back. In Classic, a button that showed another
+  emoji for the same icon shows it again (Parallels' magnifying glass, the comments' speech
+  bubble, the shelf's books). Help describes it in both languages, and finds Add to View and the
+  image adjustments by the icons they now show, not by an eye and a gear.
+- **Esc and the close button of the Settings window cancel**, as Cancel does: the Display
+  settings apply as they change, and Esc or the window's close button left them changed, and
+  saved for the next start (the icons, the menu, the text sizes). When Settings opens again, the
+  General tab shows the settings saved, not the ones a Cancel discarded (restoring the last
+  session, desktop notifications, the history's length, the startup tips).
+- **For screen readers**: a button that shows its icon alone is named by its tooltip (rotate,
+  fullscreen, the corner's buttons, and a button a row short of room shrinks to its icon), unless
+  it has a name of its own; when such a button's label changes while it shows its icon alone
+  (the compact Viewer's Trans OFF / ON), its tooltip and name change with it. A correction's
+  status, which its icon alone shows in My Corrections, All Corrections and the version chooser,
+  and a Community post's kind, are said in words in the tooltip and in the text read aloud, in
+  either style. The List buttons and a search row's star, whose look alone says whether the page
+  is in a list, say "In List" as their description while it is, and a List button moved into
+  More says it in its menu entry. While editing, Edit's tooltip, and so the name of the
+  Viewer's Edit shrunk to its icon, says Exit Edit, not "Enable edit mode", in both windows.
+- The compact Viewer's Info button takes Info's label, not its text: when a narrow full header
+  had shrunk Info to its icon, the compact one came out empty, and stayed so.
+- The tool drawings moved from `web/tool_icons.py` to `shared/tool_drawings.py`, which both apps
+  read; the website draws exactly what it drew. Material's outlined icons come from the font NiceGUI
+  ships, copied by `scripts/extract_material_icons.py` into `shared/material_icons.py`
+  (`--check` says whether it is up to date).
+- Not yet: the Joins Lab, the corrections windows, the puzzle, the fullscreen image window and
+  the dialogs. The search's pause button keeps its media symbols; status words and table cells
+  keep their text.
+- Tests: `tests/test_desktop_icons.py` (the drawings, the paint by role, scheme,
+  direction and state, the side menu, the labels, the row buttons and the star, statuses and
+  kinds, the corner, the image controls, Community, the Classic style, the names of icon-only
+  buttons, the statuses and kinds in words, the list star's description and its More entry,
+  Edit's tooltip while editing, the compact Info, a pinned post's word under a long title),
+  `tests/test_saved_searches.py` (the history star's painted colours and its ☆ / ★ in both
+  styles, and no "In List" on it),
+  `tests/test_overflow_row.py` (a drawn icon in a row short of room, its name, and a label
+  changed meanwhile), `tests/test_settings_six_tabs_qt.py` (the Icons choice, Cancel, Esc and
+  the close button, the General tab after Esc and after Restore defaults),
+  `tests/test_desktop_accounts_without_username_qt.py`
+  (the status icons and words after the chooser is filled again, and each status in the closed
+  chooser's text, in both windows, styles and languages),
+  `tests/test_desktop_visual_similarity_button.py`, `tests/test_desktop_theme.py` and
+  `tests/test_desktop_theme_roles_qt.py` (the joins button's ring, in the same box).
+
+### Desktop: A+ / A- size the program's own text too (desktop)
+
+#### Changed
+
+- **One text size for the whole program** (`desktop/theme.py::set_text_level`, `TEXT_STEPS`).
+  Settings > Display > Text size, Ctrl+= / Ctrl+- / Ctrl+0 and the A- / A+ buttons beside the tabs
+  set one level for the tabs, buttons, menus, column headings and windows as well as for the result
+  lists: the program's text grows 0.75 pt a level (about a pixel), the lists' text 2 pt as before.
+  The level reaches the widgets with a stylesheet of their own (the application font, then each one
+  re-polished), and windows opened later start at it.
+- **The corner beside the tabs and the citation strip follow it** (`genizah_app.py`): the Login
+  button, the language switch, GenizahSearch.com, the four symbol buttons and A- / A+;
+  the version under the side menu; the citation strip, its text and its Copy Citation button. Their
+  pixel sizes became offsets from the program's size (`theme.follow_text_size`), and the fixed
+  widths and heights grow with the text.
+- **The tab names come first.** At the largest size in a window 1280 px wide, Search read "S..."
+  in English: the corner cluster now takes at most what the tab names leave
+  (`GenizahGUI._fit_corner_row`), and Login and the language switch are as wide as
+  their labels rather than Fusion's 80 px (`desktop/widgets::LabelWideButton`). At the normal size
+  GenizahSearch.com now fits beside the tabs instead of under More.
+- **Browse by Identification follows it** (`create_catalog_browse_tab` and the `_catalog_*` helpers
+  that draw its widgets again): the domains, authors and works, the description filter, the
+  features, transcriptions and library buttons (at every state: each set 11 px again), Clear All,
+  the filter chips, the labels over them, the count and the pages kept 10 to 13 px and fixed
+  heights; their sizes are offsets from the program's now, and the heights grow with them. Its
+  result table had 12 px in its stylesheet, which wins over a font, so it kept that size under
+  the results level that the other result lists followed; it follows it.
+- **Its filter chips wrap onto more lines.** The description filter's words sat in one row in a
+  column that is at most 400 px wide and never scrolls sideways: at the largest size four words
+  did not fit, and each chip was cut. The chips above the results sat in the row of Clear All,
+  the hand-offs and the count, so a few of them made the tab wider than the window. Both wrap now,
+  those above the results on a line of their own, shown while there are any; a word longer than
+  24 letters is cut on its chip and whole in its tooltip. A chip is no wider than its line
+  (`desktop/widgets::ElidingChip`, `FlowLayout`): one with a long domain or a wide word shortens its
+  label with an ellipsis, never the mark that removes it, and shows it whole in its tooltip. The
+  sentence under them ("at least one of ...") and the catalogue's error wrap too: ten words made
+  the tab 1,334 px wide at the largest size.
+- **Browse by Identification fits its column at any system text size.** At a 15 pt system font
+  (Windows' Text size) "Filter Scholarly Transcriptions" needed 299 px in a column of 280 that
+  never scrolls sideways. The column's headings and buttons, the two hand-offs above the results
+  and a word wider than the sentence's line now shorten with an ellipsis where they do not fit, and
+  say themselves whole in their tooltip (`desktop/widgets::ElidingButton`, `FittedLabel`); the
+  description filter's mode list is as wide as its longest mode (it had 75 px); the widths and
+  heights given to `theme.follow_text_size` grow from the 9 pt base's, so a larger system font no
+  longer kept a 26 px button around 15 pt text; and the round "?" grows with its mark and stays
+  round (`desktop/help_button.py`).
+- **Browse's Reset (rotation) is as wide as its label and its icon**: its greatest width of 60 px
+  cut the label at the largest size.
+- **The drawn icons grow with the text** (`desktop/widgets/icons.py::set_icon`): an icon is its
+  button's text's height at every level, sized again when the text is, and a side given in pixels
+  (the corner's) grows as a fixed width does. What measures a button's label counts its icon as
+  Qt does: a fixed width that follows the text, also one given before the icon (`theme.refit`),
+  and Reset's width. Exit Edit keeps its whole label beside its icon at the largest size.
+- **Above Browse by Identification's results, the filters take at most half the tab and scroll
+  beyond** (`desktop/widgets/flow_layout.py::CappedScroll`): the chips, the row of Clear All and
+  the hand-offs, and the words' sentence. With many filters at the largest size and a 225 % system
+  font the chips alone ran to 15 lines, 1,001 px, more than the tab, and the last ones were cut
+  with no way to reach them; now every chip is reachable by scrolling, and the results keep the
+  rest of the tab.
+- **A fixed width or height has room for its label at every size** (`theme.follow_text_size`,
+  `theme.label_room`): the sizes it grows are never less than the label needs. Search's export
+  formats (XLSX and DOCX were 50 and 60 px), Browse's previous / next manuscript and Go, its globe,
+  its lists' close button, its comments and joins buttons, the image toolbar's symbols, the small
+  buttons of My Lists and Community, Parallels Search's advanced-boundary button and the
+  Manuscript Viewer's Go to Ktiv, page arrows and compact toggle had fixed sizes that cut their
+  labels at large sizes; they grow with the text now.
+- **Lists, number boxes and panels have room for what they hold at every size.** A list (combo
+  box) is as wide as its longest row: Search's position list (capped at 120 px, it showed only
+  the common beginning of two rows), Settings' Language, Restore State, Menu and Text size lists
+  (fixed at 140 px), Community's type list, Browse's version list and Parallels Search's method
+  list (`theme.label_room` measures a list by its rows). The number boxes of Settings' History
+  Limit, the Manuscript Viewer's page and the Variants row's x1-x3, Settings' OK and Cancel and
+  its transcription A- / A+ grow with the text. Search and Pause share one slot whose width
+  follows the text size, Search's own and Stop's beside Pause, and Pause grows with its glyph
+  (`desktop/search_row1.py::fit_search_slot`; measured once at 94 and 34 px, Stop no longer fitted
+  beside Pause at the largest sizes). My Lists' collapsed preview is as wide as the button that
+  opens it again (it was 32 px and cut it), and the open preview never narrower than what it holds
+  (Save Changes was squeezed to a sliver); Community's header is as tall as its buttons (30 px cut
+  its "?" and Register). A list whose font changes measures its least width again
+  (`theme.set_text_level`: Qt keeps a list's least width from its old font, and a crowded row
+  squeezed Parallels Search's lists under their rows after a larger size was chosen); a size that
+  follows other widgets is fitted again when the font changes (`desktop/widgets::on_font_change`,
+  `grow_with_text`).
+- **Search's first row, Parallels Search's method and paragraph rows and My Lists' bars wrap**
+  (`desktop/widgets/flow_layout.py`, `desktop/search_row1.py`). At the largest size and a 225 %
+  system font their controls together were wider than the window: Search's first row needed
+  1,265 px, Parallels Search 1,392 and My Lists, its preview open, 2,037, where the main window
+  takes 800; with no scroll area they pushed the window wider or were cut at its edge. What does
+  not fit now goes to the next line, the last first (in Search: New, where to search, Search, then
+  the mode list); the query box keeps at least 160 px grown with the text (400 at that size) on the
+  first line beside its label, since it is what is typed in. The wrapping layout keeps a box
+  layout's ways: the query box and My Lists' filter take what their line has left, a stretch
+  pushes what follows it to the line's end, and a hidden control keeps its room where it is told
+  to, so PGP Tags, which hides the row's other controls and keeps their room, leaves the mode list
+  where it was on any line. Parallels Search's Pause takes no room while hidden (Search moves aside
+  by its width when a search starts). My Lists' open preview is at least 250 px or as wide as what
+  it holds (250 grown with the text took 625); its details put a field under its label where
+  narrow, and its header's button goes under the title. Advanced's row wraps too: Standard and
+  Regex ahead of the four options were 1,131 px of labels in one line; the row's "?" wraps with the
+  last option. My Lists' preview wraps the values it shows and shortens only a word wider than its
+  line (`desktop/widgets::FittedLabel`), and its tags wrap: the JTS library's whole name took 583 px
+  on one line and set the preview's least width, so with the list's heading and buttons a window
+  1,024 px wide could not hold the tab. A long list name in the heading is shortened with an
+  ellipsis, its colour beside it. Showing an item, the tab now needs 789 px at that size.
+- **Where a row takes more lines, the part it is in scrolls down** (`flow_layout.ScrollPane`):
+  Parallels Search's pane above the results, Search's top and My Lists' preview and action bar.
+  Parallels Search's splitter took the least height of one line a row and its controls ran over
+  each other (also at 1,400 px in a window 650 px tall); held at its rows' height instead, the tab
+  was 854 px tall at 800 px wide, where the main window's least height is 520, and Search's top,
+  while a search ran, 4 px too tall. Each is shown whole where its place has room, as before, and
+  at least four lines of text tall where it has not, scrolling for the rest and never sideways (it
+  is as wide as its widest control and the scroll bar). At the usual size each row is the one line
+  it was and nothing scrolls; narrower than about 1,280 px My Lists' action bar takes two lines,
+  where the list of lists used to be squeezed for it (and below some 930 px the tab pushed the
+  window wider).
+- **The citation strip can narrow again** (`desktop/ui_widgets.py::ElidingLabel`). Its least width
+  was the width of the text it showed, already as wide as the strip, so a layout could widen it and
+  never narrow it: the main window could not be made narrower than about 1276 px without the strip
+  being cut at its edge, and after a larger text size its least width was sometimes 1671 px. It now
+  needs room only for an ellipsis, asks for the whole citation, and shortens it again when its font
+  changes. What the window's content then needs is the tab names' width (739 px at the largest
+  size, measured), under the window's own floor of 800 px on any screen wider than 816 px.
+- **What was measured in the old font is measured again** when the size changes: Search's mode
+  list keeps the width of its longest name (`desktop/search_row1.py::fit_mode_list_width`, it was
+  cut at a larger size); the side menu decides again whether its names fit in its share of the
+  window (`SideNav._refit`; before, only a resize did); and a role button's 80 px floor is given or
+  taken back (`theme.set_text_level`). Help's own A- / A+ is a step above the program's size, and
+  stays one when the program's size changes while Help is open, in either order
+  (`desktop/help_window.py`): a change made before Help was zoomed was saved as Help's zoom and
+  added again at the next start, and one made after left Help's text where it was and saved its
+  zoom as smaller by the program's step. Help keeps the zoom it was given, not the size a limit held
+  its text at (6 pt: a smaller program size and Settings' Cancel cost it a step), and saves that
+  zoom, so Help opened after a restart draws what the window kept open draws (closed while the
+  limit held it, Help came back a step larger); a saved zoom past every limit is held to one.
+  A- and A+ stop at 6 and 40 pt from the program's 0.75-point sizes too (A- took a whole point,
+  to 5.75; A+ stopped at 39.75).
+- **Wording:** the setting is "Text size:" / "גודל הטקסט:" (was "Text size in result lists:"), its
+  tooltip and Help's Text size section say what it sizes now (the program's text, some small
+  labels keeping their size, rather than the whole program).
+- Tests (`tests/test_chrome_text_size_qt.py`, `tests/test_help_window_qt.py`,
+  `tests/test_text_size.py`): the tab names, shown, stay whole after the window's own handler
+  raises the size; the mode list, the side menu and a role button's floor follow a new size both
+  ways; Help keeps a zoom of its own and not the program's, the program's size changed before or
+  after Help's own, a Ctrl+wheel zoom, a change that reaches the 6 pt limit and back, closing Help
+  there and opening it again, a saved zoom past the limits, A- and A+ at a fractional size;
+  Browse by Identification takes no pixel size in any of its methods, and its filter buttons
+  (through each state) and chips are drawn at the largest size; four words' chips lie whole inside
+  the column at its widest and narrowest, at the normal and largest sizes, and the chips above the
+  results wrap within the tab and add nothing to its width; a chip wider than its column or the tab
+  is shortened to fit, painted with its mark; ten words' sentence and the error wrap and add nothing
+  to the tab's width (the error less than half its own); the font fallback is tested without
+  the base an earlier test left. One test builds the tab at the largest system text size Windows
+  offers (225 %, 20.25 pt) and the largest level, in English and Hebrew, with every value a user
+  types long, at each filter's states and with the catalogue's error: every widget of the column
+  and above the results lies within its column, none has less room than it needs, the tab is no
+  wider than with short values, and no widget needs more room for long values than for short ones;
+  down, every widget lies in the tab or in a scroll area that reaches it.
+  A shortened button and label paint what they say, an ellipsis at the least, at thirty sizes.
+  `tests/test_text_fits_its_room_qt.py` builds Browse by Identification, Browse, Parallels Search,
+  Search, My Lists, Community, the Manuscript Viewer, every tab of Settings and Help's window at
+  that size, and built at the normal size then grown to it, in English and Hebrew, in each state
+  that shows other widgets (a search running, each search mode, Lab Mode, the letter-level
+  options, the preview collapsed, Browse editing, View All, its lists and its Info, the Viewer
+  compact and editing, Exit Edit with its icon): every visible button with a label, and every label, number box and text box with a
+  fixed or capped size, other than those that shorten or wrap their text and the parameters' "?",
+  has room for its whole text and its icon; every drawn icon is its text's size now; every list is
+  as wide as its longest row; and every widget lies inside what holds it. In Windows' own font, where it is installed, Search (also while a search
+  runs, and in Advanced with Standard and with Regex), Parallels Search (also with the letter-level
+  options) and My Lists (also showing an item: the JTS library's whole name, a long list's name as
+  the heading, a system ID, lists and tags) keep every control inside the tab at 800, 900, 1,024
+  and 1,400 px at that size, the tab as wide as asked, every control inside what holds it, the
+  query box at its least width or more and no room for a hidden Pause; at 800 x 520 and 800 x 600
+  Search (also running and in Advanced), Parallels Search (also with the letter-level options) and
+  My Lists showing an item are as tall as asked, every control lies inside the tab or inside the
+  scrolled content, which scrolls to its end and never sideways, and no two controls cover each
+  other; PGP Tags keeps the mode list in place where the row wraps; at the usual size each row is
+  one line at 1,280 and 1,400 px and each scrolling part is shown whole with no scroll bar,
+  Search's top as tall as its rows. `tests/test_regex_switch_desktop_qt.py`: Advanced's last
+  option and the row's "?" wrap as one. `tests/test_chrome_text_size_qt.py`: a drawn icon is
+  its text's size at every level, made at the first or at the level, and a fixed width given before
+  it, and Reset's width, hold the label and the icon. `tests/test_flow_layout.py`: the capped scroll area takes its share of the window and
+  scrolls to the last item; a stretch pushes what follows it to the line's end and has no room or
+  spacing of its own, an item with a stretch takes what its line has left and wraps at its least
+  width, a hidden widget keeps its room only where its size policy says so, and a scroll pane in a
+  splitter is never shorter than its rows, scrolls down to them at its least height of a few lines
+  and never sideways, and is shown whole once one line holds its row.
+
+Some small labels keep a size in pixels (the 11 px rules in the Search and Browse toolbars among
+them); Help and the setting's tooltip say so.
+
+### The "How to cite" chip no longer covers the English side menu (web)
+
+#### Fixed
+
+- **The "How to cite" chip is at the bottom right in both languages** (design review 2026-12,
+  web item 3; `web/citation_chip.py`). It was fixed at the bottom of the inline start: the right in
+  Hebrew, over the page, but the left in English, where the side menu is in both languages. At
+  1440x900 in English it covered the Accessibility Statement link (and the theme buttons in
+  shorter windows); on a phone it lay on the open menu's foot. It now sits on the side away from
+  the menu in both, 14 px from the bottom and from the right (`CHIP_BOTTOM_PX`, `CHIP_SIDE_PX`).
+  - The menu's foot no longer keeps 56 px of room for the chip (`.sidebar-footer`).
+  - The My Lists preview, on the right in English, keeps that room at its foot instead
+    (`.lists-preview`), so its last row scrolls clear of the chip.
+
+#### Tests
+
+- `tests/test_cite_chip_away_from_menu.py`: the chip's side is the right and does not follow the
+  language; the menu's pairing in `web/main.py` that puts it on the left in both; the menu's foot
+  keeps no room; the lists preview's foot is at least the chip's height above the bottom. The first
+  and the last fail on the rules before. `tests/test_small_layout_faults.py` reads the chip's height
+  from `CHIP_BOTTOM_PX`.
+- Browser, 1440, 1100 and 390, Hebrew and English, light, parchment and dark: the chip never
+  meets the menu (at 390 with the menu open as well); the lists preview checked at 1100 in English
+  with a stand-in built from its real classes, as My Lists needs a sign-in.
+
+### Catalogue search on by default on the website (web)
+
+#### Changed
+
+- **The catalogue text search is on unless it is turned off on purpose**, on the website as on the
+  desktop. `CATALOG_TEXT_SEARCH_ENABLED` unset, empty or not understood now leaves it on; only `0`,
+  `false`, `no` or `off` turn it off (`shared/catalog_text_service.py::catalog_text_enabled`). It was
+  off on the website unless set. Nothing changes where the flag is already set to on.
+- Still fail-closed (decision 0004): without `catalog_data/catalog_text.db`, opened and checked, the
+  website offers no Catalog mode and the API refuses `search_mode='catalog'`, so the code can still
+  go up before the file. Where the file is present, the website now opens it at startup unless the
+  flag is turned off.
+- Docs: CLAUDE.md's switch table, `docs/guides/ENV_VARS.md`, `docs/guides/DEVELOPER_GUIDE.md`,
+  `docs/architecture/DATA_LIFECYCLE.md`, `docs/SEARCH_API.md`.
+- Tests: `tests/test_catalog_text_service.py` (unset, empty and mistyped values leave it on; the off
+  values turn it off; no file, nothing served), `tests/test_desktop_catalog_search.py` (both apps'
+  default is on).
+
+### Browse no longer scrolls sideways in English (web)
+
+#### Fixed
+
+- **Browse could be scrolled sideways in English.** The page title "Browse Manuscripts" is for
+  screen readers only, but its wrapper kept a box as wide as the page from where the column starts,
+  so in English it ran past the window's right edge: at 1440 px the page was 1,488 px wide in a
+  1,432 px window. The wrapper is now visually hidden as the title is, one pixel square, and screen
+  readers still read the title. Hebrew was not affected: there the box ran off the left edge, which
+  does not scroll (`web/pages/browse.py`, `.browse-title-wrap`).
+- Tests: `tests/test_browse_title_no_overflow.py`; the Browse render smoke reads the rule. Both
+  fail on the old rule.
+
+### All pages: every page's image beside its text (web)
+
+#### Changed
+
+- **Browse's All pages shows the images** (`web/pages/browse_all_pages.py`, called from
+  `web/pages/browse.py`'s Full Manuscript View): every page's image in a pane beside that page's
+  text, the image the narrower. The two panes scroll in step page by page: read on in the text
+  and the image pane turns to that page; scroll the images and the text follows. On a phone the
+  image pane sits above the text, both scrolling in step.
+  - Each image comes in as it scrolls into view, drawn 800px wide; zooming in past 100% brings
+    the full image. The Reading Desk's controls, one row per page: zoom, rotate, the image
+    adjustments, reset, and dragging. The mouse wheel scrolls the pages; Ctrl+wheel (a
+    trackpad's pinch) zooms.
+  - Each page carries its library's credit and link, by the single page's rules (NLI's where
+    NLI's image is shown, the library's own otherwise, the Bodleian's leaf for Oxford). Each
+    Oxford page's leaf and side come from the catalogue, matched through the library's own file
+    names where a manuscript has several leaves, as the single page finds them; a page the
+    catalogue cannot place shows NLI's image. An image that fails falls back as on the single
+    page (an Oxford page the reader shows from NLI is then tried at its Bodleian side, as there),
+    and its own page's credit changes to NLI's (`switchImageCredit` looks within the
+    image's page, `data-credit-scope`; elsewhere the page has one credit, as before); a page with
+    no image keeps its text, with a quiet "Image not available" in its place.
+  - The view's tools, beside its page count: the images hidden or shown (the text then has the
+    width, and the images come back at the page the text is on), line numbers, the text's size;
+    then copy (every page's text under its number, then the manuscript's citation), print
+    (every page's text, as the print menu's "all pages" prints it), and Parallels Search on
+    every page's text. Line numbers and the images change on the page as it is, the reader's
+    place kept; line numbers are the single page's own setting.
+  - Unchanged: the print sheet (the text alone, with its credit), export, search highlighting.
+  - In the text pane a long unbroken line wraps rather than pushing the line numbers out of
+    sight, and a page's id reads in its own order, left to right, in Hebrew too.
+- **The Reading Desk's image viewer is a static file** (`web/static/reading_desk_viewer.js`),
+  loaded once with the page; it was sent as a script with every drawing of the desk. The desk
+  behaves as before. `rdSyncPanes` (`web/static/reading_desk_place.js`) takes All pages' panes,
+  and follows their scrolling itself, so a fast scroll, a dragged scroll bar or a page of text
+  longer than the pane is followed too; at the top of a pane its first page is the one read,
+  however short. The desk's own sync is unchanged.
+- Tests: `tests/test_browse_all_pages.py` (each page's image, its address and size, its credit by
+  library, the second volume's suffix, Oxford's leaf for each page through the real catalogue
+  (the third page of MS heb. e.40/55 is 55(b)a), NLI's image for a page it cannot place, a page
+  with no image, the image tag
+  and its fallback handler, the sync call, the view's tools in their order and what each does,
+  the copy's text, and the view's wiring in `browse.py`); `tests/js/all_pages_credit_check.js`
+  (a later page's fallback changes its own credit, not the first page's; an Oxford page shown from
+  NLI falls back to its Bodleian side and credit);
+  `tests/js/reading_desk_viewer_check.js` with `tests/test_reading_desk_viewer_js.py` (listeners
+  installed once, a drawing forgets the old views, the full image on zoom and never over a
+  fallback, the wheel); `tests/js/reading_desk_place_check.js` gains All pages' sync (a jump
+  across a long page, the pane being scrolled not followed back, the last short page, a short
+  first page, the images shown again at the text's page, the desk's call unchanged).
+
+### My Lists rebuilt: the lists, the open list and a preview side by side (web)
+
+#### Changed
+
+- **/lists is three panes** (`web/pages/lists.py`, `web/static/common.css` "Lists"): the lists in
+  a column of their own (in their projects, the chosen one marked), the open list, and a preview
+  of the manuscript chosen in it. The preview shows the page's image, the shelfmark, library and
+  title, the note and tags, and the page's text, with Browse Full Manuscript, Open in Joins Lab
+  and Add to Puzzle a click away, and steps to the previous or next row; the page is not left.
+  - From 1440px the preview is the third column. Narrower, it opens over the page beside the
+    list, and on a phone it is a sheet at the foot of the screen, each with a close button.
+  - With no list open, every list is a tile (its colour, name, count and project), the recently
+    viewed first; one click opens it. On a phone the lists column is that first state.
+  - A list's rows are compact: the shelfmark with its page, the library and title on one line,
+    the note and tags under them, and the row's buttons at its end. A list longer than eight
+    rows has a filter (shelfmark, library, title, note or tags).
+  - The open list's head: its colour, its name (click it to rename, as before), its count and
+    project, Add from the shelf, Export, and a menu with Add to project... and Delete.
+  - Create List also offers the visitor's projects, and its colours show which one is chosen;
+    the new list opens.
+- **Several rows at once.** Each row has a checkbox, and a bar over the rows chooses them all
+  (the rows the filter shows), says how many are chosen, and acts on them: Export (only those
+  rows: `/api/export/list/<id>/excel?items=`), Open in the Reading Desk (each manuscript once, as
+  many as the desk holds), Add to the Puzzle (as the shelf picker hands them over), and Remove
+  from the list, which asks first. While rows are chosen the bar stays in view.
+- **Hebrew wording, site-wide** (both apps read `shared/genizah_translations.py`): buttons are
+  nouns of action -- עריכה, עיון, הוספה לפאזל, פתיחה במעבדת הצירופים, יצירת רשימה (were ערוך, עיין,
+  הוסף לפאזל, פתח במעבדת הצירופים, צור רשימה), with the emoji forms of Edit and Browse and the Hebrew
+  Help's mentions of the Puzzle button. "Browse Full Manuscript" is now "Browse the shelfmark" /
+  עיון במספר המדף, since not every shelfmark is a manuscript; the preview's hint names a shelfmark
+  too, in the plural (בחרו מספר מדף ...). The longer labels follow: עיון בכתב יד, עיון בכתיב,
+  עיון במסמך, עיון בקטע זה, עיון בתוצאות and the rest; עריכת רשימה, עריכת פריט, עריכת הגרסה שלך
+  and the rest; הוספה לרשימה (Add to List) and הוספה לפאזל קטעים. An invitation keeps the verb in
+  the plural (ערכו תעתיקים כדי לעזור לשפר את המאגר); verbs inside sentences are unchanged.
+- **Icons and colours in the site's look.** The site's drawn tool icons for its tools (Joins
+  Lab, the Puzzle, the shelf, My Lists in the title); the outlined Material face for every other
+  icon. Every colour comes from the theme, so light, parchment and dark each have their own; a
+  list's and a project's colour is the user's data and is drawn as it is. The title was dark
+  green on the dark theme's card (2.05:1, found 2026-12-18).
+- Unchanged: creating, renaming, deleting, moving and restoring lists and projects, the trash,
+  export, add from the shelf, editing an item's note and tags, removing an item, and the reads
+  and writes behind them.
+- Tests: `tests/test_lists_colour_ratchet.py` (no fixed colour in the page or its column, none in
+  its rules, every theme variable it reads defined; fails on the old page, 33 found);
+  `tests/test_lists_page_preview.py` (the tiles open their list, a row opens its preview at its
+  page, a later choice wins over an earlier one still reading, the preview steps on, Create List
+  sends its colour and project; chosen rows export only themselves, go to the Puzzle together,
+  and are removed only after the question; the export route takes only the rows named); the page
+  and phone-layout tests follow the new layout.
+
+### Desktop: Search on two lines, as on the website; Browse's first row wraps (desktop)
+
+- **The Search tab's first line keeps the query box, the mode list, Search, where to search, New
+  and the "?".** Transcriptions, Gap, Tabular Search and Focus Search moved to the second line,
+  first on it, then the options of every mode and the result filters, as on the website's two-line
+  form. On the first line they left the query box a few letters wide ("לד…") in a window 1000 px
+  wide with the side menu; now it has about 380 px there, and the Search tab no longer sets the
+  window's least width (618 px, was 1020). The second line wraps, so nothing on it is squeezed.
+  Gap, Tabular Search and Transcriptions keep their rules in each mode
+  (`desktop/search_row1.py::show_mode_extras`, `desktop/search_sources.py::update_sources_visibility`);
+  Focus Search hides itself in PGP Tags, as it did with the first line's other controls. The mode
+  list still keeps its place and width in every mode. Tab goes from the first line's "?" to
+  Transcriptions, Gap, Tabular Search and Focus Search. Transcriptions' label and list wrap as one
+  (`sources_box`).
+- **Browse by Shelfmark's first row wraps** instead of squeezing the System ID and Shelfmark fields
+  to a few letters in a narrow window. ◀, the two fields and ▶ wrap as one, and so do FL and Go
+  (`desktop/widgets/flow_layout.py::flow_group`); the "?" stays in the corner. The tab's least
+  width falls from 926 to 487 px. At 1400 px the row looks as before.
+- **Help** places Transcriptions and Tabular Search on the second line, under the search box, in
+  both languages.
+- **Tests:** `tests/test_desktop_mode_list_place_qt.py` (what line 1 holds, line 2's first four,
+  the query box's room in a narrow window, Focus Search in PGP Tags),
+  `tests/test_desktop_search_bar_keys.py` (Tab on both lines),
+  `tests/test_desktop_browse_row_wraps_qt.py` (new: wrapping, the groups kept whole, the "?" in
+  the corner, Tab order), `tests/test_desktop_editions_ui.py`.
+
+### Desktop: the result filters on their own line above the table, as on the website (desktop)
+
+- **The Search tab's second line keeps what decides the search**: Transcriptions, Gap, Tabular
+  Search, Focus Search, the mode's own controls, the options of every mode and Exclude
+  Shelfmarks. **The filters of the results already found move to a line of their own, right above
+  the table**, after the count of the results: Domains, Measurements, Search within the results,
+  the My Library filter and "Matched in" (`desktop/search_results_line.py`). The website's
+  results row holds the same: the count and the result filters.
+- Together they needed about 1,450 px after a search, so in any window narrower than about
+  1,700 px (a 1920 px screen at 125 % gives 1,536) the last filter, "Matched in", wrapped onto a
+  third line by itself. Measured in the program with Hebrew labels, the second line now needs
+  about 880 px and stays one line in windows from 1,000 to 1,920 px wide; the results line too.
+- **The results line shows while there is a result list**, even one whose every row a filter
+  hides, so the filter can be undone; it hides with the list. Its count says "52 results", or
+  "Showing 12 of 52 results" while filters hide some, from the same composer as the status line
+  (`GenizahGUI._search_status_summary`). Tab goes from the end of the second line into it.
+- **The variant settings (⚙) and Lab Mode end the second line, at its far end** (the left
+  edge in Hebrew), apart from what is set for each search; Deep Scan, shown in Lab Mode, goes
+  with them. Where the line has no room for the pair, it wraps as one to the start of the next
+  line. A wrapping line can now hold one such item (`desktop/widgets/flow_layout.py::FlowLayout.add_at_end`).
+  PGP Tags hides it, as it hides the options it came from. Tab goes from Exclude Shelfmarks to
+  ⚙ and Lab Mode.
+- **Help** places "Matched in" on the line above the results, in both languages.
+- **Tests:** `tests/test_desktop_search_results_line_qt.py` (new: which line holds which
+  control, the line's place above the table, shown and hidden with the results, a table's rows
+  alone show it, Tab order, the count's wording).
+
+### Desktop: the Search results table reads more easily (desktop)
+
+Four faults of the Search tab's results table, each seen in the real program on Windows before the
+change (a Hebrew search of 8,505 results):
+
+- **The hits** were red and bold. On a selected row, the style's solid highlight, red and black
+  text could hardly be read. A hit is now on a yellow ground under dark text (`#fde68a`, the
+  website's mark), a dark amber under white in a dark window; the hit carries its own ground and
+  text, so it reads the same on any row (`desktop/theme.py`: `hit_bg`, `hit_text`).
+- **A selected row** was the style's solid highlight. It is a light tint under the window's own text
+  colour, with or without the focus, and a dark tint in a dark window
+  (`desktop/result_table.py::RowTintDelegate`; `row_selected`).
+- **The snippet** was cut mid-word at both edges of its cell, with nothing to say that the text goes
+  on. It shows whole words: a word the cell's edge would cut is hidden, and so is the first or last
+  word the search engine cut (it cuts 60 characters from the hit, not at a word); an ellipsis stands
+  where text is hidden or where the page goes on. The hit is never hidden by this
+  (`desktop/ui_widgets.py::MatchCentredSnippet`, *elide*).
+- **The columns** had fixed pixel widths (the snippet 600, the shelfmark 175, the system number
+  135...), which the window then squeezed: in a 1280-pixel window the snippet had 160 pixels and
+  the empty Domain column 125. Each column is now as wide as its header and its rows ask, at most a
+  share of the table's width; the snippet keeps at least a quarter of it while every header is
+  whole, and takes what the others leave. When the window is too narrow for all, the columns give
+  way in order, none below its header: the shelfmark last, then the title and the system number. A
+  column sized by hand keeps its width; a change of text size measures them again
+  (`desktop/column_chooser.py::ColumnFitter.fit_contents`, `desktop/result_table.py`). A column's
+  header is as wide as its label and its filter and list icons, which overlapped the label before
+  (`desktop/ui_widgets.py::CheckBoxHeader.sectionSizeFromContents`).
+
+All of it is display only: the Snippet filter, "Copy Result" and every export read the result's own
+snippet, as before. The cells and the tint follow a switch between light and dark while the
+program is open. No new `setStyleSheet(` call.
+
+### Desktop: four surfaces follow the window's light or dark theme (desktop)
+
+Four places drew a fixed look whatever the Windows app theme. Each now follows the window's
+lightness, the test the app already uses.
+
+- **Joins Lab, the query Preview box** was dark (`#2d2d2d`) in a light window. In a light window it
+  is pale slate with dark text (9.5:1); the dark theme keeps the box it had
+  (`desktop/join_workbench.py::query_preview_style`).
+- **The line-number gutter** beside a transcription is narrower: 4 px each side of the numbers
+  instead of 8, 22 px for two digits instead of 30; the text area's own margin keeps numbers and
+  text 8 px apart. In right-to-left text it no longer stays behind when its pane grows. It followed
+  the pane through a `resizeEvent` set on the widget, which sip never calls once the widget has
+  had a resize, and the Joins Lab adds its gutter after layout: a wider pane drew its text under
+  the gutter. An event filter now moves it (`desktop/widgets/line_number_text_edit.py`). In the
+  Hebrew interface the numbers sat against the text: the painter mirrored their right alignment
+  to the gutter's text side. They are right-aligned between the paddings in either language. Every
+  transcription pane with line numbers (Browse, the Manuscript Viewer, the Joins Lab) gets the
+  narrower gutter.
+- **Personal Lists**: a list's or project's name was drawn in its own colour, and gold (every
+  list's default), yellow and light orange read at 1.2-1.7:1 on white. The colour is now the
+  icon's, exactly: a dot for a list, a folder for a project. The name is the same hue at the
+  lightness that reads at 4.5:1 or more on the tree's background, darker on a light tree and
+  lighter on a dark one, where dark colours (brown, purple) read at about 2:1 before. A colour that
+  already reads is drawn as it is (`desktop/lists_look.py`).
+- **The image viewers** (Browse by Shelfmark, the Manuscript Viewer) had a near-black ground
+  (`#222`) in a light window, and the Lists preview's picture box `#1a1a1a` with its "No image" in
+  black. In a light window they are pale slate (`#e2e8f0`, the Joins Lab's own picture boxes);
+  the dark theme is unchanged; a viewer that is open when Windows switches theme follows it
+  (`desktop/viewers.py::image_ground_colors`). The fullscreen image window and the Reading Desk's
+  pictures stay dark: both are dark by design, their own controls drawn for a dark ground.
+- **A theme switch while the program is open**: the Preview box, the lists' names and icons and
+  the Lists picture box are drawn again when Windows switches between light and dark
+  (`desktop/lists_look.py::follow_theme`, `JoinQueryBuilder.changeEvent`); a name's shade worked
+  out for white would otherwise stay on the dark tree (gold at 3.2:1).
+
+No new `setStyleSheet(` call: the viewers' one is replaced by a background brush (one fewer).
+
+### Desktop: the Search Domains filter's "Select None" hides every result with a domain (desktop)
+
+- **Every domain the results carry now has a box in the Domains filter.** A result tagged only
+  with a third-level domain, such as Talmud Bavli (under "Talmud Bavli: Texts and Anthologies",
+  under Rabbinic Literature), had none when no result carried its second-level domain. Neither
+  its own box nor "Select None" could exclude it, so after Select None those results still
+  showed. Counted over the catalogue, 25,481 manuscripts stayed whenever their own domains were
+  the whole result list; now none do. A second-level domain now shows when it or one of its
+  own domains is among the results, with their count, and a domain the levels do not place gets
+  a box of its own (`desktop/dialogs_filter.py::DomainFilterDialog`). Parallels Search uses the
+  same dialog.
+- **"Uncategorized" counts the whole result list**, not the rows loaded so far, so Select None
+  also hides the results further down that have no domain (`GenizahGUI._open_domain_filter_dialog`;
+  Parallels Search already counted its whole list).
+- **The label beside the Domains button is in the window's language**: "[119 מוחרגים]", not
+  "[119 excluded]" in a Hebrew window, as Parallels Search's label already was.
+- **Tests:** `tests/test_desktop_domain_filter_select_none_qt.py` (new; eight of its ten fail
+  without the change).
+
+### Browse in the site's look, in all three themes (web)
+
+#### Changed
+
+- **The Browse page takes its colours from the theme** (design review 2026-12, web item 1).
+  Its cards, bars and buttons had colours of their own, the same in the light, parchment and dark
+  themes: 113 hex colours and 56 Tailwind colour shades in `web/pages/browse.py`, now 9 and 0. No
+  control moved and none does anything new.
+  - The manuscript's card and the heads of the Reading Desk and of its dialogs are the theme's
+    masthead: the site's green on the light theme, brown on parchment, a deep green on dark, white
+    on it (new variables in `web/static/common.css`: `--bg-masthead`, `--primary-ground`,
+    `--text-on-masthead`, `--text-on-masthead-soft`). Their buttons and links take the white
+    through Quasar's own primary colour, not a style on each.
+  - The image sources' chips (NLI, Cambridge, Manchester, JTS, Katz, Oxford) are all in the main
+    colour, the source shown filled. They were each in a colour of their own, white on most of them
+    under 4.5:1 (NLI's green 2.8:1, JTS's orange 2.2:1).
+  - The frame around the image keeps its dark ground in every theme, now named
+    (`--image-frame` and its kin). Go, Pick from the shelf, Submit and the Reading Desk's switch are
+    in the theme's main colour; errors, "Saved" and "Unsaved changes" in its own red, green and
+    amber; the quiet lines (a page's label, "No text available") in its muted text.
+  - Two names the page read that no theme defined (`--bg-surface`, `--border-subtle`) are gone: the
+    lookup's results and the Reading Desk's lists now have the theme's card and border.
+  - Unused rules removed from the page's style sheet: a masthead, a navigation bar, source badges,
+    a transcription panel and a shortcuts hint that no element on the page carries.
+- **The site's drawn icons on Browse** (`web/tool_icons.py`): Parallels Search on the card and in
+  its phone menu, Add to Puzzle on the toolbar, in its menu and on the Reading Desk, and the shelf
+  beside the lookup box, Pick from the shelf wherever it appears (`web/components/shelf_pick.py`),
+  Joined Fragments (`web/components/joins_panel.py`), the computed connections
+  (`web/components/discovery_panel.py`) and View Comments (`web/components/notes_display.py`).
+  Every other icon on Browse and in its menus is the outlined face, as in the side menu; the star
+  stays filled when the manuscript is in a list.
+- **All pages** (Full Manuscript View) in the same look: its head as the single page's text head,
+  not a grey band; each page under a thin rule with its number at the text's size (it was a heading
+  three times as large). The Reading Desk's two-way switches (image or text, one image or all) take
+  the theme's colours, the chosen side white on its ground in every theme. The last of Quasar's
+  own green (`color=green`) on Browse and the Reading Desk is the theme's main colour.
+- The "New! Reading mode" button keeps its amber words and icon on the card
+  (`web/pages/browse_reading.py`): Quasar's primary colour had overridden them.
+
+#### Fixed
+
+- **My Lists:** the "Personal Lists" heading was dark green on the dark theme's card (2.05:1); it
+  is the theme's text colour now (`web/pages/lists.py`).
+
+#### Tests
+
+- `tests/test_browse_colour_ratchet.py`: Browse's fixed colours may fall, never rise (hex 9,
+  Tailwind 0, pinned); every theme variable the page reads exists; the masthead's white and its
+  soft line are 4.5:1 on both ends of its gradient in each theme.
+- The source-chip render test checks the chip's class and the source shown; the phone tests read
+  the drawn icons by their tool's name.
+
+### The site's tools have icons of their own (web)
+
+#### Changed
+
+- **The side menu and the home page's tool cards use icons drawn for the site**
+  (`web/tool_icons.py`), where Material's stock glyphs said little about the tool: an open book
+  stood for Browse by Shelfmark and for the site itself, two arrows for Parallels Search, a Venn
+  diagram for Joins Lab, a light bulb for Community, a robot for AI tools.
+  - Text Search: a lens over two lines of words. Browse by Shelfmark: volumes on a shelf, their
+    classmark labels. Parallels Search: one page in two columns, line answering line. Browse by
+    Identification: a title tag; Computed Identifications: the tag with a spark. Joins Lab: two
+    pieces of one leaf and the tear between them. The Genizah Atlas: three leaves and their ties.
+    Fragment Puzzle: a puzzle piece. Community: a speech bubble. My Lists: a list with a star.
+    AI tools: a sparkle, the sign the assistants themselves use, in the menu and on its card.
+    On the home page, Catalogue Search: a card-catalogue drawer with a card standing in it; More
+    tools: three squares and a plus.
+  - One grid and one line weight (24 units, lines 2 wide), drawn in the text's colour, so they
+    follow the three themes. The menu's other rows (Home, Start Here, About, Help, Download,
+    Settings, Keyboard shortcuts) take Material's outlined icons, the same weight.
+  - Only these places: the same Material names stand for other things on buttons elsewhere, and
+    those are unchanged.
+- **The header's mark is the fragment of the app icon**, cut from its blue mount: a written
+  leaf in its own colours, 28px, the height of the site's name beside it, in every theme
+  (`web/static/genizah-fragment-mark.png`, `web/tool_icons.py::SITE_MARK`). It replaces the open
+  book. No drawing at that size looked like a Genizah fragment rather than a page of notes. Its
+  address carries the picture's hash, so browsers keep it.
+- Tests: `tests/test_tool_icons.py` (each icon is a drawing the bundled Quasar draws, inside the
+  grid, curves included, and used by its tool; the mark's picture, its address and its size);
+  the sidebar render test checks every row's icon, the cards and the mark.
+
+### About, Download and Accessibility in the site's look; About's tools rewritten (web)
+
+The three information pages were each in a style of their own (a photograph under a dark banner,
+a purple disc, cards with green headings, emoji for icons) while the home and Start pages moved to
+the site's present one. They now share one look (`web/components/info_page.py`), and the About
+page's list of tools says what the site has today.
+
+#### Changed
+
+- **One look for the information pages.** The top block is the Start page's ground (a soft light
+  from the corner over the theme's two surfaces, its rounding and its shadow) with the page's one
+  heading and its lead; section headings are the home page's; running text is in the interface
+  font at a reading width; a note a reader should not miss is on the home page's two boxes' tint;
+  figures are the home page's corpus numbers. Theme variables only, so the three themes follow.
+- **About: what you can do here, rewritten.** Every tool of the side menu, by what a reader wants
+  to do (find a text, read a manuscript, join and identify, keep and share, beyond this website),
+  under the menu's names and with its drawn icons, each as the home page's card
+  (`web/components/tool_card.py`, the home page's six too) and each on the gate the menu draws
+  it on: Computed Identifications and the Atlas on their routes' predicates, Fragment Puzzle on
+  its switch, Catalogue Search where the catalogue search is served
+  (`web/pages/about.py::about_tool_groups`). New in the list: Catalogue Search, Fragment Puzzle,
+  Community, My Lists, AI tools (its own page; "Public API & AI Tools" led to the Help page's API
+  section) and the desktop app. Renamed as the menu names them: "Parallels" is Parallels Search,
+  "Browse Manuscripts" Browse by Shelfmark. Gone: the emoji, and the three buttons under the
+  cards (the cards are the links; "Open a random fragment" stays, as a quiet button).
+- **About: the top block.** The title and the story's first sentence are on the site's ground,
+  with the way to the Start page under them; the photograph under a dark banner went, and with it
+  the page's one image from another site (Wikimedia Commons). The privacy page no longer names
+  Wikimedia (`web/legal/privacy.html`, dated 19 December 2026).
+- **About: the story, its figure and its notes** keep their words. The two notes (cite MiDRASH;
+  the transcriptions are a machine's) are notes in the site's tint. The citation note no longer
+  says the citation is "at the bottom of the screen", where a footer once was: it names the "How
+  to cite" button.
+- **Download** keeps its words in the same look: the download in the top block, then why, what
+  it needs and the steps; the purple disc and the grey boxes went. One line is new: the desktop
+  app also searches your own files (My Library).
+- **Accessibility**: the statement's words are unchanged; its cards with green headings are
+  sections, and the contact is a note.
+
+#### Tests
+
+- `tests/test_info_pages.py`: the top block is the Start page's ground; the look is theme
+  variables only; each page is drawn in it, with none of the old looks; the About page's tools
+  are the home page's card; About lists each gated tool exactly while its gate holds.
+- `tests/render_smoke/test_info_pages_render_smoke.py`: each page draws one `h1`, in its top
+  block, in both languages; the About page lists every tool the side menu lists, in every state
+  of the gated tools and the puzzle's switch.
+- `tests/render_smoke/test_start_render_smoke.py`, `tests/test_about_page_images.py`,
+  `tests/test_site_privacy_page.py` and `tests/test_start_shell.py` follow the new page: the
+  tools as cards, one image and none from another site, the disclosure gone with the image, the
+  API linked once.
+- `tests/test_small_layout_faults.py`: the Atlas title is measured against the information
+  pages' title, now 1.875rem bold (text-3xl's 30 px), as Download's was.
+- `tests/test_home_mode_chips.py` pins the Text Search card's three mode links (Exact, Variants,
+  Advanced, by the search page's own names, and no Regex). It still asserted that the home page
+  names no mode, and failed from the commit that added the links on this branch.
+
+### An index build no longer leaves an unrecorded merge's files behind (desktop)
+
+#### Fixed
+- **A fresh build could not be packaged.** On Windows the replace of `meta.json` at the end of a
+  Tantivy merge is sometimes refused ("Access is denied": something else has the file open at that
+  moment). Tantivy then drops the merge without raising: the index stays whole with its segments
+  unmerged, but the merged segment's files stay in the folder, named by no segment, and
+  `shared/index_package.py::pack` refuses the folder ("files that are not part of the index").
+  Measured 2026-12-18 on the test build (`tests/index_build_fixture.py`, the real `Indexer`): 4 of
+  60 builds with every core busy, and 1 of 30 eight-segment merges on an idle machine. The build
+  now runs Tantivy's garbage collection on the main index and on its seams once each writer is
+  gone, when a segment file no segment uses is there (`shared/indexer.py::collect_merge_leftovers`,
+  `shared/index_package.py::unused_segment_files`); what is still left after four tries is logged,
+  and the packaging still refuses it. A build with nothing left over does one folder listing more.
+  The documents an index holds are unchanged (`INDEX_BUILDER_VERSION` stays 1).
+
+### Desktop: "Visual Similarity (N)" in Browse and the Manuscript Viewer (desktop)
+
+The website's Browse page shows a "Visual Similarity (N)" chip when a manuscript has visual
+look-alikes. In the desktop app the look-alikes were only inside the Joins Lab, behind its Visual
+Similarity toggle, and nothing in Browse or in the Manuscript Viewer said that a manuscript had
+any.
+
+- **A button in both places.** Browse (the bar with Edit, Comment and the joins button) and the
+  Manuscript Viewer (its actions row, after Find joins) show "Visual Similarity (N)", with the
+  website's words and the website's count (`VisualSimilarityService.get_suggestion_count`). A
+  click opens the Joins Lab on that manuscript with Visual Similarity on
+  (`GenizahGUI.open_joins_workbench(res, source="visual")`); from the viewer it also closes the
+  viewer, as Find joins does.
+- **The lab is opened on the manuscript on screen, under its own name.** Both buttons take the
+  shelfmark from the catalogue by the system number shown (`shelfmark_of`), or show that number
+  when the catalogue has none. The viewer does not take it from the search result it was
+  opened on: paging past a manuscript's last image runs on into the next manuscript, and the
+  result stays the first.
+  The viewer's Find joins and Add to puzzle had the same fault and now take the name the same
+  way (`ResultDialog._shown_shelfmark`: the result's own name while its manuscript is shown).
+- **Hidden when there is nothing to offer**: without the optional look-alike database
+  (`visual_similarity.db`), for a manuscript with no look-alikes, and for a file of My Library.
+  The button follows the manuscript on screen: Browse syncs it where every change of manuscript
+  already re-syncs its buttons (`_sync_browse_cite_button`), the viewer wherever it sets
+  `current_sys_id`.
+- **The count is every look-alike the manuscript has, as on the website; the Joins Lab lists the
+  200 nearest.** 3,483 of the 129,456 manuscripts with look-alikes have more than 200.
+- **Read on the UI thread, measured first.** One count is one search of a covering index. On the
+  real database (1.3 GB, 13.6 million pairs): 0.08 ms with the file's pages in memory; on a copy
+  not opened since the machine started, 682 manuscripts each read for the first time took 0.5 ms
+  at the median and 5.4 ms at worst; the manuscript with the most look-alikes (5,438) took
+  0.9 ms. The Joins Lab reads the same service the same way.
+- One new module, `desktop/visual_similarity_button.py`: a plain button with no style of its
+  own. The retired Visual Similarity window (`GenizahGUI._show_vs_dialog`) is untouched and still
+  has no caller; `_browse_view_visual_similarity` and `ResultDialog._rd_search_visual_similarity`,
+  which had none either, are the two buttons' handlers.
+
+Tests: `tests/test_desktop_visual_similarity_button.py` (GUI lane) builds the real Browse tab and
+the real viewer over the real service and a small database: the label in English and Hebrew, the
+hidden cases, the button following the manuscript, and the click, once through the real
+`open_joins_workbench` into the real Joins Lab with its toggle on. Removing any one piece of the
+wiring turns it red (18 mutations).
+
+### Buttons are readable in all three themes (web)
+
+#### Fixed
+
+- **Parchment and dark: a filled button was white on a pale blue (3.06:1), and on parchment a
+  flat button or an icon was that blue on cream (2.8:1).** Quasar writes its default colours
+  into the body's inline style; the dark theme's rule for them had no `!important` and never
+  applied, and parchment had no rule. Both themes now set all seven colours
+  (`web/static/common.css`):
+  - **Parchment:** one dark shade per colour, a ground under white text and a text colour on the
+    theme's surfaces. The primary colour is the theme's own brown (`--primary-700`): 7.1:1.
+  - **Dark:** no shade can be both, so text takes a light shade (the primary is the theme's
+    emerald-400, which its tabs and checkboxes already used) and a ground takes the light theme's
+    shade under white (emerald-700, 5.5:1), given to the element as its own value of the variable.
+- **Every theme: Quasar's palette names** (`color=green` on the Browse page's buttons, `red`,
+  `blue`, `orange` and others) are written into Quasar's classes. NiceGUI loads those in a
+  cascade layer whose `!important` beats any unlayered rule, so they are changed from
+  `@layer overrides`: a 700 shade as a ground, a dark shade as text on the light theme and on
+  parchment, a light one on dark. The Go button on /browse was 2.78:1 and is 5.0:1.
+- **The light theme's rules for those names had stopped applying.** They were written outside
+  any layer, before NiceGUI had one: a flat `color=blue` button was Quasar's `#2196f3` on white
+  (3.12:1), not the `#1d4ed8` its rule named. They are in the layer now, with the grounds the
+  theme never had. Its success colour was never set (a success notice was white on `#21ba45`,
+  2.57:1) and is green-700.
+- **A warning notice** was dark text on amber-700 (3.42:1) and is white on it (4.92:1), in every
+  theme.
+- **Parts drawn on the colour:** a ticked checkbox's mark and a slider's label are dark in the
+  dark theme (the mark was white on a light green, 1.9:1); a filled badge and the upload box's
+  header take the dark ground there.
+- **A control on a ground that is dark in every theme** (the sliders under a manuscript's image,
+  the buttons of the puzzle's dialogs) takes the dark theme's light shades in every theme. The
+  sliders under an image on /browse were 3.17:1 in the light theme and are 9.05:1.
+
+Measured in a local run with every colour the pages use drawn as a filled button, a flat button,
+a badge and a notice (85 pairs a theme). Under 4.5:1 before: light 41, parchment 64, dark 50.
+After: none, the lowest 4.58:1, 4.57:1 and 4.80:1.
+
+#### Tests
+
+- `tests/test_theme_control_contrast.py` computes every pair from the stylesheet for the three
+  themes, requires each palette name a page gives a control to pass as a ground and as text,
+  fails on a rule for a Quasar colour class written outside the layer, and pins the layer order
+  NiceGUI declares (the palette rules stop applying, with no error, if `overrides` no longer
+  comes before `quasar_importants`). Tried: eighteen changes to the stylesheet, each failed at
+  least one test.
+
+### Three small layout faults (web)
+
+#### Fixed
+
+- **/download: the button's icon sat on its label in Hebrew**, and 33 px from it in English.
+  The icon was named `windows`, which is no Material icon: the font drew `window` and an empty
+  `s`, twice the icon's width. It is `window` now (the same four panes), 12 px from the label in
+  both directions (`web/pages/download.py`).
+- **/atlas: the page title was 96 px and thin** beside every other page's 30 px bold. It had no
+  classes and took the framework's own h1 (`web/pages/atlas.py`).
+- **On a phone the "How to cite" chip sat on the last line** of a page scrolled to its end
+  (/ai, /settings, /start, /whats-new). The page's bottom padding there was 12 px or 8 px and the
+  chip takes 46 px; it is 56 px now, as under the side menu's footer. Wider screens are unchanged
+  (`web/static/common.css`).
+
+#### Tests
+
+- `tests/test_small_layout_faults.py` pins the three causes.
+
+### The interface font is served by the site (web)
+
+The stylesheet named Inter first and the site never served it, so every reader saw the
+interface in whatever their system had: Segoe UI on Windows, the system Hebrew on a Mac, Noto
+on Android. The site now serves one font for the interface, Heebo, which has Hebrew and Latin
+drawn together.
+
+#### Changed
+
+- **`web/static/fonts/heebo/`** holds the variable-weight Hebrew, Latin and extended-Latin
+  subsets (57 KB together) with the licence beside them (SIL OFL 1.1, `OFL.txt`). Nothing is
+  fetched from another host. Each address carries its file's hash, so a browser and Cloudflare
+  may keep it for a year; the text shows at once in the next font of the stack and changes when
+  the font arrives (`font-display: swap`).
+- **`web/static/common.css`**: the body's stack starts with Heebo. Transcriptions and other
+  Hebrew set in an element of its own direction keep the reading stack (David, Frank Ruehl);
+  which reading font to serve is a separate decision.
+- **The AI strip and the AI page** are set in the interface font. Their `dir` attribute put them
+  in the reading font (`web/pages/ai_tools.py::AI_STYLES`).
+
+#### Tests
+
+- `tests/test_interface_font.py`: the files and the licence are present, every address in the
+  font rules is a file of this site stamped with that file's hash, and the reading stack is
+  unchanged.
+
+### The home page offers each tool once (web)
+
+The home page offered every destination up to four times: a cloud of chips, a rotating
+carousel, a grid of gradient cards and a row of cards that repeated the side menu, with the
+search box as one item among them. It now leads with the search box and the corpus in numbers
+under it, answers a visitor who has no query in two boxes, and shows the tools as six cards and
+a row under them for the side menu's other tools.
+
+#### Changed
+
+- **The search box leads, and the block around it has one axis.** Everything in it is centred.
+  Over the box: the title, what the site holds, and the caveat about computer-read text (its
+  place before this change). Nothing is under the box (`web/pages/home.py::HOME_STYLES`). The
+  title's own rule outranks the site-wide right alignment of Hebrew headings, so the Hebrew
+  title is on that axis too. The block's ground is the Start page's (`web/pages/start.py`,
+  `.start-hero`): a soft light from the corner over the theme's two surfaces, its rounding and
+  its shadow, so the two pages open alike. It is theme variables only: the three themes follow,
+  and the page still loads no image.
+- **The link to MiDRASH's search of full manuscripts is a line under the tools.** It was a line
+  of its own under the search box, the page's strongest place after the box itself, for a
+  search that is another site's. It now follows the cards of the site's tools and says whose
+  site it is first: "On MiDRASH's site: Search full manuscripts from Paris, the Vatican
+  and Oxford" (`web/components/midrash_link.py::home_line`). The X that hides the notes and
+  the Settings switch are unchanged; the switch's line now names the home page too. The search
+  page and Parallels Search keep their notes where they were.
+- **The Search button says what the box searches.** It reads "Search the text": a first-time
+  visitor types a title or an author into the box, which are in the catalogue records and not
+  in the manuscripts' text. Beside it, as two quiet buttons, are the other ways to a manuscript:
+  "Pick from the shelf" and "Search the catalogue", which sends what is in the box (or nothing)
+  to the search page in its Catalog mode (`web/home_query.py::catalogue_search_target`) and is
+  drawn only where that search is served. In a row too short for them they go under the box,
+  which keeps room for its placeholder.
+- **Two boxes for a visitor with no query.** "What's on this website?" leads to the Start page
+  and then to the video tour; "What is the Cairo Genizah?" leads to the About page and then to
+  the page's own questions. Each is a heading and two links, the main one first and bold: a
+  link, not a filled button, so the Search button is the page's one filled action. Start here
+  was a filled pill inside the search block, and the About page was reached from the caveat's
+  "Learn more" alone. Clicks on the About link are counted as the Start here link's are
+  (`welcome_action_clicked`, `home_about`).
+- **Six cards.** Text Search, Catalogue Search and Browse by Shelfmark (the three ways to a
+  manuscript: its text, its catalogue record, its shelf), then Browse by Identification,
+  Parallels Search and AI tools; three and three, else two to a row, else one under another.
+  Each card's icon stands beside its name and line, so a card is as tall as its text. Text
+  Search now says it searches the manuscripts' transcriptions, and Catalogue Search beside it
+  the titles and descriptions in the catalogue records: the difference a first-time visitor
+  misses. Under its line Text Search offers the search's three main modes, Exact · Variants ·
+  Advanced, each opening the search page in that mode (`web/pages/home.py::SEARCH_MODE_LINKS`);
+  its name still opens the search page as it was. Browse by Identification says it lists
+  manuscripts by domain, author or work.
+  Catalogue Search opens the search page in its Catalog mode and is drawn where that search is
+  served, as the quiet button in the hero is. AI tools was a strip of its own over the tools; as
+  a card it keeps what the strip had (`web/pages/ai_tools.py::home_card`): the launch
+  announcement while one runs, and each assistant's listing as a small link that opens in a new
+  tab. Each card is a link the browser follows itself (new tab, keyboard, the context menu).
+- **More tools: the side menu's other tools in one row.** Joins Lab, Computed Identifications,
+  the Genizah Atlas, Fragment Puzzle, Community and My Lists, a link each with the menu's icon,
+  in the menu's order and on its gates (`web/pages/home.py::_more_tools`): Computed
+  Identifications and the Atlas only while their routes are served (the flag and the loaded
+  data), never on the bare flag. The row runs the width of the cards, its name first and the
+  links after it; in a narrow column the links go under the name. They were once a line of bare
+  names under the cards, which read as the menu twice and went; a row with each tool's icon
+  offers them where a visitor chooses a tool.
+- **The corpus in numbers, under the search box.** The five headline figures (manuscripts,
+  images, automatic and scholarly transcriptions, catalogue entries) are the hero's last line,
+  large, divided by hairlines: they say what the box searches. They were five cards above the
+  tools, then a quiet line under them. The figures grow with the hero's width, so the five keep
+  one line down to a narrow window beside the side menu; on a phone, two to a line.
+- **Data Sources, About and the questions share one look.** The three reference sections were
+  three boxes in three text styles; they are now one quiet style in the interface font, the
+  sources in two columns and About beside the questions on a wide screen. Their text is
+  unchanged.
+- **Recent Activity** is drawn only for a signed-in reader who has recent items; an anonymous
+  visitor no longer sees an empty box.
+
+#### Removed
+
+- The chip cloud (with its Regex chip: Regex is a choice inside Advanced on the search page),
+  the carousel and its illustration, the Lists / Lab Settings / Help Center cards (all three
+  are in the side menu) and the System Status box (Settings shows it to admins).
+- The home page's earlier entries for Browse by Identification and the six tools in More tools,
+  and the five descriptions only those entries used (`shared/genizah_translations.py`); Browse
+  by Identification is a card again, with a line of its own.
+- The home page loads nothing from Wikimedia Commons any more; the privacy page says so
+  (`web/legal/privacy.html`).
+
+#### Tests
+
+- `tests/render_smoke/test_home_teaser_render_smoke.py::test_each_tool_is_offered_once_on_the_home_page`
+  fails when a second way to one of the tools appears on the page. In the same file: More tools
+  lists exactly the side menu's other tools, in its order, with the gated tools on and off and
+  the puzzle's switch on and off; the page links to Computed Identifications and the Atlas only
+  in More tools and only while their predicates hold (flag off; flag on and the asset missing;
+  both ready), in both languages; Text Search's three modes, in order, by the search page's own
+  mode names, in both languages; the numbers are one line, the hero's last; the hero guard
+  checks that nothing sits beside the title; the two boxes and their four links; "Search the
+  catalogue" and the Catalogue Search card drawn only where that search is served.
+  `tests/render_smoke/test_atlas_four_surface.py` checks the same of the Atlas as its fourth
+  surface.
+- `tests/test_home_query_routing.py`: the catalogue button's address (an empty box, text kept
+  intact, a shelfmark not sent to Browse, its own sign dropped).
+- `tests/test_start_shell.py` pins the Start here link as the first box's main link, no longer
+  a filled pill, the rule that centres the Hebrew title, and that the search block's ground is
+  the Start page's (the same declarations, no image, no literal colour); `tests/render_smoke/test_ai_listings_render.py` reads the announcement from
+  the AI tools card.
+
+### Desktop: a plain sentence when the update list cannot be read; one round "?" (desktop)
+
+- **The first-run window and the Data Manager without a network** said "The update list could not
+  be read; your installed data is unchanged." followed by the HTTP library's whole exception in
+  parentheses (`HTTPSConnectionPool(host='api.github.com', ...) ... [WinError 10061] ...`). They now
+  say "The update list could not be read. Check your connection and try again.", in Hebrew too; the
+  exception goes to the log (`desktop/data_manager.py::read_list`) and stays in the result's
+  `detail`. A list that was read and verified but could not be saved on this computer (a full
+  disk, a folder that cannot be written to) says that instead, and where to look
+  (`shared/data_manifest.py::STATE_NOT_SAVED`). The offline data pack window keeps its own
+  wording: its failure is a local file's, not the connection's.
+- **The "?" that opens Help is round, and made in one place.** Five copies of its style
+  (Search, Parallels Search, Browse by Shelfmark, Lab Mode, the Tabular Search window), with two
+  radii, beside the shared one in `desktop/help_button.py`, drew a flat 30 x 16 rectangle: Qt
+  drops a corner radius larger than half the button's height. `shape_help_button` now makes every
+  "?" a square with a radius of half its side and no margin (Lab Mode's panel gives its children a
+  5 px bottom margin), a circle. The small grey "?" beside an option
+  (`desktop/option_help.py`) is unchanged.
+
+### One desktop stylesheet: button roles, and disabled buttons that look disabled (desktop)
+
+The desktop app styled every widget where it was built: 598 `setStyleSheet` calls in 34 files. The
+main action was a different colour in each place (green on Search, blue on Parallels Search and the
+registration window, teal and emerald in the update and What's New bars, amber in the tips strip),
+and a button with a literal background kept it when disabled: on a start without data, Search and
+the Parallels Search run button looked ready and did nothing. Search was bold before a run and
+regular during and after it.
+
+#### Added
+- **`desktop/theme.py`**: the names in one place (the main button's shades, danger, quiet, the disabled background and text, the focus border, one corner radius, one
+  padding) and `build_stylesheet()`, which returns the one stylesheet built from them, for a light
+  or a dark window.
+- **Button roles**, by dynamic property: every rule is scoped `QPushButton[role="primary"]`,
+  `[role="danger"]` or `[role="quiet"]`, each with `:hover`, `:pressed`, `:focus` and `:disabled`.
+  `theme.set_role(button, role)` sets the property and gives the button the stylesheet; a role
+  that changes polishes the button again (Qt reads a property selector only when a widget is
+  polished). A role button is as tall and at least as wide as the Fusion buttons beside it. No
+  rule names a width: Qt makes a `min-width` in a matching rule, even 0, the widget's least width,
+  in place of the one its code set, and a crowded row may squeeze a button to a least width that
+  is set, whatever its label needs. So the 80 px floor is a least width on the button, set only
+  where the label needs less (`theme._fit_width`); `narrow=True` is for a button that shares a
+  fixed slot (Stop beside Pause, Resume), whose width is its code's alone.
+  `theme.clear_role(button)` takes a role away, for a button that is a role on one face and has
+  its own look on another (Resume and Pause, Exit Edit and Edit).
+- `theme.apply(app)`, called once right after `app.setStyle("Fusion")`, notes whether the windows
+  are light or dark and restyles the role buttons when Windows switches its app theme while the
+  program is open.
+- **The stylesheet is set on each role button, not on the application.** With any application
+  stylesheet Qt draws every widget through its stylesheet style, which sizes a spin box
+  differently from Fusion even when no rule names it (measured: every spin box 15 or 16 px wider).
+  Set on the button, it changes that button only: a widget without a role looks exactly as it did.
+
+#### Changed
+- **The main button is outlined in the website's green.** On the quiet button's background, a
+  `#047857` border and `#047857` semibold text on a light window (on a dark one the palest
+  green, `#d1fae5`, for the text and a middle one, `#10b981`, for the border: the bright greens
+  stood out there more than anything else), a pale green under the mouse; every shade one of the website's `--primary-*`, and
+  the label reads at 4.5:1 or more at rest, under the mouse and pressed. Filled with `#047857`
+  and with white bold text, it stood out more than anything beside it. Stop keeps its red fill,
+  in the same semibold.
+- **A fourth role, `toggle`, for a button that is on or off.** Off it looks like a quiet button;
+  on, a green border and green text on a pale green (`:checked`), the same weight both ways so
+  the button keeps its width. The Translations buttons take it: in Browse (the globe, narrow)
+  and the Manuscript Viewer's two. They were filled blue (grey in Browse) when off and green when
+  on.
+- **Joins looks like a toggle: on when the page has joined fragments.** `theme.set_marked` draws
+  any button, tool buttons with a menu included, with the toggle's on or off look in one box (so
+  it keeps its size), the menu arrow inside the border, and draws it again on a switch between
+  light and dark. Browse's and the Manuscript Viewer's joins buttons take it; they were filled
+  green or grey (blue before the page was read).
+- **Comments and the library filter keep their colour as a ring and a tint.** Browse's comments
+  button was a solid orange square; Browse by Identification's library filter was filled red
+  (showing only) or orange (hiding) with white text, and its label is now the window's own
+  colour.
+- **Cite and Copy link in the Manuscript Viewer are plain tool buttons**, like the row they sit
+  in, not dark grey squares.
+- **The website link is the program's icon and the site's name.** A globe alone, beside the
+  language switch in the tab corner and in the side menu's foot, read as a language switch. In
+  the corner it is never shortened to an icon (a narrow row moves it into More whole); in the
+  side menu, `NavButton.set_image` shows a picture in place of the glyph.
+- **Browse's translations globe keeps its globe.** Switching translations on the Search tab, in
+  the Manuscript Viewer or in Settings gave it the label "Translations ON", which its 32 px cut
+  to two letters.
+- **The "?" that opens Help is an orange ring** (20 x 20, a deeper orange semibold "?", a pale
+  orange inside under the mouse and with the keyboard focus), in a light and a dark window alike.
+  It was a filled orange circle with a bold white "?", larger than the text beside it
+  (`desktop/help_button.py`).
+- **The Search tab's "?" is in the tab's corner**, beside row 1 (its left end in Hebrew), as on
+  the other tabs; it was at the far end of row 2. It sits outside row 1's box, so PGP Tags, which
+  empties that row but for the mode list, keeps it, and Tab reaches it after New.
+- **Search and Stop.** Search is the primary role and Stop the danger role, semibold before,
+  during and after a run (`theme.set_role` at both starts and in `reset_ui`). The Search slot keeps
+  its width.
+- **Parallels Search.** Its run button is the same green as Search, no longer blue, and the same
+  red while it reads Stop. `desktop/parallels_tab.py::RUN_STYLE` is gone.
+- **The main button of each window and bar** is the primary role, and the button beside it the
+  quiet role: Login and Register (`desktop/corrections_ui.py`), the usage-statistics question
+  (`desktop/consent_dialog.py`), What's New and the update notes (`desktop/update_ui.py`,
+  `desktop/version_history.py`), the update, What's New and usage-statistics bars
+  (`desktop/update_ui.py`), and the tips strip (`desktop/startup_tips.py`). They take the one
+  padding: the buttons of the consent window, What's New and the update notes are 24 px high like
+  every other button (they were taller), and the bars' buttons at least 80 px wide.
+- **Every other search and submit button is the same main colour.** They were the former green,
+  `#27ae60`: the Tabular Search window's Search (`desktop/settings_dialogs.py`); Joins Lab's Find
+  Candidates, with the danger role while it reads Stop (`desktop/join_workbench.py`); Resume,
+  beside Stop in a paused search (`_apply_pause_state`; Pause keeps its orange); Submit in
+  Browse's edit bar, with Save and Cancel beside it as the quiet role; and Submit for Review,
+  Submit Correction, Submit Comment, Submit Response, Share, Share Discovery, Save and Create Join
+  in the community windows (`desktop/corrections_ui.py`).
+- **The red and the grey buttons take the danger and the quiet role.** Danger: Exit Edit in Browse
+  (a plain button again when edit mode ends, either way out), Clear All over Browse by
+  Identification's filters, and Delete on a discovery. Quiet: Advanced Scoring in Lab Mode's
+  panel, and Edit, Pin and Hide beside Delete, so that row is one height with one filled button.
+  They were one red, two greys, a blue and a purple; Exit Edit and the discovery's four were
+  drawn as a pale gradient under white text.
+- **Ten more buttons lose a colour that said nothing.** Add Comment in the comments window (blue)
+  and Arrange in Puzzle on a Reading Desk with no puzzle yet (`desktop/reading_desk_puzzles.py`)
+  are the main colour: each is the one action there. Open in Puzzle, on a puzzle join in the
+  Discoveries Center and on a community join in Fragment Joins (cyan), and Rebuild Lab Index
+  beside Advanced Scoring (orange), are the quiet role. Download from Cloud, Upload to Cloud and
+  Merge Both in the lists sync window (green, blue and purple, and 10 px taller than Skip beside
+  them) and Open file and Open file location in the Manuscript Viewer (blue, 4 px lower than
+  their row) are plain buttons, like the ones beside them.
+
+#### Removed
+- **The Search tab's Translations button.** It stood out in row 2 more than anything a search
+  needs. Settings › Display › Show translations, Browse's globe and the Manuscript Viewer's button
+  switch translations, and the search results' titles follow each of them (Browse's handler
+  refreshes them now; the Search tab's button did). Help says where the switches are.
+- **The desktop's own Visual Similarity window, which nothing opened.** Joins Lab's Visual
+  Similarity switch took over its work, and the window was kept one cycle with no caller. Gone
+  with it, from `genizah_app.py`: the handlers only it called (its fetch and enrichment, open a
+  look-alike in Browse, open Fragment Joins on a pair), the search limited to a manuscript's
+  look-alikes and its orange strip over the results, which only the window's button could
+  start, and the pick-back callback in `desktop/corrections_ui.py`. 672 lines and 24 style
+  strings. Kept: `_browse_view_visual_similarity`, and `_vs_add_to_puzzle`, which Joins Lab's
+  Add to Puzzle runs through.
+- **The look-alike cache, which nothing read** (`desktop/vs_cache.py`). Its readers were in the
+  window above. At each start the desktop no longer makes `vs_cache.db` in its data folder or
+  asks the website for the version of the look-alike data. A `vs_cache.db` that an earlier
+  version made stays where it is; nothing reads it. Joins Lab's Visual Similarity reads the
+  look-alike database itself (`shared/visual_similarity_service.py`), as before.
+
+#### Fixed
+- **A disabled Search or Parallels Search button looks disabled**, in the light and the dark
+  Windows app theme: grey, with grey text. So do the buttons that took a role since: Browse's
+  edit bar with nothing to save, Advanced Scoring and Rebuild Lab Index while Lab Mode's panel is
+  off.
+- **A role button keeps its label in a crowded row.** With the floor as a `min-width` of the
+  stylesheet, a row short of room squeezed a role button to 80 px whatever its label needed
+  (seen on Advanced Scoring in a window 1400 px wide); the floor is now the button's own least
+  width, set only for a short label.
+
+#### Tests
+- `tests/test_desktop_stylesheet_ratchet.py` pins the number of `setStyleSheet` calls under
+  `genizah_app.py` and `desktop/` at 495 (500 here, and five fewer with the round help buttons'
+  one shape, merged meanwhile): it may fall, with the pin lowered in the same change, and
+  never rise.
+- `tests/test_desktop_theme.py` (the stylesheet as text, `set_role`, and the call sites in
+  `genizah_app.py` read from its syntax tree) and `tests/test_desktop_theme_roles_qt.py` (painted
+  pixels on real widgets: each role's colour, the disabled grey, the role change of a shown button,
+  sizes, the focus border, the bars, the Search tab as the app builds it, Resume and Pause in
+  their fixed slot, a role button in a row too narrow for it, Lab Mode's panel, Browse's edit
+  mode entered and left both ways, a discovery's own buttons, the lists sync window, the comments
+  window, Open in Puzzle in both lists, the Manuscript Viewer's Open file, and a Reading Desk with
+  no puzzle, the Search tab without a Translations button and with its "?" beside row 1 in both
+  directions and in PGP Tags, the globe refreshing the search results' titles).
+- `tests/test_desktop_similarity_handlers_kept.py`: Joins Lab's Add to Puzzle still reaches the
+  puzzle, with the shelfmark, or the id where there is none; and no file of the desktop asks the
+  website about look-alikes. The test that read the removed window's source
+  (`tests/test_desktop_marks_legend.py`) went with it.
+- `tests/test_size_ratchet.py`: the ceilings of `genizah_app.py` follow it down, 38,404 to 37,710
+  lines, and `GenizahGUI` 36,097 to 35,398.
+- No button is filled with the former green as a look of its own
+  (`test_no_action_button_is_filled_with_the_former_green`); the joins buttons, green when a
+  manuscript has joins, are a mark of state and stay.
+
+Not changed here: every other style string, among them the Reading Desk bar's buttons (on a bar
+of its own colour), the filter chips, Pause's orange, the Manuscript Viewer's Edit while
+editing, the puzzle's Publish once published, and the image viewers' dark toolbars.
+
 ## [12.7.0] - 2026-12-17 — Search links and fixes
 
 **Website and desktop release.** Deploy: code only (no new data). Before it, set `BODLEIAN_CONTACT`

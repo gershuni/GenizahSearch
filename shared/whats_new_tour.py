@@ -41,7 +41,7 @@ NEXT_DESKTOP = 'next-desktop'
 NEXT = {'web': NEXT_WEB, 'desktop': NEXT_DESKTOP}
 
 #: The most stops one tour visits. The others are cards in What's New.
-TOUR_STOPS = 8
+TOUR_STOPS = 9
 #: The different days a line or bar shows before it stops by itself.
 LINE_DAYS = 3
 #: The days from the start of one offer to the next, and the days the button stays.
@@ -84,6 +84,43 @@ _FOUND_VERSION_RE = re.compile(r'(?<![\d.])(\d+\.\d+\.\d+)(?![\d.])')
 
 
 @dataclass(frozen=True)
+class Look:
+    """An example of a gain: a manuscript's page or a search, one press away in What's New and in the tour."""
+    key: str
+    #: What its link says.
+    label: tuple[str, str]
+    #: What is to be seen there, which the tour says while it is open. Empty: it is the stop's own place, and text.
+    text: tuple[str, str]
+    #: A page: the manuscript, and its page and volume (``IE...``) where they are not the first. A search: *words*.
+    sys_id: str = ''
+    page: int = 1
+    volume: str = ''
+    words: str = ''
+    #: The page it is about (``IE..._P..._FL...``): the link is there only while this copy's data has it.
+    uid: str = ''
+
+    @property
+    def state(self) -> str:
+        """What it opens, as a stop's ``state``."""
+        return 'results' if self.words else 'page'
+
+
+@dataclass(frozen=True)
+class Gain:
+    """One improvement of the texts, in the list a release's main item has. Its number is counted in this copy's
+    own data (``shared/whats_new_gains.py``), so it follows every update of the data."""
+    key: str
+    #: ``{count}`` in it stands for the number.
+    title: tuple[str, str]
+    text: tuple[str, str]
+    looks: tuple[Look, ...] = ()
+    #: It is listed only from this number on: what its text says is true of the data that has them.
+    least: int = 1
+    #: The stop that shows it, in place of looks of its own.
+    stop: str = ''
+
+
+@dataclass(frozen=True)
 class MainItem:
     """What a release's main item says in What's New besides its title and text, in a card of its own over the
     others: what was gained, in figures, and one line before and after. Pairs are ``(English, Hebrew)``."""
@@ -98,6 +135,9 @@ class MainItem:
     meaning: tuple[str, str]
     #: The small print: each a heading and a sentence.
     notes: tuple[tuple[tuple[str, str], tuple[str, str]], ...]
+    #: Everything that was improved: the list's heading, and the list.
+    gained: tuple[str, str] = ('', '')
+    gains: tuple[Gain, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -123,6 +163,9 @@ class Stop:
     #: The controls marked as new for a while (``shared/new_controls.py``). Web: names in ``data-tour`` (the
     #: stop's own ``key``) or ``data-new``. Desktop: attributes of the windows that have them.
     mark: tuple[str, ...] = ()
+    #: Web: what the home page's line says for it, and for the stops that go with it. The line names a release's
+    #: stops that have one; where none has, the first ones by their titles (``line_stops``).
+    line: Optional[tuple[str, str]] = None
 
 
 def in_language(pair: Optional[tuple[str, str]], lang: str) -> str:
@@ -239,6 +282,11 @@ def main_first(found: Iterable[Stop]) -> tuple[list[Stop], list[Stop]]:
     return [stop for stop in found if stop.main], [stop for stop in found if not stop.main]
 
 
+def look_open(looks: Iterable[Look], asked: Optional[Look]) -> Optional[Look]:
+    """The one of a stop's examples that is on the screen: the one *asked* for, else the stop's own place."""
+    return asked or next((look for look in looks if not any(look.text)), None)
+
+
 def marked(line: str) -> list[tuple[str, bool]]:
     """A line of ``MainItem.lines`` in pieces, each with whether it differs from the other text's."""
     return [(piece, i % 2 == 1) for i, piece in enumerate(re.split(r'[\[\]]', line)) if piece]
@@ -349,6 +397,13 @@ def _news_name(state: ReaderState, news: Sequence[Stop]) -> str:
     return '+' + '+'.join(sorted(stop.key for stop in news))
 
 
+def line_stops(news: Sequence[Stop], most: int) -> list[Stop]:
+    """The stops the home page's line names: those of the newest release in *news* that say how (``Stop.line``),
+    else the first *most*."""
+    said = [stop for stop in news if stop.line and stop.version == news[0].version] if len(news) > 1 else []
+    return said or list(news[:most])
+
+
 def _brings_a_major(state: ReaderState, news: Sequence[Stop]) -> bool:
     """Whether *news* holds an X.0.0 release that the last offer did not."""
     low = max((version_key(text) for text in (state.seen, *_FOUND_VERSION_RE.findall(state.offered))))
@@ -426,8 +481,8 @@ def problems(app: str, source: Sequence[Stop], versions: Iterable[str], gates: I
             out.append(f'{where}: {stop.show!r} is not "<tab>:<widget>"')
         if stop.version != NEXT[app] and any('{' in text for text in (*stop.title, *stop.text)):
             out.append(f'{where}: released with a number not written in')
-        for name, pair in (('title', stop.title), ('text', stop.text), ('was', stop.was)):
-            if pair is None and name == 'was':
+        for name, pair in (('title', stop.title), ('text', stop.text), ('was', stop.was), ('line', stop.line)):
+            if pair is None and name in ('was', 'line'):
                 continue
             if len(pair) != 2 or not all(isinstance(text, str) and text.strip() for text in pair):
                 out.append(f'{where}: the {name} needs English and Hebrew')

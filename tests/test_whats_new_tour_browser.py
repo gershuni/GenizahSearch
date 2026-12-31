@@ -38,9 +38,11 @@ def _step(key, page, index):
 
 _STEPS = [_step('low', '/a?q=1', 1), _step('field', '/a?q=1', 2), _step('late', '/a?q=1', 3), _step('menu', '/b', 4)]
 #: One "Show me" each.
-_ALONE = [_step('key', '/a?q=1', 1), _step('end', '/a?q=1', 1)]
+_ALONE = [_step('key', '/a?q=1', 1), _step('end', '/a?q=1', 1),
+          {**_step('looks', '/a?q=1', 1), 'ring': 'low', 'missing': '', 'looks': [
+              {'label': 'T-S 1', 'href': ''}, {'label': 'חיפוש: abc', 'href': '/b?tour=menu'}]}]
 _WORDS = {'previous': 'Previous', 'next': 'Next', 'close': 'Close', 'back': 'Back to where you were',
-          'later': 'Minimize'}
+          'later': 'Minimize', 'looks': 'Examples:'}
 
 _PAGE = """<!DOCTYPE html><html lang="{lang}"><head><style>
 :root {{ --bg-card: #fff; --primary-600: #059669; --primary-700: #047857; --border-light: #ddd; --text-primary: #111;
@@ -109,6 +111,13 @@ def _boxes(page, control):
     """The ring's box and the control's, once the ring is drawn."""
     page.wait_for_function("() => !document.querySelector('.gs-tour-ring').hidden")
     page.wait_for_timeout(150)
+    try:            # the ring follows a scroll a frame or more later; where it never comes, the numbers tell
+        page.wait_for_function("""control => {
+            const [r, c] = ['.gs-tour-ring', control].map((s) => document.querySelector(s).getBoundingClientRect());
+            return ['left', 'top', 'right', 'bottom'].every((k) => Math.abs(Math.abs(r[k] - c[k]) - 4) < 1); }""",
+                               arg=control, timeout=3000)
+    except Exception:   # noqa: BLE001 -- the caller's assertion says what is wrong
+        pass
     return page.evaluate("""control => ['.gs-tour-ring', control, '.gs-tour', '.q-header'].map(sel => {
         const b = document.querySelector(sel).getBoundingClientRect();
         return [b.left, b.top, b.right, b.bottom].map(Math.round); })""", control)
@@ -272,6 +281,23 @@ def test_the_way_back_stays_on_this_site(page):
     assert page.evaluate("document.querySelector('.gs-tour-main').href") == f'{_SITE}//evil.test/x'
 
 
+def test_an_example_is_a_link_and_the_open_one_is_not(page):
+    """Its ring is round what shows it, which need not be the stop's own; the way back is still where the tour began."""
+    _tour(page, 'looks')
+    ring, control, *_ = _boxes(page, '#low')
+    assert _around(ring, control)
+    assert page.text_content('.gs-tour-looks b') == 'Examples:'
+    assert page.eval_on_selector_all('.gs-tour-look', 'all => all.map(e => [e.tagName, e.textContent, e.getAttribute("aria-current"), e.dir])') == [
+        ['SPAN', 'T-S 1', 'true', 'auto'], ['A', 'חיפוש: abc', None, 'auto']]
+    page.click('a.gs-tour-look')
+    page.wait_for_url('**/b')
+    page.wait_for_selector('.gs-tour-title')
+    assert page.text_content('.gs-tour-title') == 'Title menu'
+    assert page.evaluate("document.activeElement.className") == 'gs-tour-title', 'the focus is on the new step'
+    page.click('text=Back to where you were')
+    page.wait_for_url('**/start?x=1')
+
+
 def test_the_browsers_copy_is_written_asked_for_and_never_goes_down(page):
     from shared.whats_new_tour import first_state
     from web.whats_new import KEPT_KEY, ask_copy_js, keep_copy_js
@@ -312,6 +338,34 @@ def test_a_control_in_a_closed_menu_is_shown_by_the_button_that_opens_it(page):
     _tour(page, 'menu')
     ring, opener, *_ = _boxes(page, '#opener')
     assert ring[2] - opener[2] == 4 and page.is_hidden('.gs-tour-missing')
+
+
+def test_a_control_in_a_pane_of_browse_out_of_sight_is_shown_with_its_pane_once(page):
+    _tour(page, 'late')
+    page.evaluate('''() => {
+      document.querySelector('.main-content').insertAdjacentHTML('beforeend',
+        '<div class="browse-text-card" hidden><button data-tour="late" id="paned">Words</button></div>');
+      window.shown = [];
+      window.browsePanes = { show: (part) => { window.shown.push(part); document.querySelector('.browse-text-card').hidden = false; } };
+    }''')
+    page.wait_for_function("window.shown.length === 1 && !document.querySelector('.gs-tour-ring').hidden")
+    page.evaluate("document.querySelector('.browse-text-card').hidden = true")     # the reader turns to another
+    page.wait_for_timeout(600)
+    assert page.evaluate('window.shown') == ['text'] and page.is_hidden('#paned')
+
+
+def test_a_pane_the_reader_turns_away_from_is_not_brought_back(page):
+    _tour(page, 'late')
+    page.evaluate('''() => {
+      document.querySelector('.main-content').insertAdjacentHTML('beforeend',
+        '<div class="browse-text-card"><button data-tour="late" id="paned">Words</button></div>');
+      window.shown = [];
+      window.browsePanes = { show: (part) => window.shown.push(part) };
+    }''')
+    page.wait_for_function("!document.querySelector('.gs-tour-ring').hidden")
+    page.evaluate("document.querySelector('.browse-text-card').hidden = true")
+    page.wait_for_timeout(600)
+    assert page.evaluate('window.shown') == []
 
 
 def test_the_last_step_leads_back_to_where_the_tour_started(page):

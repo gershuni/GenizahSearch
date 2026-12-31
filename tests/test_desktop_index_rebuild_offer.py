@@ -261,7 +261,8 @@ def at_exit(home, tmp_path):
     QApplication.instance().setQuitOnLastWindowClosed(True)
     dlg = getattr(w, '_exit_rebuild_progress', None)
     if dlg is not None:
-        dlg.close()
+        dlg.canceled.disconnect()          # closing it is Cancel, which shows it again until the build has stopped:
+        dlg.close()                        # a modal window over every test after this one
 
 
 def test_the_close_hides_the_window_and_runs_the_build_in_its_own_window(at_exit, english):

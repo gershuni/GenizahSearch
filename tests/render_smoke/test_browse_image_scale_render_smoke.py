@@ -33,6 +33,7 @@ def _drawn(user) -> dict:
                                                 ('he', 'מדידה', 'קנה מידה: מדידות FGP')])
 def test_the_tool_is_on_the_page(monkeypatch, lang, name, credit):
     monkeypatch.setenv('IMAGE_SCALE_ENABLED', '1')
+    monkeypatch.setenv('GAP_TOOL_ENABLED', '0')
     asked, told = [], []
 
     def size(sys_id, p_num, total_pages, **kwargs):
@@ -59,7 +60,8 @@ def test_the_tool_is_on_the_page(monkeypatch, lang, name, credit):
 
 
 def test_nothing_of_it_while_the_switch_is_off(monkeypatch):
-    monkeypatch.delenv('IMAGE_SCALE_ENABLED', raising=False)
+    monkeypatch.setenv('IMAGE_SCALE_ENABLED', '0')
+    monkeypatch.setenv('GAP_TOOL_ENABLED', '0')
 
     async def driver(user):
         await _open_browse(user, lambda texts: 'Edit' in texts)

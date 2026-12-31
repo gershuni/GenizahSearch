@@ -7,6 +7,7 @@ The real windows, drawn hidden, with an image of drawn "writing"; the presses ar
 from __future__ import annotations
 
 import os
+import time
 from types import SimpleNamespace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -200,9 +201,18 @@ def _press(h, place):
     _send(h.view, QEvent.Type.MouseButtonRelease, at)
 
 
+def _all_read(h, seconds=10):
+    """What was asked for is read on a thread of its own: however busy the computer is, it is there after this."""
+    end = time.monotonic() + seconds
+    while h.scale.reader._asked and time.monotonic() < end:
+        QTest.qWait(10)
+
+
 def _on(h, wait=150):
+    _all_read(h)
     h.measure.button.click()
     QTest.qWait(wait)
+    _all_read(h)
     assert h.measure.on and h.measure.button.isChecked() and h.measure.row.isVisible()
 
 
@@ -337,6 +347,7 @@ def test_the_fullscreen_window_has_the_bar_too(host, monkeypatch):
 
 def test_switched_off_there_is_nothing(monkeypatch, request, world):
     monkeypatch.setenv("IMAGE_SCALE_ENABLED", "0")
+    monkeypatch.setenv("GAP_TOOL_ENABLED", "0")             # it stands here without a scale too
     for name in ("browse", "dialog", "pane"):
         h = request.getfixturevalue(name)
         assert h.scale is None and h.view.children() and not world.asked and not world.lines.asked
@@ -552,7 +563,12 @@ def test_a_press_measures_the_line_of_writing(host, world):
     assert float(letters.split()[1]) == pytest.approx(4.0, abs=0.4)         # drawn 20 of the width's 1,200 pixels
     assert host.measure.row.figures.text().split("   ") == [
         "4 lines", "Line spacing 19.2 mm", letters, "Written area 19.2 cm wide, 6.7 cm high"]
-    assert host.measure.row.source.full_text == "Lines: Kraken, with the PP-OCRv6 model"
+    source = host.measure.row.source                        # whose the lines are, whole in a pane of any width
+    QTest.qWait(30)
+    assert source.text().startswith("Lines: Kraken, with the PP-OCRv6 model (B. Kiessling).") and "Ktiv" in source.text()
+    assert source.height() >= source.heightForWidth(source.width()) > source.fontMetrics().height()
+    assert source.parentWidget().rect().contains(source.geometry()) and host.window.rect().contains(
+        source.mapTo(host.window, source.rect().bottomRight()))
     _drag(host, (0.2, 0.6), (0.7, 0.6))
     assert host.measure.picked == -1                        # one result at a time
     _press(host, (0.5, 0.20))
@@ -593,7 +609,7 @@ def test_fgps_figures_where_there_are_no_lines(browse, world):
     world.lines.there, world.fgp = False, [Writing(11, 7.2, 4.0, 90.0, 104.0)]
     _on(browse)
     assert browse.measure.row.figures.text().startswith("11 lines   Line spacing 7.2 mm")
-    assert browse.measure.row.source.full_text == "Measured by the Friedberg Genizah Project"
+    assert browse.measure.row.source.text() == "Measured by the Friedberg Genizah Project"
 
 
 def test_a_line_is_not_measured_without_the_size(browse, world):

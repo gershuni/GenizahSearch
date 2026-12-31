@@ -42,7 +42,7 @@ class SimpleForm:
                 f'aria-label="{tr("A word or a phrase")}"').classes('w-full jl-simple-box jl-rtl-field').mark(
                 'joins-simple-box')
             self.input.on_value_change(lambda: on_change())
-            self.input.on('keydown.enter', on_submit)
+            self.input.on('keydown.enter', on_submit).props('enterkeyhint=search')
             self._hint = line_marks_hint().classes('jl-fill-tip')
             with ui.element('div').classes('jl-builder-head'):
                 with ui.element('div').classes('jl-field'):

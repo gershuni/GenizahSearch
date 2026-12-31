@@ -83,7 +83,7 @@ def open_pair(browser, site, monkeypatch):  # noqa: F811
         tab.goto(site)
         tell(tab, ONE, one)
         tell(tab, TWO, two)
-        tab.wait_for_timeout(700)
+        _still(tab, 700)
         return tab
 
     yield _open
@@ -98,6 +98,17 @@ def _Site_css():
     return (STATIC / 'common.css').read_text(encoding='utf-8')
 
 
+def _still(tab, wait):
+    """The page's own waits are over (*wait* ms), every image has answered, and nothing has moved for ten frames: a
+    busy computer draws late."""
+    tab.wait_for_timeout(wait)
+    tab.evaluate("""() => new Promise((done) => { let before = '', same = 0, left = 600;
+        const next = () => { const images = [...document.images];
+            const now = JSON.stringify(images.map((i) => { const b = i.getBoundingClientRect(); return [i.complete, b.x, b.y, b.width]; }));
+            same = now === before && images.every((i) => i.complete) ? same + 1 : 0; before = now;
+            if (same >= 10 || !left--) done(); else requestAnimationFrame(next); }; next(); })""")
+
+
 def tell(tab, name, size, p_num=1):
     tab.evaluate('(p) => window.imageScale.show(p)', {**image_scale.payload(_page(name, p_num), size), 'root': name})
 
@@ -108,10 +119,10 @@ def turn(tab, name, size, p_num, src):
         frame.firstElementChild.remove(); frame.insertAdjacentHTML('afterbegin', '<div class="anchor-viewer-skeleton"></div>');
         setTimeout(() => { frame.firstElementChild.remove(); frame.insertAdjacentHTML('afterbegin', '<div>' + html + '</div>'); }, 60); }''',
                  [name, _img(name, p_num, src)])
-    tab.wait_for_timeout(150)
+    _still(tab, 150)
     if src:
         tell(tab, name, size, p_num)
-    tab.wait_for_timeout(700)
+    _still(tab, 700)
 
 
 def at(tab, name) -> dict:
@@ -141,7 +152,7 @@ def pair(tab) -> dict:
 
 def zoom(tab, name, call):
     tab.evaluate(f"() => window.__msViewers['{name}'].{call}")
-    tab.wait_for_timeout(500)
+    _still(tab, 500)
 
 
 def drag_half(tab, name):
@@ -181,7 +192,7 @@ def test_a_zoom_of_one_is_a_zoom_of_both_and_a_drag_is_its_own(open_pair):
     box = tab.locator(f'.{ONE} .image-container').bounding_box()
     tab.mouse.move(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
     tab.mouse.wheel(0, -300)
-    tab.wait_for_timeout(500)
+    _still(tab, 500)
     wheeled, _ = same_scale(tab)
     assert wheeled['per'] > one['per']
     assert wheeled['label'] == f"{round(tab.evaluate('() => window.__msViewers.%s.state.scale' % ONE) * 100)}%"
@@ -189,7 +200,7 @@ def test_a_zoom_of_one_is_a_zoom_of_both_and_a_drag_is_its_own(open_pair):
     tab.mouse.down()
     tab.mouse.move(box['x'] + box['width'] / 2 + 40, box['y'] + box['height'] / 2 + 10, steps=4)
     tab.mouse.up()
-    tab.wait_for_timeout(400)
+    _still(tab, 400)
     assert at(tab, ONE)['middle'][0] == pytest.approx(wheeled['middle'][0] + 40, abs=1.5)
     assert at(tab, TWO)['middle'] == still
     same_scale(tab)
@@ -200,7 +211,7 @@ def test_reset_shows_both_whole_again(open_pair):
     first, _ = same_scale(tab)
     zoom(tab, ONE, 'zoomBy(4)')
     tab.evaluate(f"() => {{ window.__msViewers['{TWO}'].reset(); window.imageScale.reset('{TWO}'); }}")
-    tab.wait_for_timeout(500)
+    _still(tab, 500)
     one, two = same_scale(tab)
     assert one['per'] == pytest.approx(first['per'], rel=0.005) and one['whole'] and two['whole']
     assert tab.evaluate(f"() => window.imageScale.reset('{ALONE}')") is False
@@ -236,7 +247,7 @@ def test_the_slider_turns_one_image_at_once_and_no_size(open_pair):
     for angle in (0.5, -2.5, 30.5):
         tilt(tab, ONE, angle)
         assert turned(tab, ONE) == pytest.approx((angle, angle, before[2]), abs=0.001), 'with the slider, not after it'
-    tab.wait_for_timeout(500)
+    _still(tab, 500)
     assert turned(tab, ONE) == pytest.approx((30.5, 30.5, before[2]), abs=0.001), 'nor does the pair fit it anew'
     assert at(tab, TWO) == other, 'the other image is its own'
     assert tab.evaluate(f"() => window.__msViewers['{ONE}'].el.style.transition") == '', 'the buttons\' steps glide as before'
@@ -261,7 +272,7 @@ def test_what_is_in_the_middle_stays_there_as_the_image_turns(open_pair):
     tab.mouse.down()
     tab.mouse.move(box['x'] + 330, box['y'] + 160, steps=4)
     tab.mouse.up()
-    tab.wait_for_timeout(400)
+    _still(tab, 400)
     seen = '''(name) => { const el = window.__msViewers[name].el, m = new DOMMatrix(getComputedStyle(el).transform).inverse(),
         box = el.getBoundingClientRect(), frame = el.closest('.image-container').getBoundingClientRect();
         const x = frame.x + frame.width / 2 - box.x - box.width / 2, y = frame.y + frame.height / 2 - box.y - box.height / 2;
@@ -270,7 +281,7 @@ def test_what_is_in_the_middle_stays_there_as_the_image_turns(open_pair):
     assert max(map(abs, before)) > 20, 'the image was moved'
     for angle in (10, 25.5, -40):
         tilt(tab, ONE, angle)
-    tab.wait_for_timeout(400)
+    _still(tab, 400)
     assert tab.evaluate(seen, ONE) == pytest.approx(before, abs=0.6)
 
 
@@ -278,14 +289,14 @@ def test_the_lines_and_the_bar_follow_the_slider(open_pair):
     tab = open_pair()
     writing(tab, ONE)
     tab.click('.is-guides')
-    tab.wait_for_timeout(100)
+    _still(tab, 100)
     bar = pair(tab)['px']
     for angle in (4.5, -12):
         tilt(tab, ONE, angle)
         tab.wait_for_timeout(60)
         (begin, end), *_ = guides(tab, ONE)['lines']
         assert math.degrees(math.atan2(end[1] - begin[1], end[0] - begin[0])) == pytest.approx(angle, abs=0.5)
-    tab.wait_for_timeout(400)
+    _still(tab, 400)
     assert pair(tab)['px'] == pytest.approx(bar, rel=0.005)
 
 
@@ -293,7 +304,7 @@ def test_the_switch_parts_them_and_joins_them_again(open_pair):
     tab = open_pair()
     first, _ = same_scale(tab)
     tab.click('.image-scale-same')
-    tab.wait_for_timeout(500)
+    _still(tab, 500)
     one, two = at(tab, ONE), at(tab, TWO)
     assert pair(tab)['on'] == ['false'] and pair(tab)['bar'] is None
     assert two['width'] == pytest.approx(one['width'], rel=0.005), 'each as it is without the other'
@@ -302,7 +313,7 @@ def test_the_switch_parts_them_and_joins_them_again(open_pair):
     zoom(tab, ONE, 'zoomIn()')
     assert at(tab, TWO)['width'] == pytest.approx(two['width'], rel=0.005)
     tab.click('.image-scale-same')
-    tab.wait_for_timeout(500)
+    _still(tab, 500)
     again, _ = same_scale(tab)
     assert again['per'] == pytest.approx(first['per'], rel=0.005)
 
@@ -335,7 +346,7 @@ def test_a_page_with_no_image_leaves_the_other_as_it_is_alone(open_pair):
     tab = open_pair(two=PhotoSize(400.0, 300.0))
     tab.evaluate(f"() => {{ document.querySelector('.{TWO} img').remove(); }}")
     tab.evaluate('(p) => window.imageScale.show(p)', {'page': None, 'root': TWO})
-    tab.wait_for_timeout(500)
+    _still(tab, 500)
     assert at(tab, ONE)['label'] == '100%'
     assert tab.locator(f'.{TWO} .image-scale').count() == 0
 
@@ -349,7 +360,7 @@ def test_a_scale_by_hand_turns_the_pair_on(open_pair, hebrew):
     drag_half(tab, TWO)
     tab.keyboard.type('5')                    # half the image: 5 cm
     tab.keyboard.press('Enter')
-    tab.wait_for_timeout(600)
+    _still(tab, 600)
     one, two = same_scale(tab)
     assert two['known'] == {'mm': pytest.approx(100, rel=0.01), 'by': 'hand'}
     assert not two['row'], 'the tool closes once it has done what it was opened for'
@@ -365,7 +376,7 @@ def test_a_scale_by_hand_turns_the_switch_on_that_was_off(open_pair):
     drag_half(tab, TWO)
     tab.keyboard.type('4')
     tab.keyboard.press('Enter')
-    tab.wait_for_timeout(600)
+    _still(tab, 600)
     assert pair(tab)['on'] == ['true']
     same_scale(tab)
 
@@ -374,20 +385,20 @@ def test_a_scale_by_hand_reaches_the_same_photograph_in_another_viewer(open_pair
     """The lab's own image is Compare's first, in another size: what is set or removed there holds here at once."""
     tab = open_pair(one=None, src_alone='/api/image?page=1&w=400&h=300')
     tell(tab, ALONE, None)
-    tab.wait_for_timeout(600)
+    _still(tab, 600)
     assert at(tab, ALONE)['known'] is None
     tab.click(f'.{ONE} .image-scale-ask button')
     drag_half(tab, ONE)
     tab.keyboard.type('5')
     tab.keyboard.press('Enter')
-    tab.wait_for_timeout(300)
+    _still(tab, 300)
     known = {'mm': pytest.approx(100, rel=0.01), 'by': 'hand'}
     assert (at(tab, ONE)['known'], at(tab, ALONE)['known']) == (known, known)
     assert at(tab, ALONE)['credit'] == 'Scale: set by hand'
     assert at(tab, TWO)['known'] == {'mm': 100, 'by': 'fgp'}, 'another photograph'
     tab.click(f'.{ONE} [data-action="measure"]')
     tab.click(f'.{ONE} [data-scale-do="forget"]')
-    tab.wait_for_timeout(300)
+    _still(tab, 300)
     assert (at(tab, ONE)['known'], at(tab, ALONE)['known']) == (None, None)
 
 
@@ -409,9 +420,9 @@ def _row(tab, name) -> str:
 def test_the_reader_measures_the_line_spacing_of_the_fragment(open_pair, phone):
     tab = open_pair(phone=phone)
     tell(tab, ALONE, LARGE)
-    tab.wait_for_timeout(600)
+    _still(tab, 600)
     tab.evaluate(line_spacing._MEASURE_JS)
-    tab.wait_for_timeout(700)
+    _still(tab, 700)
     assert 'Number of gaps' in _row(tab, ALONE) and 'Length in cm' not in _row(tab, ALONE)
     assert [at(tab, name)['row'] for name in (ONE, TWO)] == [False, False], "the fragment's own image only"
     sum_up = tab.locator(f'.{ALONE} [data-scale-do="lines"]')
@@ -431,14 +442,14 @@ def test_the_reader_measures_the_line_spacing_of_the_fragment(open_pair, phone):
 def test_with_no_scale_known_it_is_set_first(open_pair):
     tab = open_pair()
     tell(tab, ALONE, None)
-    tab.wait_for_timeout(600)
+    _still(tab, 600)
     tab.evaluate(line_spacing._MEASURE_JS)
-    tab.wait_for_timeout(700)
+    _still(tab, 700)
     assert 'Length in cm' in _row(tab, ALONE) and 'Number of gaps' not in _row(tab, ALONE)
     drag_half(tab, ALONE)
     tab.keyboard.type('5')                     # half the image: 5 cm, so it is 100 mm by 75
     tab.keyboard.press('Enter')
-    tab.wait_for_timeout(200)
+    _still(tab, 200)
     assert 'Number of gaps' in _row(tab, ALONE) and at(tab, ALONE)['result'] == ''
     assert tab.evaluate('window.sent') == []
     _lines_down(tab, ALONE)
@@ -450,9 +461,9 @@ def test_with_no_scale_known_it_is_set_first(open_pair):
 def test_the_measuring_of_lines_can_be_left(open_pair):
     tab = open_pair()
     tell(tab, ALONE, LARGE)
-    tab.wait_for_timeout(600)
+    _still(tab, 600)
     tab.evaluate(line_spacing._MEASURE_JS)
-    tab.wait_for_timeout(500)
+    _still(tab, 500)
     tab.click(f'.{ALONE} .image-scale-close')
     assert not at(tab, ALONE)['row']
     tab.click(f'.{ALONE} [data-action="measure"]')
@@ -464,7 +475,7 @@ def test_the_measuring_of_lines_can_be_left(open_pair):
 def test_what_is_measured_on_one_image_is_not_on_another(open_pair):
     tab = open_pair()
     tell(tab, ALONE, LARGE)
-    tab.wait_for_timeout(600)
+    _still(tab, 600)
     tab.click(f'.{ONE} [data-action="measure"]')
     drag_half(tab, ONE)
     assert at(tab, ONE)['result'] == '10.0 cm · 0.0°'
@@ -494,14 +505,14 @@ def test_on_a_phone_the_images_keep_their_room(open_pair):
     assert (pair(tab)['on'], pair(tab)['can']) == (['true'], [True]), 'its switch is in the head'
     assert one['bar'] and one['credit'] == two['credit'] == 'Scale: FGP measurements'
     tab.click('.compare-same-scale')
-    tab.wait_for_timeout(500)
+    _still(tab, 500)
     assert at(tab, ONE)['width'] == pytest.approx(at(tab, TWO)['width'], rel=0.005)
 
 
 def test_the_window_can_change_its_size(open_pair):
     tab = open_pair()
     tab.set_viewport_size({'width': 900, 'height': 500})
-    tab.wait_for_timeout(600)
+    _still(tab, 600)
     one, two = same_scale(tab)
     assert one['whole'] and one['fills'] == pytest.approx(1, abs=0.02)
 
@@ -521,7 +532,7 @@ def writing(tab, name, *, p_num=1, whose='own', aspect=4 / 3, lines=(0.2, 0.3)):
     images = {'nli': {'aspect': aspect, 'boxes': [], 'ends': ends}} if lines else {}
     tab.evaluate('(p) => window.imageScale.writing(p)',
                  {'root': name, 'page': image_scale.page_key(_page(name, p_num)), 'from': 'nli' if whose == 'own' else whose, 'images': images})
-    tab.wait_for_timeout(500)
+    _still(tab, 500)
 
 
 def guides(tab, name) -> dict:
@@ -540,7 +551,7 @@ def test_the_lines_are_drawn_on_to_the_edge_when_the_reader_asks(open_pair):
     writing(tab, TWO)
     assert (guides(tab, ONE)['lines'], guides(tab, ONE)['note']) == ([], None), 'off at first'
     tab.click('.is-guides')
-    tab.wait_for_timeout(100)
+    _still(tab, 100)
     assert tab.locator('.is-guides').get_attribute('aria-pressed') == 'true'
     for name in (ONE, TWO):
         got = guides(tab, name)
@@ -552,7 +563,7 @@ def test_the_lines_are_drawn_on_to_the_edge_when_the_reader_asks(open_pair):
         assert got['lines'][0][1][0] >= got['half'] and got['lines'][1][1][0] <= -got['half']
         assert got['note'] is None
     tab.click('.is-guides')
-    tab.wait_for_timeout(100)
+    _still(tab, 100)
     assert guides(tab, ONE)['lines'] == guides(tab, TWO)['lines'] == []
 
 
@@ -561,7 +572,7 @@ def test_what_is_said_on_the_images_can_be_closed(open_pair):
     writing(tab, ONE, lines=())
     writing(tab, TWO, lines=())
     tab.click('.is-guides')
-    tab.wait_for_timeout(100)
+    _still(tab, 100)
     assert all(at(tab, name)['ask'] and guides(tab, name)['note'] for name in (ONE, TWO))
     assert tab.locator(f'.{ONE} .image-scale-ask .image-scale-shut').get_attribute('aria-label') == 'Close'
     tab.click(f'.{ONE} .image-scale-ask .image-scale-shut')
@@ -574,7 +585,7 @@ def test_what_is_said_on_the_images_can_be_closed(open_pair):
     assert (at(tab, TWO)['ask'], guides(tab, TWO)['note']) == (None, None), 'nor on the next image'
     for _ in range(2):
         tab.click('.is-guides')
-        tab.wait_for_timeout(100)
+        _still(tab, 100)
     assert guides(tab, ONE)['note'], 'asked for again'
 
 
@@ -593,7 +604,7 @@ def test_the_lines_pass_under_the_bar_and_the_words(open_pair):
     tab = open_pair()
     writing(tab, ONE)
     tab.click('.is-guides')
-    tab.wait_for_timeout(100)
+    _still(tab, 100)
     assert len(guides(tab, ONE)['lines']) == 4
     painted = tab.evaluate("""(name) => [...document.querySelector('.' + name + ' .image-scale').children].map((el) => {
         const css = getComputedStyle(el);
@@ -610,7 +621,7 @@ def test_the_lines_go_with_the_image_until_they_meet(open_pair):
     writing(tab, ONE)
     writing(tab, TWO)
     tab.click('.is-guides')
-    tab.wait_for_timeout(100)
+    _still(tab, 100)
     want, have = guides(tab, ONE)['lines'][0][0][1], guides(tab, TWO)['lines'][0][0][1]
     assert abs(want - have) > 5
     box = tab.locator(f'.{TWO} .image-container').bounding_box()
@@ -619,7 +630,7 @@ def test_the_lines_go_with_the_image_until_they_meet(open_pair):
     tab.mouse.down()
     tab.mouse.move(x, y + want - have, steps=4)
     tab.mouse.up()
-    tab.wait_for_timeout(500)
+    _still(tab, 500)
     assert guides(tab, TWO)['lines'][0][0][1] == pytest.approx(want, abs=1.5)
     assert guides(tab, ONE)['lines'][0][0][1] == pytest.approx(want, abs=0.5)
     zoom(tab, ONE, 'setRotation(90)')
@@ -635,7 +646,7 @@ def test_an_image_whose_lines_are_not_known_says_so(open_pair, why):
     writing(tab, TWO, lines=() if why == 'no lines' else (0.2, 0.3), aspect=0.7 if why == 'other proportions' else 4 / 3)
     assert guides(tab, TWO)['note'] is None, 'not before the reader asks'
     tab.click('.is-guides')
-    tab.wait_for_timeout(100)
+    _still(tab, 100)
     assert (guides(tab, TWO)['lines'], guides(tab, TWO)['note']) == ([], 'The lines of this photograph are not known.')
     assert len(guides(tab, ONE)['lines']) == 4 and guides(tab, ONE)['note'] is None
 
@@ -678,13 +689,13 @@ def test_on_a_phone_the_switch_is_there_only_where_the_images_stand_side_by_side
     seen = "() => [...document.querySelectorAll('[data-scale-do=\"guides\"]')].filter(e => e.offsetParent).map(e => e.className)"
     assert tab.evaluate(seen) == []
     tab.set_viewport_size({'width': 844, 'height': 390})
-    tab.wait_for_timeout(300)
+    _still(tab, 300)
     assert tab.evaluate(seen) == ['q-btn compare-extend-lines']
     tab.click('.compare-extend-lines')
-    tab.wait_for_timeout(300)
+    _still(tab, 300)
     assert len(guides(tab, ONE)['lines']) == 4
     tab.set_viewport_size({'width': 390, 'height': 844})
-    tab.wait_for_timeout(300)
+    _still(tab, 300)
     assert guides(tab, ONE)['lines'] == [], 'one above the other they have no edge to meet at'
 
 
@@ -694,7 +705,7 @@ def test_a_slow_page_does_not_leave_the_lines_behind(open_pair):
     writing(tab, ONE)
     tab.click('.is-guides')
     tab.add_style_tag(content='.zoomable-image { transition: transform 0.1s ease-out !important; }')
-    tab.wait_for_timeout(500)
+    _still(tab, 500)
     tab.evaluate('''(name) => new Promise((done) => {
         new MutationObserver((_all, self) => { self.disconnect(); setTimeout(() => {
             for (const from = performance.now(); performance.now() - from < 700;);

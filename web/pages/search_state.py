@@ -18,7 +18,7 @@ from typing import Any, Optional, List, Set
 from datetime import datetime
 
 from nicegui import app
-from shared import new_readings
+from shared import new_readings, text_corrections
 from web.safe_storage import safe_user_get, safe_user_set, safe_user_pop
 from web.translations import tr, get_language
 from web.components.filter_panel import persist_value
@@ -209,6 +209,7 @@ class AdvancedViewState:
         self.original_edit_text: str = ""
         self.draft_saved: bool = False
         self.draft_id: Optional[str] = None
+        self.turning: bool = False         # the host's list turns to its next page, the window with it
         # Enrichment data (FJMS + crossref)
         self.fjms_data: Optional[dict] = None
         self.crossref_data: Optional[dict] = None
@@ -261,6 +262,16 @@ class AdvancedViewState:
         # The version the reader chose on the page on screen ({'text', 'info'}), kept over a redraw
         # of that page (full screen, a late page count); None on a new result or page.
         self.reader_choice: Optional[dict] = None
+        # Along the shelf (web/pages/quick_view_shelf.py): the manuscript stepped to, as a result in no
+        # list (None: the list's own is shown); the place it was reached at; its neighbours.
+        self.off_list: Optional[dict] = None
+        self.shelf_want: Optional[tuple] = None
+        self.shelf_beside: Optional[tuple] = None
+        self.back_btn = None
+
+    def shown_result(self) -> dict:
+        """What is on screen: the list's result, or the manuscript stepped to along the shelf."""
+        return self.off_list or self.results[self.current_result_idx]
 
 
 # ---------------------------------------------------------------------------
@@ -571,6 +582,7 @@ def search_run_snapshot(state: 'SearchUIState', *, with_results: bool = True) ->
         'responsa_warning': state.responsa_warning,
         'editions_skipped': bool(getattr(state, 'editions_skipped', False)),
         'readings': new_readings.stamp(),
+        'corrections': text_corrections.stamp(),
         **_post_filters(state),
     }
 
@@ -584,15 +596,19 @@ def get_search_active_snapshot(stamp: Optional[str] = None) -> dict:
     raw = run.snapshot
     if not isinstance(raw, dict) or raw.get('version') != _SEARCH_RUN_SNAPSHOT_VERSION:
         return {}
-    if not new_readings.restorable(raw.get('results'), raw.get('readings')):
+    if not (new_readings.restorable(raw.get('results'), raw.get('readings'))
+            and text_corrections.restorable(raw.get('results'), raw.get('corrections'))):
         return {}       # the search runs again
     return raw
 
 
 def drop_results_of_other_readings() -> None:
     """Forget this visitor's saved results that name a second automatic transcription no longer
-    served (shared/new_readings.py::restorable); the search runs again."""
-    if new_readings.restorable(safe_user_get('search_results', []), safe_user_get('search_readings')):
+    served, or a page corrected since (``restorable`` of shared/new_readings.py and
+    shared/text_corrections.py); the search runs again."""
+    rows = safe_user_get('search_results', [])
+    if (new_readings.restorable(rows, safe_user_get('search_readings'))
+            and text_corrections.restorable(rows, safe_user_get('search_corrections'))):
         return
     for key, empty in (('search_results', []), ('search_last_run', None), ('search_refinement_chain', []),
                        ('search_result_count_capped', False), ('search_result_partial', False)):
@@ -891,6 +907,7 @@ def persist_search_snapshot(state: 'SearchUIState') -> None:
             state.result_partial and len(state.results or []) <= _SEARCH_ACTIVE_USER_FALLBACK_LIMIT))
         safe_user_set('search_editions_skipped', bool(getattr(state, 'editions_skipped', False)))
         safe_user_set('search_readings', new_readings.stamp())
+        safe_user_set('search_corrections', text_corrections.stamp())
         safe_user_set('search_printed_filter', state.printed_filter)
         safe_user_set('domain_exclusions', list(state.domain_exclusions or []))
         # refinement_chain (list[RefinementStep] -> list[dict])

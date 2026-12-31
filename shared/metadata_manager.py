@@ -20,7 +20,8 @@ from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from shared.config import Config
-from shared.misbound_volumes import CORRECTIONS
+from shared import same_manuscript
+from shared.misbound_volumes import CORRECTIONS, corrected_manifest
 from shared.upstream_fetch import MANIFEST_TIMEOUT, guarded_get
 from shared.nli_circuit_breaker import (
 
@@ -37,8 +38,10 @@ from shared.nli_circuit_breaker import (
 # intercept it).
 from shared import nli_metadata_store as _nli_store
 from shared.codicological import CodicologicalManager, bodleian_cache_needs_refresh
-from shared.browse_map_utils import normalize_shelfmark, natural_sort_key, _strip_library_prefix
+from shared.browse_map_utils import normalize_shelfmark, natural_sort_key, _load_ie_volume_map, _strip_library_prefix
 from shared.heading_shelfmark import headings as _headings
+from shared.current_shelfmarks import current_shelfmark
+from shared.shown_shelfmark import set_renamed, shortest as shortest_number, shown_names, shown_shelfmark
 from shared.sys_id_patterns import ANY_SYS_ID_RE, CORPUS_SYS_ID_RE
 from shared.text_normalize import strip_search_diacritics
 from shared.url_hosts import CAMBRIDGE_HOSTS, CUDL_HOSTS, is_on_host
@@ -378,8 +381,9 @@ def _prefix_range(keys, prefix):
 
 
 class _ShelfmarkSearchIndex:
-    """The catalogue's shelfmarks (csv_bank, field 'shelfmark') normalized once, so a
-    Shelfmark search tests only the records that can match it.
+    """The catalogue's shelfmarks (``shown_names``: the one shown and the one shown before
+    it, where it changed) normalized once, so a Shelfmark search tests only the records
+    that can match it.
 
     Three sorted views, one per family of rules in ``_shelfmark_matches``:
 
@@ -411,21 +415,24 @@ class _ShelfmarkSearchIndex:
         for n, (sys_id, data) in enumerate(list(csv_bank.items())):
             if not n & 4095:
                 background_work.checkpoint(wanted)
-            value = data.get('shelfmark', '') if isinstance(data, dict) else ''
-            if not value or not isinstance(value, str):
+            named, names = {}, tuple(shown_names(data))
+            for value in names:
+                forms = _shelfmark_forms(value, normalize)
+                named.setdefault(forms[1], forms)
+            if not named:
                 continue
-            _val_norm, val_normalized, val_nodots, val_tokens = _shelfmark_forms(value, normalize)
             # The record's other call numbers, as the Browse resolver reads them
             # (``_iter_shelfmark_sources``), for ``MetadataManager.has_shelfmark``
             # only: hashed, ~300,000 of them in 2.4 MB rather than their strings.
             for other in data.get('call_numbers_raw') or ():
-                if isinstance(other, str) and other != value:
+                if isinstance(other, str) and other not in names:
                     other_norm = normalize(other)
-                    if other_norm and other_norm != val_normalized:
+                    if other_norm and other_norm not in named:
                         alternates.add(hash(other_norm))
-            by_norm.append((val_normalized, sys_id))
-            by_nodot.append((val_nodots, sys_id))
-            for token in set(val_tokens):
+            for val_normalized, forms in named.items():
+                by_norm.append((val_normalized, sys_id))
+                by_nodot.append((forms[2], sys_id))
+            for token in {t for forms in named.values() for t in forms[3]}:
                 by_token.setdefault(token, []).append(sys_id)
         by_norm.sort()
         by_nodot.sort()
@@ -731,6 +738,35 @@ class _ShelfmarkIndex(list):
 _CORPUS_IDS_LOCK = threading.Lock()
 
 
+def _nli_images(manifest) -> list:
+    """A manifest's images in the manifest's own order: page n of the texts is on its nth image. Not by
+    their numbers: where the two orders differ, the page got another page's image."""
+    return [{'label': label, 'url': f"{Config.NLI_IIIF_BASE}/FL{fl_id}", 'fl_id': fl_id}
+            for fl_id, label in ((manifest or {}).get('canvas_map') or {}).items()]
+
+
+def _in_manifest_order(entry):
+    """A metadata entry from the cache file with its images as ``_nli_images`` has them: an earlier version
+    kept NLI's by number, and Penn's, which are matched to them. ``canvas_map`` has the manifest's order."""
+    if not isinstance(entry, dict):
+        return entry
+    places = {fl_id: at for at, fl_id in enumerate(entry.get('canvas_map') or ())}
+    for key in ('images_nli', 'images_ext', 'images'):
+        images = entry.get(key) or []
+        if images and {image.get('fl_id') for image in images} == set(places):
+            entry[key] = sorted(images, key=lambda image: places[image['fl_id']])
+    return entry
+
+
+def images_volume(system_id, entry):
+    """Which volume's NLI images a metadata entry holds (the manifest's number, 1 the first); None when
+    an entry of an earlier version does not say and the manuscript has several."""
+    volume = entry.get('images_nli_volume')
+    if volume is None and len((_load_ie_volume_map().get(same_manuscript.with_pages(system_id)) or {}).get('volumes') or ()) < 2:
+        return 1
+    return volume
+
+
 class MetadataManager:
     def _make_session(self):
         return requests.Session()
@@ -815,10 +851,10 @@ class MetadataManager:
                     _loaded = pickle.load(f)
                 # On-disk format is a plain dict; wrap into the bounded LRU.
                 # (Defensive: tolerate a legacy pickled _BoundedLRUCache too.)
-                if isinstance(_loaded, _BoundedLRUCache):
-                    self.nli_cache = _loaded
-                else:
-                    self.nli_cache = _BoundedLRUCache(data=dict(_loaded))
+                # A corrected record is fetched afresh: an earlier version kept it with the printed
+                # book's images, which the thumbnail and the Reading Desk take as they are.
+                self.nli_cache = _BoundedLRUCache(
+                    data={sid: _in_manifest_order(meta) for sid, meta in _loaded.items() if sid not in CORRECTIONS})
             except MemoryError:
                 raise
             except Exception as e:
@@ -966,6 +1002,7 @@ class MetadataManager:
         LOGGER.info("Loading libraries.csv from %s", Config.LIBRARIES_CSV)
 
         import csv
+        renamed = {}
         try:
             with open(Config.LIBRARIES_CSV, 'r', encoding='utf-8', errors='replace') as f:
                 reader = csv.reader(f, delimiter=',')
@@ -987,18 +1024,13 @@ class MetadataManager:
                     # Oxford Part ID (column 1) - for Neubauer catalog
                     oxford_part_id = row[1].strip() if len(row) > 1 else ""
 
-                    # Call numbers (column 2) can be multiple separated by '|'
-                    # We take the shortest one that looks like a shelfmark, or just the first
-                    raw_shelves = row[2].split('|') if len(row) > 2 else []
-                    shelf = raw_shelves[0].strip() if raw_shelves else ""
-                    # Try to find a nice short shelfmark
-                    for s in raw_shelves:
-                        s = s.strip()
-                        if s and len(s) < len(shelf):
-                            shelf = s
-
                     # Library code (column 3) - backward compatible with old CSV
                     library_code = row[3].strip() if len(row) > 3 else ""
+
+                    # Call numbers (column 2) can be multiple separated by '|'. Shown: the shortest,
+                    # or the holding library's own where that is a former owner's, or an old one of its own
+                    raw_shelves = [s.strip() for s in row[2].split('|')] if len(row) > 2 else []
+                    shelf = shown_shelfmark(library_code, raw_shelves, current_shelfmark(sys_id))
 
                     # Title is column index 7 (0-based) - titles_non_placeholder
                     # (shifted by 1 due to library_code column insertion)
@@ -1007,7 +1039,7 @@ class MetadataManager:
                         title = row[7].strip()
 
                     # Keep all call_number variants for shelfmark resolution and special-library fallbacks.
-                    call_numbers_raw = [s.strip() for s in raw_shelves if s.strip()] or None
+                    call_numbers_raw = [s for s in raw_shelves if s] or None
 
                     self.csv_bank[sys_id] = {
                         'shelfmark': shelf,
@@ -1016,9 +1048,13 @@ class MetadataManager:
                         'library_code': library_code,
                         'call_numbers_raw': call_numbers_raw,
                     }
-            # A record whose shelfmark has no number gets a heading for its website pages: its one
-            # numbered call number of its own (shared/heading_shelfmark.py; 539 Manchester records
-            # were all "Gaster, Moses Collection"). The shelfmark itself stays the shortest.
+                    former = shortest_number(raw_shelves)
+                    if former and former != shelf:
+                        self.csv_bank[sys_id]['former_shelfmark'] = former
+                        renamed[sys_id] = (former, shelf)
+            set_renamed(renamed, (row['shelfmark'] for row in self.csv_bank.values()))
+            # A record whose shelfmark still has no number gets a heading for its website pages: its
+            # one numbered call number of its own (shared/heading_shelfmark.py).
             try:
                 for sys_id, heading in _headings(self.csv_bank).items():
                     self.csv_bank[sys_id]['heading_shelfmark'] = heading
@@ -1396,6 +1432,9 @@ class MetadataManager:
     # _nli_record_failure from the shared module.
     _iiif_manifest_fail_cache: dict = OrderedDict()  # {(sys_id, suffix): timestamp}
     _marc_fail_cache: dict = OrderedDict()  # {sys_id: timestamp}
+    # The image lists NLI did not answer for (a time out, a 5xx), as _iiif_manifest_fail_cache:
+    # that one also holds the manuscripts NLI answered it has no list for.
+    _iiif_manifest_silent: dict = OrderedDict()  # {(sys_id, suffix): timestamp}
     _NLI_FAIL_TTL = 60  # seconds
     _NLI_FAIL_CACHE_MAX = max(0, int(os.environ.get('NLI_FAIL_CACHE_MAX_ENTRIES', '20000')))
 
@@ -1478,6 +1517,7 @@ class MetadataManager:
             suffix: IE suffix for multi-volume manuscripts (1=primary, 2=second IE, etc.)
         """
         import time
+        system_id = same_manuscript.with_pages(system_id)
         # Synthetic sys_ids have no NLI Alma record — skip the
         # network call BEFORE issuing it. Saves ~93-2K external requests per
         # cold cache cycle and prevents NLI 404 access-log pollution.
@@ -1493,7 +1533,7 @@ class MetadataManager:
         now = time.time()
         cached_manifest = self._manifest_memory_get(cache_key, now)
         if cached_manifest is not None:
-            return cached_manifest
+            return corrected_manifest(system_id, suffix, cached_manifest)
 
         # (The URL is built here, within reach of the is_synthetic_sys_id guard above;
         # tests/test_browse_synthetic.py pins the two together.)
@@ -1508,28 +1548,34 @@ class MetadataManager:
         if stored is not None and stored.fresh:
             # Into memory with the row's own fetch time, so both expire together.
             self._manifest_memory_set(cache_key, stored.payload, stored.fetched_at)
-            return stored.payload
+            return corrected_manifest(system_id, suffix, stored.payload)
 
-        def _unavailable():
+        def _unavailable(silent=None):
             # NLI's silence, answered with the old copy when there is one. It is NOT put
             # in the memory cache (which has no TTL): the next call asks NLI again.
-            if stored is not None:
-                return _nli_store.served_stale(stored)
-            return {'physical_desc': '', 'canvas_map': {}, 'attribution': ''}
+            # 'unanswered' goes with the answer, by what this request met (*silent*; None: it was not made): another
+            # request for the same list, at the same time, may meet something else.
+            old = (_nli_store.served_stale(stored) if stored is not None
+                   else {'physical_desc': '', 'canvas_map': {}, 'attribution': ''})
+            unanswered = self._image_list_unanswered(system_id, suffix) if silent is None else silent and system_id not in CORRECTIONS
+            return dict(corrected_manifest(system_id, suffix, old), unanswered=unanswered)
 
         # Shared NLI circuit breaker. If NLI has been
         # failing consistently across ANY call site, skip entirely without
         # burning another timeout on this sys_id.
+        fail_ts = self._timestamp_cache_recent(
+            self._iiif_manifest_fail_cache, cache_key, self._NLI_FAIL_TTL, now
+        )
         if _nli_circuit_is_open():
+            if fail_ts is None:         # not asked, so not known to have none
+                self._timestamp_cache_set(self._iiif_manifest_silent, cache_key, now)
             return _unavailable()
 
         # Negative cache: if this sys_id recently timed out, return empty
         # without re-trying. TTL lets the cache age out so recovery works.
-        fail_ts = self._timestamp_cache_recent(
-            self._iiif_manifest_fail_cache, cache_key, self._NLI_FAIL_TTL, now
-        )
         if fail_ts is not None:
             return _unavailable()
+        self._iiif_manifest_silent.pop(cache_key, None)         # what NLI says now decides
 
         result = {'physical_desc': '', 'canvas_map': {}, 'attribution': ''}
         try:
@@ -1578,7 +1624,8 @@ class MetadataManager:
                     # stored copy when there is one.
                     LOGGER.warning(f"IIIF manifest for {system_id} (suffix={suffix}) parsed empty")
                     self._timestamp_cache_set(self._iiif_manifest_fail_cache, cache_key, time.time())
-                    return _unavailable()
+                    return _unavailable(False)
+                result = corrected_manifest(system_id, suffix, result)
                 self._manifest_memory_set(cache_key, result, time.time())
                 self._iiif_manifest_fail_cache.pop(cache_key, None)
                 _nli_record_success(path='fetch_iiif_manifest')
@@ -1592,29 +1639,55 @@ class MetadataManager:
             elif 500 <= resp.status_code < 600:
                 _nli_record_failure(failure_type='5xx', path='fetch_iiif_manifest')
                 LOGGER.warning(f"IIIF {resp.status_code} for {system_id} (suffix={suffix})")
+            silent = resp.status_code == 429 or resp.status_code >= 500
+            if silent:
+                self._timestamp_cache_set(self._iiif_manifest_silent, cache_key, time.time())
             # 404 / other 4xx -> per-sys_id negative cache only;
             # do NOT increment the breaker.
             self._timestamp_cache_set(self._iiif_manifest_fail_cache, cache_key, time.time())
-            return _unavailable()
+            return _unavailable(silent)
         except requests.exceptions.Timeout as e:
             LOGGER.warning(f"IIIF fetch timeout for {system_id} (suffix={suffix}): {e}")
+            self._timestamp_cache_set(self._iiif_manifest_silent, cache_key, time.time())
             self._timestamp_cache_set(self._iiif_manifest_fail_cache, cache_key, time.time())
             _nli_record_failure(failure_type='timeout', path='fetch_iiif_manifest')
-            return _unavailable()
+            return _unavailable(True)
         except requests.exceptions.ConnectionError as e:
             LOGGER.warning(f"IIIF fetch connection error for {system_id} (suffix={suffix}): {e}")
+            self._timestamp_cache_set(self._iiif_manifest_silent, cache_key, time.time())
             self._timestamp_cache_set(self._iiif_manifest_fail_cache, cache_key, time.time())
             _nli_record_failure(failure_type='connection_error', path='fetch_iiif_manifest')
-            return _unavailable()
+            return _unavailable(True)
         except Exception as e:
             # Parse errors / data structure issues — code-level, not upstream.
             # Per-sys_id negative cache only; do NOT trip the breaker.
             LOGGER.warning(f"IIIF parse failed for {system_id} (suffix={suffix}): {e}")
             self._timestamp_cache_set(self._iiif_manifest_fail_cache, cache_key, time.time())
-            return _unavailable()
+            return _unavailable(False)
 
-    def fetch_marc_data(self, system_id):
-        """Fetch and parse MARC XML for bibliography, notes, and extended metadata."""
+    def _image_list_unanswered(self, system_id, suffix) -> bool:
+        """Whether NLI is not answering for volume *suffix*'s image list, as last known (``fetch_iiif_manifest``
+        says it with a list that is missing); not so where it has none."""
+        from shared.synthetic_sys_id import is_synthetic_sys_id
+        system_id = same_manuscript.with_pages(system_id)
+        if is_synthetic_sys_id(system_id) or system_id in CORRECTIONS:
+            return False
+        return self._timestamp_cache_recent(
+            self._iiif_manifest_silent, (system_id, suffix), self._NLI_FAIL_TTL, _time.time()) is not None
+
+    def nli_images_of(self, system_id, suffix=1) -> list:
+        """NLI's images of volume *suffix*, in its order, as known now: nothing is fetched, [] when they
+        are not known. The metadata entry holds one volume's list, the last one asked for."""
+        entry = self.nli_cache.get(system_id) or {}
+        if entry.get('images_nli') and images_volume(system_id, entry) == suffix:
+            return entry['images_nli']
+        return _nli_images(self._manifest_memory_get((same_manuscript.with_pages(system_id), suffix), _time.time()))
+
+    def fetch_marc_data(self, system_id, contents=False):
+        """Fetch and parse MARC XML for bibliography, notes, and extended metadata.
+
+        *contents*: the table of contents is what is wanted, so that a copy kept from before it was read
+        (no key ``contents``) is not enough."""
         import time
         # Synthetic sys_ids have no NLI MARC record — skip the
         # network call BEFORE issuing it (parallel to fetch_iiif_manifest guard).
@@ -1623,6 +1696,7 @@ class MetadataManager:
         result = {
             'bibliography': [],
             'notes': [],
+            'contents': [],
             'english_title': '',
             'dimensions': '',
             'people': [],
@@ -1641,8 +1715,11 @@ class MetadataManager:
         # The on-disk copy of the last good parse (shared/nli_metadata_store.py), as in
         # fetch_iiif_manifest: fresh -> answered here; old -> refreshed, and served
         # marked stale when NLI cannot answer now. One row per manuscript (suffix 1).
+        # A copy from before the table of contents was read answers too, but for the one
+        # caller that wants the table (shared/codex_contents.py::ask, from an open Info pane):
+        # NLI is not asked again for every manuscript that is opened after an upgrade.
         stored = _nli_store.metadata_store_get('marc', system_id, 1)
-        if stored is not None and stored.fresh:
+        if stored is not None and stored.fresh and ('contents' in stored.payload or not contents):
             return stored.payload
 
         def _unavailable():
@@ -1695,6 +1772,11 @@ class MetadataManager:
                     elif tag == '500': # Notes
                         val = get_sub('a')
                         if val: result['notes'].append(val)
+
+                    elif tag == '505': # The works of a codex (shared/codex_contents.py)
+                        val = ' '.join(sf.text.strip() for sf in df.findall('subfield')
+                                       if sf.get('code') in ('a', 'g', 'r', 't') and sf.text and sf.text.strip())
+                        if val: result['contents'].append(val)
 
                     elif tag == '246': # English Title
                         val_a = get_sub('a')
@@ -2003,8 +2085,10 @@ class MetadataManager:
         # Await NLI IIIF manifest (submitted concurrently with MARC above)
         try:
             nli_iiif_data = iiif_future.result(timeout=NLI_IIIF_FUTURE_TIMEOUT)
+            unanswered = not nli_iiif_data.get('canvas_map') and bool(nli_iiif_data.get('unanswered'))
         except Exception:
             nli_iiif_data = {}  # Network/parse failure; proceed with empty metadata
+            unanswered = True
 
         # What the page is showing when NLI could not answer: the fetch time of the
         # oldest stored copy served stale above (the web's browse note reads it), and
@@ -2017,20 +2101,9 @@ class MetadataManager:
         else:
             current_meta.pop('nli_stale_from', None)
 
-        fix = CORRECTIONS.get(system_id)
-        if fix:
-            # Do not mix old cached canvases or the book's representative FL
-            # into the verified manuscript. Preserve attribution and labels.
-            labels = nli_iiif_data.get('canvas_map') or {}
-            nli_iiif_data = dict(nli_iiif_data, canvas_map={
-                fl: labels.get(fl) or str(i) for i, fl in enumerate(fix.image_fls, 1)
-                if suffix == 1
-            })
-        if nli_iiif_data.get('canvas_map'):
-            sorted_map = sorted(nli_iiif_data['canvas_map'].items(), key=lambda x: x[0])
-            for fl_id, label in sorted_map:
-                url = f"{Config.NLI_IIIF_BASE}/FL{fl_id}"
-                images_nli.append({'label': label, 'url': url, 'fl_id': fl_id})
+        # Also where the manifest did not come at all (the except above).
+        nli_iiif_data = corrected_manifest(system_id, suffix, nli_iiif_data)
+        images_nli = _nli_images(nli_iiif_data)
 
         # Penn item links survive an NLI outage. Publishing Penn images requires
         # a fresh match to the NLI folio labels for this record.
@@ -2050,6 +2123,15 @@ class MetadataManager:
                 images_ext = katz_canvases(system_id, images_nli) if suffix == 1 else []
                 if images_ext:
                     current_meta['external_provider'] = 'katz'
+
+        # NLI is not answering: the list this entry had stays, where it is this volume's. Katz's images,
+        # above, are matched to a list that came.
+        if unanswered and not images_nli and images_volume(system_id, current_meta) == suffix:
+            images_nli = current_meta.get('images_nli') or []
+        # Whose list it is, and whether there is none only because NLI is not answering: then no image
+        # may stand in for a page's, and the list is asked for again (desktop/viewers.py).
+        current_meta['images_nli_volume'] = suffix
+        current_meta['nli_images_unanswered'] = unanswered and not images_nli
 
         if not current_meta.get('physical_desc'):
             current_meta['physical_desc'] = nli_iiif_data.get('physical_desc', '')
@@ -2173,7 +2255,7 @@ class MetadataManager:
         self.nli_cache[system_id] = current_meta
         has_images = bool(current_meta.get('images_nli') or current_meta.get('images_ext')
                           or current_meta.get('images'))
-        if suffix == 1 and marc_data and has_images and not served_stale:
+        if suffix == 1 and marc_data and has_images and not served_stale and not unanswered:
             # Only a whole, current answer counts as fresh: a failed catalogue or image-list
             # fetch (NLI's manifest can fail while its MARC record comes), or an old copy served
             # while NLI was down, is tried again on the next visit, not kept for hours.
@@ -2200,16 +2282,15 @@ class MetadataManager:
         """Lightweight manifest-only fetch for volume switches (no MARC, no FJMS, no crossref).
 
         Returns a dict with 'images_nli' list for the requested suffix, suitable for
-        updating ManuscriptViewerWidget without re-running full enrichment.
+        updating ManuscriptViewerWidget without re-running full enrichment; 'unanswered': the list
+        is empty because NLI is not answering.
         """
-        iiif_data = self.fetch_iiif_manifest(system_id, suffix=suffix)
-        images_nli = []
-        if iiif_data.get('canvas_map'):
-            sorted_map = sorted(iiif_data['canvas_map'].items(), key=lambda x: x[0])
-            for fl_id, label in sorted_map:
-                url = f"{Config.NLI_IIIF_BASE}/FL{fl_id}"
-                images_nli.append({'label': label, 'url': url, 'fl_id': fl_id})
-        return {'images_nli': images_nli, 'suffix': suffix}
+        listed = self.fetch_iiif_manifest(system_id, suffix=suffix)
+        images_nli = _nli_images(listed)
+        unanswered = not images_nli and bool(listed.get('unanswered'))
+        if unanswered:
+            images_nli = self.nli_images_of(system_id, suffix)
+        return {'images_nli': images_nli, 'suffix': suffix, 'unanswered': unanswered and not images_nli}
 
     def fetch_external_iiif_data(self, view_url):
         """
@@ -2809,9 +2890,8 @@ class MetadataManager:
         found = set()
         bank = self.csv_bank
         for sys_id in index.candidates(shelfmark_query):
-            data = bank.get(sys_id)
-            value = data.get('shelfmark', '') if data else ''
-            if value and _shelfmark_matches(_shelfmark_forms(value, normalize), shelfmark_query):
+            if any(_shelfmark_matches(_shelfmark_forms(value, normalize), shelfmark_query)
+                   for value in shown_names(bank.get(sys_id))):
                 found.add(sys_id)
         return found
 
@@ -2821,8 +2901,8 @@ class MetadataManager:
         normalize = self._normalize_shelfmark
         found = set()
         for sys_id, data in list(self.csv_bank.items()):
-            value = data.get('shelfmark', '')
-            if value and _shelfmark_matches(_shelfmark_forms(value, normalize), shelfmark_query):
+            if any(_shelfmark_matches(_shelfmark_forms(value, normalize), shelfmark_query)
+                   for value in shown_names(data)):
                 found.add(sys_id)
         return found
 
@@ -2976,8 +3056,8 @@ class MetadataManager:
         search index, which the server builds at start (``prewarm_shelfmark_search``): each
         record's shelfmark (``norm_keys``) and the hashes of its other call numbers
         (``alternate_hashes``: ``Gaster, Moses Collection Printed series 61``; a hash
-        collision could only send a non-shelfmark to Browse, which then says "No
-        manuscript found"), then the NLI cache's ``shelfmark`` / ``shelfmark_alt`` (as
+        collision could only send a non-shelfmark to Browse, which then says
+        "Shelfmark not found"), then the NLI cache's ``shelfmark`` / ``shelfmark_alt`` (as
         ``resolve_system_by_shelfmark`` reads them; the Shelfmark search's own pass over
         the cache, with its kept forms). Until the index is built the answer is False --
         a key press never builds it (seconds of CPU)."""
@@ -3149,8 +3229,9 @@ class MetadataManager:
         # gives a single-exact-match path back to the picker-free direct browse.
         # 'T-S F 8.2' resolves to row 990026242400205171.
         try:
-            from shared.shelfmark_bridge import lookup_cudl
-            bridge_hit = lookup_cudl(query)
+            from shared.shelfmark_bridge import alias_index_pending, lookup_cudl
+            # A shelfmark that has its record does not wait seconds for the alias index to be built.
+            bridge_hit = None if exact_matches and alias_index_pending() else lookup_cudl(query)
         except ImportError as _e:
             _warn_bridge_import_failed(_e)
             bridge_hit = None
@@ -3209,6 +3290,9 @@ class MetadataManager:
         if catalog is not None:
             return catalog
 
+        if not partial_matches:
+            from shared.catalog_shelfmark import with_the_words
+            partial_matches = with_the_words(index, query)
         partial_matches.sort(key=shelf_sort_key)
         result['options'] = partial_matches[:limit]
         return result

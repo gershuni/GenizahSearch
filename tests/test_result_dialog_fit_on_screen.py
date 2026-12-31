@@ -111,18 +111,14 @@ def test_real_viewer_keeps_its_size_on_a_big_screen(viewer):
     assert viewer.pos().y() >= 0
 
 
-_OPTIONAL = ('btn_search_parallels', 'btn_add_to_puzzle', 'btn_rd_find_joins', 'btn_ext_info',
-             'btn_rd_bib_fjms', 'btn_rd_bib_nli', 'btn_rd_catalog', 'btn_rd_measurements',
-             'btn_toggle_image', 'btn_toggle_text', 'btn_rd_translations', 'btn_res_prev_ms', 'btn_res_next_ms',
-             'btn_back_to_results', 'btn_res_filters', 'lbl_res_category',
-             'btn_rd_open_file', 'btn_rd_open_file_location')
+_OPTIONAL = ('btn_search_parallels', 'btn_joins', 'btn_ext_info', 'btn_toggle_image', 'btn_toggle_text',
+             'btn_rd_translations', 'btn_res_prev_ms', 'btn_res_next_ms', 'btn_back_to_results',
+             'btn_res_filters', 'lbl_res_category', 'btn_rd_open_file', 'btn_rd_open_file_location')
 
 
 def _populated(viewer):
     for name in _OPTIONAL:
         getattr(viewer, name).setVisible(True)
-    viewer.btn_rd_bib_fjms.setText("Bib FJMS (4)")
-    viewer.btn_rd_bib_nli.setText("Bib Ktiv (1)")
     viewer.lbl_res_category.setText("Main results group")
     viewer.lbl_shelf.setText("The National Library of Russia | Ms. EVR II A 223/1")
     viewer.lbl_title.setText("Commentary on the Torah (Genesis), with a long catalogue title")
@@ -135,7 +131,8 @@ def test_real_viewer_with_every_button_fits_the_reported_screen(viewer):
 
     At 300% zoom the viewer was wider than the screen because
     each button row was a QHBoxLayout whose minimum is the sum of its buttons
-    (~1654 px here). The rows now overflow into menus and wrap instead.
+    (~1654 px here). The rows now wrap instead, a group whole, and the row of the
+    results overflows into a menu.
     """
     _populated(viewer)
     need = viewer.minimumSizeHint()
@@ -143,51 +140,41 @@ def test_real_viewer_with_every_button_fits_the_reported_screen(viewer):
     assert need.height() + FRAME.top() + FRAME.bottom() <= SHORT.height(), need
 
 
-def test_narrow_viewer_keeps_result_navigation_and_moves_the_rest_to_menus(viewer):
+def _in_sight(viewer, widget):
+    at = widget.mapTo(viewer, QPoint(0, 0))
+    return widget.isVisible() and viewer.rect().contains(QRect(at, widget.size()))
+
+
+@pytest.mark.parametrize("small", [False, True])
+@pytest.mark.parametrize("width", [1900, 900, 560])
+def test_every_button_is_in_sight_at_every_width(viewer, width, small):
+    """The card and the page bar wrap, and none of their buttons goes into a menu or past the edge;
+    the results' row keeps the way to the next one."""
     _populated(viewer)
-    viewer.resize(560, 540)
-    QApplication.processEvents()
-    viewer.layout().activate()
-    QApplication.processEvents()
+    viewer._toggle_compact_mode(small)
+    viewer.resize(width, 700)
+    for _ in range(3):
+        QApplication.processEvents()
+        viewer.layout().activate()
     for pinned in (viewer.btn_res_prev, viewer.btn_res_next, viewer.lbl_res_count):
         assert pinned not in viewer.nav_bar.overflowed()
         assert viewer.nav_bar.rect().intersects(pinned.geometry())
-    over = viewer.actions_row.overflowed()
-    assert viewer.btn_search_parallels in over          # Parallels is rare
-    assert viewer.btn_view_transcription not in over    # Browse, List, Cite stay
-    assert viewer.btn_add_to_list not in over
-    assert viewer.btn_cite not in over
+    for name in ('btn_view_transcription', 'btn_rd_open_in', 'btn_rd_copy', 'btn_add_to_list', 'btn_rd_translations',
+                 'btn_pg_prev', 'btn_pg_next', 'btn_toggle_text', 'btn_ext_info', 'btn_toggle_image',
+                 'btn_search_parallels', 'btn_joins', 'btn_rd_edit', 'btn_comment', 'btn_text_larger'):
+        assert _in_sight(viewer, getattr(viewer, name)), name
+    assert viewer.lbl_small_shelf.isVisible() == small and viewer.header_widget.isHidden() == small
 
 
-def test_sources_fold_into_a_menu_only_when_there_is_no_room(viewer):
-    """On a wide window each source is its own button, and
-    Info is never inside the Sources menu."""
-    _populated(viewer)
-    src = (viewer.btn_rd_bib_fjms, viewer.btn_rd_bib_nli, viewer.btn_rd_catalog,
-           viewer.btn_rd_measurements)
-    group = viewer.actions_row.group_button(rd.tr("Sources"))
-    viewer.resize(1900, 700)
-    QApplication.processEvents(); viewer.layout().activate(); QApplication.processEvents()
-    assert not any(b in viewer.actions_row.overflowed() for b in src)
-    assert not viewer.actions_row.rect().intersects(group.geometry())      # no Sources menu
-    viewer.resize(560, 540)
-    QApplication.processEvents(); viewer.layout().activate(); QApplication.processEvents()
-    folded = viewer.actions_row.row.overflowed_in(rd.tr("Sources"))
-    assert folded and all(b in src for b in folded)
-    assert viewer.actions_row.rect().intersects(group.geometry())          # Sources shown
-    assert viewer.btn_ext_info not in folded                                 # Info never there
-    group.menu().aboutToShow.emit()
-    texts = [a.text() for a in group.menu().actions()]
-    assert "Bib FJMS (4)" in texts or "Bib Ktiv (1)" in texts
-
-
-def test_text_toggle_follows_the_image_pane(viewer):
-    """The text toggle is the image toggle's twin: pressed = text shown."""
+def test_the_text_stays_when_nothing_else_is_in_sight(viewer):
+    """The text's button hides it beside the image or the info, and never leaves an empty window."""
     viewer.show()
     QApplication.processEvents()
+    assert viewer.external_pane.isHidden() and viewer.info_pane.isHidden()
+    viewer.btn_toggle_text.click()                       # alone: it stays
+    assert viewer.btn_toggle_text.isChecked() and not viewer.ms_widget.isHidden()
     viewer.external_pane.setVisible(True)
     QApplication.processEvents()
-    assert not viewer.btn_toggle_text.isHidden() and viewer.btn_toggle_text.isChecked()
     viewer.btn_toggle_text.click()                       # hide the text
     assert viewer.ms_widget.isHidden()
     viewer.btn_toggle_text.click()                       # and back
@@ -197,7 +184,6 @@ def test_text_toggle_follows_the_image_pane(viewer):
     QApplication.processEvents()
     assert viewer.btn_toggle_text.isChecked()
     assert not viewer.ms_widget.isHidden()               # the text is never lost
-    assert viewer.btn_toggle_text.isHidden()
 
 
 def test_the_image_sliders_start_folded_and_one_click_opens_them(viewer):
@@ -240,15 +226,15 @@ def test_text_size_buttons_start_disabled_at_a_saved_limit(monkeypatch):
     dlg.deleteLater()
 
 
-def test_a_confirmation_from_an_overflowed_button_anchors_to_its_row(viewer):
+def test_a_note_from_an_overflowed_button_anchors_to_its_row(viewer):
     _populated(viewer)
-    btn = viewer.btn_rd_copy_web
+    btn = viewer.btn_res_filters
     row = btn.parentWidget()
+    btn.move(0, 0)
     assert viewer._visible_anchor(btn) is btn            # on screen: itself
     btn.move(-10000 - btn.width(), -10000)               # parked, as OverflowLayout does
     assert viewer._visible_anchor(btn) is row
     assert viewer._visible_anchor(viewer.btn_view_transcription) is viewer.btn_view_transcription
-
 
 
 def test_a_screen_too_short_for_the_full_header_opens_compact(viewer):

@@ -63,6 +63,7 @@ _PGP_FGP = "pgp.db and fgp_data/fgp_transcriptions.db"
 _DISCOVERY = "discovery_data/live (the live discovery artifact)"
 _NLI = "nli_crossref.db (the NLI cross-reference sidecar)"
 _PRIVATE = "a record in the private repository"
+_PLACES = "word_positions_data/word_positions.db (the word positions) and the measurements of the FJMS and NLI sidecars"
 _INDEX = "the Tantivy index, found where the apps look for it (tests/real_index.py)"
 _RESEARCH = "same_work_spike/probe/scripts (the research normalizer, gitignored)"
 _RESEARCH_CORPUS = "same_work_spike/probe/scripts and Transcriptions.txt (both gitignored)"
@@ -73,6 +74,7 @@ _CORPUS = "Transcriptions.txt (the corpus text, gitignored)"
 WHOLE_FILES = {
     "tests/test_attach_htr_realignment.py": _RESEARCH,
     "tests/test_shelfmark_alias_surfaces_real.py": _INDEX,
+    "tests/test_tour_examples_data.py": _PLACES,
 }
 
 # "file::test" -> what it needs that CI does not have

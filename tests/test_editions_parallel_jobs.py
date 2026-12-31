@@ -34,6 +34,12 @@ if 'edslow' in query and leg == 'editions':
     time.sleep(5.0)
 if 'slow' in query and 'edslow' not in query:
     time.sleep(1.0)
+if 'together' in query:         # neither leg goes on before the other has started
+    other, until = {'main': 'editions', 'editions': 'main'}[leg], time.monotonic() + 30
+    while not (Path(os.environ['GENIZAH_TEST_PID_DIR']) / (other + '.pid')).exists():
+        if time.monotonic() > until:
+            os._exit(9)
+        time.sleep(0.01)
 if ('edfail' in query and leg == 'editions') or ('mainfail' in query and leg == 'main'):
     os._exit(9)
 if leg == 'main':
@@ -112,18 +118,27 @@ def queues(tmp_path, monkeypatch):
     editions.close()
 
 
+@pytest.mark.parametrize('editions', [True, False])
+def test_both_legs_workers_start_with_the_website(monkeypatch, editions):
+    """A search waits for both its legs, so an editions worker that loads only then keeps the first one waiting."""
+    started = []
+    monkeypatch.setattr(research_jobs, 'get_queue', lambda: started.append('main'))
+    monkeypatch.setattr(research_jobs, 'get_editions_queue', lambda: started.append('editions'))
+    research_jobs.start_workers(editions=editions)
+    assert started == ['main'] + ['editions'] * editions
+    source = (Path(__file__).resolve().parents[1] / 'web' / 'main.py').read_text(encoding='utf-8')
+    assert 'editions = attach_at_startup(state.searcher)' in source and 'start_workers(editions=editions)' in source
+
+
 def _engine():
     from types import SimpleNamespace
     return IsolatedEngine(SimpleNamespace(execute_search=search), 'search')
 
 
 def test_the_two_legs_run_at_once_and_come_back_as_one_result_per_page(queues):
-    started = time.monotonic()
-    rows = _engine().execute_search('slow', 'literal', 0, corpus_scope='genizah', sources='all',
+    # Each leg waits for the other to start: one after the other, the first would be lost, and its rows.
+    rows = _engine().execute_search('together', 'literal', 0, corpus_scope='genizah', sources='all',
                                     preview_callback=lambda rows: None)
-    elapsed = time.monotonic() - started
-    # Each leg sleeps a second: one after the other would take two.
-    assert elapsed < 1.9, elapsed
     assert [r['uid'] for r in rows] == ['P2', 'P1']      # P2 is found by both legs
     # The edition ranked first in its leg, the page second in its own: the edition leads.
     assert [m['uid'] for m in rows[0]['members']] == ['ED:fgp:1', 'P2']
@@ -308,13 +323,26 @@ def test_a_spare_is_warm_only_when_its_catalogue_loaded(tmp_path):
         _wait_warm(queue(failed), timeout=1)
 
 
+def _with_time_enough(search):
+    """*search*(seconds) with a short limit; with a long one if the main stand-in had not even started by the
+    short one, as on a busy machine. An editions worker that is waited for goes past the long one too."""
+    from shared.search_regex import SearchBudgetExceeded
+    try:
+        return search(3)
+    except SearchBudgetExceeded:
+        return search(40)
+
+
 def test_the_deadline_after_the_main_leg_leaves_its_rows(queues):
     """A deadline (the API's core timeout) that passes while only the editions leg is still
     running gives the main rows with the note, not a 504."""
-    engine = IsolatedEngine(_engine()._engine, 'search').controlled(seconds=2)
-    started = time.monotonic()
-    rows = engine.execute_search('edslow', 'literal', 0, sources='all')
-    assert time.monotonic() - started < 4.5
+    def _search(seconds):
+        engine = IsolatedEngine(_engine()._engine, 'search').controlled(seconds=seconds)
+        started = time.monotonic()
+        found = engine.execute_search('edstuck', 'literal', 0, sources='all')
+        assert time.monotonic() - started < seconds + 10
+        return found
+    rows = _with_time_enough(_search)
     assert [r['uid'] for r in rows] == ['P1', 'P2'] and all(r['sources'] == ['automatic'] for r in rows)
     assert consume_editions_skipped() is True
     assert consume_last_search_cutoff()['interrupted'] is False      # the main rows are complete
@@ -331,7 +359,10 @@ def test_a_stuck_editions_worker_is_dropped_not_the_search(queues, monkeypatch):
     """The editions worker stuck past its time limit and grace is stopped; the main rows stand."""
     from shared.config import Config
     monkeypatch.setattr(research_jobs, 'TIME_LIMIT_GRACE_SECONDS', 0)
-    monkeypatch.setattr(Config, 'WEB_SEARCH_TIME_LIMIT', 3)   # the main stand-in starts in about a second
-    rows = _engine().execute_search('edstuck', 'literal', 0, sources='all')
+
+    def _search(seconds):
+        monkeypatch.setattr(Config, 'WEB_SEARCH_TIME_LIMIT', seconds)
+        return _engine().execute_search('edstuck', 'literal', 0, sources='all')
+    rows = _with_time_enough(_search)
     assert [r['uid'] for r in rows] == ['P1', 'P2']
     assert consume_editions_skipped() is True

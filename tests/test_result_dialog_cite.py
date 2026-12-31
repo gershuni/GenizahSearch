@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""The ResultDialog "Cite" button, and the parent method it now shares.
+"""The ResultDialog's "Cite this page", and the parent method it now shares.
 
-WHY THE DIALOG NEEDS ITS OWN BUTTON. ResultDialog is shown with `.exec()` and
+WHY THE DIALOG NEEDS ITS OWN. ResultDialog is shown with `.exec()` and
 never overrides modality, so it is application-modal: while it is open the main
 window -- and with it the citation bar at its foot -- is inert. Before this
 there was no way to get a citation for the folio you were actually looking at.
@@ -15,8 +15,8 @@ widget test takes. What IS covered without Qt, and is where the real risk sits:
     (lifted by AST, as in `tests/test_desktop_citation_bar.py`). The bug it
     exists to prevent -- the dialog's citation carrying the BROWSE TAB's PGP
     url -- is a silent wrong-value bug, not a crash.
-  - the wiring and placement of the two buttons, read from source, including
-    the compact-mode twin that a `community_row`-only button would lack.
+  - the wiring and placement of the Copy menu it is in, read from source,
+    small mode included.
 """
 
 from __future__ import annotations
@@ -27,6 +27,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 APP = REPO / 'genizah_app.py'
 RD = REPO / 'desktop' / 'result_dialog.py'
+BARS = REPO / 'desktop' / 'viewer_bars.py'
 
 
 def _load(name: str, src: Path = APP, extra: dict = None):
@@ -160,26 +161,19 @@ def test_there_is_still_only_one_vocabulary_translation():
 # 2. The buttons
 # ---------------------------------------------------------------------------
 
-def test_the_cite_button_is_a_single_cite_this_page_action():
-    """The
-    viewer's button is the single cite-this-page action, as on the Browse
-    tab.
+def test_the_copy_menu_cites_this_page_and_only_this_page():
+    """The first of what can be copied is a citation of the page on screen.
 
     THE CONSEQUENCE, recorded because it is not obvious: this dialog is
     application-modal, so the citation bar behind it is inert -- citing the
-    APPLICATION now means closing the dialog first. That is a deliberate choice;
+    APPLICATION now means closing the dialog first. That is a deliberate choice:
     the alternative was the only cite control in the app behaving differently
-    from its twin.
+    from Browse's.
     """
-    code = _code_only(RD)
-    assert 'self.btn_cite = QToolButton()' in code
-    assert 'self.actions_row.add(self.btn_cite, 0)' in code, (
-        'the cite button is not on the dialog toolbar (a direct, priority-0 action)')
-    assert 'self.btn_cite.clicked.connect(self._rd_copy_page_citation)' in code, (
-        'the button does not cite THIS PAGE')
-    assert 'rd_cite_menu' not in code, (
-        'the two-entry menu is back; the button is meant to be one action')
-    assert '_rd_copy_site_citation' not in code, (
+    menu = _method(BARS.read_text(encoding='utf-8'), 'fill_copy_menu')
+    assert '(tr("Cite this page"), d._rd_copy_page_citation)' in menu, (
+        'the Copy menu does not cite THIS PAGE')
+    assert '_rd_copy_site_citation' not in _code_only(RD) + menu, (
         'the dialog still offers the application citation')
 
 
@@ -196,24 +190,18 @@ def test_it_says_so_when_there_is_no_page_to_cite():
 
 
 def test_it_survives_compact_mode():
-    """`_toggle_compact_mode` hides `header_widget` WHOLESALE.
+    """Small, the viewer hides the card WHOLESALE, and the Copy menu is in it.
 
-    So a button placed only in `community_row` vanishes the moment a reader
-    collapses the header. The codebase splits on this -- Joins, PGP and Catalog
-    have compact twins; Edit, Comment and Corrections do not -- and a citation
-    belongs with the first group: this dialog is modal, so it is the only route
-    to a citation while it is open.
+    So the card's tools move to the page bar, the one bar that is left: this dialog
+    is modal, and the menu is the only route to a citation while it is open.
     """
-    rd = RD.read_text(encoding='utf-8')
-    assert 'self.header_widget.setVisible(not compact)' in rd, (
-        'compact mode no longer hides the header; re-check whether the twin is '
-        'still needed rather than deleting this test')
-    assert 'self.btn_compact_cite = QToolButton()' in rd, (
-        'no compact twin: the cite button disappears in compact mode')
-    assert 'self.compact_actions.add(self.btn_compact_cite, 0)' in rd
-    assert 'self.btn_compact_cite.clicked.connect(self._rd_copy_page_citation)' in rd, (
-        'the compact twin is not wired to the same single action as its full-'
-        'header counterpart, so the two can drift')
+    body = _method(BARS.read_text(encoding='utf-8'), 'make_small')
+    assert 'd.header_widget.setVisible(not small)' in body
+    assert 'to_line.add_widget(d.rd_card_tools)' in body, (
+        'the Copy menu disappears with the card')
+    card = _method(BARS.read_text(encoding='utf-8'), 'card')
+    assert 'd.btn_rd_copy' in card[card.index('d.rd_card_tools = Group('):], (
+        'the Copy menu is not among the tools that move')
 
 
 def test_the_message_box_is_parented_to_the_dialog():

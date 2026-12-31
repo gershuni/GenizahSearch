@@ -29,7 +29,7 @@ from typing import Callable, List, Optional, Tuple
 from PIL import Image, ImageDraw, ImageFont
 
 from shared.background_removal import open_jpeg_or_png
-from shared.puzzle_model import PuzzleFragment
+from shared.puzzle_model import PuzzleFragment, guide_shelfmark
 
 logger = logging.getLogger(__name__)
 
@@ -204,7 +204,7 @@ def _image_and_canvas_width(frag: PuzzleFragment, image_service, export_size: in
         frag.fl_id, size=size,
         threshold=frag.bg_removal_threshold,
         processed=frag.processed,
-        is_cul=bool(frag.shelfmark and frag.shelfmark.upper().startswith(('T-S', 'OR.', 'ADD.'))),
+        is_cul=guide_shelfmark(frag.sys_id, frag.shelfmark).startswith(('T-S', 'OR.', 'ADD.')),
         image_url=frag.image_url,
     )
     if frag.image_width:

@@ -6,12 +6,13 @@ GUI lane: run with `python scripts/run_gui_tests.py` (one file per process).
 from __future__ import annotations
 
 import os
+from dataclasses import replace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest  # noqa: E402
 from PyQt6.QtCore import QRect, Qt  # noqa: E402
-from PyQt6.QtGui import QColor, QPalette  # noqa: E402
+from PyQt6.QtGui import QColor, QFontMetricsF, QPalette  # noqa: E402
 from PyQt6.QtTest import QTest  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QLabel, QPushButton  # noqa: E402
 
@@ -21,13 +22,15 @@ from desktop.version_history import FRAME_ALLOWANCE  # noqa: E402
 from desktop.whats_new_window import WhatsNewWindow  # noqa: E402
 from genizah_core import tr  # noqa: E402
 from shared.whats_new_history import releases  # noqa: E402
-from shared.whats_new_tour import newer_than, stops  # noqa: E402
+from shared.whats_new_tour import TOUR_STOPS, newer_than, stops  # noqa: E402
 from version import APP_VERSION  # noqa: E402
 
 pytestmark = pytest.mark.gui
 
 _APP = QApplication.instance() or QApplication([])
-STOPS = stops('desktop', '13.0.0', '13.0.0')
+#: One of them says where its control was before.
+STOPS = [replace(stop, was=('in the menu', 'בתפריט')) if stop.key == 'icons' else stop
+         for stop in stops('desktop', '13.0.0', '13.0.0')]
 RELEASES = releases('desktop')
 
 
@@ -73,7 +76,7 @@ def test_it_shows_what_is_new_since_the_version_and_then_every_change(make):
         assert stop.title[0] in said and any(stop.text[0] in text.replace('\u2068', '').replace('\u2069', '').replace(
             '\u2060', '') for text in said)
         assert f"Show me: \u2068{stop.title[0]}\u2069" in [b.accessibleName() for b in _show_me(dialog)]
-    assert "Before: among the search options" in said
+    assert "Before: in the menu" in said
     order = [said.index(text) for text in ("Things to see", "Every change", "Earlier versions")]
     assert order == sorted(order)
     every, earlier = (label.text() for label in dialog._texts)
@@ -104,6 +107,40 @@ def test_the_main_item_is_first_with_its_figures_and_its_line(make, monkeypatch,
         assert label.wordWrap() and label.height() >= label.heightForWidth(label.width())
 
 
+@pytest.mark.parametrize('lang', ['en', 'he'])
+def test_all_that_was_improved_is_listed_with_its_examples(make, monkeypatch, lang):
+    """Each with its number; an example opens the tour there, and a gain with a stop of its own opens that stop."""
+    monkeypatch.setattr(genizah_core, 'CURRENT_LANG', lang)
+    monkeypatch.setattr(whats_new_window.whats_new_gains, 'COUNTS', {key: lambda: 40_000 for key in whats_new_window.whats_new_gains.COUNTS})
+    monkeypatch.setattr(whats_new_window.whats_new_gains, 'HAS_PAGE', {key: lambda uid: True for key in whats_new_window.whats_new_gains.HAS_PAGE})
+    [stop], of = [stop for stop in STOPS if stop.main], 1 if lang == 'he' else 0
+    looks = [look for gain in stop.main.gains for look in gain.looks]
+
+    def pressed(name, size=None):
+        dialog = make('12.0.0', size=size)
+        [button] = [b for b in dialog._area.widget().findChildren(QPushButton) if b.accessibleName().endswith(name)
+                    and (b.text() != tr("Show me") or name == other)][:1]
+        button.click()
+        return dialog
+
+    dialog = make('12.0.0', size=(420, 600))
+    said = [text.replace('\u2068', '').replace('\u2069', '').replace('\u2060', '') for text in _said(dialog)]
+    assert said.count(stop.main.gained[of]) == 1
+    for gain in stop.main.gains:
+        assert any(f"<b>{gain.title[of].format(count='40,000')}.</b>" in text for text in said), gain.key
+    buttons = {b.text().strip('\u2068\u2069'): b for b in dialog._area.widget().findChildren(QPushButton)}
+    assert all(look.label[of] in buttons for look in looks)
+    inside = dialog._area.widget()
+    for look in looks:                          # on a narrow window they go to the next line
+        button = buttons[look.label[of]]
+        left = button.mapTo(inside, button.rect().topLeft()).x()
+        assert left >= 0 and left + button.width() <= inside.width(), look.key
+    other = next(one for one in STOPS if one.key == 'word-places').title[of]
+    for look in looks[1:3]:
+        dialog = pressed(look.label[of] + '\u2069')
+        assert (dialog.first, dialog.look) == (stop, look) and dialog.chosen
+
+
 def test_the_version_is_said_with_its_date(make):
     dialog = make('12.0.0')
     assert dialog.lbl_since.text() == "Since version \u206812.0.0\u2069 \u00b7 \u20689 December 2026\u2069"
@@ -122,7 +159,7 @@ def test_earlier_and_later_move_the_version_a_step(make):
         shown.append(len(_show_me(dialog)))
         assert said == f"Since version \u2068{gone[-1]}\u2069"
         assert shown[-1] == len(newer_than(STOPS, gone[-1])) > shown[-2]
-    assert dialog.btn_tour.text() == "Take the tour (8 stops)"
+    assert dialog.btn_tour.text() == f"Take the tour ({TOUR_STOPS} stops)"
     for version in reversed(gone[:-1]):
         dialog.btn_later.click()
         assert dialog.since() == version
@@ -167,7 +204,11 @@ def test_nothing_is_cut_on_a_small_screen_or_with_large_text(make, monkeypatch, 
     monkeypatch.setattr(genizah_core, 'CURRENT_LANG', lang)
     kept = QApplication.font()
     larger = QApplication.font()
-    larger.setPointSizeF(points)
+    larger.setPointSizeF(16)
+    wide = QFontMetricsF(larger).horizontalAdvance('Show me in the program')      # 230 pixels in the program's own font
+    if wide > 400:
+        pytest.skip('the offscreen platform has no font here, only wide boxes: nothing fits as it does on a screen')
+    larger.setPointSizeF(points * min(1, 230 / wide))       # a Linux machine's is wider
     QApplication.setFont(larger)
     try:
         dialog = make('9.0.0', size=size)

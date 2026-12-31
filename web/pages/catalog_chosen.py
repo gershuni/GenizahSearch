@@ -161,7 +161,7 @@ def ask_excel(chosen: Chosen, shelfmark_of: Callable, read: Callable, page: ui.e
             ui.button(tr('Cancel'), on_click=dialog.close).props('flat no-caps')
             button = ui.button(tr('Export'), icon='download', on_click=save).props('no-caps').classes('btn-primary').mark(
                 'catalog-export-save')
-        name.on('keydown.enter', save)
+        name.on('keydown.enter', save).props('enterkeyhint=done')
     dialog.on('hide', dialog.delete)
     dialog.open()
 

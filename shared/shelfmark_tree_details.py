@@ -89,7 +89,7 @@ def readable(text: str, min_letters: int = READABLE_LETTERS) -> bool:
     return letters / len(solid) >= READABLE_LETTER_SHARE and len(solid) / len(words) >= READABLE_WORD_LENGTH
 
 
-def _as_is(text: str) -> str:
+def as_is(text: str) -> str:
     """A page's text as stored, for the text box: its line breaks one kind, the blank around it
     dropped; nothing within it changed."""
     return (text or '').replace('\r\n', '\n').replace('\r', '\n').strip()
@@ -129,7 +129,7 @@ def read_pages(page_texts: Iterable[str], pages: Optional[int] = None, best: Any
         if not texts[i].strip() and (best is None or i >= start + TEXT_BOX_TRIED):
             continue
         shown, credit = (texts[i], None) if best is None else best.page(i, texts[i]) or ('', None)
-        text = _as_is(shown)
+        text = as_is(shown)
         if not text:
             continue
         if credit is not None and credit.edition:

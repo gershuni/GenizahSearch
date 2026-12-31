@@ -85,7 +85,7 @@ def test_the_results_take_the_lists_place_without_the_fragment_itself(pane):
                                 result_row(3), result_row(3)])
     assert shown(pane) == [1, 3]                                    # one of each page
     assert not pane.find.running() and pane._search_thread is None
-    assert pane.view.count.text() == "2 fragments" and pane.view.note.isHidden()
+    assert pane.view.count.text() == "2 results" and pane.view.note.isHidden()
     assert not pane.view.isHidden()
 
 
@@ -431,7 +431,21 @@ def test_a_result_that_is_also_a_look_alike_says_so_and_can_be_shown_alone(pane)
     assert [c.via_vs for c in pane.wb.filtered] == [True, False, False]
     assert not pane.view.alike.isHidden() and pane.view.alike.text().endswith("(1)")
     pane.view.alike.click()
-    assert shown(pane) == [2] and pane.view.count.text() == "1 of 3 fragments"
+    assert shown(pane) == [2] and pane.view.count.text() == "1 of 3 results"
+
+
+@pytest.mark.parametrize("lang, said", [
+    ("en", ["1 result", "0 of 1 result", "2 results", "1 of 1,200 results"]),
+    ("he", ["תוצאה אחת", "0 מתוך תוצאה אחת", "2 תוצאות", "1 מתוך 1,200 תוצאות"])])
+def test_the_count_is_of_results(pane, monkeypatch, lang, said):
+    from desktop import joins_results
+    from shared.genizah_translations import TRANSLATIONS
+    monkeypatch.setattr(joins_results, "tr", lambda text: TRANSLATIONS[text] if lang == "he" else text)
+    counts = []
+    for shown_now, found in ((1, 1), (0, 1), (2, 2), (1, 1200)):
+        pane.view.show_count(shown_now, found)
+        counts.append(pane.view.count.text())
+    assert counts == said
 
 
 def test_only_the_look_alikes_can_be_asked_for_before_the_search(pane, alike):
@@ -584,7 +598,7 @@ def test_the_suggestions_file_gone_says_so(pane, monkeypatch):
 
 # -- the ticked ones, and the workbook ---------------------------------------------------------------------------
 
-def test_ticks_go_by_page_and_only_what_is_shown_stays_ticked(pane):
+def test_ticks_go_by_page_and_only_what_is_shown_stays_ticked(pane, monkeypatch):
     show(pane, [candidate(n) for n in range(1, 31)])                # more than a page of results
     view, app = pane.view, pane.wb._app
     assert view.strip.isHidden()
@@ -600,6 +614,11 @@ def test_ticks_go_by_page_and_only_what_is_shown_stays_ticked(pane):
     pane.filter_in.setText("T-S 4")                                 # 4 alone
     pane.filters_changed()
     assert shown(pane) == [4] and view.ticked.text() == "1 selected"
+    pane._clear_filters()
+    monkeypatch.setattr("shared.shown_shelfmark._renamed", {sid(7): ("Ms. 222", "T-S 7")})
+    pane.filter_in.setText("ms. 222")                               # what 7 was shown by before
+    pane.filters_changed()
+    assert shown(pane) == [7]
     pane._clear_filters()
     view.all_tick.click()
     assert len(pane.ticked()) == 30                                 # every page of the list

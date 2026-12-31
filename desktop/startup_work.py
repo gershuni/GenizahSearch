@@ -40,6 +40,7 @@ import threading
 from PyQt6.QtCore import QObject, pyqtSignal
 
 from shared import background_work
+from shared.shown_shelfmark import shown_names
 
 LOGGER = logging.getLogger("genizah." + __name__)
 
@@ -48,12 +49,11 @@ GATE_TIMEOUT = 8.0
 
 def shelfmark_completer_rows(meta_mgr):
     """The shelfmark completer's rows, ``(text, key, part_id)``: each catalogue shelfmark
-    once, sorted, keyed by ``ShelfmarkCompleter.normalize`` (part_id None), then the Oxford
+    (and the one a record was shown by before) once, sorted, keyed by ``ShelfmarkCompleter.normalize`` (part_id None), then the Oxford
     parts with their own keys. None when libraries.csv changed while it was read."""
     from desktop.widgets import ShelfmarkCompleter
     try:
-        shelfmarks = sorted({v['shelfmark'] for v in list(meta_mgr.csv_bank.values())
-                             if v.get('shelfmark')})
+        shelfmarks = sorted({name for v in list(meta_mgr.csv_bank.values()) for name in shown_names(v)})
     except RuntimeError:
         return None
     normalize = ShelfmarkCompleter.normalize

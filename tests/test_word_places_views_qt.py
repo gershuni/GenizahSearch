@@ -193,6 +193,7 @@ def pages(browse, monkeypatch):     # noqa: F811
     service = _serve(monkeypatch, {(_SID, n): f"word{n} other{n} shared" for n in range(1, 13)}, least=0)
     listed = [{"url": f"https://nli/{n}.jpg", "fl_id": str(100 + n), "label": ""} for n in range(1, 13)]
     browse.meta_mgr.nli_cache[_SID] = {"sys_id": _SID, "images_nli": listed}
+    browse.meta_mgr.nli_images_of = lambda sid, _suffix: listed if sid == _SID else []
     monkeypatch.setattr(browse, "_browse_image_choice", lambda _sid, meta, _shelf, page, _ie: (meta, page - 1, None),
                         raising=False)
     from tests import test_desktop_all_pages_qt as ap

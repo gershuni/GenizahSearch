@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Browse's bars (``desktop/browse_bars.py``): what is open and where to go next in one card, one line
-of page controls, one line over the text. Every control is in sight at any width: whole groups wrap.
+of page controls, one line over the text. Every control is in sight at any width: a line with too little
+room shows some of its buttons as their icons, and only then wraps whole groups.
 
 Built for real on a bare window (``create_browse_tab``), in both directions.
 
@@ -15,9 +16,10 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from types import SimpleNamespace  # noqa: E402
 
 import pytest  # noqa: E402
-from PyQt6.QtCore import QPoint, Qt  # noqa: E402
-from PyQt6.QtGui import QColor  # noqa: E402
-from PyQt6.QtWidgets import QApplication, QLabel, QMainWindow, QMenu, QPushButton, QWidget  # noqa: E402
+from PyQt6.QtCore import QEvent, QPoint, Qt  # noqa: E402
+from PyQt6.QtGui import QColor, QHelpEvent  # noqa: E402
+from PyQt6.QtTest import QTest  # noqa: E402
+from PyQt6.QtWidgets import QApplication, QLabel, QMainWindow, QMenu, QPushButton, QToolTip, QWidget  # noqa: E402
 
 from desktop import browse_bars, theme  # noqa: E402
 from desktop.widgets.flow_layout import FlowText, FlowWidget  # noqa: E402
@@ -63,6 +65,70 @@ def _box(widget, panel):
     return top_left.x(), top_left.y(), widget.width(), widget.height()
 
 
+# -- the way back to the Manuscript Viewer ----------------------------------------------------------
+
+class _Viewer:
+    """What the button reads of a viewer, and what it does with the one it opens."""
+
+    through = None
+
+    def __init__(self, page=3, index=4):
+        self.all_results, self.current_result_idx = [{"n": n} for n in range(9)], index
+        self.current_sys_id, self.current_volume_ie, self.current_p_num = SID, None, page
+        self.went = []
+
+    def load_page(self, target):
+        self.went.append(target)
+
+
+def test_the_way_back_is_there_only_after_the_viewer_and_opens_the_same_result(browse):
+    w, _tab = browse
+    way, viewer, opened = w.browse_back, _Viewer(page=3), _Viewer(page=1)
+    _at(w, 1800)
+    asked = []
+    w._show_result_dialog = lambda results, index, **known: (asked.append((results, index, known)), opened)[1]
+    assert not way.button.isVisible()
+    way.came_from(viewer)
+    _settle()
+    assert way.button.isVisible() and way.button.text() == tr("Back to the viewer")
+    first, name = _box(way.button, w), _box(w.btn_prev_ms, w)
+    assert abs((first[1] + first[3] / 2) - (name[1] + name[3] / 2)) <= 2          # on the line of the shelfmark
+    way.button.click()
+    assert asked == [(viewer.all_results, 4, {"filter_summary": None, "through": None})] and opened.went == [3]
+
+
+def test_a_viewer_that_stayed_open_is_brought_to_the_front(browse):
+    w, _tab = browse
+    w._show_result_dialog = None
+    w._result_dialog = QWidget()
+    w._result_dialog.show()
+    raised = []
+    w._result_dialog.raise_ = lambda: raised.append(True)
+    w.browse_back.came_from(_Viewer())
+    w.browse_back.go()
+    assert raised == [True]
+    w._result_dialog.close()
+
+
+def test_browse_opened_from_somewhere_else_has_no_way_back(browse):
+    from PyQt6.QtWidgets import QTabWidget
+    w, tab = browse
+    w.tabs, elsewhere = QTabWidget(), QWidget()
+    w.browse_tab = tab
+    w.tabs.addTab(elsewhere, "Search")
+    w.tabs.addTab(tab, "Browse")
+    w.tabs.setCurrentWidget(tab)
+    w.browse_back.came_from(_Viewer())
+    w._set_active_tab(tab)                                 # from Browse itself: the next manuscript, "Go to"
+    assert not w.browse_back.button.isHidden()
+    w.tabs.setCurrentWidget(elsewhere)                     # the reader looked at another tab, and came back
+    w.tabs.setCurrentWidget(tab)
+    assert not w.browse_back.button.isHidden()
+    w.tabs.setCurrentWidget(elsewhere)
+    w._set_active_tab(tab)
+    assert w.browse_back.button.isHidden()
+
+
 # -- the lines ------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize('direction', _BOTH)
@@ -77,21 +143,97 @@ def test_groups_wrap_whole_and_no_control_is_cut(browse, direction):
             middles = [_box(x, tab)[1] + _box(x, tab)[3] / 2 for x in group]   # centred on the line
             assert max(middles) - min(middles) <= 2, (width, [_box(x, tab) for x in group])
         for row in (w.browse_row1, w.browse_row2, w.browse_nav_row, w.browse_text_head, w.browse_viewer.image_toolbar):
-            assert isinstance(row, FlowWidget)
+            assert isinstance(row, (FlowWidget, browse_bars.TextHead))
             for button in row.findChildren(QPushButton):
                 if button.isVisible():
                     x, y, bw, bh = _box(button, row)
                     assert x >= 0 and x + bw <= row.width() and y + bh <= row.height(), (width, button.text(), x, bw)
 
 
-def test_a_narrow_window_takes_more_lines_and_a_wide_one_one(browse):
+def _joined(w):
+    """A manuscript with joins, look-alikes and a translation, its page one of two."""
+    browse_bars.show_joins(w.btn_b_joins, 3)
+    w.btn_b_lookalikes.setText(f"{tr('Visual Similarity')} (14)")
+    w.btn_b_lookalikes.setVisible(True)
+    w.combo_browse_page.addItems(["1r", "1v"])
+    w.lbl_browse_page_count.setText("of 2")
+    w.lbl_browse_page_count.setVisible(True)
+    w.btn_browse_shelf.setVisible(True)
+
+
+@pytest.mark.parametrize('direction', _BOTH)
+def test_the_bars_stay_one_row_and_give_up_words_in_their_order(browse, direction):
+    """The joins first, then the citation and Print, then Text, Info and Image; Page, All pages and Reading Desk keep
+    theirs. With the room back, the words are back."""
+    w, tab = browse
+    tab.setLayoutDirection(direction)
+    _joined(w)
+    _at(w, 2600)
+    steps = [(w.btn_b_joins, w.btn_b_find_joins, w.btn_b_lookalikes, w.btn_b_add_to_puzzle),
+             (w.btn_b_cite, w.btn_b_print), (w.btn_b_toggle_text, w.btn_b_ext_info, w.btn_b_toggle_img)]
+    whole = [[button.text() for button in step] for step in steps]
+    short, one = [["3", "", "14", ""], ["", ""], ["", "", ""]], w.browse_nav_row.sizeHint().height()
+    seen = []
+    for width in [*range(2600, 780, -60), 2600]:
+        _at(w, width)
+        now = [[button.text() for button in step] for step in steps]
+        away = [said != words for said, words in zip(now, whole, strict=True)]
+        assert away == sorted(away, reverse=True), (width, now)             # none before the one it comes after
+        assert all(said == (icons if gone else words) for said, words, icons, gone in zip(now, whole, short, away, strict=True))
+        assert (w.btn_b_all.page.text(), w.btn_b_all.text(), w.btn_b_desk.text()) == (
+            tr("Page"), tr("All pages"), tr("Reading Desk"))
+        if not all(away):
+            assert w.browse_nav_row.height() <= one + 4, (width, now)
+        seen.append(sum(away))
+    assert seen[0] == 0 and {0, 1, 2, 3} <= set(seen) and seen[-1] == 0
+
+
+def test_the_card_is_two_rows_in_a_narrow_window(browse):
+    """The test's letters are wider than the program's, so its narrow window is wider."""
     w, _tab = browse
-    _at(w, 2000)                        # the test font is wider than the program's
-    wide = [row.height() for row in (w.browse_row1, w.browse_row2, w.browse_nav_row)]
-    assert max(wide) < 2 * w.btn_browse_go.height()
-    _at(w, 700)
-    assert w.browse_row1.height() > wide[0]
-    assert w.browse_row1.minimumSizeHint().width() < 700
+    _joined(w)
+    _at(w, 2600)
+    high = [w.browse_row1.height(), w.browse_row2.height()]
+    assert w.btn_browse_shelf.text() and w.browse_go_box.placeholderText() == tr("For example T-S 12.123")
+    _at(w, 1250)
+    assert [w.browse_row1.height(), w.browse_row2.height()] == high
+    assert w.btn_browse_shelf.text() == "" and w.browse_go_box.placeholderText() == tr("Go to...")
+    assert w.browse_sys_lbl.width() == 0 and w.browse_sys_lbl.full_text == SID          # Copy has it
+
+
+def _tip(button):
+    QApplication.sendEvent(button, QHelpEvent(QEvent.Type.ToolTip, QPoint(3, 3), button.mapToGlobal(QPoint(3, 3))))
+    said = QToolTip.text()
+    QToolTip.hideText()
+    return said
+
+
+def test_an_icon_alone_says_its_name(browse):
+    w, _tab = browse
+    _joined(w)
+    _at(w, 800)
+    for button, name in ((w.btn_b_joins, f"{tr('Joins')} (3)"), (w.btn_b_find_joins, tr("Find joins")),
+                         (w.btn_b_cite, tr("Cite")), (w.btn_b_toggle_text, tr("Text")),
+                         (w.btn_b_edit, tr("Edit")), (w.btn_b_comment, tr("Comment or ask")),
+                         (w.btn_b_view_corrections, tr("Corrections"))):
+        assert button.text() in ("", "3") and not button.icon().isNull()
+        assert name.casefold() in _tip(button).casefold(), (name, _tip(button))
+        assert button.accessibleName()
+
+
+def test_words_written_while_they_are_away_come_back_with_the_room(browse):
+    w, _tab = browse
+    _joined(w)
+    _at(w, 800)
+    browse_bars.show_joins(w.btn_b_joins, 12)
+    _settle()
+    assert w.btn_b_joins.text() == "12"
+    browse_bars.show_joins(w.btn_b_joins)
+    _settle()
+    assert w.btn_b_joins.text() == ""
+    browse_bars.show_joins(w.btn_b_joins, 4)
+    _at(w, 2600)
+    assert w.btn_b_joins.text() == f"{tr('Joins')} (4)"
 
 
 @pytest.mark.parametrize('direction', _BOTH)
@@ -264,19 +406,18 @@ def test_the_clock_says_so_when_nothing_was_viewed(browse, monkeypatch):
     assert not menu.actions()[0].isEnabled()
 
 
-def test_a_my_library_file_shows_no_number_folios_or_records(browse):
+def test_a_my_library_file_shows_no_number_folios_or_info(browse):
     w, _tab = browse
-    w.btn_b_catalog_records.setVisible(True)
     w.lbl_browse_folio.setVisible(True)
     browse_bars.show_joins(w.btn_b_joins, 3)
     w._show_local_browse_controls(True)
     w.browse_sys_input.setText(LOCAL)
     assert w.browse_sys_lbl.isHidden() and w.browse_sys_lbl.full_text == ""
-    for widget in (w.combo_browse_page, w.lbl_browse_folio, w.btn_b_catalog_records):
+    for widget in (w.combo_browse_page, w.lbl_browse_folio, w.btn_b_ext_info):
         assert widget.isHidden()
     assert w.btn_b_joins.text() == tr("Joins")
     w._show_local_browse_controls(False)
-    assert not w.combo_browse_page.isHidden()
+    assert not w.combo_browse_page.isHidden() and not w.btn_b_ext_info.isHidden()
 
 
 # -- the page bar ---------------------------------------------------------------------------------
@@ -326,15 +467,18 @@ def test_a_group_with_nothing_to_show_takes_no_room():
 
 # -- the heads ------------------------------------------------------------------------------------
 
-def test_the_image_is_hidden_from_its_own_bar_and_shown_from_the_texts(browse):
+def test_text_info_and_image_are_one_switch_in_the_page_bar_as_in_the_viewer(browse):
     w, _tab = browse
+    switch = w.btn_b_ext_info.parentWidget()
+    assert isinstance(switch, Switch) and w.browse_nav_row.isAncestorOf(switch)
+    assert [switch.flow.itemAt(at).widget() for at in range(switch.flow.count())] == [
+        w.btn_b_toggle_text, w.btn_b_ext_info, w.btn_b_toggle_img]
     w.btn_b_toggle_img.setEnabled(True)
-    hide = w._browse_image_toggle.hide
-    assert hide.isVisible() and w.btn_b_toggle_img.isHidden()
-    hide.click()
+    w.btn_b_toggle_img.click()
     assert w.browse_viewer.isHidden() and w.btn_b_toggle_img.isVisible() and not w.btn_b_toggle_img.isChecked()
     w.btn_b_toggle_img.click()
-    assert w.browse_viewer.isVisible() and w.btn_b_toggle_img.isHidden()
+    assert w.browse_viewer.isVisible() and w.btn_b_toggle_img.isChecked()
+    assert not w._browse_desk_images.show.isVisible()       # the Reading Desk's
 
 
 @pytest.mark.parametrize("lang, direction", [("en", _BOTH[0]), ("he", _BOTH[1])])
@@ -370,30 +514,23 @@ def test_the_line_number_button_is_over_the_line_numbers(monkeypatch, lang, dire
 
 
 @pytest.mark.parametrize('direction', _BOTH)
-def test_a_thin_line_parts_the_page_from_the_records_and_the_records_from_the_joins(browse, direction):
-    """Each stands in the gap before its group, only where a group is before it on the same line."""
+def test_a_thin_line_parts_the_page_from_the_joins(browse, direction):
+    """It stands in the gap before its group, only where a group is before it on the same line."""
     w, tab = browse
     tab.setLayoutDirection(direction)
     row = w.browse_nav_row
     _at(w, 2600)
     joins = w.btn_b_joins.parentWidget()
-    assert len(row.rules()) == 1                    # nothing is known yet: only the joins
-    w.btn_b_catalog_records.setVisible(True)
+    box, ((x, top, bottom),) = joins.geometry(), row.rules()
+    gap = x - box.right() if direction == Qt.LayoutDirection.RightToLeft else box.left() - x
+    assert 0 < gap < browse_bars.GROUP_GAP and box.top() < top < bottom < box.bottom()
+    w.setMinimumWidth(0)
+    row.resize(300, 200)                            # narrower than its icons: the first of its line has none
     _settle()
-    known = w.btn_b_catalog_records.parentWidget()
-    assert len(row.rules()) == 2
-    for group, (x, top, bottom) in zip((known, joins), row.rules()):
-        box = group.geometry()
-        gap = x - box.right() if direction == Qt.LayoutDirection.RightToLeft else box.left() - x
-        assert 0 < gap < browse_bars.GROUP_GAP and box.top() < top < bottom < box.bottom()
-    _at(w, 700)
-    for group in (known, joins):                    # the first of its line has none
-        first = group.geometry().left() <= 1 if direction == Qt.LayoutDirection.LeftToRight \
-            else group.geometry().right() >= row.width() - 2
-        edge = group.geometry().left() if direction == Qt.LayoutDirection.LeftToRight else group.geometry().right()
-        lines = [x for x, top, _b in row.rules() if group.geometry().top() < top < group.geometry().bottom()
-                 and abs(x - edge) < browse_bars.GROUP_GAP]
-        assert not (first and lines), (group.geometry(), row.rules())
+    row.resize(300, 200)
+    box = joins.geometry()
+    first = box.left() <= 1 if direction == Qt.LayoutDirection.LeftToRight else box.right() >= row.width() - 2
+    assert first and not row.rules(), (box, row.rules())
 
 
 def test_the_arrows_are_large_enough_to_press_and_named(browse):
@@ -407,16 +544,75 @@ def test_the_arrows_are_large_enough_to_press_and_named(browse):
 
 def test_words_where_an_icon_alone_is_not_understood(browse):
     w, _tab = browse
+    _at(w, 2600)
     assert (w.btn_b_desk.text(), w.btn_b_translations.text()) == (tr("Reading Desk"), tr("Translations"))
-    assert w.browse_find_input.placeholderText() == "" and w.browse_find_input.accessibleName()
-    assert tr("Find:") in [label.text() for label in w.browse_find_input.parentWidget().findChildren(QLabel)]
     sites = w.btn_b_catalog.parentWidget()
     assert sites is w.btn_b_open_web.parentWidget()
     assert tr("Open in:") in [label.full_text for label in sites.findChildren(browse_bars.QuietLabel)]
+    _at(w, 800)
+    assert (w.btn_b_catalog.text(), w.btn_b_open_web.text()) == (tr("Ktiv"), tr("Website"))     # one icon for all of them
+
+
+def test_the_bar_over_the_text_is_one_row_and_two_in_a_narrow_pane(browse):
+    w, tab = browse
+    head, one = w.browse_text_head, w.btn_b_line_numbers.sizeHint().height()
+
+    def middles(*widgets):
+        found = [_box(x, tab)[1] + _box(x, tab)[3] / 2 for x in widgets]
+        return max(found) - min(found) <= 3
+    _at(w, 1800)
+    assert w.browse_finder.button.isVisible() and not w.browse_find_input.isVisible()
+    assert head.height() < 2 * one
+    assert middles(w.browse_version_combo, w.btn_b_edit, w.browse_finder.button, w.btn_b_text_larger, w.btn_b_line_numbers)
+    _at(w, 800)
+    head.resize(330, head.heightForWidth(330))
+    _settle()
+    assert not head._plan(330)[0] and head.heightForWidth(330) < 3 * one
+    head.resize(330, head.heightForWidth(330))
+    assert w.browse_find_input.isVisible() and not w.browse_finder.button.isVisible()        # it has a row to stand in
+    assert w.browse_find_input.placeholderText() == tr("Find")
+    assert middles(w.browse_version_combo, w.btn_b_edit) and middles(w.browse_find_input, w.btn_b_text_larger, w.btn_b_line_numbers)
+    assert _box(w.btn_b_line_numbers, tab)[1] > _box(w.btn_b_edit, tab)[1]
+
+
+def test_find_opens_from_its_icon_and_goes_when_it_is_left_empty(browse, monkeypatch):
+    w, _tab = browse
+    monkeypatch.setattr(browse_bars.Finder, "WAITS", 0)
+    _at(w, 1800)
+    w.activateWindow()
+    w.browse_finder.button.click()
+    _settle()
+    assert w.browse_find_input.isVisible() and w.browse_find_input.hasFocus() and not w.browse_finder.button.isVisible()
+    QTest.keyClicks(w.browse_find_input, "a")
+    w.browse_text.setFocus()
+    QTest.qWait(20)
+    assert w.browse_find_input.isVisible() and w.browse_find_nav.isVisible()                 # there is something in it
+    w.browse_find_input.setFocus(Qt.FocusReason.ShortcutFocusReason)
+    w.browse_find_input.clear()
+    w.browse_text.setFocus()
+    QTest.qWait(20)
+    assert not w.browse_find_input.isVisible() and w.browse_finder.button.isVisible()
+    w.browse_find_input.setFocus(Qt.FocusReason.ShortcutFocusReason)                         # Ctrl+F
+    assert w.browse_find_input.isVisible() and w.browse_find_input.hasFocus()
+
+
+def test_exit_edit_keeps_its_words(browse):
+    w, _tab = browse
+    _at(w, 1800)
+    assert w.btn_b_edit.text() == ""
+    w.browse_edit_mode = True
+    w.btn_b_edit.setText(tr("Exit Edit"))
+    _settle()
+    assert w.btn_b_edit.text() == tr("Exit Edit")
+    w.browse_edit_mode = False
+    w.btn_b_edit.setText(tr("Edit"))
+    _settle()
+    assert w.btn_b_edit.text() == ""
 
 
 def test_the_letters_size_stays_beside_find_in_a_narrow_window(browse):
     w, tab = browse
+    w.browse_find_input.setText("a")                # the box, not its icon
     for width in (1400, 1000, 700):
         _at(w, width)
         middles = [_box(x, tab)[1] + _box(x, tab)[3] / 2

@@ -85,14 +85,15 @@ def _space_advance(w: QWidget) -> int:
     return QFontMetrics(font).horizontalAdvance(" ")
 
 
-def _tool_button_width(w: QToolButton, text: str) -> int:
+def _tool_button_width(w: QToolButton, text: str, shown: Qt.ToolButtonStyle | None = None) -> int:
     """``QToolButton::sizeHint`` with ``text`` for its label: the icon and the label (its rectangle,
-    and a space each side) as the button arranges them, a split menu's arrow, then the style."""
+    and a space each side) as the button arranges them (*shown*: another way than now), a split menu's arrow,
+    then the style."""
     styles = Qt.ToolButtonStyle
     opt = QStyleOptionToolButton()
     w.initStyleOption(opt)    # protected: PyQt reaches it on a button Python made
     opt.text = text
-    shown = w.toolButtonStyle()
+    shown = w.toolButtonStyle() if shown is None else shown
     if shown == styles.ToolButtonFollowStyle:
         shown = styles(w.style().styleHint(QStyle.StyleHint.SH_ToolButtonStyle, opt, w))
     action = w.defaultAction()

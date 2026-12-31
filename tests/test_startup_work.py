@@ -314,6 +314,17 @@ def test_a_lookup_on_the_ui_thread_never_builds_it(bridge):
     assert bridge.builds == [] and bridge._CUDL_ALIAS_INDEX is None
 
 
+def test_a_shelfmark_with_its_record_does_not_wait_for_the_alias_index(bridge):
+    from shared.metadata_manager import MetadataManager
+    meta = MetadataManager.__new__(MetadataManager)
+    meta.csv_bank, meta.nli_cache, meta._shelfmark_index, meta._csv_bank_loaded = BANK, {}, None, True
+    bridge.defer_alias_index(lambda: BANK)
+    assert _off_ui(lambda: meta.resolve_system_by_shelfmark('T-S NS 5.6'))['sys_id'] == '990000000000000002'
+    assert bridge.builds == []
+    _off_ui(lambda: meta.resolve_system_by_shelfmark('T-S NS 77.77'))      # which has none: it may be in there
+    assert bridge.builds == [2]
+
+
 def test_a_deferred_alias_index_waits_for_the_catalogue(bridge):
     ready = []
     bridge.defer_alias_index(lambda: BANK if ready else None)

@@ -55,6 +55,8 @@ import sqlite3
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set
 
+from shared import fgp_page_headings as page_headings, same_manuscript
+from shared.same_manuscript import of_either_record as _of_either_record, with_other_records as _with_other_records
 from shared.text_normalize import strip_nikud, strip_search_diacritics
 from shared.thread_local_db import ThreadLocalConnection, sqlite_file_uri
 
@@ -646,8 +648,8 @@ def _fgp_is_whole_doc(source: Dict[str, Any]) -> bool:
     c-numbered row is per-image (its content is one folio's text) and is judged
     against the displayed folio's HTR — so c-numbered rows with a null
     ``image_side`` must NOT be treated as whole-doc (they're 5.8k real per-image
-    editions that would otherwise be wrongly demoted)."""
-    return not _fgp_match_folio(source) and not _fgp_match_image_number(source)
+    editions that would otherwise be wrongly demoted). Nor is one narrowed to this page's part (``page_part``)."""
+    return not source.get("page_part") and not _fgp_match_folio(source) and not _fgp_match_image_number(source)
 
 
 def fgp_needs_full_htr(sources: Optional[List[Dict[str, Any]]]) -> bool:
@@ -834,6 +836,12 @@ def choose_default_source(
         return {"source": None, "reason": "demote_low_coverage", "ratio": ratio_out,
                 "eligible": False, "provider": None, "must_contain_matched": False}
 
+    # A page without writing, and a text of pages that the manuscript has elsewhere (``1r``, ``1v``, ...).
+    if (_fgp_is_whole_doc(candidate) and len(page_tokens) < _SIM_MIN_TOKENS and full_htr_getter
+            and page_headings.of_other_pages(candidate.get("content") or "", full_htr_getter(), _heb_token_set)):
+        return {"source": None, "reason": "demote_no_text_match", "ratio": ratio_out,
+                "eligible": False, "provider": None, "must_contain_matched": False}
+
     # ── (D) text-match demotion for whole-document FGP rows ────────────────
     # A whole-doc row shows the SAME content on every folio of the manuscript,
     # so clearing the coverage bar (comprehensive vs. the whole MS, or an
@@ -957,6 +965,31 @@ def _select_fgp_sources_for_page(
     return [s for s in fgp_sources if id(s) in keep_ids]
 
 
+def _page_parts(sources: List[Dict[str, Any]], page_text: Optional[str]) -> List[Dict[str, Any]]:
+    """The page's FGP sources, a whole-document text under page headings (``1r``, ``1v``, ...) cut to the page's part
+    (shared/fgp_page_headings.py): a copy, with ``page_part``, and ``folio_label`` its headings. A translation goes by
+    the headings its manuscript's edition gave. A text that cannot be placed stays whole."""
+    if not page_text:
+        return sources
+    cut: Dict[int, List[int]] = {}
+    labels: Set[str] = set()
+    for source in sources:
+        if source_relation_kind(source) == "edition" and _fgp_is_whole_doc(source):
+            content = source.get("content") or ""
+            cut[id(source)] = page_headings.places(content, page_text, _heb_token_set)
+            labels.update(page_headings.sections(content)[n][0] for n in cut[id(source)])
+    for source in sources:
+        if source_relation_kind(source) == "translation" and _fgp_is_whole_doc(source):
+            cut[id(source)] = page_headings.labelled(source.get("content") or "", labels)
+    out = []
+    for source in sources:
+        if cut.get(id(source)):
+            text, label = page_headings.joined(source["content"], cut[id(source)])
+            source = {**source, "content": text, "folio_label": label, "page_part": True}
+        out.append(source)
+    return out
+
+
 #: PGP's ``page_info`` for a document that covers both sides of the fragment.
 PGP_BOTH_SIDES = "recto and verso"
 
@@ -1017,7 +1050,8 @@ def filter_sources_for_page(
 
     FGP is one row per manuscript image, aligned to the displayed image by
     folio (see ``fgp_source_for_folio``): a foliated row shows only on the
-    image whose folio it matches; a whole-doc row shows on every page. When
+    image whose folio it matches; a whole-doc row shows on every page, cut to
+    the page where its text has page headings (``_page_parts``: a copy). When
     ``folio_label`` is omitted (caller could not resolve the displayed folio)
     every FGP row is kept, so the chooser never silently hides a transcription.
 
@@ -1027,18 +1061,17 @@ def filter_sources_for_page(
     # page vs the V0.8 text); PGP is filtered individually (unchanged). When
     # page_text is given, FGP editions align to V0.8 by textual similarity with
     # the folio match as the safe default; without it, pure folio matching.
-    fgp_all = [s for s in (sources or []) if source_provider(s) == SOURCE_FGP]
-    fgp_keep_ids = {
-        id(s) for s in _select_fgp_sources_for_page(
-            fgp_all, folio_label, image_number, page_text)
-    }
+    # A text both records of the manuscript have is offered once.
+    fgp_all = [s for s in (sources or []) if source_provider(s) == SOURCE_FGP and not s.get("same_as_own")]
+    kept = _select_fgp_sources_for_page(fgp_all, folio_label, image_number, page_text)
+    fgp_kept = {id(s): shown for s, shown in zip(kept, _page_parts(kept, page_text))}
 
     current_page_info = "recto" if page_num == 1 else "verso"
     page_sources: List[Dict[str, Any]] = []
     for source in sources or []:
         if source_provider(source) == SOURCE_FGP:
-            if id(source) in fgp_keep_ids:
-                page_sources.append(source)
+            if id(source) in fgp_kept:
+                page_sources.append(fgp_kept[id(source)])
             continue
         source_page = source.get("page_info")
         is_translation = "Translation" in (source.get("doc_relation") or "")
@@ -1380,7 +1413,16 @@ class FgpService:
         """
         if not _fgp_enabled():
             return []
-        return self.chooser_sources(sys_id, strict=strict)
+        sources = self.chooser_sources(sys_id, strict=strict)
+        # A manuscript the catalogue has twice has FGP's texts of both its records.
+        other = same_manuscript.also(sys_id)
+        if not other:
+            return sources
+        own = {(s["doc_relation"], s["language"], s["content"].strip()) for s in sources}
+        theirs = self.chooser_sources(other, strict=strict)
+        for s in theirs:        # kept in the list, for a search hit that names it (edition_target.keep_target)
+            s["same_as_own"] = (s["doc_relation"], s["language"], s["content"].strip()) in own
+        return sources + theirs
 
     def chooser_sources(self, sys_id: str, *, strict: bool = False) -> List[Dict[str, Any]]:
         """The chooser's FGP sources for a manuscript, whatever the feature flag says.
@@ -1439,6 +1481,7 @@ class FgpService:
 
         try:
             result_set: Set[str] = set()
+            asked, sys_ids = sys_ids, _with_other_records(sys_ids)
             batch_size = 500  # stay under SQLite's 999 variable limit
             for i in range(0, len(sys_ids), batch_size):
                 batch = sys_ids[i:i + batch_size]
@@ -1449,7 +1492,7 @@ class FgpService:
                     batch,
                 )
                 result_set.update(row["sys_id"] for row in cursor)
-            return result_set
+            return _of_either_record(asked, result_set)
         except Exception as e:
             logger.error("Error batch checking FGP sources: %s", e)
             return set()
@@ -1490,7 +1533,8 @@ class FgpService:
             if sys_ids is None:
                 cursor = self._conn.execute(base)
                 result_set.update(row["sys_id"] for row in cursor if row["sys_id"])
-                return result_set
+                return _of_either_record(None, result_set)
+            asked, sys_ids = sys_ids, _with_other_records(sys_ids)
             batch_size = 500  # stay under SQLite's 999 variable limit
             for i in range(0, len(sys_ids), batch_size):
                 batch = sys_ids[i:i + batch_size]
@@ -1500,7 +1544,7 @@ class FgpService:
                     batch,
                 )
                 result_set.update(row["sys_id"] for row in cursor if row["sys_id"])
-            return result_set
+            return _of_either_record(asked, result_set)
         except Exception as e:
             if strict:
                 raise

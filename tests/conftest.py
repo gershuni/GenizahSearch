@@ -61,6 +61,9 @@ os.environ["NLI_THUMB_CACHE_DIR"] = os.path.join(_NLI_IMAGE_STORE_TMP, "session"
 # MetadataManager reads on the desktop and the web alike.
 os.environ["NLI_METADATA_STORE_FILE"] = os.path.join(_NLI_IMAGE_STORE_TMP, "session", "nli_metadata.db")
 
+# Nor may a test's texts be corrected by the file this computer's app downloaded.
+os.environ["GENIZAH_TEXT_CORRECTIONS_DB_PATH"] = os.path.join(_NLI_IMAGE_STORE_TMP, "session", "text_corrections.db")
+
 
 # ---------------------------------------------------------------------------
 # The interface language at import. genizah_core sets CURRENT_LANG from

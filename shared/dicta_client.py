@@ -243,7 +243,8 @@ def _translate_single(
                 continue
 
             resp.raise_for_status()
-            return resp.json()["choices"][0]["text"].strip()
+            # The model sometimes goes on after a single line end with one of the prompt's examples.
+            return resp.json()["choices"][0]["text"].split(f"\n{src_cat}:")[0].strip()
         except requests.exceptions.HTTPError:
             logger.warning("Translation failed for text (%.50s...): %s", text[:50], resp.status_code)
             return None

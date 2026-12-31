@@ -202,7 +202,7 @@ def test_the_reader_measures_the_fragment(joins_lab_smoke_runner, monkeypatch):
 
 
 def test_nothing_of_it_while_the_switch_is_off(joins_lab_smoke_runner, monkeypatch):
-    monkeypatch.delenv('IMAGE_SCALE_ENABLED', raising=False)
+    monkeypatch.setenv('IMAGE_SCALE_ENABLED', '0')
 
     async def driver(user):
         assert _texts(user, 'joins-filter-notice') == []

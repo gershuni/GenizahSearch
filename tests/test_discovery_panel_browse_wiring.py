@@ -604,7 +604,7 @@ def test_per_user_state_is_captured_into_plain_locals_before_any_await():
 def test_a_fifth_enrichment_placeholder_exists_in_the_same_shape_as_the_four():
     browse = _read(_BROWSE_SRC)
     for key in ('pgp_link_container', 'version_container', 'joins_container',
-                'bib_catalog_container', 'discovery_panel_container'):
+                'similarity_container', 'discovery_panel_container'):
         assert f"enrichment_refs['{key}']" in browse, key
     assert "enrichment_refs['discovery_entry_container']" in browse
     enrich = _read(_ENRICHMENT_SRC)

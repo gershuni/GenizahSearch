@@ -5,6 +5,7 @@ values; no Qt, no NiceGUI.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Optional
 
@@ -26,6 +27,19 @@ def display_name(node: ShelfNode, lang: str = "en") -> str:
     if lang == "he" and node.name_he:
         return node.name_he
     return node.name_en
+
+
+def number_at(leaf: Optional[ShelfLeaf]) -> str:
+    """A manuscript's shelfmark as the list it stands in writes it, whole ("MS 9690"): the last step of
+    Browse's place on the shelf, whose collection alone ("MS") reads as a number cut short."""
+    return (leaf.label or leaf.shelfmark) if leaf is not None else ""
+
+
+def is_number_in(number: str, heading: str) -> bool:
+    """*heading* already says the shelfmark as the list has it ("T-S A24.32" in "Ms. T-S A 24.32"), and not the
+    number of a former owner ("Sassoon 222" is not in "Ms. 9690")."""
+    asked, said = (re.sub(r"[\W_]+", "", text).casefold() for text in (number, heading))
+    return bool(asked) and said.endswith(asked) and not (asked[0].isdigit() and said[:-len(asked)][-1:].isdigit())
 
 
 def is_top_library(node: ShelfNode, service: ShelfmarkTreeService) -> bool:
@@ -63,7 +77,7 @@ def crumbs(placement: Placement) -> tuple[ShelfNode, ...]:
 def place_of(service: ShelfmarkTreeService, sys_id: str,
              placement_id: Optional[str] = None) -> Optional[Placement]:
     """The place of a manuscript: the given placement when it is one of its places (the one the
-    reader arrived by), else its first in shelf order; None when it has none."""
+    reader arrived by), else its main one (``path_of``); None when it has none."""
     places = service.path_of(sys_id) if sys_id else []
     if not places:
         return None

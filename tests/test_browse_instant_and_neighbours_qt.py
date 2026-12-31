@@ -89,12 +89,13 @@ def _window(monkeypatch, meta_mgr):
         current_browse_part_id=None, current_browse_part_folios=[], current_browse_part_folio_idx=0,
         btn_b_external_link=_Button(), _update_browse_pgp_button=lambda *_: None,
         enrich_browse_worker=None, browse_reading_desk_active=False,
+        browse_info=SimpleNamespace(manuscript=lambda sid: None),
         on_browse_enriched_loaded=lambda s, m, g=None, v=None: shown.append((s, m, g, v)),
         _browse_prefetcher=lambda: prefetcher,
     )
     for name in ("_start_browse_enrichment", "_browse_fresh_meta", "_browse_neighbour_sids", "_browse_adjacent_sid",
                  "_browse_in_part", "_browse_prefetch_urls", "_browse_display_shelf",
-                 "_browse_image_choice", "_is_cambridge_display"):
+                 "_browse_image_choice", "_is_cambridge_display", "_past_the_library_images"):
         setattr(w, name, getattr(G, name).__get__(w))
     return w, started, shown, prefetcher
 
@@ -171,12 +172,12 @@ def test_the_prefetch_fetches_the_page_browse_will_show(monkeypatch):
 
 
 def test_the_drawn_manuscript_starts_its_page_at_once_and_schedules_its_neighbours():
-    """on_browse_enriched_loaded builds dozens of widgets, so this checks its shape: the page
-    starts right after load_images (flush_pending_page), before the panels it then builds
-    (~0.25 s, which the viewer's debounce waited out), and the neighbours are scheduled. The
+    """on_browse_enriched_loaded sets dozens of widgets, so this checks its shape: the page
+    starts right after load_images (flush_pending_page), before the info is given its record
+    (building it took ~0.25 s, which the viewer's debounce waited out), and the neighbours are scheduled. The
     effect was measured in the desktop window (IMAGE_LOADING_SPEED_PLAN, private repository).
     The images are drawn by ``_browse_show_images`` (also called when the Reading Desk is left
-    with Browse's image owed), called before the panels."""
+    with Browse's image owed), called before the info."""
     import ast
     import inspect
     import textwrap
@@ -189,8 +190,8 @@ def test_the_drawn_manuscript_starts_its_page_at_once_and_schedules_its_neighbou
         return [(ast.unparse(c.func), c.lineno) for c in calls]
     names = calls_of(genizah_app.GenizahGUI.on_browse_enriched_loaded)
     shown = [ln for name, ln in names if name == 'self._browse_show_images']
-    panels = [ln for name, ln in names if name == 'self._build_browse_enriched_html']
-    assert shown and panels and shown[0] < panels[0], 'the image waits for the panels to be built'
+    info = [ln for name, ln in names if name == 'self.browse_info.record']
+    assert shown and info and shown[0] < info[0], 'the image waits for the info'
     assert any(name == 'self._browse_prefetcher().schedule' for name, _ in names)
     names = calls_of(genizah_app.GenizahGUI._browse_show_images)
     load = [ln for name, ln in names if name == 'self.browse_viewer.load_images']
@@ -283,7 +284,7 @@ def test_the_cambridge_resolver_gets_the_page_from_0(monkeypatch, page_num, page
     assert found.pages == [page_idx]
 
     urls = []
-    w._build_nli_iiif_url_for_page = lambda sid, idx: urls.append(idx) or f'nli{idx}'
+    w._build_nli_iiif_url_for_page = lambda sid, idx, listed=None: urls.append(idx) or f'nli{idx}'
     monkeypatch.setattr(ncs, 'resolve_cambridge_canvas_for_page', _Resolved(None))
     shown, idx = w._resolve(SID, page_num, meta, None)
     assert urls == [page_idx] and shown['images_ext'][idx]['url'] == f'nli{page_idx}'

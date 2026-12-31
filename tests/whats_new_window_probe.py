@@ -31,7 +31,7 @@ def main(lang: str, menu: str, folder: str) -> dict:
     from PyQt6.QtTest import QTest
     from PyQt6.QtWidgets import QApplication, QComboBox, QLabel, QPushButton
 
-    from desktop import show_me
+    from desktop import show_me, whats_new_tour
     from desktop.qthread_exit import destroy_windows
     from shared.config import Config
     from shared.whats_new_stops import DESKTOP
@@ -113,6 +113,8 @@ def main(lang: str, menu: str, folder: str) -> dict:
                                    "uid": "u1", "internal_idx": 0})
         window.btn_b_lookalikes.show()              # and the look-alikes' file
         window.browse_word_places.button.show()     # as for a page whose words have places: there is no data here
+        window.browse_reading_differences._asked += 1       # its answer, that there is no data, is not waited for
+        window.btn_b_reading_differences.show()     # and for one that was read more than once
         window.browse_version_combo.setEnabled(True)    # and one with a second version
 
     def choose_a_subject():
@@ -187,6 +189,20 @@ def main(lang: str, menu: str, folder: str) -> dict:
         news.finish()
         seen["after_show_me"].append(window.current_browse_sid)
     window._browse_open_field("sys_id", theirs)
+    window.current_browse_p = 2
+    walk = [stop_of["improved-transcriptions"], stop_of["gap"], stop_of["browse-all-pages"]]
+    window.browse_version_combo.setEnabled(False)
+    news._begin(walk)                                               # a control with an example of its own
+    seen["walk"] = [window.current_browse_sid]
+    for _ in walk[1:]:
+        news.strip.btn_next.click()
+        seen["walk"].append(window.current_browse_sid)
+    news.finish()
+    seen["walk"] += [window.current_browse_sid, window.current_browse_p]
+    news._begin([stop_of["gap"]])                                  # which theirs has too, but not the hole
+    seen["gap"] = [window.current_browse_sid]
+    news.finish()
+    seen["gap"].append(window.current_browse_sid)
     window.browse_version_combo.setEnabled(False)
     window.browse_edit_mode = True                                  # an edit is not left
     news._begin([stop_of["improved-transcriptions"]])
@@ -203,13 +219,13 @@ def main(lang: str, menu: str, folder: str) -> dict:
     from shared import session_persistence
     session_persistence.add_history_entry = lambda _kind, entry, **_kw: saved.append(entry["query"])
     window.query_input.setText("typed")
-    news._begin([stop_of["results-line"]])
+    news._begin([stop_of["new-results"]])
     seen["typed"] = [list(ran), window.query_input.text(), news.strip.lbl_msg.text()]
     news.finish()
     window.query_input.clear()
     regex = 4
     window.mode_combo.setCurrentIndex(regex)                        # a mode that would not find these words
-    news._begin([stop_of["results-line"]])
+    news._begin([stop_of["new-results"]])
     seen["searching"] = [list(ran), news.strip.lbl_msg.text(), window._current_search_run["emitted"]]
     seen["modes"] = [window.mode_combo.currentIndex()]
     window.is_searching = False
@@ -250,6 +266,40 @@ def main(lang: str, menu: str, folder: str) -> dict:
     seen["modes"].append(window.mode_combo.currentIndex())
     window.mode_combo.setCurrentIndex(0)
     window.query_input.clear()
+    # One of the main item's examples, pressed: a page of a volume, then a search, in place of the user's own
+    from shared.whats_new_tour import Look
+    page, words = (Look("page", ("P", "P"), ("On it.", "On it."), sys_id="990000000000000003", page=2, volume="IE33"),
+                   Look("words", ("W", "W"), ("Found.", "Found."), words="abc"))
+    own_looks, whats_new_tour.whats_new_gains.looks = whats_new_tour.whats_new_gains.looks, lambda main: [page, words] if main else []
+    window.lists_mgr = SimpleNamespace(add_to_recent=lambda sid, **_kw: recent.append(sid), get_item=lambda _item: None,
+                                       get_lists_for_item=lambda *_a, **_kw: [], is_in_any_list=lambda *_a, **_kw: False,
+                                       _build_item_id=lambda sid, **_kw: sid)
+    window._browse_open_field("sys_id", theirs)
+    window.query_input.setText("typed")
+    window.mode_combo.setCurrentIndex(regex)
+    del ran[:], recent[:]
+    news._begin([stop_of["improved-transcriptions"], stop_of["browse-all-pages"]], first=stop_of["improved-transcriptions"], look=page)
+    seen["example_page"] = [window.current_browse_sid, window.current_browse_p, window.current_browse_volume_ie, "On it." in news.strip.lbl_msg.text()]
+    window.is_searching = True                                      # the user's own search goes on: it is let finish
+    news.strip.lbl_msg.linkActivated.emit("words")
+    seen["example_waits"] = [list(ran), news.strip.lbl_msg.text()]
+    window.is_searching = False
+    QTest.qWait(3 * tour_examples.LOOK_MS)
+    seen["example_words"] = [list(ran), window.query_input.text(), window.mode_combo.currentIndex()]
+    window.is_searching = False
+    search()
+    QTest.qWait(3 * tour_examples.LOOK_MS)
+    look()
+    seen["example_found"] = [ring.isVisible(), "Found." in news.strip.lbl_msg.text(), window.tabs.currentWidget() is window.search_tab]
+    news.strip.btn_next.click()
+    seen["example_next"] = [window.tabs.currentWidget() is window.browse_tab, window.current_browse_sid]
+    news.finish()
+    seen["example_back"] = [window.current_browse_sid, window.current_browse_volume_ie, window.mode_combo.currentIndex(), list(recent)]
+    window.mode_combo.setCurrentIndex(0)
+    window.query_input.clear()
+    window.current_browse_sid = window.lists_mgr = None
+    whats_new_tour.whats_new_gains.looks = own_looks
+
     window.start_search, window.last_results, window.searcher = kept_start, [], None
 
     # A list of Browse by Identification, once the subjects have come; the next stop's is the page to choose in

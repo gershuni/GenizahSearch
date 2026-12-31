@@ -284,6 +284,8 @@ catalog_data/
 # scripts/build_shelfmark_tree.py from the FGP dump (fist_data/FIST.db) and libraries.csv; never committed.
 shelfmark_tree_data/
 
+# Corrections to MiDRASH's transcriptions (shared/text_corrections.py): a downloaded sidecar.
+text_corrections_data/
 # Word positions sidecar (each word's place on the photograph): word_positions.db is derived; never committed.
 word_positions_data/
 

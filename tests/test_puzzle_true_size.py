@@ -117,7 +117,7 @@ def test_the_route_asks_with_the_websites_own_lists(monkeypatch):
 
 
 def test_while_it_is_off_nothing_is_read_and_nothing_is_on_the_page(monkeypatch):
-    monkeypatch.delenv('IMAGE_SCALE_ENABLED')
+    monkeypatch.setenv('IMAGE_SCALE_ENABLED', '0')
 
     def never(_):
         raise AssertionError('read while off')

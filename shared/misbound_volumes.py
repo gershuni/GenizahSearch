@@ -51,7 +51,7 @@ CORRECTIONS = {
 
 _PREFIX = os.path.commonprefix(list(CORRECTIONS))
 # v0.8 plain IDs and v0.7 paths, including escaped paths in stored JSON.
-_PAIR = re.compile(r"(?<!\d)(99\d{16})[_\\/]+(IE\d+)(?=[_\\/])")
+_PAIR = re.compile(rf"(?<!\d)({'|'.join(CORRECTIONS)})[_\\/]+(IE\d+)(?=[_\\/])")
 
 
 def is_misbound(sid: str, ie: str) -> bool:
@@ -79,6 +79,16 @@ def misbound_document(doc) -> bool:
         if values and misbound_header(values[0]):
             return True
     return False
+
+
+def corrected_manifest(sid: str, suffix: int, manifest: dict) -> dict:
+    """*manifest* with the verified images alone, wherever it was kept; its credit and their labels stay."""
+    fix = CORRECTIONS.get(sid)
+    if fix is None:
+        return manifest
+    labels = manifest.get("canvas_map") or {}
+    images = fix.image_fls if suffix == 1 else ()
+    return dict(manifest, canvas_map={fl: labels.get(fl) or str(n) for n, fl in enumerate(images, 1)})
 
 
 def corrected_volumes(volume_map):

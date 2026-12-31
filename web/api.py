@@ -23,7 +23,7 @@ import time as _module_time
 from collections import OrderedDict
 from shared.synthetic_sys_id import is_synthetic_sys_id
 from web import nli_image_store
-from shared import nli_metadata_store
+from shared import nli_metadata_store, same_manuscript
 from urllib.parse import quote, urlparse
 from web.crawler_visibility import (
     ARCHIVE_DISALLOWED_PATHS,
@@ -715,10 +715,10 @@ def init_api_routes(app_override=None):
     _nli_cache = OrderedDict()
     _nli_cache_time = OrderedDict()
     _nli_cache_lock = threading.Lock()
-    # Memory entries that came from the MARC fallback, which usually names only the
-    # first image. They live NLI_CACHE_TTL as before and are never stored for 30 days
-    # or used to keep a thumbnail: stored, a missing page was answered with another
-    # page's image for a month after NLI recovered.
+    # Memory entries that are not the manifest's own list, read lately: the one image the MARC
+    # record names, or a list saved over 30 days ago. They live NLI_CACHE_TTL and are never
+    # stored for 30 days or used to keep a thumbnail: stored, a missing page was answered with
+    # another page's image for a month after NLI recovered.
     _nli_partial_keys = set()
 
     def _prune_nli_memory_cache_locked(now: float) -> None:
@@ -758,9 +758,10 @@ def init_api_routes(app_override=None):
     _register_runtime_cache_stats('nli_image_store', nli_image_store.stats)
     _register_runtime_cache_stats('nli_metadata_store', nli_metadata_store.stats)
 
-    def _remember_fl_ids(cache_key: str, fl_ids: list, *, complete: bool = True) -> None:
+    def _remember_fl_ids(cache_key: str, fl_ids: list, *, complete: bool = True, store: bool = True) -> None:
         """Put freshly resolved FL ids in the memory cache, and a manifest's (complete)
-        list in the 30-day store too; a MARC fallback list stays in memory only."""
+        list in the 30-day store too; a MARC fallback list stays in memory only, and so
+        does a list from the metadata store (``store=False``), which has an age of its own."""
         import time as _time
         now = _time.time()
         with _nli_cache_lock:
@@ -771,14 +772,39 @@ def init_api_routes(app_override=None):
             else:
                 _nli_partial_keys.add(cache_key)
             _prune_nli_memory_cache_locked(now)
-        if complete:
+        if complete and store:
             _save_nli_persistent_cache({cache_key: fl_ids}, {cache_key: now})
 
     def _fl_ids_complete(system_id: str, suffix: int = 1) -> bool:
-        """False while the memory cache holds a MARC fallback list for this manuscript."""
+        """False while the memory cache holds a MARC fallback list, or an old saved one, for this manuscript."""
+        system_id = same_manuscript.with_pages(system_id)
         cache_key = f"{system_id}:{suffix}" if suffix != 1 else system_id
         with _nli_cache_lock:
             return cache_key not in _nli_partial_keys
+
+    def _saved_fl_ids(system_id: str, suffix: int = 1) -> list:
+        """The same manifest's list as the page's details were read from it, or [] when none is saved.
+
+        ``fetch_iiif_manifest`` (shared/metadata_manager.py) asks for the manifest too and keeps
+        its images, in order, on disk (shared/nli_metadata_store.py): one of the two requests may
+        succeed where the other timed out. Over 30 days old, it is served as a partial one is."""
+        stored = nli_metadata_store.metadata_store_get('manifest', system_id, suffix)
+        fl_ids = list((stored.payload.get('canvas_map') or {})) if stored is not None else []
+        if fl_ids:
+            cache_key = f"{system_id}:{suffix}" if suffix != 1 else system_id
+            _remember_fl_ids(cache_key, fl_ids, complete=stored.fresh, store=False)
+            logger.info(f"Read {len(fl_ids)} FL IDs for {cache_key} from the saved manifest")
+        return fl_ids
+
+    def _fl_ids_after_failure(cached_val, system_id: str, suffix: int) -> list:
+        """The answer while a failed fetch is remembered. After an outage, a manifest that
+        the page's details have brought meanwhile is used; without one, it is NLI trouble."""
+        if cached_val is not _NLI_OUTAGE_SENTINEL:
+            return []
+        fl_ids = _saved_fl_ids(system_id, suffix)
+        if not fl_ids:
+            _nli_note_trouble()
+        return fl_ids
 
     def fetch_fl_ids_from_nli(system_id: str, suffix: int = 1) -> list:
         """Fetch ALL FL IDs from NLI IIIF manifest (contains all pages). Results are cached.
@@ -792,8 +818,11 @@ def init_api_routes(app_override=None):
         1. In-memory cache — includes negative entries to avoid retrying failures (fastest)
         2. The 30-day FL-id store (web/nli_image_store.py), copied into memory on a hit
         3. NLI IIIF manifest network fetch (all pages)
-        4. NLI MARC API fallback (typically 1 FL ID)
+        4. The manifest saved with the page's details (_saved_fl_ids), when the fetch gave none
+        5. The one image the MARC record names, only when NLI answered and has no manifest: in
+           an outage the answer is [] and the image routes say 503, "trying again"
         """
+        system_id = same_manuscript.with_pages(system_id)
         # These legacy records can have a printed book as their first MARC
         # 907 or in the old cache. Only the verified IIIF pair is usable.
         fix = CORRECTIONS.get(system_id)
@@ -813,9 +842,7 @@ def init_api_routes(app_override=None):
             if _is_negative(cached_val):
                 # Negative cache: return empty if still within cooldown
                 if cache_age < NLI_FAIL_CACHE_TTL:
-                    if cached_val is _NLI_OUTAGE_SENTINEL:
-                        _nli_note_trouble()
-                    return []
+                    return _fl_ids_after_failure(cached_val, system_id, suffix)
                 # Cooldown expired — fall through to retry
             elif cache_age < NLI_CACHE_TTL:
                 return cached_val
@@ -879,9 +906,7 @@ def init_api_routes(app_override=None):
         if cached_present:
             if _is_negative(cached_val):
                 if cache_age < NLI_FAIL_CACHE_TTL:
-                    if cached_val is _NLI_OUTAGE_SENTINEL:
-                        _nli_note_trouble()
-                    return []
+                    return _fl_ids_after_failure(cached_val, system_id, suffix)
             elif cache_age < NLI_CACHE_TTL:
                 return cached_val
 
@@ -940,12 +965,15 @@ def init_api_routes(app_override=None):
             failure_type = 'timeout' if isinstance(e, requests.exceptions.Timeout) else 'connection_error'
             _nli_record_failure(failure_type=failure_type, path='fetch_fl_ids_from_nli')
 
-        # Fallback to MARC API (only has 1 FL ID typically) — only for suffix 1.
-        # Re-check the breaker BEFORE attempting
-        # MARC. The preceding IIIF failure may have just tripped the breaker;
-        # without this recheck, the worst-case blocking budget doubles (IIIF
-        # timeout + MARC timeout). Cheap (lock-protected int read).
-        if suffix == 1 and not _nli_circuit_is_open():
+        saved = _saved_fl_ids(system_id, suffix)
+        if saved:
+            return saved
+
+        # Fallback to MARC API — only for suffix 1, and only when NLI answered that it has no
+        # manifest. The record names one image a volume, not always its first page: after a
+        # manifest that timed out once, JTS Ms. 9690 showed its binding on every page for the
+        # five minutes that list was remembered. An outage says so instead, and is tried again.
+        if suffix == 1 and not trouble.seen and not _nli_circuit_is_open():
             try:
                 marc_url = f"https://iiif.nli.org.il/IIIFv21/marc/bib/{system_id}"
                 # Env-driven (connect, read) timeout tuple.
@@ -957,19 +985,15 @@ def init_api_routes(app_override=None):
                     verify=True,
                 )
                 if resp.status_code == 200:
-                    fl_ids = re.findall(r'FL(\d+)', resp.text)
-                    seen = set()
-                    unique_fl_ids = []
-                    for fl_id in fl_ids:
-                        if fl_id not in seen:
-                            seen.add(fl_id)
-                            unique_fl_ids.append(fl_id)
-                    if unique_fl_ids:
-                        _remember_fl_ids(cache_key, unique_fl_ids, complete=False)
-                        logger.info(f"Cached {len(unique_fl_ids)} FL IDs from MARC for {system_id}")
+                    # The first volume's alone: the next id is another volume's, not page 2.
+                    named = re.search(r'FL(\d+)', resp.text)
+                    if named:
+                        fl_ids = [named.group(1)]
+                        _remember_fl_ids(cache_key, fl_ids, complete=False)
+                        logger.info(f"Cached the FL ID that MARC names for {system_id}")
                         # MARC fallback succeeded.
                         _nli_record_success(path='fetch_fl_ids_from_nli')
-                        return unique_fl_ids
+                        return fl_ids
                 elif resp.status_code == 429:
                     _nli_record_failure(failure_type='429', path='fetch_fl_ids_from_nli')
                     logger.warning(f"NLI MARC 429 for {system_id}")
@@ -1168,19 +1192,19 @@ def init_api_routes(app_override=None):
 
         ``with_kept=True`` adds a fourth item: whether a browser or Cloudflare may keep
         the answer for IMAGE_HTTP_MAX_AGE -- True only for this page's own IIIF image
-        from the manifest's list. A Rosetta stand-in, or another page's image when this
-        page has no FL id of its own, is right only until NLI answers again.
+        from the manifest's list. A Rosetta stand-in, or the image the MARC record names
+        (page 0 alone), is right only until NLI answers again.
 
-        A page that HAS an FL id of its own is never answered with another page's
-        image: when NLI does not deliver it, the answer is None. T-S 12.782
-        showed its verso as 1r: the loop below had answered page 0 with page 1 during
-        an NLI hiccup, and the browser and Cloudflare kept it for a week.
+        A page is never answered with another page's image: when NLI does not deliver
+        it, or its list has no such page, the answer is None. T-S 12.782 showed its
+        verso as 1r, kept a week by the browser and Cloudflare, and JTS Ms. 9690 its
+        binding on every page.
 
         Grid thumbnails (NLI_THUMB_CACHE_WIDTHS, 300) are kept on disk
         (web/nli_image_store.py): read before the breaker check, so they show
         during an NLI outage, and written only for the requested page's own
-        IIIF image, from a manifest's list -- never the fallback loop's other page,
-        a Rosetta stand-in, or a page of a MARC fallback list.
+        IIIF image, from a manifest's list -- never a Rosetta stand-in, or the image
+        of a MARC fallback list.
 
         FL ids are sourced from fetch_fl_ids_from_nli, which reads the NLI
         IIIF manifest's canvas_map. This is the AUTHORITATIVE source. NEVER
@@ -1188,6 +1212,7 @@ def init_api_routes(app_override=None):
         column holds Friedberg photo numbers, not NLI FL ids (they are
         different numbering systems).
         """
+        sys_id = same_manuscript.with_pages(sys_id)
         width = max(100, min(width, 2000))
         cache_key = (sys_id, page, width, suffix)
         fix = CORRECTIONS.get(sys_id)
@@ -1208,10 +1233,7 @@ def init_api_routes(app_override=None):
         if stored is not None:
             return _answer(stored, 'image/jpeg', '', True)
 
-        # Circuit check BEFORE the FL-id iteration loop. Without
-        # this guard, a 20-element fl_ids list would multiply per-call blocking
-        # time by ~20 when NLI is down. Returning None now is preferable to
-        # spending 20 * 5s = 100 seconds discovering NLI is unreachable.
+        # Circuit check before anything is asked of NLI.
         if _nli_circuit_is_open():
             return None
 
@@ -1227,6 +1249,8 @@ def init_api_routes(app_override=None):
         fl_key = f"{sys_id}:{suffix}" if suffix != 1 else sys_id
         with _nli_cache_lock:
             list_complete = _nli_cache.get(fl_key) is fl_ids and fl_key not in _nli_partial_keys
+        if fix:
+            list_complete = True        # the verified images are the whole list
 
         headers = {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
@@ -1234,11 +1258,7 @@ def init_api_routes(app_override=None):
         }
 
         def _try_fl(fl_id):
-            # Recheck the breaker on EVERY iteration.
-            # The earlier breaker check at the top of _fetch_nli_image_bytes only
-            # covers the initial entry. With a cached FL-id list (often 20+ entries),
-            # the fallback loop below could iterate all FL IDs even after one
-            # of them tripped the breaker mid-loop. Cheap (lock-protected int read).
+            # Again: fetching the list may have opened it. Cheap (lock-protected int read).
             if _nli_circuit_is_open():
                 return None
             iiif_url = f"https://iiif.nli.org.il/IIIFv21/FL{fl_id}/full/{width},/0/default.jpg"
@@ -1290,8 +1310,7 @@ def init_api_routes(app_override=None):
             # can be the one that trips it, and re-checking would then skip the
             # Rosetta host -- which is still healthy -- in exactly the
             # IIIF-down/Rosetta-up case this fallback exists for. Work stays bounded:
-            # at most one IIIF attempt plus one Rosetta attempt per FL id, and the
-            # entry check still short-circuits every LATER FL in the loop.
+            # at most one IIIF attempt plus one Rosetta attempt.
             rosetta_thumb = (
                 "https://rosetta.nli.org.il/delivery/DeliveryManagerServlet"
                 f"?dps_func=thumbnail&dps_pid=FL{fl_id}"
@@ -1324,9 +1343,7 @@ def init_api_routes(app_override=None):
                         return (r2.content, ct2 or 'image/png', 'rosetta')
                     logger.info("Rosetta returned the no-image placeholder for FL%s (%d bytes)", fl_id, len(r2.content))
                 # A Rosetta 429/5xx is a breaker failure exactly as an IIIF one is
-                # (shared/nli_circuit_breaker.py). Without this the loop could
-                # issue an IIIF *and* a Rosetta request for every cached FL id
-                # instead of opening the breaker. 404 does NOT trip it.
+                # (shared/nli_circuit_breaker.py). 404 does NOT trip it.
                 elif r2.status_code == 429:
                     _nli_record_failure(failure_type='429', path='_fetch_nli_image_bytes_rosetta_thumb')
                 elif 500 <= r2.status_code < 600 and not nli_refused(r2):
@@ -1341,7 +1358,7 @@ def init_api_routes(app_override=None):
                 # TooManyRedirects (the wrapper caps redirects), ChunkedEncodingError,
                 # and the rest. Uncaught they escaped `_fetch_nli_image_bytes`, so
                 # /api/nli_image_by_sysid and the Oxford fallback answered 500 instead
-                # of moving to the next FL id or a normal not-found.
+                # of a normal not-found.
                 _nli_record_failure(failure_type='request_error', path='_fetch_nli_image_bytes_rosetta_thumb')
             return None
 
@@ -1349,21 +1366,13 @@ def init_api_routes(app_override=None):
             got = _try_fl(fl_ids[page])
             if got is not None:
                 kept = got[2] == 'iiif' and list_complete
-                _image_cache.set(cache_key, (got[0], got[1], fl_ids[page], kept))
-                if kept:
+                if list_complete:       # else the next list may name another image for this page
+                    _image_cache.set(cache_key, (got[0], got[1], fl_ids[page], kept))
+                if kept and not fix:            # a corrected record's kept thumbnail is not read either
                     nli_image_store.thumb_put(sys_id, page, width, suffix, got[0])
                 return _answer(got[0], got[1], fl_ids[page], kept)
-            # This page's own image did not come: no answer rather than another page's
-            # (the docstring). The viewer's fallback (manuscript_viewer.js) asks NLI itself.
-            return None
-
-        # No FL id for this page (a MARC fallback list names only the first image, or the
-        # page is past NLI's list): any image of the manuscript, served but never kept.
-        for fl_id in fl_ids:
-            got = _try_fl(fl_id)
-            if got is not None:
-                return _answer(got[0], got[1], fl_id, False)
-
+        # This page's own image did not come, or the list has no such page: no answer rather
+        # than another page's. The viewer's fallback (manuscript_viewer.js) asks NLI itself.
         return None
 
     # Test seam: expose closure-encapsulated NLI helpers so
@@ -1411,7 +1420,7 @@ def init_api_routes(app_override=None):
             return instead or _nli_image_missing(trouble)   # 503 when NLI did not answer, else 404
         content, content_type, _fl_id, kept = got
         kept = kept and whole         # the middle of a list that is not the whole one: not kept
-        # A stand-in (Rosetta, or another page's image) is not kept: a week in the
+        # A stand-in (Rosetta, or the image the MARC record names) is not kept: a week in the
         # browser and at Cloudflare outlived the NLI hiccup that made it.
         return Response(
             content=content,
@@ -1868,7 +1877,8 @@ def init_api_routes(app_override=None):
     def _extract_folio_number(shelfmark: str) -> int:
         """Extract folio number from Oxford shelfmark like 'MS heb. f.21/21' -> 21"""
         # Pattern: MS heb. X.YY/ZZ where ZZ is the folio number
-        match = re.search(r'/(\d+)', shelfmark)
+        from shared.codicological import current_oxford_shelfmark
+        match = re.search(r'/(\d+)', current_oxford_shelfmark(shelfmark) or '')
         if match:
             return int(match.group(1))
         return 0

@@ -314,7 +314,7 @@ def test_the_line_is_scheduled_after_the_rows_not_awaited_before_them():
     call = found.body[0].value
     text = ast.unparse(call)
     assert text.startswith('asyncio.ensure_future(_after_delay(0, _notice.offer_catalogue_also'), text
-    assert 'len(result_sys_ids(results))' in text and 'this_generation' in text, text
+    assert 'manuscripts_found(results)' in text and 'this_generation' in text, text
     # Nothing awaits it.
     assert not any(isinstance(n, ast.Await) for n in ast.walk(found))
     # And it follows render_results in the same block.

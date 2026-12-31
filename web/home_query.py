@@ -20,7 +20,7 @@ so such a string is not sent straight to Browse.
 
 Text without a Hebrew or Arabic letter is not sent to
 ``/browse?shelfmark=`` by default, since wrong-layout Hebrew and English words would end on
-"No manuscript found" and never reach /search,
+"Shelfmark not found" and never reach /search,
 which offers "Did you mean <Hebrew>?" for the first.
 
 Corpus sys_ids BEGIN with 99

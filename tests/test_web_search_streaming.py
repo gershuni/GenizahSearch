@@ -11,6 +11,7 @@ import ast
 import os
 from pathlib import Path
 import pickle
+import subprocess
 import sys
 import threading
 import time
@@ -18,6 +19,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from web import research_jobs
 from web.research_jobs import IsolatedEngine, Job, ResearchQueue, _read_preview
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -157,6 +159,104 @@ def test_no_warm_worker_without_the_memory_to_admit_one(make_queue, monkeypatch)
     assert spare_of(queue) is None
 
 
+def test_no_worker_starts_with_less_than_the_catalogue_needs(make_queue, monkeypatch):
+    """1,900 MB free of which 1,024 is the website's reserve: two slots gave each worker
+    about 400 MB, and every search ended in a MemoryError (2026-12-31). It waits instead."""
+    free = _two_slots(monkeypatch, 1900)
+    allocated = []
+    popen = subprocess.Popen
+
+    def record(*args, **kwargs):
+        allocated.append(int(kwargs['env']['GENIZAH_RESEARCH_MEMORY_MB']))
+        return popen(*args, **kwargs)
+    monkeypatch.setattr('web.research_jobs.subprocess.Popen', record)
+    queue = make_queue(warm=True)
+    time.sleep(0.3)
+    assert spare_of(queue) is None and allocated == []
+    job = queue.submit({'block': True})
+    wait_for(lambda: job.status == 'Waiting for memory')
+    # Enough for one worker: it starts. The memory it has yet to take is not there for a second.
+    free['mb'] = 2100
+    wait_for(lambda: allocated)
+    second = queue.submit({'block': True})
+    wait_for(lambda: second.status == 'Waiting for memory')
+    time.sleep(0.5)
+    assert allocated == [1024] and second.status == 'Waiting for memory'
+    free['mb'] = 1024 + 2 * 1024
+    wait_for(lambda: len(allocated) > 1)
+    assert set(allocated) == {1024}     # both together keep to what is above the reserve
+    queue.cancel(job)
+    queue.cancel(second)
+
+
+def _two_slots(monkeypatch, free_mb):
+    """Two slots, 1,024 MB kept for the website, and *free_mb* free; no other test's workers."""
+    free = {'mb': free_mb}
+    monkeypatch.setenv('GENIZAH_RESEARCH_MEMORY_MB', '4096')
+    monkeypatch.setenv('GENIZAH_WEB_RESERVE_MB', '1024')
+    monkeypatch.setenv('GENIZAH_RESEARCH_WORKERS', '2')
+    monkeypatch.setattr(research_jobs, 'available_memory', lambda: free['mb'] * 1024**2)
+    monkeypatch.setattr(research_jobs, '_workers', type(research_jobs._workers)())
+    return free
+
+
+def _one_idle_worker(queue):
+    """The queue with slot 0's worker waiting and slot 1 empty."""
+    wait_for(lambda: spare_of(queue, 0) is not None and spare_of(queue, 1) is not None)
+    queue._take_spare(1).discard()
+    return spare_of(queue, 0)
+
+
+def test_a_loaded_idle_worker_is_not_budgeted_again(make_queue, monkeypatch):
+    """2,560 MB free beside an idle worker that holds 600: the reserve, a new worker and what
+    the idle one may still take fit, though a minimum for every slot would not."""
+    free = _two_slots(monkeypatch, 8192)
+    queue = make_queue(warm=True)
+    idle = _one_idle_worker(queue)
+    free['mb'] = 2560
+    held = {'mb': 0}
+    monkeypatch.setattr(research_jobs, '_own_memory', lambda process: held['mb'] * 1024**2)
+    assert queue._start_if_room(1) is None       # it has only just started: all of it is to come
+    held['mb'] = 600
+    worker = queue._start_if_room(1)
+    assert worker is not None and worker.process.pid != idle.process.pid
+    worker.discard()
+
+
+def test_a_search_without_the_memory_for_a_worker_takes_an_idle_one(make_queue, monkeypatch):
+    free = _two_slots(monkeypatch, 8192)
+    queue = make_queue(warm=True)
+    idle = _one_idle_worker(queue)
+    free['mb'] = 1100                            # no worker can start; searches may run
+    job = Job({'query': 'x'})
+    threading.Timer(20, job.cancel.set).start()  # a search left waiting fails here instead of hanging
+    assert queue._execute(job, 1)['value']['pid'] == idle.process.pid
+    assert job.warm is True and spare_of(queue, 0) is None
+
+
+def test_an_api_job_leaves_the_idle_worker_to_a_visitor_who_waits(make_queue, monkeypatch):
+    _two_slots(monkeypatch, 8192)
+    queue = make_queue(warm=True)
+    idle = _one_idle_worker(queue)
+    api, visitor = Job({}, api=True), Job({})
+    with queue.condition:                        # held: no slot takes the visitor's search meanwhile
+        queue.pending.append(visitor)
+        assert queue._take_idle_spare(api) is None
+        queue.pending.remove(visitor)
+        assert queue._take_idle_spare(api) is idle
+    idle.discard()
+
+
+def test_a_running_process_s_own_memory_is_read():
+    process = subprocess.Popen([sys.executable, '-c', 'import time; data = bytearray(80 * 1024**2); time.sleep(60)'])
+    try:
+        wait_for(lambda: research_jobs._own_memory(process) > 80 * 1024**2)
+    finally:
+        process.kill()
+        process.wait(timeout=5)
+    assert research_jobs._own_memory(process) == 0
+
+
 def test_only_the_real_worker_is_started_ahead_by_default(monkeypatch):
     monkeypatch.setenv('GENIZAH_RESEARCH_PRESTART', '0')
     queue = ResearchQueue()
@@ -182,8 +282,14 @@ def test_real_worker_preloads_with_checked_fetches_and_waits_for_input(tmp_path,
         def _load_heavy_caches_bg(self):
             built.append('loaded')
     monkeypatch.setattr('shared.metadata_manager.MetadataManager', FakeMeta)
+    from shared import search_engine, search_regex
+    search_engine._shared_chars_re.cache_clear()
+    search_regex._word_predicates.cache_clear()
     meta = research_worker.preload()
     assert isinstance(meta, FakeMeta)
+    # What the first pattern of a process waits for is found before a search arrives.
+    assert search_engine._shared_chars_re.cache_info().currsize == 1
+    assert search_regex._word_predicates.cache_info().currsize == 1
     assert built == [{'checked_library_fetches': True}, 'loaded']
 
     def hand_over():
@@ -240,7 +346,7 @@ def test_a_failed_preload_leaves_loading_to_the_search(monkeypatch):
 def test_website_starts_the_worker_slots_at_startup():
     source = (ROOT / 'web' / 'main.py').read_text(encoding='utf-8')
     wrap = source.index("IsolatedEngine(state.searcher, 'search')")
-    assert 'get_queue()' in source[wrap:wrap + 600]
+    assert 'start_workers(editions=editions)' in source[wrap:wrap + 600]
 
 
 # --- Early rows ------------------------------------------------------------------

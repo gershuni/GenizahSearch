@@ -22,7 +22,7 @@ from nicegui import background_tasks, context, run, ui
 
 from shared.fgp_writing import Writing, page_writing
 from shared.image_scale import image_scale_enabled
-from shared.word_positions_service import PageLines, get_word_positions_service, word_positions_enabled
+from shared.word_positions_service import PageLines, get_word_positions_service, kraken_credit, word_positions_enabled
 from web.components import image_tag
 from web.components.image_scale import page_key
 from web.components.word_positions import page_image
@@ -99,7 +99,7 @@ def row_html(key: str, name: str) -> str:
         f'<p data-in="unknown">{escape(tr("Set the scale by hand, and a press on a line of writing shows its length."))}</p>'
         f'<p data-in="none">{escape(tr("The lines of writing are not marked on this image."))}</p>'
         '<div class="line-measure-page"></div>'
-        f'<small data-by="kraken">{escape(tr("Lines: Kraken, with the PP-OCRv6 model"))}</small>'
+        f'<small data-by="kraken">{escape(kraken_credit(tr, "Lines: {who}"))}</small>'
         f'<small data-by="fgp">{escape(tr("Measured by the Friedberg Genizah Project"))}</small>'
         + image_tag.close_html('data-scale-do="hide"', tr(image_tag.HIDE)) + '</div>')
 

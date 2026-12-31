@@ -97,6 +97,13 @@ def test_absolute_index_wins_over_the_page_number():
     assert _p(_engine(GAP), p_num=3, absolute_index=3, next_prev=-1) == ("S", 4)
 
 
+def test_the_page_number_wins_where_the_index_now_holds_another_page():
+    """Pages can come and go under an index a caller kept (shared/new_pages.py)."""
+    assert _p(_engine(GAP), p_num=4, absolute_index=1) == ("S", 4)
+    assert _p(_engine(GAP), p_num=4, absolute_index=1, next_prev=1) == ("S", 5)
+    assert _p(_engine(GAP), p_num=4, absolute_index=2, next_prev=-1) == ("S", 2)
+
+
 @pytest.mark.parametrize("p_num", [None, "x"])
 def test_no_or_an_unreadable_page_number_starts_at_the_first_page(p_num):
     assert _p(_engine(GAP), p_num=p_num) == ("S", 1)
@@ -113,4 +120,20 @@ def test_the_return_shape_is_kept():
     assert page == {
         "uid": "S_2", "p_num": 2, "full_header": "S_P2", "text": "text of S_2",
         "total_pages": 4, "current_idx": 2, "internal_index": 1, "sys_id": "S", "volume_ie": None,
+        "places": [(1, None), (2, None), (4, None), (5, None)],
     }
+
+
+def test_a_page_knows_its_place_where_the_numbers_have_gaps():
+    """Page 5 of 1, 2, 4, 5 is the fourth of four pages: a list of the pages has four rows, and a box that takes
+    a number goes up to five."""
+    from shared.browse_map_utils import last_number
+    from web.services import BrowsePage
+    found = SearchEngine.get_browse_page(_engine(GAP), "S", p_num=5)
+    assert (found["current_idx"], found["total_pages"], last_number(found)) == (4, 4, 5)
+    assert found["places"] == [(1, None), (2, None), (4, None), (5, None)]
+    whole = SearchEngine.get_browse_page(_engine({"S": _pages("S", [1, 2, 3])}), "S", p_num=3)
+    assert whole["places"] is None and last_number(whole) == 3 and last_number({"total_pages": 0}) == 0
+    shown = [BrowsePage(uid="", text="", full_header="", sys_id="S", **{k: page[k] for k in (
+        "p_num", "total_pages", "current_idx", "places")}) for page in (found, whole)]
+    assert [(page.place, page.last_number) for page in shown] == [(4, 5), (3, 3)]

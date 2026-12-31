@@ -90,7 +90,7 @@ def texts(widget):
     """Everything a widget says, its hidden parts left out."""
     out = [re.sub(r'<style>.*?</style>|<[^>]+>', ' ', w.text()) for w in widget.findChildren(QLabel) if w.isVisibleTo(widget)]
     return ' | '.join(out + [w.text() for w in widget.findChildren(QPushButton) if w.isVisibleTo(widget)]).translate(
-        {0x2066: None, 0x2067: None, 0x2069: None, 0x2011: '-'})
+        {0x2066: None, 0x2067: None, 0x2068: None, 0x2069: None, 0x2011: '-'})
 
 
 def press(widget, name):
@@ -161,6 +161,22 @@ def test_a_row_says_what_it_is_and_never_names_who_is_anonymous(window):
     assert (OUT, 'יוחנן') in correction_row.change and (IN, 'יהודה') in correction_row.change
     assert rows['join', 11].title == f'{NAMES[MS_A]} + {NAMES[MS_B]} + {NAMES[MS_D]}'
     assert rows['puzzle', 'p1'].lead == 'Three pieces' and rows['note', 9].lead == 'Bound upside down'
+
+
+@pytest.mark.parametrize('lang, name', [('en', 'דב אבג'), ('he', 'Dan Example')])
+def test_a_date_stays_whole_beside_a_name_in_the_other_script(window, db, monkeypatch, lang, name):
+    """Drawn by the rules of two directions, "19 November" after a Hebrew name had its 19 before the name."""
+    from desktop.community_panes import _by
+    monkeypatch.setattr(genizah_core, 'CURRENT_LANG', lang)
+    monkeypatch.setattr(sys.modules['tests.community_fakes'], 'PEOPLE', [
+        {'id': who, 'full_name': name, 'username': 'x', 'affiliation': name} for who in (ME, OTHER)])
+    db.rows['profiles'] = sys.modules['tests.community_fakes'].PEOPLE
+    read(window)
+    own = ('⁧' if lang == 'en' else '⁦') + name + '⁩'
+    rows = [row for row in window.community_tab.list.rows() if name in row.by]
+    assert rows and all(row.by.count(name) == row.by.count(own) for row in rows)
+    [item] = [row.item for row in window.community_tab.list.rows() if row.key == ('post', 1)]
+    assert _by(window.community_tab, item).startswith(f'{own} · {own} · ')
 
 
 def test_who_could_not_be_named_is_not_called_anonymous(window, db):
@@ -696,6 +712,8 @@ def test_deleting_a_correction_takes_every_saved_version_of_it(window, db, monke
     settle()
     answered(window)
     assert sorted(ids[0] for _act, _table, _values, ids in db.writes) == [20, 21] and asked[0][0] == 'Delete this correction?'
+    assert asked[0][2] == ('Pages of this manuscript corrected by this reader: 1. Saved versions that will be deleted: 2. '
+                           'This cannot be undone.')
 
 
 def test_what_was_deleted_in_part_is_shown_as_it_is_now(window, db, monkeypatch):

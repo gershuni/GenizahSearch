@@ -31,7 +31,7 @@ import desktop.widgets.shelfmark_tree_picker as picker
 from shared.shelfmark_tree_selection import Selection, members_function
 from shared.shelfmark_tree_service import ShelfmarkTreeService
 from shared.shelfmark_tree_view import CRUMB_SEP
-from tests.shelfmark_tree_fixture import SYS, build_fixture
+from tests.shelfmark_tree_fixture import SYS, build_fixture, settle_loads
 
 pytestmark = pytest.mark.gui
 
@@ -83,6 +83,7 @@ def _open(svc, start=None, width=1240, **kw):
 def _close(dialog):
     dialog.reject()
     dialog.deleteLater()
+    settle_loads(_APP)
     _APP.processEvents()
 
 

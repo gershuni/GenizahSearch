@@ -24,7 +24,7 @@ import genizah_core
 import desktop.widgets.shelfmark_tree_picker as picker
 from desktop import theme
 from shared.shelfmark_tree_service import ShelfLeaf, ShelfmarkTreeService
-from tests.shelfmark_tree_fixture import SYS, build_fixture
+from tests.shelfmark_tree_fixture import SYS, build_fixture, settle_loads
 
 pytestmark = pytest.mark.gui
 
@@ -79,6 +79,7 @@ def _open(svc, start=None, width=1240, height=760, **kw):
 def _close(dialog):
     dialog.reject()
     dialog.deleteLater()
+    settle_loads(_APP)
     _APP.processEvents()
 
 

@@ -406,6 +406,7 @@ except ImportError:
     raise ImportError("Tantivy library missing. Please install it.")
 
 # lab_settings extracted — permanent compat facade
+from shared.same_manuscript import with_pages
 from shared.lab_settings import LabSettings  # noqa: F401
 
 
@@ -440,7 +441,7 @@ def get_volumes_for_sys_id(sys_id):
         List of {"ie_id", "suffix", "page_count"} dicts, or empty list for single-IE.
     """
     ie_volume_map = _load_ie_volume_map()
-    entry = ie_volume_map.get(sys_id, {})
+    entry = ie_volume_map.get(with_pages(sys_id), {})
     return entry.get("volumes", [])
 
 

@@ -12,10 +12,9 @@ from PyQt6.QtWidgets import (QWidget, QComboBox, QHBoxLayout, QLabel, QMenu, QPu
 from PyQt6.QtCore import Qt, QEvent, QObject, QRect, QSize, QTimer, QUrl
 from PyQt6.QtGui import QColor, QDesktopServices, QFontMetricsF, QPainter, QTextCursor, QTextCharFormat
 
+from desktop.library_links import LibraryLinks
 from genizah_core import tr
-from shared.codicological import get_bodleian_links
 from shared.snippet_hit import snippet_hit_span, snippet_marks_hit
-from shared.url_hosts import CAMBRIDGE_HOSTS, is_on_host
 
 logger = logging.getLogger("genizah." + __name__)
 
@@ -338,7 +337,7 @@ class LibraryLinkButton(QToolButton):
             from desktop.widgets.icons import set_icon
             self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
             set_icon(self, icon, label=True)
-        self._item_url = ''
+        self.record = LibraryLinks()
         self._library_menu = QMenu(self)
         self._library_menu.aboutToShow.connect(self._fill_library_menu)
         self.clicked.connect(self._open_item)
@@ -346,22 +345,10 @@ class LibraryLinkButton(QToolButton):
         self.hide()
 
     def set_record(self, meta, *, part_meta=None, shelfmark='', provider='', position=None):
-        provider = provider or meta.get('external_provider')
-        self._part = part_meta or meta.get('oxford_part_metadata') or {}
-        self._katz_components = meta.get('katz_component_links') or []
-        self._shelfmark = shelfmark or meta.get('shelfmark') or ''
-        self._folio_images = meta.get('folio_images') or []
-        self._position = position
-        # The Cambridge URL has already passed the catalogue identity check.
-        self._item_url = meta.get('external_url') or ''
-        viewer = meta.get('library_viewer_url') or {}
-        if viewer.get('label') == 'Katz Center':
-            provider = 'katz'
-        if provider in ('manchester', 'jts', 'katz'):
-            self._item_url = viewer.get('url') or self._item_url
-
-        if self._part or self._katz_components:
-            self.setText(self._icon_text + tr('Katz Center' if self._katz_components else 'Bodleian'))
+        record = self.record
+        record.set_record(meta, part_meta=part_meta, shelfmark=shelfmark, provider=provider, position=position)
+        self.setText(self._icon_text + record.name)
+        if record.several:
             self.setMenu(self._library_menu)
             self.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
             self._fill_library_menu()
@@ -369,41 +356,17 @@ class LibraryLinkButton(QToolButton):
         else:
             self.setMenu(None)
             self.setPopupMode(QToolButton.ToolButtonPopupMode.DelayedPopup)
-            if is_on_host(self._item_url, CAMBRIDGE_HOSTS):
-                provider = 'cambridge'
-            label = {
-                'cambridge': 'Cambridge', 'oxford': 'Oxford', 'katz': 'Katz Center',
-                'manchester': 'Manchester LUNA', 'jts': 'Princeton Digital Library',
-            }.get(provider, 'External Website')
-            self.setText(self._icon_text + tr(label))
-            self.setVisible(bool(self._item_url))
+            self.setVisible(bool(record.address))
 
     def _fill_library_menu(self):
-        menu = self._library_menu
-        menu.clear()
-        if self._katz_components:
-            entries = [(item['label'], item['url']) for item in self._katz_components]
-        else:
-            position = self._position() if self._position else {}
-            urls = get_bodleian_links(self._part, self._shelfmark, folio_images=self._folio_images, **position)
-            if urls.get('current') in (urls.get('recto'), urls.get('verso')):
-                urls.pop('current', None)
-            part_url = self._part.get('direct_link')
-            if part_url and part_url not in urls.values():
-                urls['part'] = part_url
-            labels = (('recto', 'Recto'), ('verso', 'Verso'), ('current', 'Open in Bodleian Libraries'),
-                      ('volume', 'Whole volume'), ('part', 'Bodleian part'))
-            entries = [(tr(label), urls[key]) for key, label in labels if urls.get(key)]
-        for label, url in entries:
-            action = menu.addAction(label)
+        self._library_menu.clear()
+        for label, url in self.record.links():
+            action = self._library_menu.addAction(label)
             action.triggered.connect(lambda _checked=False, u=url: QDesktopServices.openUrl(QUrl(u)))
 
     def _open_item(self):
-        if self.menu() is None and self._item_url:
-            url = self._item_url
-            if 'cudl.lib.cam.ac.uk/iiif/' in url:
-                url = url.replace('/iiif/', '/view/')
-            QDesktopServices.openUrl(QUrl(url))
+        if self.menu() is None and self.record.address:
+            QDesktopServices.openUrl(QUrl(self.record.address))
 
 
 class ActionsHoverWidget(QWidget):
@@ -415,8 +378,10 @@ class ActionsHoverWidget(QWidget):
         layout.setAlignment(alignment)
         self.buttons = []
         self.always_visible_buttons = set()
+        self.setMouseTracking(True)          # so the pointer's moves over it reach the table too (desktop/row_icons.py)
 
     def add_btn(self, btn, always_visible=False):
+        btn.setMouseTracking(True)
         self.layout().addWidget(btn)
         self.buttons.append(btn)
         if always_visible:
@@ -809,8 +774,12 @@ def _find_cursors(doc, query):
         cursors.append(cursor)
 
 
+#: The property of a mark that is no match of the box (desktop/reading_differences.py): it stays, under them.
+KEPT_MARK = QTextCharFormat.Property.UserProperty + 78
+
+
 def _paint_find_matches(text_browser, cursors, current=-1):
-    selections = []
+    selections = [s for s in text_browser.extraSelections() if s.format.hasProperty(KEPT_MARK)]
     for i, cursor in enumerate(cursors):
         fmt = QTextCharFormat()
         fmt.setBackground(QColor(FIND_CURRENT_COLOR if i == current else FIND_MATCH_COLOR))
@@ -831,10 +800,7 @@ def apply_find_highlight(text_browser, query):
     if navigator is not None:
         navigator.refresh()
         return
-    if not query:
-        text_browser.setExtraSelections([])
-        return
-    _paint_find_matches(text_browser, _find_cursors(text_browser.document(), query))
+    _paint_find_matches(text_browser, _find_cursors(text_browser.document(), query) if query else [])
 
 
 class FindNavigator(QWidget):
@@ -972,17 +938,9 @@ def _get_folio_number_from_shelfmark(shelfmark):
     actual folio numbers after the slash. Other libraries (Cambridge, NLI, etc.)
     use classmarks where trailing numbers are not folio references.
     """
-    if not shelfmark:
-        return None
-    upper = shelfmark.upper()
-    # Only extract folio from Oxford-style shelfmarks (MS. Heb., Bodl., etc.)
-    is_oxford = (
-        'MS. HEB' in upper or
-        'MS HEB' in upper or
-        upper.startswith('BODL') or
-        'BODLEIAN' in upper
-    )
-    if not is_oxford:
+    # Only extract folio from Oxford-style shelfmarks: Bodl., or MS. Heb. and the letter of its size.
+    # Manchester's "Ms. heb. 2110b.13" has none: its last number is a fragment's, not a folio's.
+    if not shelfmark or not re.search(r'^BODL|BODLEIAN|MS\.? HEB\.?\s*[A-G]\b', shelfmark, re.IGNORECASE):
         return None
     match = re.search(r'[/.](\d+)\s*$', shelfmark)
     if not match:
@@ -991,6 +949,17 @@ def _get_folio_number_from_shelfmark(shelfmark):
         return int(match.group(1))
     except (TypeError, ValueError):
         return None
+
+
+def folio_of_page(sys_id, shelfmark, volume_ie=None):
+    """The Oxford folio a page is of, None elsewhere: the shelfmark's, and in a later volume of the record
+    the folio that many after it (the Bodleian links' rule, shared/codicological.py)."""
+    from shared.codicological import current_oxford_shelfmark
+    folio = _get_folio_number_from_shelfmark(current_oxford_shelfmark(shelfmark))
+    if folio is None or not volume_ie:
+        return folio
+    from genizah_core import resolve_volume_suffix
+    return folio + max(0, (resolve_volume_suffix(sys_id, volume_ie) or 1) - 1)
 
 
 def _get_folio_image_index(meta, folio_num=None, side_offset=0, *, page_num=None):

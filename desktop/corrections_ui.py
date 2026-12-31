@@ -31,7 +31,9 @@ from desktop.supabase_corrections_client import CHECK_EMAIL_MESSAGE
 from desktop import theme
 from shared.transcription_credits import MIDRASH_V08_NAME
 from desktop.widgets.icons import IconLabel, set_icon, set_row_icon
+from shared.joins_manager import next_record, records_by_name
 from shared.shelfmark_tree_limits import JOIN_MAX_ITEMS, limit_for
+from shared.shown_shelfmark import shelfmark_map, shown_names
 
 
 def safe_date_str(date_value, default: str = "") -> str:
@@ -1829,7 +1831,7 @@ class JoinsDialog(QDialog):
                 cached = self.joins_mgr.get_connected_fragments_by_id(self.document_id)
             # Fall back to plain shelfmark lookup
             if (not cached or cached.get('total_fragments', 0) <= 1) and plain_shelfmark:
-                cached = self.joins_mgr.get_connected_fragments(plain_shelfmark)
+                cached = self.joins_mgr.get_connected_fragments(plain_shelfmark, self.document_id)
             return cached
 
         # Check server availability first (500ms timeout)
@@ -2023,7 +2025,9 @@ class JoinsDialog(QDialog):
                 }
 
             if join_dict.get('id'):
-                # Add to local cache
+                # Add to local cache, in place of what it had: also under the shelfmarks it had there
+                if known := self.joins_mgr.data['joins'].get(join_dict['id']):
+                    self.joins_mgr._unindex_join(known)
                 self.joins_mgr.data['joins'][join_dict['id']] = join_dict
                 self.joins_mgr._index_join(join_dict)
 
@@ -2054,10 +2058,7 @@ class JoinsDialog(QDialog):
         # Build fallback map from csv_bank
         shelf_to_sys = {}
         if self.meta_mgr and hasattr(self.meta_mgr, 'csv_bank'):
-            for sys_id, meta in self.meta_mgr.csv_bank.items():
-                shelf = meta.get('shelfmark', '')
-                if shelf:
-                    shelf_to_sys[self._normalize_shelfmark(shelf)] = sys_id
+            shelf_to_sys = shelfmark_map(self.meta_mgr.csv_bank, self._normalize_shelfmark)
 
         # Populate fragments list (deduplicated)
         seen_upper = set()
@@ -2179,10 +2180,7 @@ class JoinsDialog(QDialog):
         # Build fallback map from csv_bank
         shelf_to_sys = {}
         if self.meta_mgr and hasattr(self.meta_mgr, 'csv_bank'):
-            for sys_id, meta in self.meta_mgr.csv_bank.items():
-                shelf = meta.get('shelfmark', '')
-                if shelf:
-                    shelf_to_sys[self._normalize_shelfmark(shelf)] = sys_id
+            shelf_to_sys = shelfmark_map(self.meta_mgr.csv_bank, self._normalize_shelfmark)
 
         # Add new PGP fragments not already displayed (deduplicate)
         for frag in pgp_frags:
@@ -2248,29 +2246,18 @@ class JoinsDialog(QDialog):
             plain_shelfmark = plain_shelfmark.split(' | ')[-1]
 
         # Populate fragments list - use fragment_details if available for document_id lookup
-        fragment_details = cached.get('fragment_details', [])
+        named = records_by_name(cached.get('fragment_details'))
         fragments = cached.get('fragments', [])
-
-        # Build a map of shelfmark -> document_id from fragment_details
-        shelfmark_to_docid = {}
-        for fd in fragment_details:
-            shelf = fd.get('shelfmark', '')
-            doc_id = fd.get('document_id')
-            if shelf and doc_id:
-                shelfmark_to_docid[shelf.upper()] = doc_id
 
         # Build fallback map from csv_bank for shelfmarks without document_id
         shelf_to_sys = {}
         if self.meta_mgr and hasattr(self.meta_mgr, 'csv_bank'):
-            for sys_id, meta in self.meta_mgr.csv_bank.items():
-                shelf = meta.get('shelfmark', '')
-                if shelf:
-                    shelf_to_sys[self._normalize_shelfmark(shelf)] = sys_id
+            shelf_to_sys = shelfmark_map(self.meta_mgr.csv_bank, self._normalize_shelfmark)
 
         for frag in fragments:
             # Try to get title using document_id
             title = ""
-            doc_id = shelfmark_to_docid.get(frag.upper())
+            doc_id = next_record(named, frag)
 
             # Fallback: look up sys_id from csv_bank using normalized shelfmark
             if not doc_id and self.meta_mgr:
@@ -2381,10 +2368,7 @@ class JoinsDialog(QDialog):
         # Build fallback map from csv_bank for shelfmarks without document_id
         shelf_to_sys = {}
         if self.meta_mgr and hasattr(self.meta_mgr, 'csv_bank'):
-            for sys_id, meta in self.meta_mgr.csv_bank.items():
-                shelf = meta.get('shelfmark', '')
-                if shelf:
-                    shelf_to_sys[self._normalize_shelfmark(shelf)] = sys_id
+            shelf_to_sys = shelfmark_map(self.meta_mgr.csv_bank, self._normalize_shelfmark)
 
         # Populate fragments list
         for frag in data.fragments:
@@ -2513,17 +2497,22 @@ class JoinsDialog(QDialog):
 
         # If not picked from list, try to resolve from shelfmark using csv_bank
         if not doc_id_b and self.meta_mgr and hasattr(self.meta_mgr, 'csv_bank'):
-            # Build lookup map if not already done
+            # The one record of that shelfmark, else the one whose shelfmark differs by its dots alone. Where
+            # there are several, or it is one's former shelfmark, the resolver below asks which: it reads the
+            # other call numbers too, and what was one's shelfmark may be another's second number.
             norm_frag_b = self._normalize_shelfmark(frag_b)
             norm_frag_b_no_dots = norm_frag_b.replace('.', '')
+            exact, dotless, former = set(), set(), False
             for sys_id, meta in self.meta_mgr.csv_bank.items():
-                shelf = meta.get('shelfmark', '')
-                if shelf:
+                for shelf in shown_names(meta):
                     norm_shelf = self._normalize_shelfmark(shelf)
-                    # Exact match or dot-agnostic match
-                    if norm_shelf == norm_frag_b or norm_shelf.replace('.', '') == norm_frag_b_no_dots:
-                        doc_id_b = sys_id
-                        break
+                    if norm_shelf == norm_frag_b:
+                        exact.add(sys_id)
+                        former = former or shelf != meta.get('shelfmark')
+                    elif norm_shelf.replace('.', '') == norm_frag_b_no_dots:
+                        dotless.add(sys_id)
+            found = exact or dotless
+            doc_id_b = next(iter(found)) if len(found) == 1 and not former else None
 
         # Still unresolved: ask the shared resolver (catalogue forms included) off the UI
         # thread, then finish in _on_frag_b_resolved. Matches above are unchanged.
@@ -2575,6 +2564,9 @@ class JoinsDialog(QDialog):
         self._finish_create_join(frag_a, frag_b, rel_type, notes, doc_id_a, doc_id_b)
 
     def _finish_create_join(self, frag_a, frag_b, rel_type, notes, doc_id_a, doc_id_b):
+        if doc_id_a and str(doc_id_a) == str(doc_id_b):     # typed by another of its shelfmarks
+            QMessageBox.warning(self, tr("Error"), tr("Cannot join a fragment to itself"))
+            return
         outcome, msg = self._create_one_join(frag_a, frag_b, rel_type, notes, doc_id_a, doc_id_b)
         if outcome == 'created':
             QMessageBox.information(self, tr("Success"), tr("Join created successfully"))

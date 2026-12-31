@@ -758,12 +758,14 @@ def test_open_result_in_browse_asks_browse_load_to_keep_the_search():
     src = inspect.getsource(GenizahGUI.open_result_in_browse)
     load = src.rindex("self.browse_load()")
     assert src.index("browse_hit.arm(self)") < load
-    host = SimpleNamespace(browse_highlight_pattern=PATTERN, _browse_edition_target=None)
+    shown = []
+    info = SimpleNamespace(show_text=lambda: shown.append(1))
+    host = SimpleNamespace(browse_highlight_pattern=PATTERN, _browse_edition_target=None, browse_info=info)
     browse_hit.arm(host)
-    assert host._browse_keep_search is True and host._browse_hit_folio is True
-    host = SimpleNamespace(browse_highlight_pattern=None, _browse_edition_target=None)
+    assert host._browse_keep_search is True and host._browse_hit_folio is True and shown == [1]
+    host = SimpleNamespace(browse_highlight_pattern=None, _browse_edition_target=None, browse_info=info)
     browse_hit.arm(host)                     # nothing to scroll to: no folio claimed
-    assert host._browse_keep_search is True and host._browse_hit_folio is None
+    assert host._browse_keep_search is True and host._browse_hit_folio is None and shown == [1]
 
 
 def test_browse_render_page_claims_before_marking_and_reveals_after_drawing():

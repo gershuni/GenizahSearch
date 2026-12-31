@@ -11,7 +11,8 @@ For every database ``shared/data_catalog.py`` lists that is found under ``--side
   the file open) refuses it (``scripts/checkpoint_sidecars.py::checkpoint_one``);
 * it must open and pass a full check by this checkout's reader (corrupt or incompatible: refused);
 * its version is the one the app reads from the file (``--version NAME=VER`` for a file that
-  carries none);
+  carries none), and above the previous list's when the file is another one: an app takes only a
+  newer version;
 * it passes the gates the installer build ran while the installer carried the databases
   (:data:`GATES`; decision 0013): ``pgp.db`` the shipping check (no withheld translations,
   ``documents.doc_relation`` present), ``catalog_text.db`` and ``shelfmark_tree.db`` their
@@ -55,14 +56,29 @@ if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
 from shared import data_catalog as dc  # noqa: E402
-from shared.data_manifest import PART_LIMIT, parse_version  # noqa: E402
-from shared.export_utils import MIDRASH_CORPUS_ATTRIBUTION, MIDRASH_LICENCE_NAME  # noqa: E402
+from shared.data_manifest import PART_LIMIT, is_newer, parse_version  # noqa: E402
+from shared.export_utils import (  # noqa: E402
+    DICTA_PAGES_ATTRIBUTION,
+    MIDRASH_CORPUS_ATTRIBUTION,
+    MIDRASH_LICENCE_NAME,
+    MIDRASH_READINGS_ATTRIBUTION,
+    WORD_PLACES_ATTRIBUTION,
+)
 from shared.index_package import part_entries, split_file  # noqa: E402
 
 TAG = 'data-latest'
 LEGACY = 'sidecar-versions.json'
 LEGACY_NAMES = ('pgp.db', 'fjms_enrichment.db', 'nli_crossref.db', 'fgp_transcriptions.db')
 DOWNLOAD = "https://github.com/gershuni/GenizahSearch/releases/download/"
+MIDRASH_URL = 'https://doi.org/10.5281/zenodo.17734473'
+#: The credit that goes with a database in the list, and so in the offline data pack's README.
+ATTRIBUTIONS = {
+    'readings.db': {'text': MIDRASH_READINGS_ATTRIBUTION.strip(), 'license': MIDRASH_LICENCE_NAME, 'url': MIDRASH_URL},
+    'new_pages.db': {'text': DICTA_PAGES_ATTRIBUTION},
+    'text_corrections.db': {'text': MIDRASH_CORPUS_ATTRIBUTION.strip(), 'license': MIDRASH_LICENCE_NAME,
+                            'url': MIDRASH_URL},
+    'word_positions.db': {'text': WORD_PLACES_ATTRIBUTION},
+}
 
 
 def sha256_file(path: str) -> str:
@@ -188,6 +204,10 @@ def build(sidecars: str, out: str, *, previous: Optional[str] = None, sequence: 
         if problems:
             raise ValueError(f"{spec.name}: not fit to publish: " + "; ".join(problems))
         size, sha = os.path.getsize(path), sha256_file(path)
+        last = (prev.get('artifacts') or {}).get(spec.name) or {}
+        if last and last.get('sha256') != sha and not is_newer(version, last.get('version')):
+            raise ValueError(f"{spec.name}: another file than the previous list's, but its version {version} is not "
+                             f"above {last.get('version')}, so no reader who has that one would get it")
         stem = asset_stem(spec, version)
         if compress == 'zstd':
             packed = os.path.join(out, stem + '.zst')
@@ -200,6 +220,8 @@ def build(sidecars: str, out: str, *, previous: Optional[str] = None, sequence: 
                                 'app': ranges[spec.name],
                                 'compression': compress, 'bytes': size, 'sha256': sha,
                                 'parts': part_entries(files, tag)}
+        if spec.name in ATTRIBUTIONS:
+            artifacts[spec.name]['attribution'] = ATTRIBUTIONS[spec.name]
         log(f"{spec.name} {version}: {size:,} bytes -> {sum(os.path.getsize(f) for f in files):,} in "
             f"{len(files)} part(s)")
         if spec.name in LEGACY_NAMES and size <= PART_LIMIT:
@@ -221,7 +243,7 @@ def build(sidecars: str, out: str, *, previous: Optional[str] = None, sequence: 
                                      'parts': part_entries(files, tag),
                                      'attribution': {'text': MIDRASH_CORPUS_ATTRIBUTION.strip(),
                                                      'license': MIDRASH_LICENCE_NAME,
-                                                     'url': 'https://doi.org/10.5281/zenodo.17734473'}}
+                                                     'url': MIDRASH_URL}}
         log(f"{dc.CORPUS_NAME} {corpus_version}: {size:,} bytes -> {sum(os.path.getsize(f) for f in files):,}")
     manifest = {'format': 2, 'sequence': seq,
                 'created': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'),

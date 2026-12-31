@@ -118,7 +118,7 @@ def world(monkeypatch, tmp_path):
     monkeypatch.setattr(genizah_core, "save_app_config", out.settings.update)
     monkeypatch.setenv("GAP_TOOL_ENABLED", "1")
     monkeypatch.setenv("WORD_POSITIONS_ENABLED", "1")
-    monkeypatch.delenv("IMAGE_SCALE_ENABLED", raising=False)
+    monkeypatch.setenv("IMAGE_SCALE_ENABLED", "0")
     monkeypatch.setattr(word_positions_service, "_on_when_unset", False)
     monkeypatch.setattr(gap_tool, "get_word_positions_service", lambda: out.places)
     monkeypatch.setattr(gap_tool, "_editions", lambda _sid: [])
@@ -514,9 +514,12 @@ def test_copies_of_words_go_into_the_gap_side_by_side(host):
     def there():                                            # the row may move an image that is smaller than its view
         at = host.scale.to_view(_hole()[1])
         return _seen(host).copy(QRectF(at.x() - 5, at.y() - 40, right - left + 10, 80).toRect())
+    def changed():
+        now = there()
+        return sum(now.pixel(x, y) != drawn.pixel(x, y) for x in range(drawn.width()) for y in range(drawn.height()))
     drawn = there()
-    host.tool.row.typed.setText("אמר")
-    assert there() == drawn and host.tool.row.fit.text().startswith("Too short")
+    host.tool.row.typed.setText("אמר")                      # a pixel or two may be rounded otherwise at the new place
+    assert changed() < 10 and host.tool.row.fit.text().startswith("Too short")
 
 
 def test_a_copy_is_the_ink_alone_in_blue_and_the_photograph_is_as_it_was(browse):

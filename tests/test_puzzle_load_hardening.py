@@ -241,11 +241,8 @@ def test_the_puzzle_page_builds_no_canvas_call_from_an_f_string():
 
 def _katz_url():
     """The address ``shared/nli_crossref_service.py::katz_canvases`` writes for a Penn scan."""
-    import inspect
-    from shared import nli_crossref_service
-    source = inspect.getsource(nli_crossref_service.katz_canvases)
-    prefix = re.search(r"'url': f'(https://[^{']+)\{asset\}'", source).group(1)
-    return prefix + '733395f6-6ebe-4f1d-b32b-60180b41a1c9'
+    from shared.nli_crossref_service import _PENN_IMAGES
+    return _PENN_IMAGES + '733395f6-6ebe-4f1d-b32b-60180b41a1c9'
 
 
 def test_a_published_katz_fragment_keeps_its_image_url():

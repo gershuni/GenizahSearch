@@ -8,6 +8,7 @@ Uses the simplified pairwise joins model with connected components.
 
 import asyncio
 import logging
+import re
 from nicegui import run, ui
 from web.tool_icons import tool_icon
 from web.translations import tr, is_rtl
@@ -15,6 +16,7 @@ from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 from web.components.shelf_pick import shelf_pick_button
 from web.components.known_joins_group import badge_for_source
 from shared.shelfmark_tree_limits import limit_for
+from shared.shown_shelfmark import shelfmark_map, shown_names, shown_now
 from web.feature_flags import WEB_PUZZLE_ENABLED
 from web.auth_state import GlobalAuthState
 from web.supabase_client import (get_fragment_joins, create_fragment_join, create_fragment_joins,
@@ -60,6 +62,12 @@ _CACHE_MAX_ENTRIES = 2000
 JOIN_SHELF_MAX = 30
 
 
+def _plain_letters(shelfmark: str) -> str:
+    """A shelfmark as this module compares it: its letters and digits, without a leading ``ms``."""
+    norm = re.sub(r'[^\w]', '', shelfmark or '').lower()
+    return norm[2:] if norm.startswith('ms') else norm
+
+
 def _resolve_shelfmark_to_sys_id(member_shelfmark: str) -> Optional[str]:
     """Resolve a shelfmark string to a sys_id via the in-memory csv_bank.
 
@@ -78,28 +86,21 @@ def _resolve_shelfmark_to_sys_id(member_shelfmark: str) -> Optional[str]:
     if not state.meta_mgr or not hasattr(state.meta_mgr, 'csv_bank'):
         return None
     try:
-        import re
-        target = re.sub(r'[^\w]', '', member_shelfmark).lower()
-        if target.startswith('ms'):
-            target = target[2:]
+        target = _plain_letters(member_shelfmark)
         if not target:
             return None
-        for sys_id, meta in state.meta_mgr.csv_bank.items():
-            shelf = meta.get('shelfmark', '')
-            if not shelf:
-                continue
-            norm = re.sub(r'[^\w]', '', shelf).lower()
-            if norm.startswith('ms'):
-                norm = norm[2:]
-            if norm and norm == target:
-                return sys_id
+        # {sys_id: whether its shelfmark changed}; a member may be saved under the one before
+        found = {sys_id: 'former_shelfmark' in meta for sys_id, meta in state.meta_mgr.csv_bank.items()
+                 if any(_plain_letters(shelf) == target for shelf in shown_names(meta))}
+        # Several, by the change: it is not known which is meant (shared/shown_shelfmark.py::contested)
+        return None if len(found) > 1 and any(found.values()) else next(iter(found), None)
     except Exception:
         return None
     return None
 
 
 def _joins_cache_key(shelfmark, document_id, pgpid, confirmed_only=False) -> str:
-    """The one cache key shared by fetch_connected_fragments and peek_connected_fragments."""
+    """The one cache key of fetch_connected_fragments."""
     base_key = f"doc:{document_id}:pgp:{pgpid}" if document_id else f"shelf:{shelfmark}:pgp:{pgpid}"
     return f"{base_key}:confirmed" if confirmed_only else base_key
 
@@ -137,55 +138,6 @@ def _cache_get_fresh(cache_key: str) -> Optional[Dict]:
     return None
 
 
-def peek_connected_fragments(shelfmark: str = None, document_id: str = None, pgpid: int = None,
-                             confirmed_only: bool = False) -> Optional[Dict]:
-    """Return the cached connected-fragments result, or None on a miss. NO I/O.
-
-    Safe to call on the event loop. The toolbar Joins button
-    (create_joins_button.load_count) already fetches the same key off the loop
-    on every /browse view, so this usually hits; on a miss the caller fills the
-    section later with ``load_connected_fragments_into``.
-    """
-    return _cache_get_fresh(_joins_cache_key(shelfmark, document_id, pgpid, confirmed_only))
-
-
-async def load_connected_fragments_into(slot, render: Callable[[Dict], None],
-                                        is_current: Callable[[], bool], **fetch_kwargs) -> bool:
-    """Fetch connected fragments in a worker thread, then render them into ``slot``.
-
-    ``fetch_connected_fragments`` does blocking Supabase and SQLite work, so it
-    runs through ``run.io_bound``. By the time it returns the page may have
-    moved on, so nothing is rendered when the result is None (app stopping or
-    cancelled), when ``slot`` or its client has been deleted, or when
-    ``is_current()`` is False. ``render`` runs synchronously inside
-    ``with slot:`` -- a task started with background_tasks.create has an
-    EMPTY slot stack, so it must not call ui.notify / ui.run_javascript.
-
-    Returns True when ``render`` ran.
-    """
-    try:
-        data = await run.io_bound(fetch_connected_fragments, **fetch_kwargs)
-    except Exception as e:
-        logger.warning("deferred joins fetch failed: %s", e)
-        return False
-    if data is None:
-        return False
-    if getattr(slot, 'is_deleted', False):
-        return False
-    if getattr(getattr(slot, 'client', None), '_deleted', False):
-        return False
-    try:
-        if not is_current():
-            return False
-        with slot:
-            render(data)
-    except RuntimeError as e:
-        # The client was torn down between the checks and the render.
-        logger.debug("deferred joins render skipped: %s", e)
-        return False
-    return True
-
-
 # Single-flight for fetch_connected_fragments: cache key -> Event set when the
 # caller doing that key's lookup finishes. Guarded by _joins_cache_lock.
 _joins_inflight: Dict[str, threading.Event] = {}
@@ -204,9 +156,8 @@ def fetch_connected_fragments(shelfmark: str = None, document_id: str = None, pg
     """Connected fragments for a shelfmark or document_id; ONE lookup per cache key at a time.
 
     BLOCKING (Supabase + SQLite): call it through run.io_bound, never on the
-    event loop. On a cold cache the Browse Related Fragments fill and the
-    toolbar Joins button ask for the same key within ~100 ms; the second caller
-    now waits for the first one's result instead of repeating the lookup. If
+    event loop. Two callers can ask for the same key within ~100 ms on a cold
+    cache; the second waits for the first one's result instead of repeating the lookup. If
     the first produced nothing cacheable (its error result is not cached), or
     took longer than _JOINS_INFLIGHT_WAIT_S, the waiter does its own lookup.
     ``force_refresh`` always goes to the source. Arguments and result as in
@@ -367,8 +318,8 @@ def _fetch_connected_fragments_uncached(shelfmark: str = None, document_id: str 
                 current_shelfmark_upper = shelfmark.upper() if shelfmark else ''
 
                 for pf in pgp_fragments:
-                    pf_shelfmark = pf.get('shelfmark', '')
                     pf_sys_id = pf.get('sys_id', '')
+                    pf_shelfmark = shown_now(pf_sys_id, pf.get('shelfmark', ''))
 
                     if not pf_shelfmark:
                         continue
@@ -494,6 +445,7 @@ def _fetch_connected_fragments_uncached(shelfmark: str = None, document_id: str 
                         for member_shelfmark in pj_shelfmarks:
                             if not member_shelfmark:
                                 continue
+                            member_shelfmark = shown_now(None, member_shelfmark)
                             # Skip the anchor itself
                             if member_shelfmark.upper() == anchor_upper:
                                 continue
@@ -935,15 +887,7 @@ def create_joins_dialog(
                     # Build fallback map from csv_bank for title lookup
                     shelf_to_sys = {}
                     if state.meta_mgr and hasattr(state.meta_mgr, 'csv_bank'):
-                        for sys_id, meta in state.meta_mgr.csv_bank.items():
-                            shelf = meta.get('shelfmark', '')
-                            if shelf:
-                                # Simple normalization for matching
-                                import re
-                                norm = re.sub(r'[^\w]', '', shelf).lower()
-                                if norm.startswith('ms'):
-                                    norm = norm[2:]
-                                shelf_to_sys[norm] = sys_id
+                        shelf_to_sys = shelfmark_map(state.meta_mgr.csv_bank, _plain_letters)
 
                     # List fragments
                     with ui.scroll_area().classes('w-full').style('max-height: 300px;'):
@@ -956,11 +900,7 @@ def create_joins_dialog(
 
                             # Fallback: use csv_bank
                             if not frag_doc_id and state.meta_mgr:
-                                import re
-                                norm = re.sub(r'[^\w]', '', frag).lower()
-                                if norm.startswith('ms'):
-                                    norm = norm[2:]
-                                frag_doc_id = shelf_to_sys.get(norm)
+                                frag_doc_id = shelf_to_sys.get(_plain_letters(frag))
 
                             if frag_doc_id and state.meta_mgr:
                                 try:
@@ -1084,11 +1024,7 @@ def create_joins_dialog(
                                 return f_docid
                             # Try csv_bank fallback
                             if state.meta_mgr and hasattr(state.meta_mgr, 'csv_bank'):
-                                import re as _re
-                                norm = _re.sub(r'[^\w]', '', f).lower()
-                                if norm.startswith('ms'):
-                                    norm = norm[2:]
-                                return shelf_to_sys.get(norm)
+                                return shelf_to_sys.get(_plain_letters(f))
                             return None
 
                         # Every fragment of the join: the details, and any fragment they miss
@@ -1165,7 +1101,7 @@ def create_joins_dialog(
                             pj_thumb_url = pj.get('_thumb_url', '')
                             pj_title = pj.get('title', '') or 'Untitled'
                             pj_author = pj.get('_author', 'Anonymous')
-                            pj_shelfmarks = pj.get('shelfmarks', [])
+                            pj_shelfmarks = [shown_now(None, name) for name in pj.get('shelfmarks') or []]
 
                             def make_pj_click(pj_id=pj['id']):
                                 def go_to_puzzle():
@@ -1266,6 +1202,12 @@ def show_add_join_form(
             # Target fragment selection - show either picker or selected fragment
             selection_container = ui.column().classes('w-full')
 
+            def is_this_fragment(sys_id, shelfmark):
+                """By its record: two may share a shelfmark, and a saved one may be of before."""
+                if sys_id and document_id:
+                    return str(sys_id) == str(document_id)
+                return bool(shelfmark and current_shelfmark) and shelfmark.upper() == current_shelfmark.upper()
+
             def choose_fragment(shelfmark, sys_id):
                 """Fragment B chosen: from the recent items, a list, the visual suggestions or the
                 shelf, the one way the form takes it (both fields, then the selected view)."""
@@ -1356,7 +1298,7 @@ def show_add_join_form(
                                                         item_shelfmark = item_sys_id
 
                                                     # Skip current shelfmark
-                                                    if item_shelfmark and current_shelfmark and item_shelfmark.upper() == current_shelfmark.upper():
+                                                    if is_this_fragment(item_sys_id, item_shelfmark):
                                                         continue
 
                                                     # Skip items without valid shelfmark
@@ -1419,7 +1361,7 @@ def show_add_join_form(
                                                                             item_shelfmark = item_sys_id
 
                                                                         # Skip current shelfmark
-                                                                        if item_shelfmark and current_shelfmark and item_shelfmark.upper() == current_shelfmark.upper():
+                                                                        if is_this_fragment(item_sys_id, item_shelfmark):
                                                                             continue
 
                                                                         # Skip items without valid shelfmark
@@ -1477,7 +1419,7 @@ def show_add_join_form(
                                                 s_shelf = s['shelfmark']
                                                 s_id = s['alma_id']
                                                 s_rank = s.get('rank', 0)
-                                                if s_shelf.upper() == current_shelfmark.upper():
+                                                if is_this_fragment(s_id, s_shelf):
                                                     continue
 
                                                 def make_vs_select(sm=s_shelf, sid=s_id):

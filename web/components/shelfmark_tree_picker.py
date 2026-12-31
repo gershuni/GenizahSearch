@@ -49,14 +49,14 @@ from typing import Any, Callable, Optional
 
 from nicegui import background_tasks, run, ui
 
-from shared.best_text import BestTexts
+from shared.best_text import BestTexts, page_of_image
 from shared.shelfmark_tree_columns import (NODE_ROWS, WIDE_COLUMNS, leaf_in_view, leaf_tooltip, load_view,
                                            passed_through, settle)
 from shared.shelfmark_tree_details import add_joins, field_lines, is_microfilm, item_details, opening_image
 from shared.shelfmark_tree_limits import chip_name, chosen_text, limit_for, refusal_message
 from shared.shelfmark_tree_rows import (
     COLUMNS, DETAILS_KEY, HEADER_TIPS, SIZE_LABELS, SIZES, STORAGE_KEY, choice_value, details_shown, folds_columns,
-    normal_size, normal_view, read_choice, row_details, shown_columns, wanted,
+    every_images, normal_size, normal_view, read_choice, read_every, row_details, shown_columns, wanted,
 )
 from shared.shelfmark_tree_selection import ALL, DIRECT, NODE, Chip, Selection, members_function, scope_for
 from shared.shelfmark_tree_signs import SIGN_LABELS, shelf_signs, signs_text
@@ -78,9 +78,15 @@ _CSS = """
 /* the columns, then the pane of the shelfmark clicked last at the end side (left in Hebrew; DX25) */
 .stp-main { flex: 1 1 auto; min-height: 0; display: flex; gap: 10px; }
 .stp-body { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; gap: 10px; overflow: hidden; }
-.stp-details { flex: 0 1 340px; min-width: 260px; min-height: 0; overflow-y: auto; display: flex; flex-direction: column;
+.stp-details { flex: 0 1 340px; min-width: 260px; min-height: 0; overflow: hidden; display: flex; flex-direction: column;
   gap: 8px; padding-inline-start: 10px; border-inline-start: 1px solid var(--border-light, #d5d8de);
   color: var(--text-primary, #1d2129); font-size: 13px; }
+/* the shelfmark between the arrows to its neighbours, in place while the rest scrolls and is drawn again:
+   an arrow pressed several times stays under the mouse */
+.stp-d-head { flex: none; display: flex; align-items: center; gap: 4px; }
+.stp-d-head > .stp-d-name { flex: 1 1 auto; min-width: 0; }
+.stp-d-head .q-btn { flex: none; }
+.stp-d-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 .stp-d-thumb img { display: block; max-width: 100%; max-height: 240px; object-fit: contain; border-radius: 6px;
   background: var(--bg-tertiary, #f3f5f8); }
 /* the picture, zoomable (_ZOOM_JS): the box is the fitted picture's size, the zoomed picture moves in it */
@@ -170,8 +176,10 @@ _CSS = """
 .stp-d-pnav { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; }
 @media (max-width: 1180px) {
   .stp-main { flex-direction: column; }
-  .stp-details { flex: 0 0 auto; max-height: 34%; min-width: 0; flex-direction: row; align-items: flex-start;
+  .stp-details { flex: 0 0 auto; max-height: 34%; min-width: 0;
     padding-inline-start: 0; border-inline-start: 0; border-top: 1px solid var(--border-light, #d5d8de); padding-top: 8px; }
+  .stp-d-body { flex-direction: row; align-items: flex-start; }
+  .stp-d-name .stp-d-cap { display: none; }
   .stp-d-thumb { flex: 0 0 120px; }
   .stp-d-thumb img { max-height: 160px; }
   .stp-d-text { flex: 1 1 auto; }
@@ -215,9 +223,8 @@ _CSS = """
   .stp-body { flex-direction: column; overflow-y: auto; }
   .stp-details { max-height: 30%; }
   /* a phone: the links right under the shelfmark, in sight without scrolling the pane */
-  .stp-d-text > * { order: 3; }
-  .stp-d-text > .stp-d-f-sm { order: 1; }
-  .stp-d-text > .stp-d-f-links { order: 2; }
+  .stp-d-text > *, .stp-d-f-text { order: 2; }
+  .stp-d-text > .stp-d-f-links { order: 1; }
   .stp-d-thumb { flex: 0 0 72px; }
   .stp-d-thumb img { max-height: 110px; }
   .stp-d-textbox { max-height: calc(6 * 1.5em + 12px); }
@@ -253,6 +260,14 @@ _CSS = """
   .stp-leaves > .stp-filter { grid-row: 1; grid-column: 1; }
   .stp-leaves > .stp-whole { grid-row: 2; grid-column: 1 / -1; }
   .stp-leaves > .stp-list { grid-row: 3; grid-column: 1 / -1; }
+  /* the thumbnails: their switches (size, images) do not fit beside the filter, so they stand over it */
+  .stp-col.stp-leaves[data-view="gallery"] { grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr); }
+  .stp-leaves[data-view="gallery"] > .stp-lhead > .stp-views { grid-row: 1; grid-column: 1; flex-wrap: wrap; row-gap: 4px; }
+  .stp-leaves[data-view="gallery"] > .stp-filter { grid-row: 2; grid-column: 1; }
+  .stp-leaves[data-view="gallery"] > .stp-whole { grid-row: 3; }
+  .stp-leaves[data-view="gallery"] > .stp-list { grid-row: 4; }
+  .stp-views .q-btn-group .q-btn { font-size: 12px; white-space: nowrap; }
   /* the pane: one line under the list (the shelfmark and Details), opened over the list by its button */
   .stp-main { position: relative; gap: 0; }
   .stp-main:not(.stp-pane-open) > .stp-details { display: none; }
@@ -328,7 +343,8 @@ _CSS = """
 /* the shelfmarks pane's views (list, table, thumbnails), its switch in the pane's header */
 .stp-lhead { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .stp-lhead > .stp-title { flex: 1 1 auto; min-width: 0; }
-.stp-views { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+.stp-views { display: inline-flex; align-items: center; gap: 2px; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 900px) { .stp-views { justify-content: flex-start; } }
 .stp-view.stp-view-on { background: var(--bg-tertiary, #eef3fb); color: #1f5fbf; }
 [data-theme="dark"] .stp-view.stp-view-on { color: #93c5fd; }
 .stp-views .q-btn-group { margin-inline-start: 4px; }
@@ -392,6 +408,17 @@ _CSS = """
 .stp-thumb.stp-noimg img { display: none; }
 .stp-thumb.stp-noimg .stp-ph { display: block; }
 .stp-tcap { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 13px; }
+/* every image: a manuscript's others after its own tile, tiles of the same grid (the holder has no box),
+   chosen and ticked with it; which image each is, after the shelfmark, never cut with it */
+.stp-others { display: contents; }
+.stp-others > div { display: contents; }
+.stp-tile.stp-on + .stp-others .stp-tile { outline: 3px solid #1f5fbf; outline-offset: -1px; }
+.stp-tile.stp-ticked + .stp-others .stp-tile { background: var(--bg-tertiary, #eef3fb); border-color: #1f5fbf; }
+.stp-every .stp-tcap > .stp-c-name { flex: 0 1 auto; }
+.stp-nth { flex: none; direction: ltr; font-size: 12px; color: var(--text-secondary, #5b6270); white-space: nowrap; }
+.stp-nth::before { content: var(--stp-nth, ''); }
+.stp-more-n { font-size: 15px; font-weight: 600; color: #1f5fbf; }
+[data-theme="dark"] .stp-more-n { color: #93c5fd; }
 /* the start of the title, two lines kept for it in every tile so the rows stay even */
 .stp-ttitle { font-size: 12px; line-height: 1.3; min-height: 2.6em; color: var(--text-secondary, #5b6270);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
@@ -564,6 +591,17 @@ def _key_tip(text: str, key: str) -> str:
 def _arrow_keys(rtl: bool) -> tuple:
     """The arrows' names (back, forward) as the keys go: mirrored in Hebrew."""
     return ('\u2192', '\u2190') if rtl else ('\u2190', '\u2192')
+
+
+def _every_image(sys_id: str, shelfmark: str, width: int, whole: bool = False) -> dict:
+    """A manuscript's images for its tiles when they show every one: ``total`` (0: not known now), ``others``
+    (``(index, address)`` after the first, which its own tile shows), ``left`` and ``next`` (how many are
+    not shown, and the first of them). ``whole``: "+42 more" was clicked, all of them. BLOCKING (the image
+    list): off the loop."""
+    total = _image_total(sys_id)
+    shown, left = every_images(total, whole)
+    return {'total': total, 'left': left, 'next': len(shown),
+            'others': [(n, _page_src(sys_id, shelfmark, n + 1, width)) for n in shown[1:]]}
 
 
 _WIDTH_PARAM = re.compile(r'([?&]width=)\d+')
@@ -924,6 +962,17 @@ window.__stpKeys = window.__stpKeys || (() => {
       item.focus();
       item.scrollIntoView({block: 'nearest', inline: 'nearest'});
     },
+    over(its, i, step) {
+      const top = its[i].offsetTop, left = its[i].offsetLeft;
+      let best = i, row = null;
+      for (let j = i + step; j >= 0 && j < its.length; j += step) {
+        if (its[j].offsetTop === top) continue;
+        if (row === null) { row = its[j].offsetTop; best = j; }
+        if (its[j].offsetTop !== row) break;
+        if (Math.abs(its[j].offsetLeft - left) < Math.abs(its[best].offsetLeft - left)) best = j;
+      }
+      return best;
+    },
     columns(its) {
       if (its.length < 2) return 1;
       const top = its[0].offsetTop;
@@ -1173,9 +1222,13 @@ window.__stpKeys = window.__stpKeys || (() => {
         if (this.shown(sw)) { this.pending = {kind: 'leaves', at: Date.now(), old: card.querySelector('.stp-leaves .stp-list'), leaf: item.dataset.leaf}; sw.click(); }
         return;
       }
-      const cols = this.columns(its);
+      // every image: a row holds no fixed number of shelfmarks, so up / down go to the nearest one over or
+      // under, and the side arrows always move along
+      const every = list.classList.contains('stp-every');
+      const cols = every ? Math.max(2, this.columns(its)) : this.columns(its);
       let to = null;
-      if (e.key === 'ArrowDown') to = i + cols;
+      if (every && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) to = this.over(its, i, e.key === 'ArrowDown' ? 1 : -1);
+      else if (e.key === 'ArrowDown') to = i + cols;
       else if (e.key === 'ArrowUp') to = i - cols;
       else if (e.key === 'Home') to = 0;
       else if (e.key === 'End') to = its.length - 1;
@@ -1236,6 +1289,26 @@ def _run_js(element, code: str) -> None:
 
 #: Each thumbnail size's image width, as the Joins Lab fetches its cards' (``candidate_grid.CARD_SIZES``).
 _THUMB_WIDTH = {'s': 300, 'm': 300, 'l': 600, 'xl': 800}
+#: Every image: the image lists read at once, and how long after one that did not come it is asked again.
+_LISTS_AT_ONCE = 3
+_LIST_RETRY_S = 4.0
+#: A click on one of a manuscript's other tiles (``_others_html``): which image, and whether it is "+n more".
+#: "+n more" puts images where it stood: the second click of a double click on it is no click on one of them.
+#: The list stays where the reader clicked: the keyboard goes to the manuscript's own tile without a scroll
+#: (else ``_KEYS_JS`` finds it lost and scrolls there), and the browser holds to no tile under the new ones.
+_IMAGE_CLICK_JS = """(e) => { const t = e.target.closest('[data-image]');
+  if (!t || Date.now() - (window.__stpMore || 0) < 500) return;
+  const others = t.closest('.stp-others'), list = t.closest('.stp-list');
+  others.previousElementSibling.focus({preventScroll: true});
+  if (t.dataset.more) {
+    window.__stpMore = Date.now();
+    list.style.overflowAnchor = 'none';
+    new MutationObserver((_seen, watch) => { watch.disconnect(); setTimeout(() => { list.style.overflowAnchor = ''; }, 100); })
+      .observe(others, {childList: true, subtree: true});
+  }
+  emit({image: t.dataset.image, more: !!t.dataset.more}); }"""
+_IMAGE_DOUBLE_JS = """(e) => { const t = e.target.closest('[data-image]');
+  if (t && !t.dataset.more && Date.now() - (window.__stpMore || 0) > 800) emit(); }"""
 #: The switch's buttons: a view, its icon, what the button does.
 _VIEW_BUTTONS = (('list', 'view_list', 'Show as a list'), ('table', 'table_rows', 'Show as a table'),
                  ('gallery', 'grid_view', 'Show as thumbnails'))
@@ -1247,6 +1320,14 @@ def _view_choice() -> tuple:
         return read_choice(safe_user_get(STORAGE_KEY))
     except Exception:   # noqa: BLE001 -- the default
         return read_choice(None)
+
+
+def _every_choice() -> bool:
+    """Whether the reader's thumbnails show every image (``safe_storage``), one a manuscript otherwise."""
+    try:
+        return read_every(safe_user_get(STORAGE_KEY))
+    except Exception:   # noqa: BLE001 -- the default
+        return False
 
 
 def _icon_html(name: str, classes: str, label: str = '') -> str:
@@ -1344,8 +1425,37 @@ def _tile_html(row: dict, det: Optional[dict], thumb: Optional[str], marks: tupl
     return (f'<div class="{box}" data-thumb="{"1" if thumb else ""}">{img}'
             f'{_icon_html("image_not_supported", "stp-ph")}</div>'
             f'<div class="stp-tcap" title="{_attr(tip)}"><span class="stp-c-name">{html.escape(row["label"])}</span>'
-            f'{_signs_html(marks)}</div>'
+            f'<span class="stp-nth"></span>{_signs_html(marks)}</div>'
             f'<div class="stp-ttitle" dir="auto" data-cell="title">{html.escape(title)}</div>')
+
+
+def _others_html(row: dict, images: Optional[dict], guess: int) -> str:
+    """The tiles of a manuscript's images after its first (``every_images``), and "+42 more" for those past
+    them. ``images``: ``_every_image``'s answer; None (not read yet): the grey places of ``guess`` images
+    in all, by the text index's pages, with no address (a page past the real list would bring another
+    image); one in sight asks for the list (``data-wait``, ``_THUMBS_JS``). ``data-image``: which image a
+    click is on, from 0."""
+    label = html.escape(row['label'])
+    if images is None:
+        shown, _left = every_images(guess)
+        return ''.join('<div class="stp-tile" data-wait="1" aria-hidden="true"><div class="stp-thumb"></div>'
+                       f'<div class="stp-tcap"><span class="stp-c-name">{label}</span></div></div>' for _n in shown[1:])
+    total, tiles = images['total'], []
+    for n, src in images['others']:
+        nth = f'{n + 1}/{total}'
+        what = _attr(f"{row['label']} · {tr('Image {n} of {total}').format(n=n + 1, total=total)}")
+        img = f'<img class="stp-lazy" data-src="{_attr(src)}" alt="{what}">' if src else ''
+        tiles.append(f'<div class="stp-tile" data-image="{n}" title="{what}">'
+                     f'<div class="stp-thumb{"" if src else " stp-noimg"}">{img}'
+                     f'{_icon_html("image_not_supported", "stp-ph")}</div><div class="stp-tcap">'
+                     f'<span class="stp-c-name">{label}</span><span class="stp-nth">{nth}</span></div></div>')
+    if images['left']:
+        tip = _attr(f"{row['label']} · {tr('See the other images')}")
+        tiles.append(f'<div class="stp-tile" data-image="{images["next"]}" data-more="1" title="{tip}">'
+                     f'<div class="stp-thumb"><span class="stp-more-n">'
+                     f'{html.escape(tr("+{n} more").format(n=format(images["left"], ",")))}</span></div>'
+                     f'<div class="stp-tcap"><span class="stp-c-name">{label}</span></div></div>')
+    return ''.join(tiles)
 
 
 #: The table's columns resized by their headings' grips: the widths, in pixels, become
@@ -1414,11 +1524,39 @@ _THUMBS_JS = """
       }
     };
     const io = new IntersectionObserver((entries) => {
-      entries.forEach((e) => { if (e.isIntersecting) { seen.add(e.target); } else { seen.delete(e.target); } });
+      entries.forEach((e) => {
+        if (e.isIntersecting) { seen.add(e.target); ask(e.target); } else { seen.delete(e.target); }
+      });
       pump();
     }, {rootMargin: '150px'});
-    window.__stpThumbs = {scan: () => document.querySelectorAll('img.stp-lazy[data-src]:not([data-watched])')
-      .forEach((img) => { img.dataset.watched = '1'; io.observe(img); })};
+    // every image: the manuscripts of which a tile stays in sight a moment, their own or a grey place of
+    // their others (a reader can stop below the own one), told to the server once each (it reads their
+    // image lists and sends their other tiles: ``images_wanted``)
+    const own = (el) => {
+      const others = el.closest('.stp-every > .stp-others');
+      return others ? others.previousElementSibling : el.closest('.stp-every > [data-sys-id]');
+    };
+    const waiting = new Set(); let timer = null;
+    const ask = (el) => {
+      const tile = own(el);
+      if (!tile || tile.dataset.asked) { return; }
+      waiting.add(el);
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const inSight = Array.from(waiting).filter((t) => {
+          const r = t.getBoundingClientRect();
+          return document.body.contains(t) && r.height && r.bottom > -150 && r.top < window.innerHeight + 150;
+        });
+        waiting.clear();
+        const near = Array.from(new Set(inSight.map(own))).filter(Boolean);
+        if (!near.length) { return; }
+        near.forEach((t) => { t.dataset.asked = '1'; });
+        near[0].parentElement.dispatchEvent(new CustomEvent('stp-seen', {detail: near.map((t) => t.dataset.sysId)}));
+      }, 200);
+    };
+    window.__stpThumbs = {scan: () => document.querySelectorAll(
+      'img.stp-lazy[data-src]:not([data-watched]), .stp-every [data-wait]:not([data-watched])')
+      .forEach((el) => { el.dataset.watched = '1'; io.observe(el); })};
   }
   setTimeout(() => window.__stpThumbs.scan(), 30);
 })();
@@ -1444,6 +1582,28 @@ def _best_texts() -> BestTexts:
     from web.feature_flags import web_fgp_enabled
     from web.state import state as app_state
     return BestTexts(lambda: app_state.searcher if app_state.is_ready() else None, include_fgp=web_fgp_enabled())
+
+
+def _text_of_image(sys_id: str, image: int, lang: str) -> Optional[list]:
+    """The text box's page of one image (from 1; ``BestTexts.of_image``); None when it is not known now: the
+    box stays as it is. Off the loop."""
+    try:
+        return _best_texts().of_image(sys_id, image, lang)
+    except Exception:   # noqa: BLE001 -- the text already there, never a crash
+        logger.debug("shelf picker: no text of image %s of %s", image, sys_id, exc_info=True)
+        return None
+
+
+def _file_of_image(sys_id: str, image: int) -> Optional[str]:
+    """The number a list keeps an image by (Browse's "Add this page": the FL id its page has), None when the
+    image has no page. Off the loop."""
+    try:
+        from web.state import state as app_state
+        page = page_of_image(app_state.searcher if app_state.is_ready() else None, sys_id, image)
+        return app_state.meta_mgr.parse_full_id_components(page['full_header']).get('fl_id') if page else None
+    except Exception:   # noqa: BLE001 -- the manuscript itself
+        logger.debug("shelf picker: no page of image %s of %s", image, sys_id, exc_info=True)
+        return None
 
 
 def _community(sys_id: str):
@@ -1807,12 +1967,16 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
     # ... the pane's contents as shown, the places of its join partners and the holders filled again
     pane = {'gen': 0, 'leaf': None, 'info': None, 'places': {}, 'lines': None, 'joins': None, 'open': False,
             'hidden': not details_shown(safe_user_get(DETAILS_KEY)), 'pages': [], 'page': 0, 'nav': None,
-            'img': None}
+            'img': None, 'chosen': None, 'text': None, 'text_of': None}
     # the shelfmarks pane's view (VX1, kept per reader), the details of the rows (by sys_id, this dialog's
     # language), the thumbnails' addresses (by width, worked out again at each whole drawing), the HTML
     # each row's cells are drawn in, and the one loader (VX5)
     view0, size0 = _view_choice()
-    vw = {'view': view0, 'size': size0, 'rows': {}, 'thumbs': {}, 'cells': {}, 'loading': False, 'again': False}
+    # ``every``: the thumbnails show each manuscript's every image; ``images``: what is known of them
+    # (``_every_image``, by sys_id), ``others``: the holders their tiles are drawn in, ``asked``: whose
+    # image lists wait to be read
+    vw = {'every': _every_choice(), 'images': {}, 'others': {}, 'asked': [], 'asking': False, 'opened': set(),
+          'view': view0, 'size': size0, 'rows': {}, 'thumbs': {}, 'cells': {}, 'loading': False, 'again': False}
     words = {'single': pick_label or tr('Select'), 'multi': confirm_label or tr('Done')}
     switch = None
 
@@ -1843,6 +2007,22 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
                 # not a live region: it holds a manuscript's whole text, read only when the reader goes to it
                 details = ui.element('div').classes('stp-details').props('role="region" data-testid="shelf-details"')
                 details.props['aria-label'] = tr('Details')
+                # the pane's head stays as it is while the pane goes from one shelfmark to the next (its
+                # arrows keep their place and the keyboard); its name and the body are drawn for each
+                with details:
+                    pane_head = ui.element('div').classes('stp-d-head')
+                    with pane_head:
+                        ui.button(icon='chevron_right' if is_rtl() else 'chevron_left',
+                                  on_click=lambda: step_leaf(-1)).props(
+                            f'flat round dense aria-label="{_attr(tr("Previous shelfmark"))}" '
+                            'data-testid="shelf-leaf-prev"').tooltip(tr('Previous shelfmark'))
+                        pane_name = ui.element('div').classes('stp-d-name')
+                        ui.button(icon='chevron_left' if is_rtl() else 'chevron_right',
+                                  on_click=lambda: step_leaf(1)).props(
+                            f'flat round dense aria-label="{_attr(tr("Next shelfmark"))}" '
+                            'data-testid="shelf-leaf-next"').tooltip(tr('Next shelfmark'))
+                    pane_head.set_visibility(False)
+                    pane_body = ui.element('div').classes('stp-d-body')
                 # A phone: the pane folded to this one line under the list, the shelfmark clicked last and a
                 # button that opens the pane over the list (shown by the CSS there only).
                 with ui.element('div').classes('stp-pbar').props('data-testid="shelf-details-bar"'):
@@ -1930,11 +2110,24 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         if not await set_mode(bool(event.value)):
             event.sender.value = multi              # a confirm or a save is under way: it stays as it is
 
-    async def pick(leaf):
+    def chosen_image(leaf) -> Optional[int]:
+        """The image of the shelfmark the reader chose (from 1): its tile clicked, or the pane's arrows; None
+        when they chose none (a microfilm's middle image is only where the pane opens)."""
+        if pane['leaf'] is not None and pane['leaf'].id == leaf.id and pane['chosen'] is not None:
+            return pane['chosen'] + 1
+        return None
+
+    def selection_of(leaf, at: Optional[int] = None) -> dict:
+        """What is handed on: the shelfmark, and the image chosen (``image``, from 1): the quick look's *at*
+        (from 0), else the pane's."""
+        image = at + 1 if at is not None else chosen_image(leaf)
+        return {**leaf.as_selection(), **({'image': image} if image else {})}
+
+    async def pick(leaf, at: Optional[int] = None):
         if multi:                                   # a row drawn before the switch, clicked during the redraw
             return
         dialog.close()
-        outcome = on_pick(leaf.as_selection())
+        outcome = on_pick(selection_of(leaf, at))
         if inspect.isawaitable(outcome):
             await outcome
 
@@ -1958,9 +2151,14 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         """Single choice: a click (Enter, Space) selects the shelfmark; the foot's button acts on it."""
         if multi:
             return
+        every = vw['every'] and vw['view'] == 'gallery' and leaf.sys_id in vw['others']      # a tile here
         if one['leaf'] is not None and one['leaf'].id == leaf.id and pane['leaf'] is not None \
                 and pane['leaf'].id == leaf.id:
+            if every and pane['pages']:             # its own tile again, after another of its images
+                step_page(-pane['page'])
             return                                  # selected and shown already (a double click's second)
+        if every and (pane.get('want') or ('',))[0] != leaf.id:
+            pane['want'] = (leaf.id, 0)             # its own tile shows its first image, a microfilm's too
         one['leaf'] = leaf
         st['highlight'] = leaf.id                   # kept by a redraw
         mark_selected(leaf.id)
@@ -1989,8 +2187,10 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
     # -- the pane: the shelfmark clicked last ------------------------------------------
 
     def draw_empty_pane():
-        details.clear()
-        with details:
+        pane_head.set_visibility(st.get('stepping', False))   # a step under way: its arrows stay (step_leaf)
+        pane_name.clear()
+        pane_body.clear()
+        with pane_body:
             ui.label(tr('Choose a shelfmark to see it here')).classes('stp-hint')
         show_on_bar(None)
 
@@ -2036,19 +2236,21 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         return el
 
     def draw_pane(info: dict):
-        """The pane as labelled fields: the shelfmark (and its other shelfmarks), the title,
-        the text, the field lines, the joins and the links, the thumbnail above them. Answers the
-        holder of the thumbnail, hidden until the image comes."""
-        details.clear()
-        with details:
+        """The pane as labelled fields: the shelfmark in its head, between the arrows to the ones beside
+        it; under it the thumbnail, the other shelfmarks, the title, the text, the field lines, the joins
+        and the links. Answers the holder of the thumbnail, hidden until the image comes."""
+        pane_head.set_visibility(True)
+        pane_name.clear()
+        with pane_name, field(tr('Shelfmark'), 'sm'):
+            ui.label(info['shelfmark']).classes('stp-d-sm').props(
+                'dir="auto" data-testid="shelf-details-shelfmark"')
+            if info.get('part'):
+                ui.label(labels['part'].format(part=info['part'])).props('dir="auto"')
+        pane_body.clear()
+        with pane_body:
             thumb = ui.element('div').classes('stp-d-thumb')
             thumb.set_visibility(False)
             with ui.element('div').classes('stp-d-text'):
-                with field(tr('Shelfmark'), 'sm'):
-                    ui.label(info['shelfmark']).classes('stp-d-sm').props(
-                        'dir="auto" data-testid="shelf-details-shelfmark"')
-                    if info.get('part'):
-                        ui.label(labels['part'].format(part=info['part'])).props('dir="auto"')
                 if info.get('others'):
                     with field(tr('Other shelfmarks'), 'others').props('data-testid="shelf-details-others"'):
                         for other in info['others']:
@@ -2056,9 +2258,8 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
                 if info.get('title'):
                     with field(tr('Title'), 'title'):
                         ui.label(info['title']).props('dir="auto" data-testid="shelf-details-title"')
-                if info.get('text'):
-                    with field(tr('Text'), 'text'):
-                        draw_text(info['text'])
+                pane['text'] = ui.element('div').style('display: contents')
+                fill_text(info.get('text') or [])
                 pane['lines'] = ui.element('div').classes('stp-d-lines').props('data-testid="shelf-details-facts"')
                 fill_fields(info)
                 pane['joins'] = ui.element('div').classes('stp-d-field stp-d-f-joins').props(
@@ -2086,6 +2287,32 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
                     said.append(page['credit'].in_words(tr, on_screen=True))
                 ui.label(' · '.join(said)).classes('stp-d-page')
                 ui.label(page.get('text') or '').classes('stp-d-pagetext').props('dir="auto"')
+
+    def fill_text(pages: list, image: Optional[int] = None):
+        """The text field, drawn again when another image is shown. *image* (from 1): the one it is of, which
+        may have none."""
+        holder = pane['text']
+        if holder is None or holder.is_deleted:
+            return
+        holder.clear()
+        if not pages and image is None:
+            return
+        with holder, field(tr('Text'), 'text'):
+            if pages:
+                draw_text(pages)
+            else:
+                ui.label(f"{tr('Page {n}').format(n=image)} \u00b7 {tr('No text for this page')}").classes(
+                    'stp-d-page').props('data-testid="shelf-details-no-text"')
+
+    async def text_of(image: int, only_if_any: bool = False):
+        """The text box shows the text of image *image* (from 0); the newest asked for wins. *only_if_any*:
+        where the pane opens by itself, an image without a text leaves the box at the first page that has one."""
+        leaf, gen = pane['leaf'], pane['gen']
+        pane['text_of'] = image
+        found = await run.io_bound(_text_of_image, leaf.sys_id, image + 1, lang)
+        if gen != pane['gen'] or pane['text_of'] != image or found is None or (only_if_any and not found):
+            return
+        fill_text(found, image + 1)
 
     def fill_fields(info: dict):
         """The field lines (``field_lines``): each label bold, its value plain, a line's pairs joined
@@ -2160,18 +2387,25 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         where no NiceGUI or per-user storage call is made. A newer click wins."""
         pane['gen'] = gen = pane['gen'] + 1
         pane['leaf'] = leaf
+        want, pane['want'] = pane.get('want'), None
+        at = want[1] if want is not None and want[0] == leaf.id else None     # the image clicked (every image)
         show_on_bar(leaf)
-        pane.update(pages=[], page=0, nav=None, img=None, zoom=None)
+        pane.update(pages=[], page=0, nav=None, img=None, zoom=None, chosen=at, text=None, text_of=at)
         meta, pages_of, texts_of = _meta_mgr(), _page_count(), _page_texts()
         info, places = await run.io_bound(_pane_info, service, leaf, lang, meta, pages_of, texts_of, _best_texts())
         if gen != pane['gen'] or details.is_deleted or not info:
             return
         pane['info'], pane['places'] = info, dict(places)
         thumb = draw_pane(info)
+        if at is not None:
+            background_tasks.create(text_of(at), name='shelf-picker-text')
         # the tiles' address when they have it (the browser serves it from its cache: no new fetch), else
         # one of the tiles' width, so a gallery drawn later takes it from the cache too
         url = known_thumb_url(leaf.sys_id)
-        if url is None:
+        if at is not None:
+            url = await run.io_bound(_page_src, leaf.sys_id, leaf.shelfmark or leaf.label, at + 1,
+                                     _THUMB_WIDTH[vw['size']])
+        elif url is None:
             url = await run.io_bound(_thumbnail_src, leaf.sys_id, leaf.shelfmark or leaf.label,
                                      _THUMB_WIDTH[vw['size']])
         if gen != pane['gen'] or thumb.is_deleted:
@@ -2206,7 +2440,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
             thumb.set_visibility(True)
             pane['img'], pane['zoom'] = img, zoom_box
             _run_js(zoom_box, _ZOOM_JS + f'__stpZoom.init({zoom_box.id});')
-            background_tasks.create(load_pages(gen, bar_nav, leaf, info, url), name='shelf-picker-pages')
+            background_tasks.create(load_pages(gen, bar_nav, leaf, info, url, at), name='shelf-picker-pages')
         # what only the community database knows, last: a network read
         partners, comments, places = await run.io_bound(_community_and_places, service, leaf.sys_id)
         if gen != pane['gen'] or details.is_deleted:
@@ -2218,9 +2452,10 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         fill_fields(info)
         fill_joins(info)
 
-    async def load_pages(gen: int, holder, leaf, info: dict, first: str):
+    async def load_pages(gen: int, holder, leaf, info: dict, first: str, at: Optional[int] = None):
         """The manuscript's other images: previous / next under its picture and where it is ("2 of 6"),
-        when it has more than one; the next one asked of the browser before it is wanted."""
+        when it has more than one; the next one asked of the browser before it is wanted. ``first``: the
+        address on show, image ``at`` when one was clicked."""
         total, start = await run.io_bound(_opening, leaf.sys_id)
         if gen != pane['gen'] or holder.is_deleted or total < 2:
             return
@@ -2228,6 +2463,8 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         width = _THUMB_WIDTH['m']
         start = start if 0 <= start < total else 0
         shown = start if _MIDDLE in first else 0   # which of the images the one on show (the tile's) is
+        if at is not None and at < total:
+            start = shown = at
         pages = [_page_src(leaf.sys_id, name, p, width) for p in range(1, total + 1)]
         pages[shown] = first
         pane['pages'], pane['page'] = pages, shown
@@ -2236,6 +2473,8 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
             pane['page'] = start
             pane['img'].props['src'] = pages[start]
             pane['img'].update()
+        if at is None and pane['page'] and pane['text_of'] is None:
+            background_tasks.create(text_of(pane['page'], only_if_any=True), name='shelf-picker-text')
         rtl = is_rtl()
         with holder:
             with ui.element('div').classes('stp-d-pnav').props('data-testid="shelf-details-pages"') as nav:
@@ -2275,7 +2514,8 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         page = max(0, min(len(pages) - 1, pane['page'] + step))
         if page == pane['page'] or img is None or img.is_deleted or not pages[page]:
             return
-        pane['page'] = page
+        pane['page'] = pane['chosen'] = page
+        background_tasks.create(text_of(page), name='shelf-picker-text')
         img.props['src'] = pages[page]
         img.update()
         zoom_box = pane.get('zoom')
@@ -2284,10 +2524,43 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         draw_page_nav()
         prefetch_page(page + step)
 
+    async def step_leaf(step: int):
+        """The pane's arrows: the list's previous / next shelfmark, chosen as a click chooses it (several at
+        once: shown, never ticked); past the list's ends the shelf's previous / next manuscript, the picker
+        going to its group."""
+        leaf = pane['leaf']
+        if leaf is None:
+            return
+        target, _group = await beside(leaf, step)
+        if dialog.is_deleted or pane['leaf'] is not leaf:
+            return                                  # another shelfmark was chosen meanwhile
+        if target is None:
+            ui.notify(tr('At the end of the shelf') if step > 0 else tr('At the start of the shelf'),
+                      type='info', position='top')
+            return
+        if not any(lf.id == target.id for lf in look_rows()):
+            st['stepping'] = True
+            try:
+                await reveal(target.id)
+            finally:
+                st['stepping'] = False
+                if pane['leaf'] is None and not dialog.is_deleted:
+                    pane_head.set_visibility(False)      # it was not reached: the pane is empty
+            return
+        if multi:
+            one['leaf'] = target                    # the switch back to one acts on it, as after a join's link
+            st['highlight'] = target.id             # kept by a redraw
+            for el, _icon in (tick for ticks in ms['ticks'].values() for tick in ticks):
+                if not el.is_deleted:
+                    el.classes(**{'add' if el.props.get('data-leaf') == target.id else 'remove': 'stp-on'})
+        _run_js(body, _IN_LIST_JS + 'window.__stpInList(document.querySelector('
+                      + json.dumps(f'[data-leaf="{target.id}"]') + '), false);')
+        await (show_details(target) if multi else select(target))
+
     # -- the quick look: one shelfmark's picture filling the window ---------------
 
     look = {'dlg': None, 'leaf': None, 'gen': 0, 'pages': [], 'page': 0, 'next': '', 'parts': None,
-            'for_pick': False}
+            'for_pick': False, 'chosen': None}
 
     def look_rows() -> list:
         """The shelfmarks of the list under the quick look, in its order (its rows drawn so far)."""
@@ -2296,6 +2569,20 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
     def look_at() -> int:
         leaf = look['leaf']
         return next((i for i, lf in enumerate(look_rows()) if leaf is not None and lf.id == leaf.id), -1)
+
+    async def beside(leaf, step: int) -> tuple:
+        """The shelfmark before or after ``leaf`` and its group's name: the list's; past its ends (or for
+        one outside it) the shelf's previous / next manuscript. (None, '') at the library's ends."""
+        rows = look_rows()
+        at = next((i for i, lf in enumerate(rows) if lf.id == leaf.id), -1)
+        if at >= 0 and 0 <= at + step < len(rows):
+            return rows[at + step], ''
+
+        def neighbour():
+            target = service.neighbours(leaf.id)[1 if step > 0 else 0]
+            node = service.node(target.node_id) if target is not None else None
+            return target, (display_name(node, lang) if node is not None else '')
+        return await run.io_bound(neighbour) or (None, '')     # None: the app is stopping
 
     def build_look():
         """The quick look's dialog, once a picker: built when first asked for."""
@@ -2417,7 +2704,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         tile's), its images' list off the loop, then the page at the window's width: ``page``, else the one
         it opens on (``opening_image``: a microfilm's middle). A newer step wins."""
         look['gen'] = gen = look['gen'] + 1
-        look.update(leaf=leaf, pages=[], page=page or 0, next='')
+        look.update(leaf=leaf, pages=[], page=page or 0, next='', chosen=pane['chosen'] if like is not None else None)
         look_draw_bar()
         parts = look['parts']
         parts['none'].set_visibility(False)
@@ -2465,20 +2752,10 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
     async def look_step(step: int):
         """The list's previous / next shelfmark; past its ends (or once outside it), the shelf's previous /
         next manuscript, into the next or previous group."""
-        rows, at = look_rows(), look_at()
-        if 0 <= at + step < len(rows) and at >= 0:
-            await look_show(rows[at + step])
-            return
         leaf, gen = look['leaf'], look['gen']
         if leaf is None:
             return
-
-        def neighbour():
-            pair = service.neighbours(leaf.id)
-            target = pair[1 if step > 0 else 0]
-            node = service.node(target.node_id) if target is not None else None
-            return target, (display_name(node, lang) if node is not None else '')
-        target, group = await run.io_bound(neighbour)
+        target, group = await beside(leaf, step)
         if target is not None and gen == look['gen'] and not dialog.is_deleted:
             look['group'] = group
             await look_show(target)
@@ -2493,7 +2770,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         page = max(0, min(len(pages) - 1, look['page'] + step))
         if not pages or page == look['page']:
             return
-        look['page'] = page
+        look['page'] = look['chosen'] = page
         look_draw_nav()
         box = look['parts']['box']
         _run_js(box, f'window.__stpZoom && __stpZoom.reset({box.id});')      # another page opens fitted
@@ -2521,7 +2798,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
             await enter_several(leaf)
         else:
             one['leaf'] = leaf
-            await pick_selected()
+            await pick(leaf, look['chosen'])
 
     async def look_closed():
         """Back to the list at the shelfmark looked at last, chosen as a click chooses it (several at once:
@@ -2615,7 +2892,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         """What the foot's buttons act on: the selected shelfmark, or the ticked ones in the order
         chosen (read off the loop; the caller checks the mode did not change meanwhile)."""
         if not multi:
-            return [one['leaf'].as_selection()] if one['leaf'] is not None else []
+            return [selection_of(one['leaf'])] if one['leaf'] is not None else []
         async with lock:
             frozen = ms['sel'].copy()
         if not len(frozen):
@@ -2625,7 +2902,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
 
     async def add_to_list():
         """Several: the picker's own Add to List (``save_as_list``). One: the site's list chooser,
-        over the picker, which stays open."""
+        over the picker, which stays open; the image chosen is added as Browse's "Add this page" adds it."""
         if multi:
             await save_as_list()
             return
@@ -2633,8 +2910,13 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         if leaf is None:
             return
         from web.components.add_to_list_dialog import show_add_to_list_dialog
+        name, image = leaf.label or leaf.shelfmark or leaf.sys_id, chosen_image(leaf)
+        file_id = await run.io_bound(_file_of_image, leaf.sys_id, image) if image else None
+        if dialog.is_deleted:
+            return
         with container:
-            show_add_to_list_dialog(leaf.sys_id, leaf.label or leaf.shelfmark or leaf.sys_id, lists_mgr)
+            show_add_to_list_dialog(leaf.sys_id, f"{name} - {tr('Page')} {image}" if file_id else name, lists_mgr,
+                                    **({'fl_id': file_id} if file_id else {}))
 
     async def add_to_puzzle():
         """The Puzzle with these added, handed over in this browser
@@ -2648,6 +2930,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         if not entries or dialog.is_deleted or multi != several:
             return                                  # the switch was flipped while the choice was read
         from web.joins_lab_storage import PUZZLE_STAGING_SOURCE_SHELF, stage_fragments_for_puzzle
+        from web.puzzle_add_link import puzzle_add_param
         room = limit_for('puzzle')
         ids = [e['sys_id'] for e in entries]
         fits = room.take(ids)
@@ -2655,6 +2938,8 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
             over = room.refusal(fits, list(fits) + [ids[len(fits)]])
             if over is not None:
                 ui.notify(refusal_message(over, tr), type='info')
+        # the image chosen, by its place, as Browse's own link to the Puzzle names a page
+        fits = [puzzle_add_param(e['sys_id'], e.get('image')) for e in entries if e['sys_id'] in set(fits)]
         if not stage_fragments_for_puzzle(fits, source=PUZZLE_STAGING_SOURCE_SHELF):
             ui.notify(tr('The change could not be saved. Check your connection and try again.'), type='negative')
             return
@@ -3124,6 +3409,101 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         with leaf_el(row['leaf'], base):
             cells = ui.html(cells_of(row), sanitize=False).classes('stp-cells')   # escaped: _cells_html
         vw['cells'].setdefault(row['leaf'].sys_id, []).append((cells, row))
+        if vw['every'] and vw['view'] == 'gallery':
+            with ui.element('div').classes('stp-others') as holder:
+                others = ui.html('', sanitize=False)                               # escaped: _others_html
+            holder.on('click', lambda e, lf=row['leaf']: image_click(lf, e.args), js_handler=_IMAGE_CLICK_JS)
+            holder.on('dblclick', lambda _e=None, lf=row['leaf']: double(lf), js_handler=_IMAGE_DOUBLE_JS)
+            vw['others'].setdefault(row['leaf'].sys_id, []).append((cells.parent_slot.parent, others, row))
+            draw_others(row['leaf'].sys_id)
+
+    def draw_others(sid: str):
+        """A manuscript's tiles after its own: its images when they are known, else grey places for as many
+        as the text index has pages (local: the shelfmarks under it hardly move when the images come)."""
+        images = vw['images'].get(sid)
+        guess = (vw['rows'].get(sid) or {}).get('pages') or 1
+        alive = [x for x in vw['others'].get(sid, ()) if not x[1].is_deleted]
+        vw['others'][sid] = alive
+        for tile, others, row in alive:
+            said = _others_html(row, images, guess)
+            if others.content != said:
+                others.set_content(said)
+            if images and images['total'] > 1:
+                tile.style(f"--stp-nth: '1/{images['total']}'")
+
+    async def images_wanted(e):
+        """The manuscripts with a tile now in sight (``_THUMBS_JS``): their image lists read off the loop, a few at a
+        time, and their other tiles drawn. One not known now (NLI slow or down) shows its own tile alone;
+        it is asked for once more a little later."""
+        await read_images(e.args.get('detail') if isinstance(e.args, dict) else e.args)
+
+    async def read_images(sids, last: bool = False):
+        """``images_wanted``'s reading, one at a time a dialog. ``last``: these did not come before, and are
+        not asked for again."""
+        if last:
+            for s in sids:
+                vw['images'].pop(s, None)
+        vw['asked'] += [s for s in sids or () if s in vw['others'] and s not in vw['images'] and s not in vw['asked']]
+        if vw['asking']:
+            return
+        vw['asking'] = True
+        failed: list = []
+        try:
+            while vw['asked'] and open_now() and vw['every'] and vw['view'] == 'gallery':
+                batch, vw['asked'] = vw['asked'][:_LISTS_AT_ONCE], vw['asked'][_LISTS_AT_ONCE:]
+                images, width = vw['images'], _THUMB_WIDTH[vw['size']]
+                names = {s: vw['others'][s][0][2]['leaf'] for s in batch if vw['others'].get(s)}
+                got = await asyncio.gather(*(run.io_bound(_every_image, s, lf.shelfmark or lf.label, width,
+                                                          s in vw['opened']) for s, lf in names.items()))
+                if images is not vw['images']:       # drawn whole again meanwhile: its tiles ask anew
+                    continue
+                for sid, answer in zip(names, got):
+                    if answer is None:
+                        return                       # the app is stopping
+                    if not answer['total'] and not last:
+                        failed.append(sid)
+                    images[sid] = answer
+                    draw_others(sid)
+                if open_now():
+                    body.client.run_javascript(_THUMBS_JS)
+        except Exception:   # noqa: BLE001 -- the tiles stay as they are
+            logger.warning("shelf picker: the image lists could not be read", exc_info=True)
+        finally:
+            vw['asking'] = False
+        if failed and open_now():
+            images = vw['images']
+            await asyncio.sleep(_LIST_RETRY_S)
+            if open_now() and images is vw['images']:
+                await read_images(failed, last=True)
+
+    async def show_rest(leaf):
+        """"+42 more" clicked: the rest of the manuscript's images, in place among the thumbnails; they stay
+        while this picker is open (another size, another list and back)."""
+        images, width = vw['images'], _THUMB_WIDTH[vw['size']]
+        vw['opened'].add(leaf.sys_id)
+        answer = await run.io_bound(_every_image, leaf.sys_id, leaf.shelfmark or leaf.label, width, True)
+        if answer and answer['total'] and images is vw['images'] and open_now():
+            images[leaf.sys_id] = answer
+            draw_others(leaf.sys_id)
+            body.client.run_javascript(_THUMBS_JS)
+
+    async def image_click(leaf, args):
+        """A click on another of a manuscript's images: the shelfmark is chosen (several at once: ticked) as
+        by its own tile, and the pane opens on that image. "+42 more" shows the rest in place first (several
+        at once: and ticks nothing)."""
+        page = int(args['image'])
+        if args.get('more'):
+            await show_rest(leaf)
+            if multi or not open_now():
+                return
+        if not multi and pane['leaf'] is not None and pane['leaf'].id == leaf.id and page < len(pane['pages']):
+            step_page(page - pane['page'])
+        else:
+            pane['want'] = (leaf.id, page)
+            if not multi and pane['leaf'] is not None and pane['leaf'].id == leaf.id:
+                await show_details(leaf)             # shown, its images not known yet
+            else:
+                await (tick(leaf) if multi else select(leaf))
 
     def refresh_cells(sys_ids):
         """The rows of these manuscripts drawn again with their details (and new tiles watched)."""
@@ -3135,6 +3515,8 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
                 vw['cells'].pop(sid, None)
             for cells, row in alive:
                 cells.set_content(cells_of(row))
+            if vw['every'] and sid in vw['others']:
+                draw_others(sid)
         if vw['view'] == 'gallery' and not dialog.is_deleted:
             body.client.run_javascript(_THUMBS_JS)
 
@@ -3165,7 +3547,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
                 leaves, view = st.get('leaves'), vw['view']
                 if not open_now() or leaves is None or view == 'list':
                     return
-                width = _THUMB_WIDTH[vw['size']] if view == 'gallery' else None
+                width, every = _THUMB_WIDTH[vw['size']] if view == 'gallery' else None, vw['every']
                 thumbs = vw['thumbs'].setdefault(width, {}) if width else None
                 known = vw['rows'] if thumbs is None else {s: 1 for s in vw['rows'] if s in thumbs}
                 batches = wanted([r['leaf'].sys_id for r in leaves['rows']], known)
@@ -3174,7 +3556,9 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
                 names = {r['leaf'].sys_id: r['leaf'].shelfmark or r['label'] for r in leaves['rows']}
                 meta, pages_of, texts_of = _meta_mgr(), _page_count(), _page_texts()
                 for batch in batches:
-                    thumb_of = ((lambda s, w=width, n=names: _thumbnail_src(s, n.get(s, ''), w)) if width else None)
+                    # every image: a microfilm's own tile is its first too (``every_images``), not its middle one
+                    thumb_of = ((lambda s, w=width, n=names, e=every: _page_src(s, n.get(s, ''), 1, w) if e
+                                 else _thumbnail_src(s, n.get(s, ''), w)) if width else None)
                     got = await run.io_bound(row_details, batch, lang, meta_mgr=meta, page_count=pages_of,
                                              page_texts=texts_of, thumb_of=thumb_of, best=_best_texts())
                     for sid, det in (got or {}).items():
@@ -3202,7 +3586,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         if view == vw['view']:
             return
         vw['view'] = view
-        safe_user_set(STORAGE_KEY, choice_value(vw['view'], vw['size']))
+        safe_user_set(STORAGE_KEY, choice_value(vw['view'], vw['size'], vw['every']))
         await draw()
 
     async def set_size(size: str):
@@ -3210,7 +3594,15 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         if size == vw['size']:
             return
         vw['size'] = size
-        safe_user_set(STORAGE_KEY, choice_value(vw['view'], vw['size']))
+        safe_user_set(STORAGE_KEY, choice_value(vw['view'], vw['size'], vw['every']))
+        await draw()
+
+    async def set_every(every: bool):
+        """One image a manuscript or all of them, kept for the reader."""
+        if bool(every) == vw['every']:
+            return
+        vw['every'] = bool(every)
+        safe_user_set(STORAGE_KEY, choice_value(vw['view'], vw['size'], vw['every']))
         await draw()
 
     def view_switch():
@@ -3226,6 +3618,10 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
                 ui.toggle({k: tr(SIZE_LABELS[k]) for k in SIZES}, value=vw['size'],
                           on_change=lambda e: set_size(e.value)).props(
                     'dense no-caps data-testid="shelf-thumb-size"').tooltip(tr('Thumbnail size'))
+                ui.toggle({False: tr('One image'), True: tr('All images')}, value=vw['every'],
+                          on_change=lambda e: set_every(e.value)).props(
+                    'dense no-caps data-testid="shelf-thumb-images"').tooltip(
+                    tr('One image of each manuscript, or all of its images'))
 
     async def enter_several(leaf):
         """Enter in the multiple choice is the Open button (Space ticks): what is ticked opens; with
@@ -3405,6 +3801,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         forget_left(view, on_screen)
         ms['ticks'], ms['boxes'], ms['whole'], ms['big'] = {}, {}, None, {}
         one['rows'] = {}
+        vw['images'], vw['others'], vw['asked'] = {}, {}, []
         vw['cells'], vw['thumbs'] = {}, {}         # the addresses follow the NLI breaker as it is now
         crumbs_row.clear()
         with crumbs_row:
@@ -3455,12 +3852,14 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
                     if multi:
                         whole_row(leaves)
                     kind = {'table': 'stp-table' + (' stp-multi' if multi else ''),
-                            'gallery': f'stp-gallery stp-size-{vw["size"]}'}.get(vw['view'], 'stp-grid')
+                            'gallery': f'stp-gallery stp-size-{vw["size"]}' + (' stp-every' if vw['every'] else '')}.get(vw['view'], 'stp-grid')
                     with ui.element('div').classes(f'stp-list {kind}').props(
                             f'data-col="{_attr(leaves["filter_key"])}"') as holder:
                         if not multi:                  # the selected row is an option of this list
                             holder.props.update({'role': 'listbox', 'aria-label': leaves['title']})
                         fill_leaves(leaves)
+                    if vw['every'] and vw['view'] == 'gallery':
+                        holder.on('stp-seen', images_wanted, ['detail'])
                     parts[leaves['filter_key']] = {'list': holder, 'title': heading}
         after_draw()
         if st['highlight']:

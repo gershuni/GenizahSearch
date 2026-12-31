@@ -30,6 +30,7 @@ from desktop.joins_parts import (
 )
 from desktop.joins_sentence import Ask, fill_sentence
 from genizah_core import tr
+from shared.torn_lines import limits_note
 from shared.transcription_credits import MIDRASH_V08_NAME
 
 SIDES = (("left", "Left side"), ("right", "Right side"), ("top", "Top"), ("bottom", "Bottom"))
@@ -179,6 +180,9 @@ class FillForm(QWidget):
         layout.setSpacing(8)
         layout.addWidget(line(Group(strong(tr("Where is it torn?"))), Group(*self.buttons.values(), gap=4)))
         layout.addWidget(self._scroll, 1)
+        self.limits = Muted()
+        self.limits.hide()
+        layout.addWidget(self.limits)
         layout.addWidget(Muted(tr("Two words in each of three or four lines work best. They need not be beside exactly "
                                   "the right line: the transcription may count the lines differently.")))
         self.foot = line(*(Group(widget) for widget in before), Group(*self.options.values(), self.other_tick, gap=14),
@@ -444,7 +448,14 @@ class FillForm(QWidget):
         self.other_tick.setEnabled(back is not None or not self._shown)
         return back
 
+    def _say_limits(self) -> None:
+        """What is typed beyond what the search reads, said under the boxes."""
+        said = limits_note(self.places(), tr)
+        self.limits.setText(said)
+        self.limits.setVisible(bool(said))
+
     def _draw(self, focused: Optional[tuple[int, str, int]] = None) -> None:
+        self._say_limits()
         focused = focused or self._writing()
         at = self._scroll.verticalScrollBar().value()
         self._titles, self.boxes, self.edge_ticks = [], {}, {}
@@ -567,6 +578,7 @@ class FillForm(QWidget):
             words[index] = text
             if side in ("left", "right"):
                 self._note(page, own_lines(self.text if page == self.page else self._other_text))
+            self._say_limits()
             self.changed.emit()
         box.textChanged.connect(typed)
         box.entered.connect(self.entered)

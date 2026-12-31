@@ -14,7 +14,7 @@ counts a press as how 'stem', never the word.
 from __future__ import annotations
 
 from dataclasses import replace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from nicegui import ui
@@ -95,7 +95,6 @@ def _run(driver, blau, friedman, lang='en'):
             patch.object(browse, 'get_arabic_service', return_value=_lane(available=False)), \
             patch.object(browse, 'get_friedman_service', return_value=friedman), \
             patch('shared.nli_crossref_service.get_nli_crossref_service', return_value=crossref), \
-            patch.object(browse, 'load_connected_fragments_into', AsyncMock()), \
             patch.object(browse.GlobalAuthState, 'is_logged_in', return_value=False):
         _run_home_smoke(driver, lang=lang)
 
@@ -221,7 +220,6 @@ def test_no_stem_field_where_only_lane_is_served():
             patch.object(browse, 'get_arabic_service', return_value=lane), \
             patch.object(browse, 'get_friedman_service', return_value=friedman), \
             patch('shared.nli_crossref_service.get_nli_crossref_service', return_value=crossref), \
-            patch.object(browse, 'load_connected_fragments_into', AsyncMock()), \
             patch.object(browse.GlobalAuthState, 'is_logged_in', return_value=False):
         _run_home_smoke(driver, lang='en')
 
@@ -446,7 +444,6 @@ def test_a_dictionary_switched_to_editors_only_is_on_the_page_for_an_editor_alon
             patch.object(browse, 'get_arabic_service', return_value=lane), \
             patch.object(browse, 'get_friedman_service', return_value=friedman), \
             patch('shared.nli_crossref_service.get_nli_crossref_service', return_value=crossref), \
-            patch.object(browse, 'load_connected_fragments_into', AsyncMock()), \
             patch.object(browse.GlobalAuthState, 'is_logged_in', return_value=editor), \
             patch.object(browse.GlobalAuthState, 'is_editor', return_value=editor):
         _run_home_smoke(driver, lang='en')

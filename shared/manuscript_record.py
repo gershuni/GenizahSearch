@@ -297,7 +297,7 @@ def copying_gaps(detail: dict) -> tuple:
 
 def catalogue_units(detail: dict) -> list:
     """The catalogue detail grouped by catalogue record: [{rec_id, record (or None), fields
-    {label: [values]}, sizes, frames, running_titles}], records first in their own order, then
+    {label: [values]}, sizes, frames, running_titles, mentions}], records first in their own order, then
     any record id that only the child tables name."""
     keyed = ('fields', 'sizes', 'textual_frames', 'running_titles')
 
@@ -312,7 +312,7 @@ def catalogue_units(detail: dict) -> list:
         return {'rec_id': rec_id, 'record': record,
                 'fields': {label: values for label, values in fields.items() if values},
                 'sizes': list(child('sizes') or []), 'frames': list(child('textual_frames') or []),
-                'running_titles': list(child('running_titles') or [])}
+                'running_titles': list(child('running_titles') or []), 'mentions': list(child('mentions') or [])}
 
     units, seen = [], set()
     for record in detail.get('records') or []:
@@ -347,12 +347,12 @@ def size_text(size: dict) -> str:
 
 # ---------------------------------------------------------------- credits
 
-def automatic_transcription_credit():
+def automatic_transcription_credit(uid=None):
     """The credit of the search index's texts, the MiDRASH automatic transcriptions, as every
     surface gives it (shared/transcription_credits.py: heading and citation rows, never
-    translated)."""
-    from shared.transcription_credits import resolve_transcription_credit
-    return resolve_transcription_credit(None, lang='en')
+    translated). *uid*: of that page's text alone, whose correction it states."""
+    from shared.transcription_credits import resolve_transcription_credit, shown_info
+    return resolve_transcription_credit(shown_info(None, uid), lang='en')
 
 
 def edition_credit(row: dict, provider: str):

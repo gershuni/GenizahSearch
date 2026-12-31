@@ -256,6 +256,25 @@ class TestGetMeasurements:
         assert result["summary"] is None
 
 
+class TestByTheRuler:
+    """A photograph whose ruler was read gives its lengths by it (shared/manchester_scale.py)."""
+
+    def _computed(self, service, monkeypatch, rulers):
+        from shared import manchester_scale
+        monkeypatch.setattr(manchester_scale, "_read", lambda: rulers)
+        return {row["FGP"]: row for row in service.get_measurements("990001")["computed"]}
+
+    def test_the_lengths_are_by_the_ruler(self, measurement_service, monkeypatch):
+        rows = self._computed(measurement_service, monkeypatch, {"FGP001": 150})
+        assert rows["FGP001"]["Page_Width_cm"] == pytest.approx(31.0)
+        assert rows["FGP001"]["Avg_Line_Height_Text_mm"] == pytest.approx(7.0)
+        assert rows["FGP001"]["Num_Lines"] == 25
+        assert rows["FGP002"]["Page_Width_cm"] == pytest.approx(15.8)
+
+    def test_a_ruler_that_could_not_be_read_leaves_the_photograph_out(self, measurement_service, monkeypatch):
+        assert set(self._computed(measurement_service, monkeypatch, {"FGP001": None})) == {"FGP002"}
+
+
 class TestHasMeasurements:
     """Test FjmsService.has_measurements()."""
 

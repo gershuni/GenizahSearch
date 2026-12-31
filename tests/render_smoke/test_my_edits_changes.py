@@ -121,3 +121,15 @@ def test_a_review_says_who_and_when_so_that_the_reader_is_told(my_edits, monkeyp
         [(id_, data)] = saved
         assert (id_, data['status'], data['reviewed_by']) == (1, status, 'user-1') and data['reviewed_at']
     _go(steps)
+
+
+def test_logout_here_signs_out_as_the_menu_does(my_edits, monkeypatch):
+    from web import sign_out
+    done = []
+    monkeypatch.setattr(sign_out, 'do_logout', lambda: done.append('signed out'))
+
+    async def steps(user):
+        await _open(user, '/_test/my-edits')
+        _click(user, _button(user, 'Logout'))
+        assert await _until(lambda: done == ['signed out'])
+    _go(steps)

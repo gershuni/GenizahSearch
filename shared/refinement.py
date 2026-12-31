@@ -21,6 +21,8 @@ import dataclasses
 from dataclasses import dataclass, field
 from typing import Optional
 
+from shared.same_manuscript import both_records
+
 
 @dataclass
 class RefinementStep:
@@ -111,7 +113,8 @@ def compute_effective_restrict(
         return refinement_restrict
     if refinement_restrict is None:
         return filter_restrict
-    return filter_restrict & refinement_restrict
+    # Either may name the other record of a manuscript that has two.
+    return both_records(filter_restrict) & both_records(refinement_restrict)
 
 
 def truncate_chain(chain: list[RefinementStep], index: int) -> list[RefinementStep]:

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """A numberless shelfmark's heading on the website (shared/heading_shelfmark.py), and its call sites:
-the catalogue loader (``MetadataManager._load_csv_bank``), which keeps the shelfmark itself, and the
-plain record page (``/manuscript/<sys_id>``). Browse's served head, written title and visible heading
+the catalogue loader (``MetadataManager._load_csv_bank``), which shows these records by their own number
+in both apps already (shared/shown_shelfmark.py), and the plain record page (``/manuscript/<sys_id>``). Browse's served head, written title and visible heading
 are rendered in tests/render_smoke/test_browse_heading_shelfmark_render_smoke.py.
 
 The rows are the catalogue's own (libraries.csv, 2026-12-14), cut to what each case needs.
@@ -139,21 +139,29 @@ def loaded(tmp_path, monkeypatch):
     return mm
 
 
-def test_the_loader_adds_the_heading_and_keeps_the_shelfmark(loaded):
+def test_the_loader_shows_the_number_itself_so_no_heading_is_needed(loaded):
     bank = loaded.csv_bank
-    assert bank[GASTER_205]["shelfmark"] == "Gaster, Moses Collection"
-    assert bank[GASTER_205]["heading_shelfmark"] == "Gaster Printed series 205"
-    assert bank[GASTER_161]["heading_shelfmark"] == "Gaster Printed series 161"
-    for sid in ("990053210470205171", KAUFMANN[0]):
-        assert "heading_shelfmark" not in bank[sid]
+    assert bank[GASTER_205]["shelfmark"] == "Gaster Printed series 205"
+    assert bank[GASTER_161]["shelfmark"] == "Gaster Printed series 161"
+    assert bank[KAUFMANN[0]]["shelfmark"] == "Ms. XI"          # two numbers of its own: not chosen between
+    assert not any("heading_shelfmark" in row for row in bank.values())
 
 
-def test_what_reads_the_shelfmark_is_unchanged(loaded):
-    """Lookup, the Shelfmark search and the CUDL identity read the shelfmark, not the heading."""
-    assert loaded.get_meta_for_id(GASTER_205)[0] == "Gaster, Moses Collection"
+def test_the_loader_heads_a_record_its_library_is_not_written_out_for(tmp_path, monkeypatch):
+    from shared.config import Config
+    from shared.metadata_manager import MetadataManager
+    sid = "990053781310205171"
+    monkeypatch.setattr(Config, "LIBRARIES_CSV", str(_write_libraries(
+        tmp_path / "libraries.csv", [(sid, "Manchester", "Gaster Printed series 205 | Ms. Gaster")])))
+    mm = MetadataManager()
+    mm._load_csv_bank(build_alias=False)
+    assert mm.csv_bank[sid]["shelfmark"] == "Ms. Gaster"
+    assert mm.csv_bank[sid]["heading_shelfmark"] == "Gaster Printed series 205"
+
+
+def test_the_collections_name_still_finds_them(loaded):
+    assert loaded.get_meta_for_id(GASTER_205)[0] == "Gaster Printed series 205"
     assert set(loaded.search_by_meta("Gaster, Moses Collection", "shelfmark")) == {GASTER_205, GASTER_161}
-    names, code = loaded.cambridge_record_names(GASTER_205)
-    assert code == "Manchester" and names[0] == "Gaster, Moses Collection"
 
 
 # ---------------------------------------------------------------- the plain record page

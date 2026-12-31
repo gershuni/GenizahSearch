@@ -120,6 +120,27 @@ def test_a_page_without_a_transcription_still_has_boxes():
     assert _boxes(root)
 
 
+def test_the_form_says_what_the_search_leaves_out():
+    from shared.torn_lines import MAX_PLACES, MAX_WORDS
+    form, root, _changes = _form(text='\n'.join(['word'] * (MAX_PLACES + 1)))
+    note, = _marked(root, 'joins-fill-limits')
+    assert not note.visible
+    boxes = _boxes(root)
+    boxes[0].set_value(' '.join(['aa'] * MAX_WORDS))
+    assert not note.visible
+    boxes[0].set_value(' '.join(['aa'] * (MAX_WORDS + 1)))
+    assert note.visible and str(MAX_WORDS) in note.text
+    boxes[0].set_value('aa')
+    assert not note.visible
+    for box in boxes[1:]:
+        assert not note.visible
+        box.set_value('aa')
+    assert note.visible and str(MAX_PLACES) in note.text and str(MAX_WORDS) not in note.text
+    form._toggle_side('right')
+    form._toggle_side('left')               # a side that was taken off is not searched
+    assert not note.visible
+
+
 def test_words_stay_with_their_page_and_side():
     form, root, _changes = _form()
     _boxes(root)[0].set_value('aa')

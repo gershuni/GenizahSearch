@@ -832,6 +832,9 @@ def _on(name: str) -> bool:
     if name == 'image_scale':
         from shared.image_scale import image_scale_enabled
         return image_scale_enabled()
+    if name == 'reading_differences':
+        from shared.reading_differences import reading_differences_enabled
+        return reading_differences_enabled() and _word_places_served()
     if name == 'gap_tool':
         from shared.gap_tool import gap_tool_enabled
         return gap_tool_enabled()

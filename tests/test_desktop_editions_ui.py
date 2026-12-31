@@ -266,11 +266,12 @@ class _Dialog:
         self.find_ms_input = SimpleNamespace(text=lambda: "")
         self._rd_edition_target = EditionTarget.from_row(row)
         self._rd_update_calls = []
+        self.info_pane = SimpleNamespace(add=lambda *a, **k: None)
         for name in ("_on_rd_pgp_loaded", "_rd_display_pgp_text", "_mark_search_hits", "_htmlify",
                      "_refresh_find_highlights", "_rd_page_key", "_rd_show_edition_notice"):
             setattr(self, name, MethodType(getattr(ResultDialog, name), self))
 
-    def _update_rd_pgp_button(self, doc):
+    def _rd_take_pgp_address(self, doc):
         pass
 
 
@@ -417,9 +418,7 @@ class _Browse(SaysInPassing):
         self.browse_find_input = SimpleNamespace(text=lambda: "")
         self.current_browse_sid, self.current_browse_volume_ie, self.current_browse_p = KEY
         self.searcher = _Engine()
-        self.txt_b_extended_info = QTextBrowser()
-        self.btn_b_ext_info = QPushButton()
-        self._browse_enriched_html = ""
+        self.browse_info = SimpleNamespace(pane=SimpleNamespace(add=lambda *a, **k: None))
         self.browse_original_page_text = ""
         self._browse_edition_target = EditionTarget.from_row(row)
         self.parent = _Parent(*items)
@@ -430,9 +429,6 @@ class _Browse(SaysInPassing):
 
     def _update_browse_pgp_button(self, doc):
         pass
-
-    def _build_pgp_extended_info_html(self, doc, **kw):
-        return ""
 
     def _update_joins_dropdown(self):
         pass
@@ -508,7 +504,8 @@ def test_browses_find_parallels_sends_the_edition_on_screen(resolver):
     b.meta_mgr = SimpleNamespace(nli_cache={})
     b.btn_b_all = SimpleNamespace(isChecked=lambda: False)
     b.current_browse_internal_idx = 0
-    b.searcher.get_browse_page = lambda sid, absolute_index=None, volume_ie=None: {"text": "the automatic transcription"}
+    b.searcher.get_browse_page = lambda sid, p_num=None, absolute_index=None, volume_ie=None: {
+        "text": "the automatic transcription"}
     sent = _sent_to_composition(b)
     for name in ("browse_search_parallels", "_browse_text_for_parallels"):
         setattr(b, name, MethodType(getattr(GenizahGUI, name), b))

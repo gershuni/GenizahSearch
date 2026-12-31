@@ -18,8 +18,41 @@ import time
 
 from shared.browse_map_utils import normalize_shelfmark
 from shared.config import Config
+from shared.shown_shelfmark import former_of, shown_now
 
 LOGGER = logging.getLogger("genizah." + __name__)
+
+
+def records_by_name(details) -> dict:
+    """``{SHELFMARK: [sys_ids]}`` of joined fragments' ``fragment_details`` (dictionaries, or a client's objects), in
+    their order: two records may be shown by one shelfmark."""
+    named = {}
+    for detail in details or []:
+        value = detail.get if isinstance(detail, dict) else lambda field, of=detail: getattr(of, field, None)
+        sys_id = str(value('sys_id') or value('document_id') or '')
+        ids = named.setdefault((value('shelfmark') or '').upper(), [])
+        if sys_id and sys_id not in ids:
+            ids.append(sys_id)
+    return named
+
+
+def next_record(named: dict, shelfmark: str):
+    """The record of a fragment listed as *shelfmark*, from ``records_by_name``: of two, the first is the first one
+    listed so, and the second the next. None where its joins do not name it."""
+    ids = named.get((shelfmark or '').upper()) or [None]
+    return ids.pop(0) if len(ids) > 1 else ids[0]
+
+
+def joined_directly(joins, shelfmark: str, sys_id: str) -> set:
+    """What *joins* join to that manuscript itself: the records, and the SHELFMARKS of those saved without one."""
+    direct, me = set(), (shelfmark or '').upper()
+    for join in joins or []:
+        a, b = (((join.get(name) or '').upper(), str(join.get(doc) or ''))
+                for name, doc in (('fragment_a', 'document_id_a'), ('fragment_b', 'document_id_b')))
+        for (name, record), (other, others_record) in ((a, b), (b, a)):
+            if record == str(sys_id) if record else name == me:
+                direct.add(others_record or other)
+    return direct
 
 
 class JoinsManager:
@@ -150,19 +183,44 @@ class JoinsManager:
 
         return joins
 
-    def get_connected_fragments(self, shelfmark: str) -> dict:
+    @staticmethod
+    def _as_shown(join: dict) -> dict:
+        """*join* with its fragments' shelfmarks as they are shown now (shared/shown_shelfmark.py)."""
+        return {**join, **{key: shown_now(join.get(doc), join[key])
+                           for key, doc in (('fragment_a', 'document_id_a'), ('fragment_b', 'document_id_b')) if join.get(key)}}
+
+    @staticmethod
+    def _details(joins: list) -> list:
+        """The records the joins name, each with its shelfmark: two may be shown by one (``records_by_name``)."""
+        names = {}
+        for join in joins:
+            for key, doc in (('fragment_a', 'document_id_a'), ('fragment_b', 'document_id_b')):
+                if join.get(key) and join.get(doc):
+                    names.setdefault(str(join[doc]), join[key])
+        return [{'shelfmark': name, 'document_id': sys_id} for sys_id, name in names.items()]
+
+    def get_connected_fragments(self, shelfmark: str, document_id: str = None) -> dict:
         """
         Get all fragments connected to this shelfmark (BFS through joins).
         Returns dict with 'fragments' list and 'joins' list.
+
+        With *document_id*, the record the shelfmark is of: its joins under the shelfmark it was shown by
+        before are found too, and a join of another record of the same shelfmark is not its.
         """
         normalized = self._normalize_shelfmark(shelfmark)
+        own = {normalized, self._normalize_shelfmark(former_of(document_id))} - {''}
+
+        def is_another_records(join: dict) -> bool:
+            ends = [join.get(doc) for key, doc in (('fragment_a', 'document_id_a'), ('fragment_b', 'document_id_b'))
+                    if self._normalize_shelfmark(join.get(key, '')) in own]
+            return bool(document_id and ends) and all(end and str(end) != str(document_id) for end in ends)
         LOGGER.debug(f"get_connected_fragments: input='{shelfmark}', normalized='{normalized}'")
         LOGGER.debug(f"  Available normalized keys: {list(self.data['by_normalized'].keys())[:10]}...")  # First 10
 
         # BFS to find all connected fragments
         visited_fragments = set()
         visited_joins = set()
-        queue = [normalized]
+        queue = [normalized, *sorted(own - {normalized})]
 
         while queue:
             current = queue.pop(0)
@@ -175,9 +233,11 @@ class JoinsManager:
             for join_id in join_ids:
                 if join_id in visited_joins:
                     continue
+                join = self.data['joins'].get(join_id)
+                if join and is_another_records(join):
+                    continue
                 visited_joins.add(join_id)
 
-                join = self.data['joins'].get(join_id)
                 if not join:
                     continue
 
@@ -195,6 +255,7 @@ class JoinsManager:
         for join_id in visited_joins:
             join = self.data['joins'].get(join_id)
             if join:
+                join = self._as_shown(join)
                 joins.append(join)
                 for key in ['fragment_a', 'fragment_b']:
                     orig = join.get(key, '')
@@ -208,6 +269,7 @@ class JoinsManager:
         return {
             'shelfmark': shelfmark,
             'fragments': fragments,
+            'fragment_details': self._details(joins),
             'joins': joins,
             'total_fragments': len(fragments),
             'total_joins': len(joins)
@@ -269,6 +331,7 @@ class JoinsManager:
         for join_id in visited_joins:
             join = self.data['joins'].get(join_id)
             if join:
+                join = self._as_shown(join)
                 joins.append(join)
                 # Map document_id to shelfmark
                 for doc_key, shelf_key in [('document_id_a', 'fragment_a'), ('document_id_b', 'fragment_b')]:
@@ -282,6 +345,7 @@ class JoinsManager:
         return {
             'document_id': document_id,
             'fragments': fragments,
+            'fragment_details': self._details(joins),
             'joins': joins,
             'total_fragments': len(fragments),
             'total_joins': len(joins)

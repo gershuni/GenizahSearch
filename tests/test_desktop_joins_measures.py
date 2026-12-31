@@ -524,7 +524,7 @@ def test_another_fragment_is_asked_of_anew_and_the_measurement_waits_for_its_own
 # -- off, light and dark --------------------------------------------------------------------------------------
 
 def test_off_there_is_nothing_of_it_and_nothing_is_read(open_lab, monkeypatch):
-    monkeypatch.delenv("IMAGE_SCALE_ENABLED")
+    monkeypatch.setenv("IMAGE_SCALE_ENABLED", "0")
     lab = open_lab(MEASURED)
     pane = lab.pane
     assert lab.catalogue.asked == [] and pane.measures is None and pane.view.measured is None

@@ -35,7 +35,7 @@ from shared.best_text import TextCredit  # noqa: E402
 from shared.shelfmark_tree_rows import FIELDS, STORAGE_KEY
 from shared.shelfmark_tree_selection import members_function
 from shared.shelfmark_tree_service import ShelfmarkTreeService
-from tests.shelfmark_tree_fixture import SYS, build_fixture
+from tests.shelfmark_tree_fixture import SYS, build_fixture, settle_loads
 
 pytestmark = pytest.mark.gui
 
@@ -93,6 +93,7 @@ def _open(svc, start="vol:100", width=1240, height=760, **kw):
 def _close(dialog):
     dialog.reject()
     dialog.deleteLater()
+    settle_loads(_APP)
     _APP.processEvents()
 
 
@@ -561,6 +562,84 @@ def test_switching_views_keeps_the_readers_place(svc, monkeypatch, _isolated_pro
         _APP.processEvents()
         rect = panel.gallery.visualItemRect(panel.tiles[top.sys_id][0])
         assert rect.intersects(panel.gallery.viewport().rect()) and panel.gallery.verticalScrollBar().value() > 0
+    finally:
+        _close(dialog)
+
+
+def _rest(times=12):
+    for _ in range(times):
+        _wait(lambda: False, 0.02)
+
+
+def _seen(panel, sid):
+    """Whether the manuscript's first tile or row is in sight, and whole in the thumbnails and the list."""
+    view = panel.active()
+    items = ([view.item(r, 1) for r in panel.table_rows[sid]] if view is panel.table
+             else [view.item(i) for i in range(view.count()) if view.item(i).data(_ROW).sys_id == sid])
+    rect, sight = view.visualItemRect(items[0]), view.viewport().rect()
+    return rect.intersects(sight) if view is panel.table else sight.contains(rect.center())
+
+
+@pytest.mark.parametrize('view', ['gallery', 'table', 'list'])
+@pytest.mark.parametrize('n', [3, 5])
+def test_opened_at_a_manuscript_it_is_in_sight(svc, monkeypatch, _isolated_profile, view, n):
+    """The scroll ran in the room before the dialog was shown (one tile a row); with three a row the
+    thumbnails stood at their end."""
+    _isolated_profile[STORAGE_KEY] = {'view': view, 'size': 's'}
+    monkeypatch.setattr(picker, '_thumbnail_image', lambda sid, meta, *_w: None)
+    monkeypatch.setattr(picker, 'row_details', _fake_rows)
+    dialog = _open(svc, start=SYS['as2'][n], height=460)
+    try:
+        _rest()
+        assert dialog.leaf_panel.view == view and _seen(dialog.leaf_panel, SYS['as2'][n])
+    finally:
+        _close(dialog)
+
+
+@pytest.mark.parametrize('n', [3, 5])
+def test_a_switch_to_the_thumbnails_has_the_chosen_manuscript_in_sight(svc, monkeypatch, _isolated_profile, n):
+    """The columns beside the thumbnails go with the switch, so their room grows after the scroll; and the
+    place kept is the chosen shelfmark's where it was in sight, not that of the view's first row."""
+    _isolated_profile[STORAGE_KEY] = {'view': 'list', 'size': 's'}
+    monkeypatch.setattr(picker, '_thumbnail_image', lambda sid, meta, *_w: None)
+    here = SYS['as2'][n]
+    dialog = _open(svc, start=here, height=460)
+    try:
+        panel = dialog.leaf_panel
+        _rest()
+        before = panel.width()
+        panel.view_buttons['gallery'].click()
+        _rest()
+        assert panel.width() > before + 100 and panel.gallery.verticalScrollBar().value() > 0
+        assert _seen(panel, here)
+        panel.view_buttons['list'].click()
+        _rest()
+        assert _seen(panel, here)
+    finally:
+        _close(dialog)
+
+
+def test_the_reader_s_scroll_is_not_taken_back_when_the_window_changes(svc, monkeypatch, _isolated_profile):
+    _isolated_profile[STORAGE_KEY] = {'view': 'gallery', 'size': 's'}
+    monkeypatch.setattr(picker, '_thumbnail_image', lambda sid, meta, *_w: None)
+    here = SYS['as2'][5]
+    dialog = _open(svc, start=here, height=460)
+    try:
+        panel = dialog.leaf_panel
+        _rest()
+        dialog.resize(1240, 470)                         # not scrolled: the chosen one stays in sight
+        _rest()
+        assert _seen(panel, here)
+        bar = panel.gallery.verticalScrollBar()
+        dialog.resize(1240, 460)
+        bar.triggerAction(bar.SliderAction.SliderToMinimum)          # as the wheel and the bar do, at once
+        _rest()
+        assert bar.value() == 0 and not _seen(panel, here)
+        panel.gallery.scrollToBottom()                               # as the arrow keys do
+        bottom = bar.value()
+        dialog.resize(1240, 455)
+        _rest()
+        assert bar.value() >= bottom
     finally:
         _close(dialog)
 

@@ -31,11 +31,11 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # (file, top-level class or function, or None for the whole file) -> ceiling in lines
 CEILINGS = {
-    ("genizah_app.py", None): 34969,  # the bars of a start and pointing (desktop/show_me.py, whats_new_tour.py, notice_order.py)
-    ("genizah_app.py", "GenizahGUI"): 32672,  # the same
+    ("genizah_app.py", None): 33849,  # what is known about a manuscript is desktop/browse_info.py
+    ("genizah_app.py", "GenizahGUI"): 31545,  # which joined fragment is which is shared/joins_manager.py
     ("web/pages/search.py", "create_search_page"): 7118,  # +3: the catalogue count after a short text search's rows (InputNotice.offer_catalogue_also)
     ("web/pages/parallels.py", "create_parallels_page"): 6506,  # +1: marked words, four one-line calls into parallels_cues
-    ("web/pages/browse.py", "create_browse_page"): 5453,  # -106: the desk's viewer script to web/static/reading_desk_viewer.js
+    ("web/pages/browse.py", "create_browse_page"): 4655,  # -11: the card's previous and next to web/pages/browse_toolbars.py
     ("web/pages/joins_lab.py", "create_joins_lab_page"): 4128,
     ("web/pages/puzzle.py", "create_puzzle_page"): 2686,
 }

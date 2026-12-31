@@ -622,7 +622,6 @@ def window(slot_errors, monkeypatch):
     w._responsa_expanded_count = 0
     w._search_was_cancelled = False
     w.last_search_query = "word"
-    w.hovered_row = -1
     w.search_thread = None
     w.searcher = None
     w.meta_loader = None

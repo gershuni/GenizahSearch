@@ -1,0 +1,534 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?><searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/">
+  <version>1.2</version>
+  <numberOfRecords>7</numberOfRecords>
+  <records>
+    <record>
+      <recordSchema>marcxml</recordSchema>
+      <recordPacking>xml</recordPacking>
+      <recordData>
+        <record xmlns="http://www.loc.gov/MARC21/slim">
+          <leader>05250ntm a2200553 a 4500</leader>
+          <controlfield tag="001">990000639390205171</controlfield>
+          <datafield ind1=" " ind2=" " tag="041">
+            <subfield code="a">heb</subfield>
+          </datafield>
+          <datafield ind1="0" ind2=" " tag="100">
+            <subfield code="a">יוסף בן אהרן מלך תוגרמי</subfield>
+            <subfield code="9">heb</subfield>
+            <subfield code="8">PreferredLanguageHeading</subfield>
+          </datafield>
+          <datafield ind1="1" ind2="0" tag="245">
+            <subfield code="a">אגרת יוסף בן אהרן מלך תוגרמי אל חסדאי בן יצחק.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="260">
+            <subfield code="c">מאה י"ב-י"ג.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="300">
+            <subfield code="a">עמ' 45-52.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="500">
+            <subfield code="a">בכה"י: "כתב יוסף המלך בן אהרון המלך התוגרמי ... אל חסדאי ראש כלה בר יצחק בר עזרא"</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="581">
+            <subfield code="a">פורסם ב"קול מבשר" קושטא של"ז. פורסמה מכתב יד זה על ידי א"א הרכבי, מאסף נדחים, מהדורת ירושלים תש"ל, קונטרס 8, עמ' 117-122. מקביל לו בכ"י אוקספורד בודלי 2545.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="581">
+            <subfield code="a">דיון מסכם ומקיף על ההתכתבות בין חסדאי אבן שפרוט למלך הכוזרים ראה: בספרם של נ' גולב ופריצ'ק, המתיחס לכה"י בעמ' 76 הערה 3.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="581">
+            <subfield code="a">Cf. N. Golb and O. Pritsak, Khazarian Hebrew Ducuments of the Tenth Century, Ithaca 1982, pp. 75-156.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="500">
+            <subfield code="a">נושא נוסף: אגרות</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="561">
+            <subfield code="a">אוסף פירקוביץ השני.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2="7" tag="655">
+            <subfield code="a">Personal correspondence</subfield>
+            <subfield code="9">lat</subfield>
+            <subfield code="2">nli</subfield>
+            <subfield code="8">PreferredLanguageHeading</subfield>
+          </datafield>
+          <datafield ind1=" " ind2="7" tag="655">
+            <subfield code="a">Cairo Genizah fragments (Possible)</subfield>
+            <subfield code="9">lat</subfield>
+            <subfield code="2">nli</subfield>
+            <subfield code="8">PreferredLanguageHeading</subfield>
+          </datafield>
+          <datafield ind1="1" ind2="8" tag="773">
+            <subfield code="w">990000639330205171</subfield>
+            <subfield code="t">קובץ.</subfield>
+            <subfield code="4">ANA</subfield>
+          </datafield>
+          <datafield ind1="0" ind2=" " tag="700">
+            <subfield code="a">חסדאי בן יצחק בן עזרא ראש כלה</subfield>
+            <subfield code="9">heb</subfield>
+            <subfield code="e">(אליו)</subfield>
+            <subfield code="8">PreferredLanguageHeading</subfield>
+          </datafield>
+          <datafield ind1="4" ind2=" " tag="856">
+            <subfield code="z">For transcription of text, click here</subfield>
+            <subfield code="u">http://maagarim.hebrew-academy.org.il/Pages/PMain.aspx?misyzira=830001</subfield>
+          </datafield>
+          <datafield ind1="1" ind2=" " tag="942">
+            <subfield code="a">The National Library of Russia</subfield>
+            <subfield code="x">St. Petersburg</subfield>
+            <subfield code="c">Russia</subfield>
+            <subfield code="9">lat</subfield>
+            <subfield code="z">Ms. EVR II A 157</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="958">
+            <subfield code="a">מזרחית</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="967">
+            <subfield code="a">כוזרים</subfield>
+          </datafield>
+        </record>
+      </recordData>
+      <recordIdentifier>990000639390205171</recordIdentifier>
+      <recordPosition>1</recordPosition>
+    </record>
+    <record>
+      <recordSchema>marcxml</recordSchema>
+      <recordPacking>xml</recordPacking>
+      <recordData>
+        <record xmlns="http://www.loc.gov/MARC21/slim">
+          <leader>06920ntm a2200601 a 4500</leader>
+          <controlfield tag="001">990000639340205171</controlfield>
+          <datafield ind1=" " ind2=" " tag="041">
+            <subfield code="a">heb</subfield>
+          </datafield>
+          <datafield ind1="0" ind2="0" tag="245">
+            <subfield code="a">ילקוט מדרשים קדום.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="260">
+            <subfield code="c">מאה י"ב-י"ג.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="300">
+            <subfield code="a">עמ' 1-10.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="500">
+            <subfield code="a">בין השאר מדרש על תפילות העמידה (1-4) מדרש עם פתיחתא של "ר' תנחומה" (4).</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="500">
+            <subfield code="a">בסופו (ד, 9-10): "כב' גד' קדש' מרינו ורבינו יוסף הכהן ראש ישיבת גאון יעקב המכובד ומרי יאשיה אב בית דין ומרי יצחק אחיו השלישי ומרי שמואל בן עזרון נ'נ'" - זוהי רשימת ראשי הישיבה הארץ ישראלית במאה העשירית.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="561">
+            <subfield code="a">אוסף פירקוביץ השני.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="581">
+            <subfield code="a">ראה: מ' גיל, לתולדות גאוני ארץ ישראל, תרביץ, מד (תשל"ה), עמ' 144-150, לענין כתב יד זה, שם, עמ' 150, הערה 33; הנ"ל, ארץ ישראל בתקופה המוסלמית הראשונה, א, עמ' 542.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="581">
+            <subfield code="a">המדרש שבעמודים 1- 4 פורסם מכאן ע"י מאן HUCA XIV (1939) דפים 320-325. המדרש "שמעו דר' תנחומא שבעמודים 4 -8 פורסם בידי י' ליס, גנזי תלמוד ומדרש, פתח-תקוה תשמ"ח, ח"ב עמ' 8- 16. המדרש לפרשת בראשית שבעמ' 8 - 9 המתחיל "אם בחוקותי" פורסם בידי ליס, שם עמ' 16- 19.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="500">
+            <subfield code="a">נושא נוסף: מדרש. אגדה</subfield>
+          </datafield>
+          <datafield ind1=" " ind2="7" tag="650">
+            <subfield code="a">Midrash</subfield>
+            <subfield code="9">lat</subfield>
+            <subfield code="2">nli</subfield>
+            <subfield code="8">PreferredLanguageHeading</subfield>
+          </datafield>
+          <datafield ind1=" " ind2="7" tag="655">
+            <subfield code="a">Cairo Genizah fragments (Possible)</subfield>
+            <subfield code="9">lat</subfield>
+            <subfield code="2">nli</subfield>
+            <subfield code="8">PreferredLanguageHeading</subfield>
+          </datafield>
+          <datafield ind1="0" ind2=" " tag="740">
+            <subfield code="a">מדרש תנחומא (ממנו)</subfield>
+          </datafield>
+          <datafield ind1="0" ind2=" " tag="740">
+            <subfield code="a">מדרש תהלים</subfield>
+          </datafield>
+          <datafield ind1="0" ind2=" " tag="740">
+            <subfield code="a">מדרש שמעו</subfield>
+          </datafield>
+          <datafield ind1="0" ind2=" " tag="740">
+            <subfield code="a">דרשה לפרשת בראשית</subfield>
+          </datafield>
+          <datafield ind1="1" ind2="8" tag="773">
+            <subfield code="w">990000639330205171</subfield>
+            <subfield code="t">קובץ.</subfield>
+            <subfield code="4">ANA</subfield>
+          </datafield>
+          <datafield ind1="4" ind2=" " tag="856">
+            <subfield code="z">For transcription of text of pp. 1-3, click here</subfield>
+            <subfield code="u">http://maagarim.hebrew-academy.org.il/Pages/PMain.aspx?misyzira=635002</subfield>
+          </datafield>
+          <datafield ind1="4" ind2=" " tag="856">
+            <subfield code="z">For transcription of text pp. 4-8, click here</subfield>
+            <subfield code="u">http://maagarim.hebrew-academy.org.il/Pages/PMain.aspx?misyzira=417000</subfield>
+          </datafield>
+          <datafield ind1="4" ind2=" " tag="856">
+            <subfield code="z">For transcription of text pp. 8-9, click here</subfield>
+            <subfield code="u">http://maagarim.hebrew-academy.org.il/Pages/PMain.aspx?misyzira=418000</subfield>
+          </datafield>
+          <datafield ind1="1" ind2=" " tag="942">
+            <subfield code="a">The National Library of Russia</subfield>
+            <subfield code="x">St. Petersburg</subfield>
+            <subfield code="c">Russia</subfield>
+            <subfield code="9">lat</subfield>
+            <subfield code="z">Ms. EVR II A 157</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="958">
+            <subfield code="a">מזרחית</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="967">
+            <subfield code="a">עמידה (תפלת ה-)</subfield>
+          </datafield>
+        </record>
+      </recordData>
+      <recordIdentifier>990000639340205171</recordIdentifier>
+      <recordPosition>2</recordPosition>
+    </record>
+    <record>
+      <recordSchema>marcxml</recordSchema>
+      <recordPacking>xml</recordPacking>
+      <recordData>
+        <record xmlns="http://www.loc.gov/MARC21/slim">
+          <leader>04861ntm a2200517 a 4500</leader>
+          <controlfield tag="001">990000639370205171</controlfield>
+          <datafield ind1=" " ind2=" " tag="041">
+            <subfield code="a">heb</subfield>
+          </datafield>
+          <datafield ind1="0" ind2="0" tag="245">
+            <subfield code="a">מדרשים (קטע).</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="260">
+            <subfield code="c">מאה י"ב-י"ג.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="300">
+            <subfield code="a">עמ' 35-40.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="500">
+            <subfield code="a">החלק הרביעי של קובץ מדרשים. כל אחד מהם מתחיל "אחר". חלק זה מתחיל "ויהי בעלות המנחה" (מלכים א יח:לו) על סדר תפילת י"ח ברכות העמידה. שמא סביב י"ח איזוכרי השם במזמור כט (בבלי ברכות כח ע"ב). עמ' 3 (ספרור ישן 37א) אחר- על מזמור ל. אינו מפרש את הפרק על הסדר. נושא משותף חנוכת הבית (לחג חנוכה?). אחריו עמ' 4 (37ב) "אחר " מקטע ממדרש תנחומה לפרשת 'שמעו'.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="500">
+            <subfield code="a">בין השאר מביא דברים בשם "ר' תנחום בי"ר ירמיה" (38), "דרש ר' יששכר דכפר מנדי".</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="561">
+            <subfield code="a">אוסף פירקוביץ השני.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="500">
+            <subfield code="a">נושא נוסף: מדרש. אגדה</subfield>
+          </datafield>
+          <datafield ind1=" " ind2="7" tag="650">
+            <subfield code="a">Midrash</subfield>
+            <subfield code="9">lat</subfield>
+            <subfield code="2">nli</subfield>
+            <subfield code="8">PreferredLanguageHeading</subfield>
+          </datafield>
+          <datafield ind1=" " ind2="7" tag="655">
+            <subfield code="a">Cairo Genizah fragments (Possible)</subfield>
+            <subfield code="9">lat</subfield>
+            <subfield code="2">nli</subfield>
+            <subfield code="8">PreferredLanguageHeading</subfield>
+          </datafield>
+          <datafield ind1="0" ind2=" " tag="740">
+            <subfield code="a">מדרש על תהלים (כט-ל)</subfield>
+          </datafield>
+          <datafield ind1="1" ind2="8" tag="773">
+            <subfield code="w">990000639330205171</subfield>
+            <subfield code="t">קובץ.</subfield>
+            <subfield code="4">ANA</subfield>
+          </datafield>
+          <datafield ind1="4" ind2=" " tag="856">
+            <subfield code="z">For transcription, click here</subfield>
+            <subfield code="u">https://maagarim.hebrew-academy.org.il/Pages/PMain.aspx?mishibbur=635002&amp;page=1</subfield>
+          </datafield>
+          <datafield ind1="1" ind2=" " tag="942">
+            <subfield code="a">The National Library of Russia</subfield>
+            <subfield code="x">St. Petersburg</subfield>
+            <subfield code="c">Russia</subfield>
+            <subfield code="9">lat</subfield>
+            <subfield code="z">Ms. EVR II A 157</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="958">
+            <subfield code="a">מזרחית</subfield>
+          </datafield>
+        </record>
+      </recordData>
+      <recordIdentifier>990000639370205171</recordIdentifier>
+      <recordPosition>3</recordPosition>
+    </record>
+    <record>
+      <recordSchema>marcxml</recordSchema>
+      <recordPacking>xml</recordPacking>
+      <recordData>
+        <record xmlns="http://www.loc.gov/MARC21/slim">
+          <leader>03936ntm a2200505 a 4500</leader>
+          <controlfield tag="001">990000639350205171</controlfield>
+          <datafield ind1=" " ind2=" " tag="041">
+            <subfield code="a">heb</subfield>
+          </datafield>
+          <datafield ind1="0" ind2="0" tag="245">
+            <subfield code="a">מעשה תורה לרבינו הקדוש.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="260">
+            <subfield code="c">מאה י"ב-י"ג.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="300">
+            <subfield code="a">עמ' 10-18.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="340">
+            <subfield code="a">26- 27 שורות לעמוד.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="500">
+            <subfield code="a">בכה"י: "פרקי רבינו הקדוש"</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="500">
+            <subfield code="a">בראשו: "זה מעשה תורה שנאמרו על ידי הקדוש משם רבינו הקדוש".</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="561">
+            <subfield code="a">אוסף פירקוביץ השני.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="581">
+            <subfield code="a">השוה מהדורת מ' היגר, פרקי רבינו הקדוש, חורב, 6 (תש"ב), עמ' 115-149, בסדר ובנוסח שונה מכתב יד זה. רק חלק מהחבור - הסוף חסר.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="581">
+            <subfield code="a">בחלקו נדפס בתוך: ספר ילקוט מדרשים חלק שביעי צפת תשע"ז עמ' רפד - רצא.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="500">
+            <subfield code="a">נושא נוסף: מדרש. אגדה</subfield>
+          </datafield>
+          <datafield ind1=" " ind2="7" tag="650">
+            <subfield code="a">Midrash</subfield>
+            <subfield code="9">lat</subfield>
+            <subfield code="2">nli</subfield>
+            <subfield code="8">PreferredLanguageHeading</subfield>
+          </datafield>
+          <datafield ind1=" " ind2="7" tag="655">
+            <subfield code="a">Cairo Genizah fragments (Possible)</subfield>
+            <subfield code="9">lat</subfield>
+            <subfield code="2">nli</subfield>
+            <subfield code="8">PreferredLanguageHeading</subfield>
+          </datafield>
+          <datafield ind1="1" ind2="8" tag="773">
+            <subfield code="w">990000639330205171</subfield>
+            <subfield code="t">קובץ.</subfield>
+            <subfield code="4">ANA</subfield>
+          </datafield>
+          <datafield ind1="1" ind2=" " tag="942">
+            <subfield code="a">The National Library of Russia</subfield>
+            <subfield code="x">St. Petersburg</subfield>
+            <subfield code="c">Russia</subfield>
+            <subfield code="9">lat</subfield>
+            <subfield code="z">Ms. EVR II A 157</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="958">
+            <subfield code="a">מזרחית</subfield>
+          </datafield>
+        </record>
+      </recordData>
+      <recordIdentifier>990000639350205171</recordIdentifier>
+      <recordPosition>4</recordPosition>
+    </record>
+    <record>
+      <recordSchema>marcxml</recordSchema>
+      <recordPacking>xml</recordPacking>
+      <recordData>
+        <record xmlns="http://www.loc.gov/MARC21/slim">
+          <leader>03302ntm a2200481 a 4500</leader>
+          <controlfield tag="001">990000639380205171</controlfield>
+          <datafield ind1=" " ind2=" " tag="041">
+            <subfield code="a">heb</subfield>
+          </datafield>
+          <datafield ind1="0" ind2="0" tag="245">
+            <subfield code="a">פרק שלום ירושלמי.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="260">
+            <subfield code="c">מאה י"ב-י"ג.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="300">
+            <subfield code="a">עמ' 40-45.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="500">
+            <subfield code="a">בכה"י: "פרק שלום ירושלמי"</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="500">
+            <subfield code="a">מדרש על השלום. קרוב ל"פרק השלום" נוסח א' ונוסח ב' שפרסם היגר במסכתות זעירות (תרפ"ט), אך בשינויים רבים משניהם, וכולל בין השאר מדרש על העמידה.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="561">
+            <subfield code="a">אוסף פירקוביץ השני.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="500">
+            <subfield code="a">נושא נוסף: מדרש. אגדה</subfield>
+          </datafield>
+          <datafield ind1=" " ind2="7" tag="650">
+            <subfield code="a">Midrash</subfield>
+            <subfield code="9">lat</subfield>
+            <subfield code="2">nli</subfield>
+            <subfield code="8">PreferredLanguageHeading</subfield>
+          </datafield>
+          <datafield ind1=" " ind2="7" tag="655">
+            <subfield code="a">Cairo Genizah fragments (Possible)</subfield>
+            <subfield code="9">lat</subfield>
+            <subfield code="2">nli</subfield>
+            <subfield code="8">PreferredLanguageHeading</subfield>
+          </datafield>
+          <datafield ind1="1" ind2="8" tag="773">
+            <subfield code="w">990000639330205171</subfield>
+            <subfield code="t">קובץ.</subfield>
+            <subfield code="4">ANA</subfield>
+          </datafield>
+          <datafield ind1="1" ind2=" " tag="942">
+            <subfield code="a">The National Library of Russia</subfield>
+            <subfield code="x">St. Petersburg</subfield>
+            <subfield code="c">Russia</subfield>
+            <subfield code="9">lat</subfield>
+            <subfield code="z">Ms. EVR II A 157</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="958">
+            <subfield code="a">מזרחית</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="967">
+            <subfield code="a">עמידה (תפלת ה-)</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="967">
+            <subfield code="a">שלום</subfield>
+          </datafield>
+        </record>
+      </recordData>
+      <recordIdentifier>990000639380205171</recordIdentifier>
+      <recordPosition>5</recordPosition>
+    </record>
+    <record>
+      <recordSchema>marcxml</recordSchema>
+      <recordPacking>xml</recordPacking>
+      <recordData>
+        <record xmlns="http://www.loc.gov/MARC21/slim">
+          <leader>03278ntm a2200493 a 4500</leader>
+          <controlfield tag="001">990000639330205171</controlfield>
+          <datafield ind1=" " ind2=" " tag="041">
+            <subfield code="a">heb</subfield>
+          </datafield>
+          <datafield ind1="0" ind2="0" tag="245">
+            <subfield code="a">קובץ.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="260">
+            <subfield code="c">מאה י"ב-י"ג.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="300">
+            <subfield code="a">52 עמ'.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="500">
+            <subfield code="a">לתוכן וקישור לפריטים בקובץ ראה למטה.</subfield>
+          </datafield>
+          <datafield ind1="8" ind2=" " tag="505">
+            <subfield code="a">1) עמ' 1-:10 ילקוט מדרשים קדום.</subfield>
+          </datafield>
+          <datafield ind1="8" ind2=" " tag="505">
+            <subfield code="a">2) עמ' 10-:18 פרקי רבנו הקדוש.</subfield>
+          </datafield>
+          <datafield ind1="8" ind2=" " tag="505">
+            <subfield code="a">3) עמ' 19-:34 סדר אליהו זוטא.</subfield>
+          </datafield>
+          <datafield ind1="8" ind2=" " tag="505">
+            <subfield code="a">4) עמ' 35-:40 מדרש (קטע).</subfield>
+          </datafield>
+          <datafield ind1="8" ind2=" " tag="505">
+            <subfield code="a">5) עמ' 40-:45 פרק שלום ירושלמי.</subfield>
+          </datafield>
+          <datafield ind1="8" ind2=" " tag="505">
+            <subfield code="a">6) עמ' 45-:52 יוסף בן אהרן מלך תוגרמי: אגרת יוסף בן אהרן מלך תוגרמי אל חסדאי בן יצחק.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="561">
+            <subfield code="a">אוסף פירקוביץ השני.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2="7" tag="655">
+            <subfield code="a">Cairo Genizah fragments (Possible)</subfield>
+            <subfield code="9">lat</subfield>
+            <subfield code="2">nli</subfield>
+            <subfield code="8">PreferredLanguageHeading</subfield>
+          </datafield>
+          <datafield ind1="1" ind2="8" tag="773">
+            <subfield code="w">990001972840205171</subfield>
+          </datafield>
+          <datafield ind1="1" ind2=" " tag="942">
+            <subfield code="a">The National Library of Russia</subfield>
+            <subfield code="x">St. Petersburg</subfield>
+            <subfield code="c">Russia</subfield>
+            <subfield code="9">lat</subfield>
+            <subfield code="z">Ms. EVR II A 157</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="958">
+            <subfield code="a">מזרחית</subfield>
+          </datafield>
+        </record>
+      </recordData>
+      <recordIdentifier>990000639330205171</recordIdentifier>
+      <recordPosition>6</recordPosition>
+    </record>
+    <record>
+      <recordSchema>marcxml</recordSchema>
+      <recordPacking>xml</recordPacking>
+      <recordData>
+        <record xmlns="http://www.loc.gov/MARC21/slim">
+          <leader>02714ntm a2200457 a 4500</leader>
+          <controlfield tag="001">990000639360205171</controlfield>
+          <datafield ind1=" " ind2=" " tag="041">
+            <subfield code="a">heb</subfield>
+          </datafield>
+          <datafield ind1="0" ind2="0" tag="245">
+            <subfield code="a">תנא דבי אליהו (סדר אליהו זוטא).</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="260">
+            <subfield code="c">מאה י"ב-י"ג.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="300">
+            <subfield code="a">19-34 עמ'.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="500">
+            <subfield code="a">בשינויים רבים מהנדפס.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="500">
+            <subfield code="a">מאמצע פרק ג-ח [=ב-ט במהדורה].</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="561">
+            <subfield code="a">אוסף פירקוביץ השני.</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="500">
+            <subfield code="a">נושא נוסף: מדרש. אגדה</subfield>
+          </datafield>
+          <datafield ind1=" " ind2="7" tag="650">
+            <subfield code="a">Midrash</subfield>
+            <subfield code="9">lat</subfield>
+            <subfield code="2">nli</subfield>
+            <subfield code="8">PreferredLanguageHeading</subfield>
+          </datafield>
+          <datafield ind1=" " ind2="7" tag="655">
+            <subfield code="a">Cairo Genizah fragments (Possible)</subfield>
+            <subfield code="9">lat</subfield>
+            <subfield code="2">nli</subfield>
+            <subfield code="8">PreferredLanguageHeading</subfield>
+          </datafield>
+          <datafield ind1="1" ind2="8" tag="773">
+            <subfield code="w">990000639330205171</subfield>
+            <subfield code="t">קובץ.</subfield>
+            <subfield code="4">ANA</subfield>
+          </datafield>
+          <datafield ind1="1" ind2=" " tag="942">
+            <subfield code="a">The National Library of Russia</subfield>
+            <subfield code="x">St. Petersburg</subfield>
+            <subfield code="c">Russia</subfield>
+            <subfield code="9">lat</subfield>
+            <subfield code="z">Ms. EVR II A 157</subfield>
+          </datafield>
+          <datafield ind1=" " ind2=" " tag="958">
+            <subfield code="a">מזרחית</subfield>
+          </datafield>
+        </record>
+      </recordData>
+      <recordIdentifier>990000639360205171</recordIdentifier>
+      <recordPosition>7</recordPosition>
+    </record>
+  </records>
+  <extraResponseData xmlns:xb="http://www.exlibris.com/repository/search/xmlbeans/">
+    <xb:exact>true</xb:exact>
+    <xb:responseDate>2026-12-31T12:29:32+0200</xb:responseDate>
+  </extraResponseData>
+</searchRetrieveResponse>

@@ -24,6 +24,7 @@ from web.browse_head import (
     record_may_exist,
     record_path,
     row_record,
+    head_shelfmark,
     tag_sys_id,
 )
 
@@ -138,6 +139,18 @@ def test_a_shelfmark_that_is_a_system_number_has_its_record():
                                               ('L-G Bib.VI.26', None), (None, 7)])
 def test_no_manuscript_named_no_plain_page(sys_id, shelfmark):
     assert plain_page_path(sys_id, shelfmark) is None
+
+
+@pytest.mark.parametrize('row, address, named', [
+    ({'shelfmark': 'T-S 1.1'}, 'Ms. T-S 1.1', 'Ms. T-S 1.1'),           # as the address writes it
+    ({'shelfmark': 'T-S 1.1'}, None, 'T-S 1.1'),
+    ({'shelfmark': 'T-S 1.1'}, f' {SID} ', 'T-S 1.1'),                  # the system number is no shelfmark
+    ({'shelfmark': 'Ms. 9690', 'former_shelfmark': 'Ms. 222'}, 'Ms. 222', 'Ms. 9690'),   # an address of before
+    ({'shelfmark': 'Gaster', 'heading_shelfmark': 'Ms. 7'}, 'Gaster', 'Ms. 7'),
+    (None, 'T-S 1.1', 'T-S 1.1'), (None, None, SID), ({}, '', SID),
+])
+def test_the_shelfmark_the_head_names(row, address, named):
+    assert head_shelfmark(SID, row, address) == named
 
 
 def test_a_row_gives_its_facts_and_no_row_none():

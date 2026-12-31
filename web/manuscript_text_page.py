@@ -39,6 +39,7 @@ from fastapi.responses import HTMLResponse, Response
 
 from shared import manuscript_record, page_texts
 from shared.api_errors import APIError
+from shared.transcription_credits import corrected_note
 from web import record_page as rp
 from web import transcription_page as tp
 from web.state import state
@@ -86,7 +87,9 @@ def _page_block(sys_id: str, page: dict, text: str, *, text_cap: int, library: s
     block = (f'<article><h3>{rp.esc(rp.page_label(page["p_num"], page["volume"]))}</h3>'
              f'<p>{"; ".join(links)}</p>')
     if text:
-        block += tp._text_block('text-' + page['uid'], text, text_cap)
+        note = corrected_note(page['uid'])
+        block += (f'<p class="credit">{rp.esc(note)}</p>' if note else '') + tp._text_block(
+            'text-' + page['uid'], text, text_cap)
     else:
         block += f'<p>{tp.NO_TEXT}</p>'
     return block + '</article>'

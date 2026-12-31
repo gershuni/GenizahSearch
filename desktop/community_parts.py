@@ -76,8 +76,9 @@ def shelfmark_of(window: Any, place: Place) -> str:
 
 
 def author_name(author: Author, anonymous: bool = False) -> str:
-    """Whose an item is. "Anonymous" is only for who asked for it: a name that could not be read is left out."""
-    return tr('Anonymous') if anonymous else author.name
+    """Whose an item is. "Anonymous" is only for who asked for it: a name that could not be read is left out.
+    In its own direction: beside a name in the other script a date is drawn in two parts, its day before the name."""
+    return tr('Anonymous') if anonymous else isolated(author.name) if author.name else ''
 
 
 def byline(*parts: str) -> str:
@@ -252,9 +253,10 @@ def whole_side(pieces: Iterable, marks: bool) -> str:
 
 # --- boxes -----------------------------------------------------------------------------------------
 
-def column(*parts: Any, gap: int = 8, margins: tuple = (0, 0, 0, 0)) -> QWidget:
-    """Widgets one under another; a pair is a widget and its stretch. *margins*: leading, top, trailing, bottom."""
-    box = QWidget()
+def column(*parts: Any, gap: int = 8, margins: tuple = (0, 0, 0, 0), box: Optional[QWidget] = None) -> QWidget:
+    """Widgets one under another; a pair is a widget and its stretch. *margins*: leading, top, trailing, bottom.
+    *box*: the widget they are laid in, a new one when left out."""
+    box = box or QWidget()
     layout = QVBoxLayout(box)
     lead, top, trail, bottom = margins
     if QApplication.isRightToLeft():
@@ -371,8 +373,9 @@ class ManuscriptPicture(QWidget):
         self._name = bold('')
         self._count = QuietLabel('', whole=True)
         right = QApplication.isRightToLeft()
-        self._prev = button('›' if right else '‹', lambda: self._step(-1), tip=tr('Previous image'))
-        self._next = button('‹' if right else '›', lambda: self._step(1), tip=tr('Next image'))
+        # Drawn, as Browse's: "‹" is turned round in a line that runs from the right
+        self._prev = button('', lambda: self._step(-1), 'chevron_right' if right else 'chevron_left', tip=tr('Previous image'))
+        self._next = button('', lambda: self._step(1), 'chevron_left' if right else 'chevron_right', tip=tr('Next image'))
         self._arrows = Group(self._prev, self._next)
         self.browse = button(tr('Open in Browse'), lambda: self._open(self.place), 'auto_stories')
         tools = [self.browse]
@@ -382,7 +385,7 @@ class ManuscriptPicture(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(4)
-        layout.addWidget(line(Group(self._name, self._count, gap=6), self._arrows, after=(Group(*tools),)))
+        layout.addWidget(self._bar(tools))
         layout.addWidget(self.view, 1)
         if len(places) > 1:
             self.chips = [button(f'{LTR}{shelfmark_of(window, place)}{END}', lambda p=place: self.show_place(p))
@@ -391,15 +394,26 @@ class ManuscriptPicture(QWidget):
         pictures.ready.connect(self._came)
         self.show_place(self.place)
 
+    def _bar(self, tools: list) -> QWidget:
+        return line(Group(self._name, self._count, gap=6), self._arrows, after=(Group(*tools),))
+
     def show_place(self, place: Place) -> None:
         self.place = place
         self._draw()
 
-    def _step(self, by: int) -> None:
+    def _where(self) -> tuple:
+        """Which image it is, and of how many; 0 for what is not known (yet)."""
         picture = self._pictures.get(self.place, PANE)
-        if picture and picture.total:
-            page = min(max(1, picture.number + by), picture.total)
-            self.show_place(replace(self.place, page=page))
+        return ((picture.number if picture else 0) or self.place.page or 0), picture.total if picture else 0
+
+    def _settled(self) -> bool:
+        """Whether the picture has come, or there is none."""
+        return self._pictures.get(self.place, PANE) is not None
+
+    def _step(self, by: int) -> None:
+        number, total = self._where()
+        if total:
+            self.show_place(replace(self.place, page=min(max(1, (number or 1) + by), total)))
 
     def _came(self, key: tuple) -> None:
         if key == Pictures.key(self.place, PANE):
@@ -410,8 +424,9 @@ class ManuscriptPicture(QWidget):
         picture = self._pictures.get(place, PANE)
         self._name.setText(f'{LTR}{shelfmark_of(self._window, place)}{END}')
         self.browse.setEnabled(bool(place.sys_id or place.shelfmark))
-        number = picture.number if picture else place.page or 0
-        total = picture.total if picture else 0
+        number, total = self._where()
+        if total:
+            number = number or 1
         text = words.image_name(replace(place, page=number), tr) if number else ''
         if total > 1:
             text = tr('image {n} of {m}').format(n=number, m=total)

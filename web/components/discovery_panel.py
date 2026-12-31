@@ -60,6 +60,7 @@ from shared.discovery_panel_model import (
     related_page_row,
 )
 from shared.discovery_surface_projection import STATUS_OK, is_outage
+from shared.shown_shelfmark import shown_now
 from web.components import discovery_links as links
 from web.components.findings_rows import (
     ROW_CATALOGUE_TITLE_CLASS,
@@ -384,7 +385,7 @@ def _render_expansion_envelope(
                 ui.label(_RELATED_ROW_COPY['display_missing'][lang]).classes('dnote')
             else:
                 ui.label(str(item.get('library_code') or '')).classes('chip')
-                shelfmark = str(item.get('shelfmark_display') or '')
+                shelfmark = str(shown_now(item.get('representative_sys_id'), item.get('shelfmark_display')) or '')
                 # A LINK, as every other shelfmark on both surfaces is
                 # (`_render_related_page_row` just below, and the findings page's
                 # `_render_shelfmark`). These rows answer "what else carries this
@@ -557,7 +558,7 @@ def _render_related_page_row(row: Mapping[str, Any], lang: str) -> None:
             ui.label(_RELATED_ROW_COPY['display_missing'][lang]).classes('dnote')
         else:
             ui.label(str(row.get('library_code') or '')).classes('chip')
-            shelfmark = str(row.get('shelfmark_display') or '')
+            shelfmark = str(shown_now(row.get('sys_id'), row.get('shelfmark_display')) or '')
             sys_id = row.get('sys_id')
             page_number = row.get('page_number')
             # THE SHARED BUILDER, which this comment used to say did not exist

@@ -24,7 +24,7 @@ Every case is built from real records, so its answer is known in advance:
       their own page by the ordinary budgeted search and by the masked
       condition search; the masked search must find at least as many, and
       every miss is listed.
-  (e) cost: the longest allowed version (10,000 letters) over a large mask.
+  (e) cost: one piece and ten pieces of a version (10,000 and 95,500 letters) over a large mask.
 
 The user's own cases (the Talmud / Halakhot Gedolot passage, the siddur case)
 run from --cases FILE (JSON: [{"name", "main", "conditions": [{"requirement",
@@ -299,19 +299,22 @@ def case_exhaustive(searcher, corpus, report, samples=40):
 
 
 def case_cost(searcher, corpus, report):
+    """One piece of a condition text, then a text of ten pieces: both must
+    complete, not be cut."""
     rng = corpus.rng
-    parts = []
-    while sum(map(len, parts)) < 10_000:
-        r = rng.randrange(corpus.idx.n_records)
-        parts.append(corpus.stream(r)[:800])
-    text = ''.join(parts)[:10_000]
-    scope = rng.sample(list(corpus.pmap.sys_records), 5000)
-    t0 = time.perf_counter()
-    found = searcher.search_condition(text, sys_ids=tuple(scope))
-    report.append({'case': 'cost: 10,000 letters over 5,000 manuscripts',
-                   'seconds': round(time.perf_counter() - t0, 2),
-                   'cut': found.as_version_search().cut or 'none',
-                   'pass': True})
+    parts, n = [], 0
+    while n < 95_500:
+        parts.append(corpus.stream(rng.randrange(corpus.idx.n_records))[:800])
+        n += len(parts[-1])
+    whole = ''.join(parts)
+    scope = tuple(rng.sample(list(corpus.pmap.sys_records), 5000))
+    for letters in (10_000, 95_500):
+        t0 = time.perf_counter()
+        found = searcher.search_condition(whole[:letters], sys_ids=scope)
+        cut = found.as_version_search().cut
+        report.append({'case': f'cost: {letters:,} letters over 5,000 manuscripts',
+                       'seconds': round(time.perf_counter() - t0, 2),
+                       'cut': cut or 'none', 'pass': not cut})
 
 
 def case_user(searcher, case, report):

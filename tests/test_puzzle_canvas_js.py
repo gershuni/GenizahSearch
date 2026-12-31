@@ -517,7 +517,7 @@ def test_a_turned_page_is_asked_for_by_its_own_address(played):
 
 
 def test_the_one_time_address_parameters_are_dropped_by_name():
-    script = puzzle_page._drop_query_param_js('add')
+    script = puzzle_page.drop_query_param_js('add')
     assert 'u.searchParams.has("add")' in script and 'u.searchParams.delete("add")' in script
     assert 'history.replaceState' in script and 'location.reload' not in script
     assert script.count('{') == script.count('}') and script.count('(') == script.count(')')

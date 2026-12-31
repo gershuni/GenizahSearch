@@ -33,6 +33,7 @@ from tests.render_smoke.test_browse_button_icons_render_smoke import (
 )
 from tests.render_smoke.test_browse_phone_top_render_smoke import PAGE, _run, _testid
 from web.pages import browse
+from web.pages.browse_info import HIDE_IMAGE_JS, SHOW_IMAGE_JS
 from web.pages import browse_reading as reading
 
 
@@ -44,7 +45,7 @@ def _ancestor_classes(element):
     return {c for a in element.ancestors() for c in a.classes}
 
 
-def test_the_go_to_box_ends_the_shelfmarks_line_and_runs_the_lookup(monkeypatch):
+def test_the_go_to_box_is_on_the_cards_side_and_runs_the_lookup(monkeypatch):
     monkeypatch.setattr(browse, 'shelf_tree_service', lambda: MagicMock())   # the shelf's file present
     svc = _service(PAGE)
     svc.search_by_shelfmark.return_value = ([], False)
@@ -55,7 +56,7 @@ def test_the_go_to_box_ends_the_shelfmarks_line_and_runs_the_lookup(monkeypatch)
         [box] = _testid(user, 'browse-card-goto')
         seen['box'] = (box.props.get('placeholder'), box.props.get('aria-label'), _ancestor_classes(box))
         [goto] = _with_class(user, 'browse-card-goto')
-        seen['place'] = ('browse-header-center' in goto.parent_slot.parent.classes, set(goto.classes))
+        seen['place'] = ('browse-card-side' in goto.parent_slot.parent.classes, set(goto.classes))
         seen['shelf'] = [b.props.get('aria-label') for b in _testid(user, 'browse-card-shelf')]
         [go] = [b for b in _buttons(user) if 'browse-card-goto-go' in b.classes]
         with user._client:
@@ -71,8 +72,8 @@ def test_the_go_to_box_ends_the_shelfmarks_line_and_runs_the_lookup(monkeypatch)
     placeholder, label, around = seen['box']
     assert placeholder == 'Go to shelfmark' and label == 'Enter shelfmark or NLI system ID'
     assert 'browse-header-card' in around
-    in_center, classes = seen['place']
-    assert in_center and {'browse-wide-only', 'print-hide'} <= classes   # a phone keeps the lookup's card
+    on_side, classes = seen['place']
+    assert on_side and {'browse-wide-only', 'print-hide'} <= classes   # a phone keeps the lookup's card
     assert seen['shelf'] == ['Pick from the shelf']
     assert seen['asked'] == [('T-S 12.002',)]
     assert seen['lookup'] == ['T-S 12.002'], 'the lookup box, back if nothing is found, holds what was typed'
@@ -87,16 +88,25 @@ def test_the_go_to_box_ends_the_shelfmarks_line_and_runs_the_lookup(monkeypatch)
     assert block.count('{') - block.count('}') == 1, 'the rule is in that wide-screen query, not after it'
 
 
-def test_the_cards_second_line_is_its_links_then_its_actions():
+def test_the_card_says_what_the_manuscript_is_then_what_can_be_done():
     seen = {}
 
     async def driver(user):
         await _open_browse(user, lambda texts: 'Edit' in texts)
         [links] = _with_class(user, 'browse-card-links')
         [acts] = _with_class(user, 'browse-card-acts')
-        center = links.parent_slot.parent
-        children = list(center.default_slot.children)
-        seen['order'] = children.index(links) < children.index(acts) and acts.parent_slot.parent is center
+        end = links.parent_slot.parent
+        children = list(end.default_slot.children)
+        seen['order'] = children.index(links) < children.index(acts) and acts.parent_slot.parent is end
+        seen['end_on_side'] = 'browse-card-side' in end.parent_slot.parent.classes
+        [main] = _with_class(user, 'browse-card-main')
+        lines = ('browse-card-foot', 'browse-card-head', 'browse-header-titlebox')
+        seen['main'] = [next((c for c in lines if c in e.classes), None) for e in main.default_slot.children]
+        [head] = _with_class(user, 'browse-card-head')
+        [pager] = _with_class(user, 'browse-card-pager')
+        seen['pager'] = (pager.parent_slot.parent is head,
+                         [e.props.get('data-action') or e.props.get('data-testid') for e in pager.default_slot.children
+                          if not isinstance(e, ui.tooltip)])
         seen['links'] = ([b.text for b in links.descendants() if isinstance(b, ui.button) and b.text],
                          'browse-wide-only' in links.classes)
         seen['acts'] = [(b.props.get('aria-label'), 'browse-wide-only' in b.classes)
@@ -106,12 +116,17 @@ def test_the_cards_second_line_is_its_links_then_its_actions():
                         for e in foot.default_slot.children if not isinstance(e, (ui.tooltip, ui.label))]
 
     _run(PAGE, driver)
-    assert seen['order']
-    assert seen['links'] == (['Metadata', 'Parallels Search'], True)
+    assert seen['order'] and seen['end_on_side']
+    # the place on the shelf, the shelfmark with previous and next beside it, the title: from one edge
+    assert seen['main'] == ['browse-card-foot', 'browse-card-head', 'browse-header-titlebox'][:len(seen['main'])]
+    assert len(seen['main']) >= 2
+    in_head, pager = seen['pager']
+    assert in_head and [p for p in pager if p != 'shelf-place-position'] == ['prev-manuscript', 'next-manuscript']
+    assert seen['links'] == (['Parallels Search'], True)
     labels = [label for label, _wide in seen['acts']]
     # the Reading Desk is in the page bar's view switch; a phone has it in the card's ⋮
     assert labels == ['Add to List', 'Copy shelfmark', 'Copy Link']
-    # the plain record ends the last line (after the place on the shelf, drawn when the shelf's file is)
+    # the plain record ends the path's line (after the place on the shelf, drawn when the shelf's file is)
     assert seen['foot'][-1] == 'browse-plain-record' and seen['foot'][:-1] in ([], ['browse-shelf-place'])
 
 
@@ -126,16 +141,12 @@ def test_the_image_hides_from_its_head_and_comes_back_where_it_was():
         [hide] = [b for b in _buttons(user) if b.props.get('data-tool') == 'image']
         [show] = _testid(user, 'browse-text-show-image')
         seen['on_bar'] = _testid(user, 'browse-show-image')
-        [pane] = _with_class(user, 'browse-image-card')
         seen['hide'] = (hide.props.get('aria-label'), 'browse-image-head' in _ancestor_classes(hide),
                         'browse-wide-only' in hide.classes)
         seen['show'] = (show.props.get('aria-label'), show.text, 'browse-text-head' in _ancestor_classes(show),
                         'browse-text-show-image' in show.classes, 'browse-wide-only' in show.classes)
-        seen['states'] = [(pane.style.get('display'), show.visible)]
-        _click(user, hide)
-        seen['states'].append((pane.style.get('display'), show.visible))
-        _click(user, show)
-        seen['states'].append((pane.style.get('display'), show.visible))
+        # in the browser alone (web/static/js/browse_panes.js, tests/test_browse_panes.py)
+        seen['does'] = [[ls.js_handler for ls in b._event_listeners.values() if ls.type == 'click'] for b in (hide, show)]
 
     _run(PAGE, driver)
     # a wider screen's; a phone's is in the image head's ⋮, which presses it
@@ -143,8 +154,7 @@ def test_the_image_hides_from_its_head_and_comes_back_where_it_was():
     assert seen['hide'] == ('Hide image', True, True)
     assert seen['show'] == ('Show image', 'Show image', True, True, False)
     assert seen['on_bar'] == []
-    assert [shown for _display, shown in seen['states']] == [False, True, False]
-    assert [display for display, _shown in seen['states']][1:] == ['none', 'block']
+    assert seen['does'] == [[HIDE_IMAGE_JS], [SHOW_IMAGE_JS]]
     # first in the text's head, the line numbers' button before it on a Hebrew text's side
     css = browse.VIEWER_STYLES
     assert '.browse-text-show-image { order: -2; }' in css
@@ -206,11 +216,13 @@ def test_one_switch_holds_the_three_views_and_the_reading_desk():
     assert seen['desk'] == [('Reading Desk', 'Add to Reading Desk', True, True, True)]
 
 
-def test_a_phones_image_head_is_one_line_its_view_and_hide_in_its_menu():
+def test_a_phones_image_head_is_one_line_its_view_and_hide_in_its_menu(monkeypatch):
     """The image's head is one line on a phone: its
     sources, zoom, full screen and a ⋮ beside full screen with the view's tools and Hide image, each entry
     pressing its own button (hidden there), so its handlers run as on a wider screen. A wider screen has
-    them all in sight and no ⋮."""
+    them all in sight and no ⋮. The measuring tools' entries are their own tests'."""
+    monkeypatch.setenv('IMAGE_SCALE_ENABLED', '0')
+    monkeypatch.setenv('GAP_TOOL_ENABLED', '0')
     seen = {}
 
     async def driver(user):

@@ -15,7 +15,7 @@ desktop additions:
   layout (``dcuk``), ``Psalm 23``, a bare ``12345`` -> a text search
 
 Words without a Hebrew or Arabic letter are searched as text, not sent to Browse:
-``dcuk`` reaches the Search tab's "Did you mean <Hebrew>?", not "No manuscript found".
+``dcuk`` reaches the Search tab's "Did you mean <Hebrew>?", not "Shelfmark not found".
 
 Pure, no Qt: ``tests/test_quick_open.py``.
 """

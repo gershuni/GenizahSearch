@@ -43,7 +43,7 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 WITH = "990001234560205171"       # three look-alikes
 OTHER = "990007654320205171"      # one look-alike
 WITHOUT = "990005555550205171"    # in the corpus, none in the database
-LOCAL = "970000000123"            # a file of My Library
+LOCAL = "970000000000000123"            # a file of My Library
 
 
 @pytest.fixture(autouse=True)
@@ -189,14 +189,14 @@ def _show(w, sid):
     w._sync_browse_cite_button()
 
 
-def test_browse_has_a_flat_button_after_what_is_known_of_the_page(browse):
+def test_browse_has_a_flat_button_after_find_joins(browse):
     from desktop import theme
     button = browse.btn_b_lookalikes
     assert isinstance(button, VisualSimilarityButton) and type(button).__bases__ == (QPushButton,)
     assert theme.role_of(button) == theme.FLAT_ROLE  # no style string of its own
     bar = button.parentWidget().layout()
     widgets = [bar.itemAt(i).widget() for i in range(bar.count())]
-    assert widgets.index(button) == widgets.index(browse.btn_b_measurements) + 1 == len(widgets) - 1
+    assert widgets.index(button) == widgets.index(browse.btn_b_find_joins) + 1 == widgets.index(browse.btn_b_add_to_puzzle) - 1
     assert explicitly_hidden(button)                 # nothing loaded: nothing to offer
 
 
@@ -320,7 +320,7 @@ def viewer(monkeypatch):
     monkeypatch.setattr(rd.ResultDialog, "load_result_by_index", real_load)
     monkeypatch.setattr(dlg, "_preload_next_result", lambda _i: None)   # it starts a thread
     dlg.opened, dlg.closed = [], []
-    dlg._app = MagicMock()
+    dlg._app = MagicMock(joins_mgr=None)
     dlg._app.open_joins_workbench = lambda res, source="text": dlg.opened.append((res, source))
     monkeypatch.setattr(dlg, "close", lambda: dlg.closed.append(True))
     yield dlg
@@ -332,44 +332,49 @@ def _load(dlg, idx):
     dlg.load_result_by_index(idx)
 
 
-def test_the_viewer_has_a_plain_button_in_its_actions_row(viewer):
-    button = viewer.btn_rd_lookalikes
-    assert isinstance(button, VisualSimilarityButton) and button.styleSheet() == ""
-    assert button.parentWidget() is viewer.actions_row
-    row = [viewer.actions_row.row.itemAt(i).widget() for i in range(viewer.actions_row.row.count())]
-    assert row.index(button) == row.index(viewer.btn_rd_find_joins) + 1
-    assert explicitly_hidden(button)
+def _joins_menu(dlg):
+    """{a line of the viewer's Joins menu: the line}, as it opens."""
+    dlg.rd_joins_menu.aboutToShow.emit()
+    return {a.text(): a for a in dlg.rd_joins_menu.actions() if not a.isSeparator()}
+
+
+def _alike(dlg):
+    return [text for text in _joins_menu(dlg) if text.startswith("Visual Similarity")]
+
+
+def test_the_viewers_joins_menu_has_it_after_find_joins(viewer, database):
+    _load(viewer, 0)
+    lines = list(_joins_menu(viewer))
+    assert lines.index("Visual Similarity (3)") == lines.index("Find joins") + 1
 
 
 def test_the_viewer_shows_the_count_and_follows_the_result(viewer, database):
-    button = viewer.btn_rd_lookalikes
     _load(viewer, 0)
-    assert viewer.current_sys_id == WITH
-    assert not button.isHidden() and button.text() == "Visual Similarity (3)"
+    assert viewer.current_sys_id == WITH and _alike(viewer) == ["Visual Similarity (3)"]
     _load(viewer, 1)
-    assert viewer.current_sys_id == WITHOUT and explicitly_hidden(button)
+    assert viewer.current_sys_id == WITHOUT and _alike(viewer) == []
     _load(viewer, 2)
-    assert not button.isHidden() and button.text() == "Visual Similarity (1)"
+    assert _alike(viewer) == ["Visual Similarity (1)"]
 
 
-def test_the_viewer_hides_the_button_without_the_database(viewer, no_database):
+def test_the_viewer_does_not_offer_it_without_the_database(viewer, no_database):
     _load(viewer, 0)
-    assert viewer.current_sys_id == WITH and explicitly_hidden(viewer.btn_rd_lookalikes)
+    assert viewer.current_sys_id == WITH and _alike(viewer) == []
 
 
-def test_the_viewer_hides_the_button_for_a_file_of_my_library(viewer, database):
+def test_the_viewer_has_no_joins_for_a_file_of_my_library(viewer, database):
     viewer.current_sys_id = WITH
-    viewer._sync_lookalikes_button()
-    assert not viewer.btn_rd_lookalikes.isHidden()
+    viewer._another_manuscript()
+    assert not viewer.btn_joins.isHidden()
     viewer.current_sys_id = LOCAL
-    viewer._sync_lookalikes_button()
-    assert explicitly_hidden(viewer.btn_rd_lookalikes)
+    viewer._another_manuscript()
+    assert explicitly_hidden(viewer.btn_joins)
 
 
 def test_viewer_click_opens_the_joins_lab_with_visual_similarity_on(viewer, database):
     _load(viewer, 0)
     viewer.current_p_num, viewer.current_page_text, viewer.current_page_uid = 4, "page text", f"{WITH}_P004"
-    viewer.btn_rd_lookalikes.click()
+    _joins_menu(viewer)["Visual Similarity (3)"].trigger()
     assert len(viewer.opened) == 1
     res, source = viewer.opened[0]
     assert source == "visual"
@@ -382,14 +387,13 @@ def test_viewer_click_after_the_pages_ran_into_the_next_manuscript_names_that_ma
     """Paging past a manuscript's last image runs on into the next one (`load_page`), while the
     search result the viewer was opened on stays the first. The lab's anchor is named by the
     manuscript shown, from the catalogue, never by that result. The state is set as `load_page`
-    leaves it (the test below holds that it syncs the button there)."""
+    leaves it (the test below holds that it tells the viewer so)."""
     _load(viewer, 0)
     assert viewer.all_results[viewer.current_result_idx]["display"]["shelfmark"] == "T-S 12.123"
     viewer.current_sys_id = OTHER                    # the pages ran on into the next manuscript
-    viewer._sync_lookalikes_button()
+    viewer._another_manuscript()
     viewer.current_p_num, viewer.current_page_text, viewer.current_page_uid = 1, "its text", f"{OTHER}_P001"
-    assert viewer.btn_rd_lookalikes.text() == "Visual Similarity (1)"
-    viewer.btn_rd_lookalikes.click()
+    _joins_menu(viewer)["Visual Similarity (1)"].trigger()
     res, source = viewer.opened[0]
     assert source == "visual" and res["display"]["id"] == OTHER
     assert res["display"]["shelfmark"] == "MS Heb c 57"
@@ -407,7 +411,7 @@ def _run_on_into(dlg, sid):
 def test_find_joins_after_the_pages_ran_into_the_next_manuscript_names_that_manuscript(viewer):
     _load(viewer, 0)
     _run_on_into(viewer, OTHER)
-    viewer.btn_rd_find_joins.click()
+    _joins_menu(viewer)["Find joins"].trigger()
     res, source = viewer.opened[0]
     assert source == "text" and res["display"]["id"] == OTHER
     assert res["display"]["shelfmark"] == "MS Heb c 57"
@@ -431,10 +435,9 @@ def test_on_the_result_itself_the_results_own_name_stays(viewer, database):
     _load(viewer, 0)
     _run_on_into(viewer, OTHER)
     _run_on_into(viewer, WITH)                       # and back again
-    viewer._sync_lookalikes_button()
-    viewer._add_to_puzzle()
-    viewer.btn_rd_find_joins.click()
-    viewer.btn_rd_lookalikes.click()
+    viewer._another_manuscript()
+    for line in ("Add to Puzzle", "Find joins", "Visual Similarity (3)"):
+        _joins_menu(viewer)[line].trigger()
     assert added == [(WITH, "T-S 12.123")]
     assert [res["display"]["shelfmark"] for res, _source in viewer.opened] == ["T-S 12.123"] * 2
 
@@ -449,7 +452,7 @@ def _method(path, cls, name):
     raise AssertionError(f"{path.name} has no {cls}.{name}")
 
 
-def test_every_change_of_the_viewers_manuscript_resyncs_the_button():
+def test_every_change_of_the_viewers_manuscript_is_told_to_its_bars():
     """`load_result_by_index` is driven above; `load_page` crosses into the next manuscript at
     a manuscript's last image. Every method that sets `current_sys_id` syncs after it."""
     tree = ast.parse((REPO / "desktop" / "result_dialog.py").read_text(encoding="utf-8-sig"))
@@ -459,7 +462,7 @@ def test_every_change_of_the_viewers_manuscript_resyncs_the_button():
         sets = [n.lineno for n in ast.walk(method) if isinstance(n, ast.Assign) and any(
             isinstance(t, ast.Attribute) and t.attr == "current_sys_id" for t in n.targets)]
         syncs = [n.lineno for n in ast.walk(method) if isinstance(n, ast.Call)
-                 and isinstance(n.func, ast.Attribute) and n.func.attr == "_sync_lookalikes_button"]
+                 and isinstance(n.func, ast.Attribute) and n.func.attr == "_another_manuscript"]
         if sets and method.name != "__init__":
             setters[method.name] = [line for line in sets if not any(
                 line < sync <= line + 6 for sync in syncs)]

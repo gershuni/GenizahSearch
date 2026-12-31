@@ -6,9 +6,10 @@ The Gap field shows only in the modes whose search reads the gap
 Search button beside the mode list, the only one, shows in every mode that searches the text
 (not Title, Shelfmark, Catalog or PGP Tags); clicked, it switches to Responsa and opens the
 builder. PGP Tags hides row 1's other controls with its own rule
-(desktop/search_row1.py::show_for_tags): leaving it ends with these. A mode's own options
-row (Responsa, Catalog) sits right under row 1, above the options of every mode; and in the
-builder, the first word box takes the keyboard and Enter in a word box searches.
+(desktop/search_row1.py::show_for_tags): leaving it ends with these. Advanced's own row sits
+right under row 1, above the options of every mode; the catalogue's switches are among those
+options (desktop/search_bars.py); and in the builder, the first word box takes the keyboard and
+Enter in a word box searches.
 
 The tab is built for real (tests/test_exclusion_surfaces.py's search_tab fixture).
 """
@@ -22,7 +23,7 @@ from PyQt6.QtTest import QTest  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QCheckBox, QDialog, QPushButton, QWidget  # noqa: E402
 
 import genizah_app as app  # noqa: E402
-from desktop.catalog_search import MODE_VALUES  # noqa: E402
+from desktop.catalog_search import MODE_INDEX_CATALOG, MODE_INDEX_TITLE, MODE_VALUES  # noqa: E402
 from shared.search_engine import MODES_WITHOUT_GAP  # noqa: E402
 from tests.test_exclusion_surfaces import (  # noqa: E402,F401  (fixtures)
     _personal_state_in_tmp, search_tab, slot_errors, window,
@@ -111,17 +112,34 @@ def test_the_responsa_row_has_no_button_of_its_own(search_tab):  # noqa: F811  (
     assert not w.responsa_sub_row.isAncestorOf(w.btn_query_builder)
 
 
-@pytest.mark.parametrize("index,row", [(2, "responsa_sub_row"), (8, "catalog_sub_row")])
-def test_a_modes_own_options_sit_under_row_one_above_the_common_options(search_tab, index, row):  # noqa: F811
-    w, _panel = search_tab
-    if index >= w.mode_combo.count():
-        pytest.skip("Catalog is not offered here")
+def _top_and_bottom(panel, widget):
+    top = widget.mapTo(panel, widget.rect().topLeft()).y()
+    return top, top + widget.height()
+
+
+def test_advanceds_own_options_sit_under_row_one_above_the_common_options(search_tab):  # noqa: F811
+    w, panel = search_tab
+    _choose(w, w.MODE_RESPONSA)
+    assert w.responsa_sub_row.isVisible()
+    (_, first), (top, bottom), (second, _) = [
+        _top_and_bottom(panel, row) for row in (w.search_row1_container, w.responsa_sub_row, w.search_row2)]
+    assert first <= top < bottom <= second
+
+
+@pytest.mark.parametrize("index", [MODE_INDEX_TITLE, MODE_INDEX_CATALOG])
+def test_the_catalogues_switches_are_on_the_second_line(search_tab, index):  # noqa: F811
+    """Among the common options, with no line of their own; and only in the modes that read them."""
+    w, panel = search_tab
+    if w.mode_combo.count() == MODE_INDEX_CATALOG:           # its row is there only with the catalogue's file
+        w.mode_combo.addItem("Catalog")
     _choose(w, index)
-    own = getattr(w, row)
-    assert own.isVisible()
-    y = {name: getattr(w, name).mapTo(_panel, getattr(w, name).rect().topLeft()).y()
-         for name in ("search_row1_container", row, "search_row2")}
-    assert y["search_row1_container"] < y[row] < y["search_row2"], y
+    assert w.chk_catalog_near.isVisible()
+    assert w.chk_catalog_translations.isVisible() == (index == MODE_INDEX_CATALOG)
+    (_, first), (second, end), (top, bottom) = [
+        _top_and_bottom(panel, row) for row in (w.search_row1_container, w.search_row2, w.catalog_sub_row)]
+    assert first <= second <= top < bottom <= end
+    _choose(w, 0)
+    assert not w.catalog_sub_row.isVisible()
 
 
 @pytest.fixture

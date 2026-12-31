@@ -49,6 +49,7 @@ from shared.blau_normalize import (
     ("אכ̇ד̇", "אכד"),                       # upper dots: خ, ذ
     ("אברה̈", "אברה"),                      # diaeresis: ة
     ("ליכון ד̇לך אבהא להם", "ליכונ דלכ אבהא להמ"),   # finals folded, dot dropped
+    ("ישר\ufb4f", "ישראל"),                   # alef-lamed written as one sign
     ("אֶבִל", "אבל"),                        # nikud on a headword
     ("ג'יד", "גיד"),                        # the corpus's apostrophe for ج
     ("ג׳יד", "גיד"),                        # Hebrew geresh

@@ -683,3 +683,41 @@ def resolve_many(queries, tables, csv_bank, limit=100, with_exact=True, prefix_r
                     cands.append(_entry(e))
             results[query] = _response(_dedup(cands), limit, 'parent' if cands else None)
     return results
+
+# ---- a shelfmark by its words ----
+
+_WORD = re.compile(r'[^\W\d_]+|\d+(?:[./]\d+)*')
+_NAME_LEAST = 4        # letters: "T S" and "Heb" name no collection by themselves
+
+
+def _words(text):
+    return [w.replace('/', '.') for w in _WORD.findall(text.lower()) if w not in ('ms', 'mss')]
+
+
+def _has_in_order(stored, asked):
+    """Whether every word of *asked* is one of *stored*, in the same order. A word is a whole word and a
+    number a whole number: ``17`` is not ``170``. Its parts follow a dot: ``1777`` finds ``1777.2``."""
+    rest = iter(stored)
+    return all(any(have == want or (want[0].isdigit() and have.startswith(want + '.')) for have in rest)
+               for want in asked)
+
+
+def with_the_words(index, query):
+    """The entries whose shelfmark has every word of *query*, in its order: ``Tischendorf Ms. 17`` for
+    ``Constantin von Tischendorf Collection Ms. 17``. For a shelfmark that nothing else found, so words
+    left out of its middle or its front. ``[]`` without the name of a collection among two words or more.
+
+    *index*: ``MetadataManager._get_shelfmark_index()``. One entry for each manuscript, its shortest form."""
+    asked = _words(query or '')
+    names = [w for w in asked if len(w) >= _NAME_LEAST and not w[0].isdigit()]
+    if len(asked) < 2 or not names:
+        return []
+    longest = max(names, key=len)
+    found = {}
+    for sys_id, shelf, title, norm_shelf, _no_dots in index:
+        if longest not in norm_shelf or not _has_in_order(_words(shelf), asked):
+            continue
+        kept = found.get(sys_id)
+        if kept is None or len(shelf) < len(kept['shelfmark']):
+            found[sys_id] = {'sys_id': sys_id, 'shelfmark': shelf, 'title': title}
+    return list(found.values())

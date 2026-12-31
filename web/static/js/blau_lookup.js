@@ -60,12 +60,13 @@
   var CLOSE = 'blau-close';   // the panel's own close control (the page hides the popover)
   var OPEN = 'blau-open';     // the "type a word" button (this script opens the panel)
   var STEM_MENU = 'blau-stem-menu';   // the verb-stem field's list (blau_panel.STEM_MENU_CLASS)
-  // Hebrew letters; the Hebrew combining marks (U+0591-05BD, 05BF, 05C1-05C2,
-  // 05C4-05C5, 05C7 -- NOT the punctuation between them: maqaf 05BE, paseq
-  // 05C0, sof pasuq 05C3, nun hafukha 05C6, which end a word as they do for
+  // Hebrew letters, and alef-lamed written as one sign (U+FB4F); the Hebrew
+  // combining marks (U+0591-05BD, 05BF, 05C1-05C2, 05C4-05C5, 05C7 -- NOT the
+  // punctuation between them: maqaf 05BE, paseq 05C0, sof pasuq 05C3, nun hafukha
+  // 05C6, which end a word as they do for
   // shared/blau_normalize.py); the combining diacriticals; the apostrophe and
   // geresh family the transcriptions write the Judeo-Arabic letters with.
-  var WORD_CHAR = /[א-ת֑-ׇֽֿׁׂׅׄ̀-ͯ'"׳״‘’]/;
+  var WORD_CHAR = /[א-ת\uFB4F֑-ׇֽֿׁׂׅׄ̀-ͯ'"׳״‘’]/;
   var COMBINING_MARK = /\p{M}/u;       // including Arabic vocalization on Hebrew letters
   var BRACKET_CHAR = /[\[\]()]/;
   var WIDTH = 440;   // keep in step with .gs-blau-popover in common.css
@@ -106,7 +107,7 @@
     while (end < text.length && wordPart(text, end)) end++;
     if (start === end) return null;
     var word = text.slice(start, end);
-    if (!/[א-ת]/.test(word)) return null;  // marks alone are no word
+    if (!/[א-ת\uFB4F]/.test(word)) return null;  // marks alone are no word
     var parts = reading.parts.filter(function (part) { return part.start < end && part.end > start; });
     return { start: start, end: end, text: word, reading: reading, parts: parts };
   }
@@ -144,13 +145,13 @@
   // A word without what stands around it; '' for none (a line number, a mark); null for a word
   // broken inside ("מ].נ": a gap in the manuscript), past which the words are not beside it.
   function cleanWord(part) {
-    if (/\[\s*\]|\.\.\.|…/.test(part) || (!/[א-ת]/.test(part) && /[\[\]]/.test(part))) return null;
+    if (/\[\s*\]|\.\.\.|…/.test(part) || (!/[א-ת\uFB4F]/.test(part) && /[\[\]]/.test(part))) return null;
     var start = 0, end = part.length;
     while (start < end && !wordPart(part, start)) start++;
     while (end > start && !wordPart(part, end - 1)) end--;
     part = part.slice(start, end);
     for (var k = 0; k < part.length; k++) if (!wordPart(part, k)) return null;
-    return /[א-ת]/.test(part) ? part : '';
+    return /[א-ת\uFB4F]/.test(part) ? part : '';
   }
 
   function wordsBeside(word) {

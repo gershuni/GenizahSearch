@@ -23,7 +23,7 @@ import logging
 import time
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
-from shared.editions_search import (RRF_K, _fold_clusters, _folded_row, _group_ranked, _hit_key, _row_sys_id,
+from shared.editions_search import (RRF_K, _fold_clusters, _folded_row, _group_ranked, _hit_key, _row_manuscript,
                                     group_key)
 
 LOGGER = logging.getLogger("genizah." + __name__)
@@ -86,7 +86,7 @@ class GroupedPrefix:
             self._groups[key].append((rank, row))
             if key == (row.get("edition") or {}).get("uid"):
                 self._unplaced.add(key)
-                sid = _row_sys_id(row)
+                sid = _row_manuscript(row)
                 if sid:
                     self._unplaced_sids.add(sid)
         self._links = links = _Links()
@@ -96,7 +96,7 @@ class GroupedPrefix:
                 hit = _hit_key(row)
                 if hit:
                     links.join(node, ("hit", hit))
-                sid = _row_sys_id(row)
+                sid = _row_manuscript(row)
                 if sid in self._unplaced_sids:
                     links.join(node, ("sid", sid))
         self._component: Dict[Any, List[str]] = {}         # linked groups, by their set
@@ -138,13 +138,13 @@ class GroupedPrefix:
         order, most = (last, order), None if last else most
         held = self._late.get(uid)
         if held is None or order < held[0]:
-            if uid not in self._groups and _row_sys_id(row) not in self._unplaced_sids:
+            if uid not in self._groups and _row_manuscript(row) not in self._unplaced_sids:
                 return          # a result of its own, below every settled one
             self._late[uid] = (order, most, row)
             self._note_sid(uid, row)
 
     def _note_sid(self, uid, row):
-        sid = _row_sys_id(row)
+        sid = _row_manuscript(row)
         if sid in self._unplaced_sids:
             self._sid_pages.setdefault(sid, {})[uid] = None
 
@@ -162,7 +162,7 @@ class GroupedPrefix:
             return self._links.find(("group", key))
         rank = self._rank.get(key)
         row = self._main[rank - 1] if rank is not None else self._late[key][2]
-        sid = _row_sys_id(row)
+        sid = _row_manuscript(row)
         return self._links.find(("sid", sid)) if sid in self._unplaced_sids else None
 
     def wanted(self) -> Tuple[Set[str], Set[str], Set[str]]:
@@ -185,7 +185,7 @@ class GroupedPrefix:
             for key in self._component.get(component, ()):
                 if key not in self._unplaced:
                     pages.add(key)
-                    page_sids.update(s for s in (_row_sys_id(row) for _r, row in self._groups[key]) if s)
+                    page_sids.update(s for s in (_row_manuscript(row) for _r, row in self._groups[key]) if s)
         if not pages and not sids:
             self.checked(())
         return pages, sids, page_sids

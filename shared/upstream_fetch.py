@@ -65,7 +65,7 @@ class UnsafeUpstreamURL(requests.exceptions.RequestException):
 
 
 def guarded_get(url, *, path: str, getter, read_body: bool = False,
-                 allow_any_host: bool = False, **kwargs):
+                 allow_any_host: bool = False, only_host: str = '', **kwargs):
     """``getter(url, **kwargs)``, refused while the host's breaker is open, and counted.
 
     Raises ``HostUnavailable`` when the breaker is open, ``UnsafeUpstreamURL`` when ``url``
@@ -76,6 +76,9 @@ def guarded_get(url, *, path: str, getter, read_body: bool = False,
     whatever direct IIIF URL the desktop user supplied (``puzzle_image_service.py``'s own
     ``_web_rules``-gated check already restricts that same URL under the web's rules; this is
     for the desktop's deliberately unrestricted path, never for a web-reachable call).
+
+    ``only_host``: the one host, by its whole name, that this call may ask instead of the known
+    image hosts: a library's catalogue, which no image route may reach (``shared/codex_contents.py``).
 
     ``read_body``: for a streamed request (``stream=True``), read a 200's body here, so that a
     transfer that stalls or breaks after the headers counts as the host's failure, and the
@@ -102,8 +105,9 @@ def guarded_get(url, *, path: str, getter, read_body: bool = False,
         if (parsed.scheme not in ('http', 'https') or not host
                 or parsed.username is not None or parsed.password is not None):
             raise UnsafeUpstreamURL(url)
-        known = host in DIRECT_IMAGE_HOSTS or host == _GENIZAHSEARCH_HOST or any(
-            host == suffix or host.endswith('.' + suffix) for suffix in DIRECT_IMAGE_HOST_SUFFIXES)
+        known = host == only_host if only_host else (
+            host in DIRECT_IMAGE_HOSTS or host == _GENIZAHSEARCH_HOST or any(
+                host == suffix or host.endswith('.' + suffix) for suffix in DIRECT_IMAGE_HOST_SUFFIXES))
         if not known:
             raise UnsafeUpstreamURL(url)
     breaker = breaker_for(url)

@@ -25,7 +25,8 @@ def _oxford_part(meta_mgr: Any, sys_id: str) -> list:
         if not is_part:
             part_id = None
     images = (codico.get_part_images(part_id) or []) if part_id else []
-    folio = re.search(r'/(\d+)', shelfmark or '')        # "d.41/10" -> folio 10
+    from shared.codicological import current_oxford_shelfmark
+    folio = re.search(r'/(\d+)', current_oxford_shelfmark(shelfmark) or '')        # "d.41/10" -> folio 10
     if folio:
         images = [img for img in images if img.get('folio_num') == int(folio.group(1))] or images
     return [{'label': img.get('label', ''), 'url': img.get('full_url', '')} for img in images]

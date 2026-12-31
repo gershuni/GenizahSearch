@@ -1380,10 +1380,11 @@ def compile_components(components, responsa_options, var_mgr, max_gap, per_pair_
 def _line_word_separator(gap, flex=False):
     """Between two words of one line (never crosses a line break): whitespace, with
     up to *gap* words between ([N] word gaps in line mode); with flex
-    spacing and no gap, none at all (שלוםעולם, as _separator)."""
+    spacing and no gap, none at all (שלוםעולם, as _separator). No word between holds what stands
+    for a removed piece: with brackets in the query the text keeps its own, and the mark is inside them."""
     if not gap:
         return r'[^\S\n]*' if flex else r'[^\S\n]+'
-    return r'(?:[^\S\n]+' + Config.NOT_A_BREAK + r'\S+){0,' + str(int(gap)) + r'}[^\S\n]+'
+    return r'(?:[^\S\n]+' + Config.NOT_A_BREAK + r'[^\s' + Config.REMOVED_TEXT_MARK + r']+){0,' + str(int(gap)) + r'}[^\S\n]+'
 
 
 def _line_flex_pattern(word):
@@ -1466,6 +1467,9 @@ def compile_line_groups(line_groups, line_gaps, responsa_options, var_mgr, query
 # U+0300-036F and the Hebrew block's marks (build_line_patterns).
 _LINE_EDGE_PAST = ("[\\[\\]\"'\u05F3\u05F4\u2018\u2019\u0300-\u036F"
                    "\u0591-\u05BD\u05BF\u05C1\u05C2\u05C4\u05C5\u05C7]")
+# What may stand between the words of two of a query's lines: anything but a piece taken out of the
+# page (Config.REMOVED_TEXT_MARK), which may have held any number of lines.
+_LINE_BETWEEN = '[^\\n' + Config.REMOVED_TEXT_MARK + ']*'
 
 
 def build_line_patterns(line_groups, plans_by_group, line_gaps, query_has_brackets=False,
@@ -1505,13 +1509,13 @@ def build_line_patterns(line_groups, plans_by_group, line_gaps, query_has_bracke
             # module (the desktop) scanned every position (a line query: 6.8 -> 85.6 s,
             # 2026-10-22); a line opened by another script's mark is the cost.
             edge = past if strict else _LINE_EDGE_PAST
-            lead = r'^\s*' + edge + '*' if group.line_start else r'^.*'
-            tail = edge + r'*\s*$' if group.line_end else r'.*$'
+            lead = r'^\s*' + edge + '*' if group.line_start else '^' + (_LINE_BETWEEN if gi else '.*')
+            tail = edge + r'*\s*$' if group.line_end else (_LINE_BETWEEN if gi < len(by_group) - 1 else '.*') + '$'
             line_patterns.append(lead + word_pat + tail)
         parts = [line_patterns[0]] if line_patterns else []
         for i in range(1, len(line_patterns)):
             gap = kept_gaps[i - 1] if i - 1 < len(kept_gaps) and kept_gaps[i - 1] is not None else 0
-            parts.append(r'\n' if gap == 0 else r'\n(?:.*\n){' + str(gap) + r'}')
+            parts.append(r'\n' if gap == 0 else r'\n(?:' + _LINE_BETWEEN + r'\n){' + str(gap) + r'}')
             parts.append(line_patterns[i])
         return ''.join(parts), groups
 

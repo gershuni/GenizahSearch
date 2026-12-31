@@ -103,7 +103,7 @@ def test_upgrade_cached_metadata_and_drop_images_if_alignment_changes(monkeypatc
     meta = fresh_external_entry(manager, HALPER_77)
     assert meta['external_provider'] == 'katz'
     assert meta['external_url'] == meta['library_viewer_url']['url'] == PENN_ITEM
-    assert [i['url'] for i in meta['images_ext']] == [RECTO, VERSO]
+    assert [i['url'] for i in meta['images_ext']] == [VERSO, RECTO]      # NLI's own order, not its numbers'
     assert meta['attribution'] == 'Provided by the University of Pennsylvania Libraries.'
     assert meta['attribution_nli'] == 'NLI'
     manifest['canvas_map'] = {'1': 'frag', '2': 'frag'}

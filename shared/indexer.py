@@ -51,6 +51,9 @@ LOGGER = logging.getLogger("genizah." + __name__)
 #: what a document holds or how it is analysed: a prebuilt index records it
 #: (shared/index_provenance.py) and the app refuses one built by another version.
 #: tests/test_index_provenance.py pins the source it covers.
+#:
+#: Not raised for a change that only leaves pages out, where the apps leave the same pages out of an
+#: index that still holds them (shared/misbound_volumes.py): either index serves either app.
 INDEX_BUILDER_VERSION = 1
 
 

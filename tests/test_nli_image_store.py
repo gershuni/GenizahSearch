@@ -291,6 +291,9 @@ class TestProxyUsesTheStores:
             assert read(sid, 1, width=300)[2] == '162812605'
             assert read(sid, 2, width=300) is None
             assert read(sid, 0, width=300, suffix=2) is None
+            # the browser may keep them, as any image of a whole list; the thumbnail of the book stays unread
+            assert read(sid, 0, width=300, with_kept=True)[3] is True
+        assert store.thumb_get(sid, 0, 300, 1) == JPEG
 
     def test_resolved_fl_ids_outlive_the_five_minute_memory_cache(self, seam, request):
         # The bug: resolving B six minutes after A rewrote the file from memory,
@@ -354,12 +357,11 @@ class TestProxyUsesTheStores:
             assert seam['_fetch_nli_image_bytes'](SID, 1, width=300) == (JPEG, 'image/jpeg', '')
 
     def test_a_marc_fallback_list_is_kept_neither_30_days_nor_as_a_thumbnail(self, seam, request):
-        # With the manifest failing, MARC names only the first image.
+        # With no manifest at NLI, MARC names only one image.
         # Stored for 30 days, it answered every later page with that image after NLI
-        # recovered; the old 5-minute memory cache recovered on its own.
+        # had the manifest; the old 5-minute memory cache recovered on its own.
         sid = '990000000000305171'
-        nli = _FakeNli({sid: ['31', '32', '33']}, iiif_ok=['31', '32', '33'],
-                       marc={sid: ['31']}, manifest_status=500)
+        nli = _FakeNli({}, iiif_ok=['31', '32', '33'], marc={sid: ['31']})
         p1, p2 = nli.patches()
         with p1, p2:
             assert seam['fetch_fl_ids_from_nli'](sid) == ['31']
@@ -367,8 +369,8 @@ class TestProxyUsesTheStores:
         assert store.fl_id_store_get(sid, 30 * DAY) is None
         assert store.thumb_get(sid, 0, 300, 1) is None
 
-        request.node.clear_memory()           # five minutes later, NLI is back
-        nli.manifest_status = 200
+        request.node.clear_memory()           # five minutes later, NLI has it
+        nli.manifests[sid] = ['31', '32', '33']
         p1, p2 = nli.patches()
         with p1, p2:
             assert seam['fetch_fl_ids_from_nli'](sid) == ['31', '32', '33']
@@ -413,19 +415,25 @@ class TestProxyUsesTheStores:
             assert seam['_fetch_nli_image_bytes'](SID, 0, width=2000)[2] == '701'
         assert store.thumb_get(SID, 0, 300, 1) is None
 
-    def test_a_page_with_no_fl_id_of_its_own_gets_a_stand_in_that_is_not_kept(self, seam):
-        # A MARC fallback list (the manifest failing) names only the first image: page 2
-        # is shown that one rather than nothing, but no browser or CDN may keep it.
+    def test_the_image_marc_names_is_the_first_pages_alone(self, seam):
+        # NLI has no manifest, and MARC names one image a volume: '71' stands for the
+        # manuscript at page 0, not kept. Every other page was answered with it too, and
+        # page 1 with the other volume's '75'.
         sid = '990000000000505171'
-        nli = _FakeNli({sid: ['71', '72', '73']}, iiif_ok=['71', '72', '73'],
-                       marc={sid: ['71']}, manifest_status=500)
+        nli = _FakeNli({}, iiif_ok=['71', '75'], marc={sid: ['71', '75']})
         p1, p2 = nli.patches()
         with p1, p2:
-            content, _ct, fl_id, kept = seam['_fetch_nli_image_bytes'](sid, 2, width=300, with_kept=True)
-            assert (content, fl_id, kept) == (JPEG, '71', False)
-            # Page 0 is its own image, but from a MARC list: right today, not kept either.
             assert seam['_fetch_nli_image_bytes'](sid, 0, width=300, with_kept=True)[2:] == ('71', False)
-        assert store.thumb_get(sid, 2, 300, 1) is None
+            for page in (1, 2):
+                assert seam['_fetch_nli_image_bytes'](sid, page, width=300) is None
+        assert store.thumb_get(sid, 0, 300, 1) is None
+
+    def test_a_page_past_the_manifests_list_has_no_image(self, seam):
+        nli = _FakeNli({SID: ['721', '722']}, iiif_ok=['721', '722'])
+        p1, p2 = nli.patches()
+        with p1, p2:
+            assert seam['_fetch_nli_image_bytes'](SID, 1, width=2000)[2] == '722'
+            assert seam['_fetch_nli_image_bytes'](SID, 2, width=2000) is None
 
     def test_a_marc_list_replaced_by_a_manifest_list_meanwhile_is_still_not_kept(self, seam):
         # Request A gets the MARC list; request B stores the manifest's list
@@ -434,7 +442,7 @@ class TestProxyUsesTheStores:
         # (the breaker's success hook is the next thing A runs).
         import shared.nli_circuit_breaker as br
         sid = '990000000000605171'
-        nli = _FakeNli({sid: ['81', '82']}, iiif_ok=['81', '82'], marc={sid: ['81']}, manifest_status=500)
+        nli = _FakeNli({}, iiif_ok=['81', '82'], marc={sid: ['81']})
         fn = seam['_fetch_nli_image_bytes']
         cells = dict(zip(fn.__code__.co_freevars, fn.__closure__))
         cache, partial, lock = (cells[n].cell_contents for n in ('_nli_cache', '_nli_partial_keys', '_nli_cache_lock'))
@@ -474,6 +482,123 @@ class TestProxyUsesTheStores:
         with p1, p2:
             assert seam['_fetch_nli_image_bytes'](SID, 0, width=2000)[0] == JPEG
         assert not os.path.exists(store.thumb_cache_dir())
+
+
+class TestAManifestThatDidNotCome:
+    """JTS Ms. 9690 (990000905200205171): one manifest request timed out, and for five minutes
+    every page of the volume showed its binding, the one image its MARC record names."""
+
+    @pytest.fixture()
+    def http(self, seam):
+        from fastapi.testclient import TestClient
+        import web.api as api
+        app = FastAPI()
+        api.init_api_routes(app_override=app)
+        return TestClient(app)
+
+    @staticmethod
+    def _nli(**kw):
+        return _FakeNli({SID: ['11', '12', '13']}, iiif_ok=['11', '12', '13', '21'],
+                        marc={SID: ['13', '21']}, **kw)
+
+    @staticmethod
+    def _save(fl_ids, suffix=1, age_days=0):
+        from shared import nli_metadata_store
+        assert nli_metadata_store.metadata_store_put(
+            'manifest', SID, suffix, {'canvas_map': {fl: f'page {n}' for n, fl in enumerate(fl_ids, 1)}},
+            now=time.time() - age_days * DAY)
+
+    @staticmethod
+    def _asked(nli):
+        """Every address asked of the fake, in order."""
+        urls = []
+        real = nli.get
+
+        def get(url, *a, **kw):
+            urls.append(url)
+            return real(url, *a, **kw)
+        nli.get = get
+        return urls
+
+    def test_with_no_list_saved_every_page_is_to_be_tried_again(self, http):
+        nli = self._nli(manifest_status=500)
+        urls = self._asked(nli)
+        p1, p2 = nli.patches()
+        with p1, p2:
+            got = [http.get(f'/api/nli_image_by_sysid/{SID}?page={page}') for page in range(3)]
+        assert [r.status_code for r in got] == [503] * 3
+        assert all(int(r.headers['retry-after']) > 0 and r.headers['cache-control'] == 'no-store' for r in got)
+        assert [u for u in urls if '/marc/bib/' in u or '/full/' in u] == []
+
+    def test_a_time_out_is_an_outage_too(self, http):
+        import requests
+        nli = self._nli()
+
+        def get(url, *a, **kw):
+            if url.endswith('/manifest'):
+                raise requests.exceptions.ReadTimeout('5 s passed')
+            return nli.get(url)
+        with patch('shared.puzzle_image_service.get_with_checked_redirects', side_effect=get):
+            assert http.get(f'/api/nli_image_by_sysid/{SID}?page=2').status_code == 503
+
+    @pytest.mark.parametrize('status', [500, 404])
+    def test_the_list_saved_with_the_pages_details_gives_each_page_its_own_image(self, seam, status):
+        self._save(['11', '12', '13'])
+        nli = self._nli(manifest_status=status)
+        p1, p2 = nli.patches()
+        with p1, p2:
+            read = seam['_fetch_nli_image_bytes']
+            assert [read(SID, page, with_kept=True)[2:] for page in range(3)] == [
+                ('11', True), ('12', True), ('13', True)]
+        assert nli.manifest_calls == 1                          # remembered, not asked for each page
+        assert store.fl_id_store_get(SID, 30 * DAY) is None     # its age is the other store's
+
+    def test_each_volume_reads_its_own_saved_list(self, seam):
+        self._save(['11', '12', '13'])
+        self._save(['21', '22'], suffix=2)
+        nli = self._nli(manifest_status=500)
+        p1, p2 = nli.patches()
+        with p1, p2:
+            assert seam['fetch_fl_ids_from_nli'](SID, 2) == ['21', '22']
+            assert seam['fetch_fl_ids_from_nli'](SID) == ['11', '12', '13']
+
+    def test_a_list_saved_after_the_failure_is_used_at_once(self, http):
+        # The page's details arrived 20 seconds after the image's request had given up.
+        nli = self._nli(manifest_status=500)
+        p1, p2 = nli.patches()
+        with p1, p2:
+            assert http.get(f'/api/nli_image_by_sysid/{SID}?page=1').status_code == 503
+            self._save(['11', '12', '13'])
+            assert http.get(f'/api/nli_image_by_sysid/{SID}?page=1').status_code == 200
+        assert nli.manifest_calls == 1
+
+    def test_an_image_by_the_record_alone_is_not_remembered_past_its_list(self, seam):
+        # NLI had no manifest, and the record names one image: page 0's until the list comes, and no longer.
+        nli = _FakeNli({}, iiif_ok=['11', '13'], marc={SID: ['13']})
+        p1, p2 = nli.patches()
+        with p1, p2:
+            read = seam['_fetch_nli_image_bytes']
+            assert read(SID, 0, width=2000)[2] == '13'
+            cells = dict(zip(read.__code__.co_freevars, read.__closure__))
+            for name in ('_nli_cache', '_nli_partial_keys'):        # five minutes on, that list is let go
+                cells[name].cell_contents.clear()
+            nli.manifests[SID] = ['11', '12', '13']
+            assert read(SID, 0, width=2000, with_kept=True)[2:] == ('11', True)
+
+    def test_an_old_saved_list_is_shown_but_not_kept(self, seam):
+        self._save(['11', '12', '13'], age_days=31)
+        nli = self._nli(manifest_status=500)
+        p1, p2 = nli.patches()
+        with p1, p2:
+            assert seam['_fetch_nli_image_bytes'](SID, 1, width=300, with_kept=True)[2:] == ('12', False)
+        assert store.thumb_get(SID, 1, 300, 1) is None
+
+    def test_the_manifest_itself_is_read_when_it_comes(self, seam):
+        self._save(['11', '12'])
+        nli = self._nli()
+        p1, p2 = nli.patches()
+        with p1, p2:
+            assert seam['fetch_fl_ids_from_nli'](SID) == ['11', '12', '13']
 
 
 class TestProxyRouteCacheHeaders:

@@ -24,6 +24,7 @@ from desktop.image_measure import MARK, Measure, Typed
 from desktop.image_scale import ImageScale
 from genizah_core import CURRENT_LANG, tr
 from shared.image_ruler import fixed, share, spacing_of, typed_gaps
+from shared.image_scale import image_scale_enabled
 
 COUNT = "Drag straight down across ten lines or fewer, and type the number of gaps between them."
 
@@ -118,7 +119,7 @@ class MeasureSpacing(Measure):
 def spacing_tool(pane: Any, take: Callable[[float, str], Any]) -> Optional[Callable[[], None]]:
     """What opens the tool on a page of the Joins Lab (``joins_page_pane.PagePane``); None while the scale of images is
     switched off."""
-    if pane.image_scale is None:
+    if pane.image_scale is None or not image_scale_enabled():       # what fits in a gap stands on it too
         return None
     tool = MeasureSpacing(pane.image_scale, take, make_room=pane.give_image)
     pane.foot.parentWidget().layout().addWidget(tool.row)

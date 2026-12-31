@@ -230,8 +230,8 @@ def test_the_way_back_shows_when_the_shelfmark_found_nothing(tmp_path):
         # the shelfmark's search finished (it draws the page it found): then its failure is drawn
         await _until(lambda: _settled_on_frag_c(user, state), "the shelfmark's page did not settle")
         redraw = [b for b in _all_elements(user) if isinstance(b, ui.button)
-                  and ({b.text, b.props.get('aria-label')} & {'Show Metadata', 'Hide Metadata'})]
-        state.error, state.current_page = 'Nothing found', None
+                  and 'browse-view-all' in b.classes]
+        state.error, state.current_page, state.view_all = 'Nothing found', None, True
         _click(user, redraw[0])                                         # the page drawn again, on its error
         await _until(lambda: any(isinstance(e, ui.label) and e.text == 'Nothing found'
                                  for e in _all_elements(user)), 'the error was not drawn')
@@ -397,8 +397,8 @@ def test_back_from_an_empty_result_with_no_page_to_load_keeps_the_desk(tmp_path)
         _leave_by_a_shelfmark(user)
         await _until(lambda: _settled_on_frag_c(user, state), "the shelfmark's page did not settle")
         redraw = [b for b in _all_elements(user) if isinstance(b, ui.button)
-                  and ({b.text, b.props.get('aria-label')} & {'Show Metadata', 'Hide Metadata'})]
-        state.error, state.current_page = 'Nothing found', None
+                  and 'browse-view-all' in b.classes]
+        state.error, state.current_page, state.view_all = 'Nothing found', None, True
         _click(user, redraw[0])
         await _until(lambda: _back_button(user) is not None and _one(user, 'browse-header-card') is None,
                      'the error screen, with its way back, was not drawn')

@@ -30,6 +30,7 @@ from typing import Any, Awaitable, Callable, Iterable, Optional
 from nicegui import background_tasks, ui
 
 from shared.line_marks import edges
+from shared.torn_lines import limits_note
 from web.components.joins_builder import line_marks_hint
 from web.joins_lab_storage import MAX_FILL_CHARS, MISSING_SIDES, clean_fill
 from web.translations import tr
@@ -151,6 +152,7 @@ class FillForm:
                         self._buttons[key] = button
             self._front = ui.element('div').classes('w-full')
             self._back = ui.element('div').classes('w-full')
+            self._limits = ui.label().classes('jl-fill-tip').props('role=status').mark('joins-fill-limits')
             ui.label(tr('Two words in each of three or four lines work best. They need not be beside exactly the '
                         'right line: the transcription may count the lines differently.')).classes('jl-fill-tip')
             line_marks_hint(brackets=True).classes('jl-fill-tip')
@@ -330,7 +332,14 @@ class FillForm:
                 title.set_text(tr('At the start of the page after') if 'last' in self.edges()
                                else tr('Below it, or at the start of the page after'))
 
+    def _say_limits(self) -> None:
+        """What is typed beyond what the search reads, said under the boxes."""
+        said = limits_note(self.places(), tr)
+        self._limits.set_text(said)
+        self._limits.set_visibility(bool(said))
+
     def _draw(self) -> None:
+        self._say_limits()
         self._titles.clear()
         self._front.clear()
         with self._front:
@@ -422,6 +431,7 @@ class FillForm:
             words[index] = str(e.value or '')
             filled = bool(words[index].strip())
             box.classes(add='is-filled' if filled else None, remove=None if filled else 'is-filled')
+            self._say_limits()
             self._on_change()
         box.on_value_change(_typed)
         box.on('keydown.enter', self._on_submit)

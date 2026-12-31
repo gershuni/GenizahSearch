@@ -261,7 +261,6 @@ def _empty_browse_run(tmp_path, monkeypatch, driver, url='/browse', before=None)
             patch.object(browse, 'persist_browse_snapshot', persist), \
             patch.object(browse, 'get_service', return_value=rd._service()), \
             patch('shared.nli_crossref_service.get_nli_crossref_service', return_value=crossref), \
-            patch.object(browse, 'load_connected_fragments_into', AsyncMock()), \
             patch.object(browse.GlobalAuthState, 'is_logged_in', return_value=False):
         rd._run_home_smoke(run, lang='en')
 

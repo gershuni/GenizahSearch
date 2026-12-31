@@ -285,10 +285,10 @@ def test_a_downloaded_corpus_is_used_only_when_none_is_beside_the_program(tmp_pa
 # ── A new installation, and copies an earlier version left ──────────
 
 
-def test_the_recommended_set_is_the_index_and_every_database_the_installer_carried_but_visual_similarity():
+def test_the_recommended_set_is_the_index_and_every_database_but_visual_similarity():
     assert {s.name for s in dc.recommended_specs()} == {
         'main-index', dc.LETTER_LEVEL_NAME, 'pgp.db', 'fjms_enrichment.db', 'nli_crossref.db', 'fgp_transcriptions.db',
-        'catalog_text.db', 'shelfmark_tree.db', 'libraries_translations.db'}
+        'readings.db', 'word_positions.db', 'catalog_text.db', 'shelfmark_tree.db', 'libraries_translations.db'}
     assert not dc.spec('visual_similarity.db').recommended and not dc.spec(dc.CORPUS_NAME).recommended
     assert [s.name for s in dc.recommended_specs(kind=dc.INDEX)] == ['main-index']
     assert 'main-index' not in {s.name for s in dc.recommended_specs(kind=dc.SQLITE)}
@@ -357,3 +357,20 @@ def test_the_installed_app_is_told_from_a_checkout(monkeypatch):
     assert not dc.frozen_build() and dc.bundled_word() == "in the program folder"
     monkeypatch.setattr(dc.sys, 'frozen', True, raising=False)
     assert dc.frozen_build() and dc.bundled_word() == "from an earlier version of the app"
+
+
+def test_what_completes_an_artifact_waits_for_it_and_is_never_missing_by_itself(tmp_path, monkeypatch):
+    """A database the list may gain later (``follows``): never recommended, so nothing opens for it; offered
+    once what it completes is on the computer."""
+    later = [s for s in dc.SPECS if s.follows]
+    assert 'text_corrections.db' in {s.name for s in later}
+    assert all(s.kind == dc.SQLITE and s.check and s.follows in dc.BY_NAME and not s.recommended
+               and s.with_the_databases for s in later)
+    there = set()
+    monkeypatch.setattr(dc, 'inspect_artifact',
+                        lambda s, *a, **k: dc.DiskState(status=dc.INSTALLED if s.name in there else dc.ABSENT))
+    monkeypatch.setattr(dc, 'missing', lambda name, data_dir=None: name not in there)
+    assert not any(dc.completes_installed(s.name) for s in dc.SPECS)
+    there.update({'main-index', 'readings.db'})
+    assert {s.name for s in dc.SPECS if dc.completes_installed(s.name)} == {s.name for s in later}
+    assert not dc.completes_installed('pgp.db') and not dc.completes_installed('nothing.db')

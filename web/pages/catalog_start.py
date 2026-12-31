@@ -150,11 +150,11 @@ class StartPage:
                          ).classes('cat-start-hint')
                 self.last = ui.link('', PATH).classes('cat-start-go').mark('catalog-last-list')
                 self.last.set_visibility(False)
-            with ui.element('div').classes('cat-start-tiles').props('data-tour=identification-start'):
+            with ui.element('div').classes('cat-start-tiles'):
                 for choice in catalog_start.SUBJECTS:
                     self._tile(choice)
             with ui.element('div').classes('cat-start-all'):
-                ui.label(tr('Images: Cambridge University Library')).classes('cat-start-credit')
+                ui.label(tr('Images: University of Pennsylvania Libraries')).classes('cat-start-credit')
                 ui.button(tr('All the subjects'), on_click=on_subjects, color=None).props('flat dense no-caps').classes(
                     'cat-start-link').mark('catalog-all-subjects')
                 ui.label('·').props('aria-hidden=true')

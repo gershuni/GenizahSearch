@@ -160,6 +160,11 @@ async def _load_anchor_and_search(user) -> None:
     """
     from nicegui import ElementFilter, events, ui
 
+    # The page looks for a session to bring back 0.05 s after it is built, sooner than any reader can press. A fragment
+    # loaded before that is taken for the session's and loaded again, and where that read is slow (about 0.75 s) the
+    # way of searching chosen in Step 2 is reset under the test.
+    await asyncio.sleep(0.1)
+
     # --- Step 1: Fill the anchor input with a sys_id (fast path) ---
     with user._client:
         all_inputs = list(ElementFilter(kind=ui.input))
@@ -180,15 +185,13 @@ async def _load_anchor_and_search(user) -> None:
 
     # Wait for async load_anchor to complete (AnchorViewer.update_content mocked)
     await asyncio.sleep(0.7)
+    await _wait_until(lambda: _marked(user, 'joins-way-text'))
 
     # The fragment opens at its look-alikes, when it has some; the search of the texts at its simple half.
-    # On a busy computer the form takes longer to come than on a free one: wait for it, up to 5 s.
+    # On a busy computer the form takes longer to come than on a free one: wait for it.
     _click_element(user, _marked(user, 'joins-way-text')[0])
-    for _ in range(50):
-        await asyncio.sleep(0.1)
-        kinds = _marked(user, 'joins-search-kind')
-        if kinds and len(kinds[0].default_slot.children) > 1:
-            break
+    await asyncio.sleep(0.1)
+    await _wait_until(lambda: any(len(kind.default_slot.children) > 1 for kind in _marked(user, 'joins-search-kind')))
     _click_element(user, _marked(user, 'joins-search-kind')[0].default_slot.children[1])
     await asyncio.sleep(0.1)
 
@@ -236,8 +239,10 @@ async def _load_anchor_and_search(user) -> None:
     assert search_btns, 'no Find button on show'
     _click_element(user, search_btns[0])
 
-    # Wait for async search + candidate render to complete
+    # Wait for async search + candidate render to complete, longer on a busy computer
     await asyncio.sleep(0.8)
+    await _wait_until(lambda: _results(user) or _marked(user, 'joins-none-found')
+                      or _marked(user, 'joins-no-filter-match'), timeout=5.0)
 
 
 # ---------------------------------------------------------------------------
@@ -1297,7 +1302,7 @@ async def _click_export_and_capture_download(user, item_index: int):
     return dl[0] if dl else None
 
 
-def test_export_csv_triggers_download(joins_lab_smoke_runner):
+def test_export_csv_triggers_download(joins_lab_smoke_runner, monkeypatch):
     """Clicking the Export → CSV item triggers a download.
 
     Regression for the dropdown_button rewrite: the item on_click must run the
@@ -1305,6 +1310,12 @@ def test_export_csv_triggers_download(joins_lab_smoke_runner):
     the download fires.  The captured download payload begins with the UTF-8 BOM
     (\\xef\\xbb\\xbf) because the CSV is encoded utf-8-sig.
     """
+    from nicegui import ui
+    from shared.genizah_translations import TRANSLATIONS
+    said = []
+    set_text = ui.label.set_text
+    monkeypatch.setattr(ui.label, 'set_text', lambda label, text: (said.append(text), set_text(label, text))[1])
+
     async def driver(user):
         await user.open('/joins-lab')
         await _load_anchor_and_search(user)
@@ -1316,6 +1327,7 @@ def test_export_csv_triggers_download(joins_lab_smoke_runner):
             "runs it in the live slot context (NOT wrap it in asyncio.ensure_future, "
             "which yields an asyncio.Task that handle_event runs detached)."
         )
+        assert any(text.endswith(('results fetched', TRANSLATIONS['results fetched'])) for text in said), said
         # CSV is encoded utf-8-sig → the download bytes start with the BOM.
         assert 'xef\\xbb\\xbf' in dl_name or 'download' in dl_name, (
             f"Issue 2: unexpected download task payload: {dl_name!r}"
@@ -2174,6 +2186,7 @@ def test_a_saved_domain_filter_still_lets_its_candidates_in(joins_lab_smoke_runn
                 )
             await user.open('/joins-lab')            # restore: re-runs the search
             await asyncio.sleep(1.5)
+            await _wait_until(lambda: _card_domains(user))
             assert _card_domains(user) == ['Bible']
 
     joins_lab_smoke_runner(driver, mock_search_results=_lib_dom_results())
@@ -2209,6 +2222,7 @@ def test_a_filter_kept_from_an_earlier_search_stays_visible_and_clearable(joins_
                 )
             await user.open('/joins-lab')
             await asyncio.sleep(1.5)
+            await _wait_until(lambda: _marked(user, 'joins-no-filter-match'))
             assert _card_domains(user) == []
             with user._client:
                 assert list(ElementFilter(kind=ui.label, marker='joins-no-filter-match'))
@@ -2705,6 +2719,7 @@ def test_a_link_opens_its_screen_and_its_marks_are_not_saved(joins_lab_smoke_run
             bar = _record_address_bar(stack)
             await user.open(f'/joins-lab?sys_id={STUB_ANCHOR_SID}&state={token}')
             await asyncio.sleep(1.5)
+            await _wait_until(lambda: _find_table_elements(user) and bar)
 
         assert _find_table_elements(user), "the link's table view did not come back"
         from nicegui import ElementFilter, ui
@@ -2876,6 +2891,7 @@ def test_a_link_reopens_its_compare_pair(joins_lab_smoke_runner):
             bar = _record_address_bar(stack)
             await user.open(f'/joins-lab?sys_id={STUB_ANCHOR_SID}&state={token}')
             await asyncio.sleep(1.5)
+            await _wait_until(lambda: _compare_marks(user))
         from nicegui import ElementFilter, ui
         with user._client:
             open_dialogs = [d for d in ElementFilter(kind=ui.dialog)
@@ -3004,6 +3020,7 @@ def test_returning_to_the_address_bar_url_restores_without_a_rerun(joins_lab_smo
         with patch('web.pages.joins_lab.WebSearchExecutor.execute_search', side_effect=_counting):
             await user.open(url)
             await asyncio.sleep(1.5)
+            await _wait_until(lambda: _count_visible_cards(user))
         assert runs == [], f"the search ran again {len(runs)} time(s)"
         assert _count_visible_cards(user) >= 1, "the results did not come back"
 

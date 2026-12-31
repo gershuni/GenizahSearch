@@ -39,6 +39,7 @@ def _settle(ms=0):
 class _Catalogue:
     """The metadata manager while libraries.csv is being read, and after."""
     read = True
+    nli_cache = {}
 
     def catalogue_loaded(self):
         return self.read
@@ -92,7 +93,7 @@ def _said(w):
 
 def _of_a_manuscript(w):
     """One control of each bar and pane that acts on a manuscript."""
-    return (w.btn_browse_add_to_list, w.btn_b_save, w.combo_browse_page, w.browse_find_input, w.browse_text, w.browse_viewer)
+    return (w.btn_browse_add_to_list, w.btn_b_save, w.combo_browse_page, w.browse_finder, w.browse_text, w.browse_viewer)
 
 
 # -- the page ---------------------------------------------------------------------------------------

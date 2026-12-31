@@ -287,11 +287,14 @@ class FlowLayout(QLayout):
 
     def _widths(self, line, effective_rect, h_space):
         """The width of each of *line*'s items: the room the line has left goes to its items with a
-        stretch (by their factors, each up to its greatest width), else to its stretches."""
+        stretch (by their factors, each up to its greatest width), and what these do not take to its
+        stretches, as in a box layout."""
         widths, fill = [size.width() for _item, size in line], self._fill(line)
         shown = sum(1 for item, _size in line if item.widget() is not None)
-        spare = effective_rect.width() - sum(widths) - h_space * max(0, shown - 1)
-        if spare > 0 and fill:
+        for fill in (fill, [(k, 1) for k, (item, _size) in enumerate(line) if item.widget() is None]):
+            spare = effective_rect.width() - sum(widths) - h_space * max(0, shown - 1)
+            if spare <= 0 or not fill:
+                continue
             total, given = sum(factor for _k, factor in fill), 0
             for n, (k, factor) in enumerate(fill):
                 share = spare - given if n == len(fill) - 1 else spare * factor // total

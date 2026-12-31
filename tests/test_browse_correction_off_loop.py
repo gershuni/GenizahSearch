@@ -244,6 +244,73 @@ def test_submit_with_no_answer_toasts_a_failure_and_stays_in_edit_mode(editor):
 
 
 # ---------------------------------------------------------------------------
+# Signing out with an edit open: the page is loaded again without the account, and the text with it
+# ---------------------------------------------------------------------------
+
+def _sign_out(editor, monkeypatch, typed='שלום עולם'):
+    from web import sign_out
+    done = []
+    monkeypatch.setattr(sign_out, 'do_logout', lambda: done.append(('signed out', len(editor['calls']))))
+    monkeypatch.setattr(ui.navigate, 'reload', lambda: done.append('reload'))
+
+    async def _run():
+        client, state = await editor['open_in_edit_mode']()
+        state.edit_text = typed
+        with client:
+            await sign_out.sign_out()
+        return state
+    return asyncio.run(_run()), done
+
+
+def test_signing_out_keeps_the_text_being_edited_as_a_draft_first(editor, monkeypatch):
+    _state, done = _sign_out(editor, monkeypatch)
+    (call,) = editor['calls']
+    assert (call['helper'], call['kwargs']['status'], call['kwargs']['corrected_text']) == (
+        'create_correction', 'draft', 'שלום עולם')
+    assert call['client'] is SENTINEL and call['thread'] != editor['loop_thread']
+    assert done == [('signed out', 1), 'reload'], 'the draft is written while the reader is still signed in'
+
+
+def test_text_typed_while_signing_out_saves_the_draft_is_saved_too(editor, monkeypatch):
+    from web import sign_out
+    done = []
+    monkeypatch.setattr(sign_out, 'do_logout', lambda: done.append(('signed out', len(editor['calls']))))
+    monkeypatch.setattr(ui.navigate, 'reload', lambda: done.append('reload'))
+
+    async def _run():
+        client, state = await editor['open_in_edit_mode']()
+        editor['writing'], editor['hold'] = threading.Event(), threading.Event()
+
+        async def leave():
+            with client:
+                await sign_out.sign_out()
+        leaving = asyncio.create_task(leave())
+        assert await _wait(editor['writing'].is_set), 'the draft never went out'
+        state.edit_text = 'שלום עולם ומלואו'
+        assert done == []
+        editor['hold'].set()
+        await leaving
+    asyncio.run(_run())
+    first, second = editor['calls']
+    assert (first['helper'], first['kwargs']['corrected_text']) == ('create_correction', 'שלום עולם')
+    assert (second['helper'], second['args'][0], second['args'][1]['corrected_text']) == (
+        'update_correction', 41, 'שלום עולם ומלואו')
+    assert done == [('signed out', 2), 'reload']
+
+
+def test_signing_out_with_nothing_typed_writes_nothing(editor, monkeypatch):
+    state, done = _sign_out(editor, monkeypatch, typed='שלום')
+    assert editor['calls'] == [] and done == [('signed out', 0), 'reload']
+
+
+def test_text_that_could_not_be_kept_stays_on_screen_and_the_reader_signed_in(editor, monkeypatch):
+    editor['answer'] = None
+    state, done = _sign_out(editor, monkeypatch)
+    assert done == [] and (tr(FAILURE), 'negative') in editor['notes']
+    assert state.edit_mode is True and state.edit_text == 'שלום עולם'
+
+
+# ---------------------------------------------------------------------------
 # Save Draft
 # ---------------------------------------------------------------------------
 

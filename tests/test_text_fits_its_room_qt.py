@@ -45,6 +45,7 @@ less than the label needs (``theme.label_room``). About is a tab of Settings and
 GUI lane: run with `python scripts/run_gui_tests.py` (one file per process).
 """
 import os
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -156,7 +157,7 @@ def _search(mp):
             last_results=[], results_loaded=0, shelfmark_items_by_sid={}, title_items_by_sid={},
             result_row_by_sys_id={}, _res_map_by_sid={}, refinement_chain=[], refinement_restrict_sys_ids=None,
             _refine_mode=False, _all_terms_filter=False, _restoring_session=False, is_searching=False,
-            _responsa_expanded_count=0, _search_was_cancelled=False, last_search_query="", hovered_row=-1,
+            _responsa_expanded_count=0, _search_was_cancelled=False, last_search_query="",
             search_thread=None, searcher=None, meta_loader=None, pre_search_filters={},
             pre_search_restrict_sys_ids=None, list_filter_state={"active": False, "mode": "in", "lists": "all"},
             _domain_exclusions=set(), _has_result_domains=False, _result_domain_map={}, _result_domain_counts={},
@@ -256,6 +257,21 @@ def _view_all(owner, _panel):
     owner.toggle_browse_view_all(True)
 
 
+def _info(pane_of):
+    """The Info pane with a long bibliography: every page's button, the filter and Copy."""
+    def show(owner, _panel):
+        from shared.manuscript_bibliography import Publication
+        from shared.manuscript_info import Info, Measured, Record, Source, Text
+        pane = pane_of(owner)
+        pane._ask = lambda: None                    # nothing is read
+        pane.show_manuscript("990000000000205171")
+        pane._take(pane._asked, Info("990000000000205171", sources=[Source("x", "Danzig Catalog", [Record(Text("Tosefta"))] * 136)],
+                                     publications=[Publication(title_en=f"Book {n}") for n in range(120)], measured=[Measured("C1", "recto")]), None)
+        pane.show_tab("bibliography")
+        pane.setVisible(True)
+    return show
+
+
 def _browse_lists(owner, _panel):
     owner.lists_mgr, owner.browse_refresh_lists_panel = MagicMock(), lambda: None
     owner.browse_set_lists_panel_visible(True)
@@ -352,6 +368,7 @@ def _volumes(owner, _panel):
     """A record with volumes, as Browse draws its page: RNL Ms. EVR II B 39 (990000571680205171) has
     two, of 253 transcription pages each; the folio shows beside the page list, and the count of
     pages after it."""
+    owner.searcher = MagicMock(volume_page_counts=lambda _sid: {"IE1": 253, "IE2": 253})
     _record(owner, "990000571680205171", "RNL", "Ms. EVR II B 39", "", volumes=[
         {"suffix": str(n), "transcription_pages": 253, "page_count": 253, "ie_id": f"IE{n}"} for n in (1, 2)])
 
@@ -387,8 +404,9 @@ _STATES = {
     "lists": {"preview collapsed": lambda owner, _panel: owner.lists_toggle_preview(), "an item shown": _item_shown,
               "shelf tree open": _shelf_open, "a long tag": _long_tag},
     "browse": {"editing": _editing, "view all": _view_all, "lists panel": _browse_lists,
-               "info": lambda owner, _panel: owner._browse_toggle_extended_info(True), "volumes": _volumes},
+               "info": _info(lambda owner: owner.browse_info.pane), "volumes": _volumes},
     "viewer": {"compact": lambda owner, _panel: owner._toggle_compact_mode(True),
+               "info": _info(lambda owner: owner.info_pane),
                "editing": lambda owner, _panel: owner._rd_toggle_edit_mode()},   # Exit Edit, its icon
     "settings": {f"tab {i}": _settings_tab(i) for i in range(1, 6)},
 }
@@ -406,6 +424,8 @@ def _exempt(widget) -> bool:
     # A parameter's "?" paints its own circled mark at a fixed pixel size: "?" is its name for a
     # screen reader, not text it draws (desktop/option_help.py).
     if isinstance(widget, HelpButton):
+        return True
+    if isinstance(widget, QLabel) and widget.maximumWidth() == 0:           # put away for the line's buttons (bar_lines.Room)
         return True
     if isinstance(widget, QLabel):
         pixmap = widget.pixmap()
@@ -618,6 +638,8 @@ def test_the_search_and_browse_toolbars_follow_the_text_size(monkeypatch, tab):
     from desktop import browse_toolbar
     theme.set_text_level(_APP, 0, 9.0)
     owner, panel = _BUILDERS[tab](monkeypatch)
+    if tab == "browse":
+        owner.browse_find_input.setText("a")        # the find box, not its icon
     panel.resize(1400, 900)            # the room a box's greatest width asks for
     panel.show()
     _turns()
@@ -794,7 +816,8 @@ def test_browse_place_on_the_shelf_wraps_inside_the_window_at_the_largest_size(
 
     def draw(names):
         owner._draw_browse_shelf_place({
-            "crumbs": [(f"n{i}", name) for i, name in enumerate(names)], "position": Position(100, 140)})
+            "crumbs": [(f"n{i}", name) for i, name in enumerate(names)], "position": Position(100, 140),
+            "leaf": SimpleNamespace(label="L-G Talm. II 100", shelfmark="L-G Talm. II 100")})
         _turns()
 
     try:

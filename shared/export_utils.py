@@ -111,6 +111,28 @@ MIDRASH_CORPUS_ATTRIBUTION: str = midrash_attribution(
     "Transcriptions.txt is the MiDRASH Automatic Transcriptions file as published, unchanged: it "
     "is only compressed and split for the download.")
 
+#: The credit of ``readings.db`` in the signed update list: MiDRASH's text, changed.
+MIDRASH_READINGS_ATTRIBUTION: str = midrash_attribution(
+    "readings.db holds MiDRASH-Dicta: the MiDRASH Automatic Transcriptions as improved by Dicta "
+    "with Gemini 3.8 Flash. It is not the file as MiDRASH published it.")
+
+_KRAKEN_AND_MODELS = (
+    "Kraken (https://kraken.re), with the PP-OCRv6 model (B. Kiessling, "
+    "https://doi.org/10.5281/zenodo.21788410). Lines found with isaacmg's Cairo Genizah segmenter "
+    "(https://huggingface.co/isaacmg/kraken-genizah-segmenter), trained on pages from Ktiv, the "
+    "National Library of Israel. Kraken and both models: Apache 2.0.")
+
+#: The credit of ``new_pages.db`` there: Dicta's own readings, nothing of MiDRASH's.
+DICTA_PAGES_ATTRIBUTION: str = (
+    "new_pages.db holds automatic transcriptions of pages that MiDRASH-v0.8 has no transcription of, "
+    "made by Dicta from the photographs using Gemini 3.8 Flash, with an automatic reading as an aid. It "
+    "holds no photographs. That reading was made with " + _KRAKEN_AND_MODELS)
+
+#: The credit of ``word_positions.db`` there: whose the places are, and what found them.
+WORD_PLACES_ATTRIBUTION: str = (
+    "word_positions.db holds the places of the words and lines on the photographs. It holds no "
+    "photographs. The places are the Friedberg Genizah Project's, or were found with " + _KRAKEN_AND_MODELS)
+
 
 # ============================================================================
 # The site's own credit -- ONE canonical copy, for the same reason
@@ -212,6 +234,18 @@ def sanitize_text_for_excel(text: Optional[str], max_length: int = 32700) -> str
         t = t[:max_length] + "..."
 
     return t
+
+
+def append_excel_text(ws, label: str, text: str, limit: int = 32_000) -> None:
+    """Append [label, text] to a sheet, a text too long for one Excel cell
+    (32,767 characters) continuing on rows with no label. openpyxl cuts such a
+    text without a word, and would make a formula of a part starting with "="."""
+    text = text or ''
+    for a in range(0, max(len(text), 1), limit):
+        ws.append([label if a == 0 else '', text[a:a + limit]])
+        for cell in ws[ws.max_row]:
+            if cell.data_type == 'f':
+                cell.data_type = 's'
 
 
 def coerce_img_page_cell(value):

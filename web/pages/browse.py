@@ -25,8 +25,12 @@ from urllib.parse import quote
 from shared.fgp_service import (
     number_repeated_labels, source_provider, source_relation_kind,
 )
-from shared.transcription_credits import MIDRASH_V08_NAME, resolve_transcription_credit, shown_source_name
-from shared.new_readings import version_info as reading_info
+from shared.transcription_credits import (
+    MIDRASH_V08_NAME, reading_credit_lines, resolve_transcription_credit, shown_info, shown_source_name,
+)
+from shared.best_text import first_volume
+from shared.new_readings import page_note, version_info as reading_info
+from shared.text_corrections import published_text
 from web.components.version_selector import reading_leads
 from shared.shelfmark_tree_limits import desk_pages_function, limit_for, refusal_message
 from shared.export_utils import GENIZAHSEARCH_URL
@@ -78,7 +82,7 @@ def _merge_fgp_sources(sys_id: str, pgp_sources):
 
 # Promoted to web/components/typography.py.
 # Re-export the old private name so existing call sites and tests keep working unchanged.
-from web.components import gap_tool, image_scale, line_measure, word_positions  # what fits in a gap; the image's scale; its lines' sizes; a word's place on it
+from web.components import gap_tool, image_scale, info_pane, line_measure, reading_differences, word_positions  # what fits in a gap; the image's scale; its lines' sizes; where the page's readings differ; a word's place on it
 from web.components.typography import render_line_numbered_html as _render_line_numbered_html
 from web.verbatim import ATTR as VERBATIM_ATTR, verbatim
 from web.clipboard import copy_text_to_clipboard
@@ -103,18 +107,16 @@ from web.puzzle_add_link import puzzle_add_param
 from web.safe_storage import opened_by_tour, safe_user_get, safe_user_set
 from web.services import (
     get_service,
-    get_oxford_image_src,
     is_oxford_manuscript,
 )
 from shared.synthetic_sys_id import is_synthetic_sys_id
-from web.translations import tr, is_rtl, get_language, using_language, in_visitor_language
+from web.translations import tr, is_rtl, get_language, in_visitor_language
 from web.ux_timing import ux_done, ux_settled
 from web.auth_state import GlobalAuthState
 from web.feature_flags import WEB_PUZZLE_ENABLED
 from web.supabase_client import create_correction, update_correction, get_corrections, get_user_client
 from web.components.typography import SemanticHeading, h1, h2, h3
 from web.tool_icons import tool_icon  # the site's drawn icons: Parallels Search, Puzzle, the shelf
-from web.components.joins_panel import peek_connected_fragments, load_connected_fragments_into
 from web.components.readers_line import draw_readers_line
 from web.components.shelfmark_picker import items_from_manuscripts, open_shelfmark_picker
 from web.components.shelfmark_tree_picker import open_shelf_picker
@@ -129,6 +131,7 @@ from web.pages.browse_start import (BrowseStarts, START_OVER, describe_manuscrip
                                     recent_button, remember_guest_view, render_browse_start)
 from web.site_head import record_library, record_title  # the served head's title, again once a manuscript is shown
 from shared.shelfmark_tree_view import (CRUMB_SEP, crumbs as shelf_crumbs, display_name as shelf_display_name,
+                                        number_at as shelf_number_at,
                                         place_of as shelf_place_of, placement_request_is_spent,
                                         position as shelf_position, step_from as shelf_step_from)
 from web import io_bound_result
@@ -140,8 +143,12 @@ from web.pages.browse_state import (
 )
 from web.pages.browse_image_tools import VIEW_AFRESH_JS, ImageAdjustments, fullscreen_page_nav
 from web.pages import browse_reading
+from web.pages.browse_info import HIDE_IMAGE_JS, SHOW_IMAGE_JS, BrowseInfo  # what is known of the manuscript, beside its text
 from web.pages import browse_toolbars as toolbars  # the manuscript page's bars (design review 2026-12)
 from web.browse_bootstrap import resolve_browse_bootstrap
+from shared.same_manuscript import with_pages
+from web.image_note import tell_shown_instead
+from web.sign_out import keep_before_sign_out
 from web.pages.browse_editions import (link_target as _edition_link_target, mark_html,
                                       note_stale_edition as _note_stale_edition,
                                       on_target_folio, target_mark_for,
@@ -151,7 +158,7 @@ from web.pages.browse_desk_document import (
     is_other_desk, render_document_text_panel,
 )
 from web.pages.browse_correction_edit import (
-    EditedPage, done_keeping, edits_to_keep, end_edit_for, held_edit, keep_draft, reopen_kept,
+    EditedPage, done_keeping, end_edit_for, held_edit, keep_all, keep_draft, reopen_kept,
     restore_unkept, submission_landed, write_correction,
 )
 from web.pages.browse_desk_images import (
@@ -167,7 +174,7 @@ from web.pages.browse_enrichment import (
     load_enrichment as _load_enrichment_fn,
     update_enrichment_sections as _update_enrichment_sections_fn,
     update_discovery_panel_section,
-    populate_bib_catalog_buttons,
+    populate_similarity_button,
 )
 
 
@@ -185,7 +192,7 @@ async def add_to_reading_desk_by_shelfmark(service, query, container, add_entry)
         return False
     results, _exact_match = found
     if not results:
-        ui.notify(f'{tr("No manuscript found")}: {query}', type='warning')
+        ui.notify(tr('Shelfmark not found: {}').format(f'\u2068{query}\u2069'), type='warning')
         return False
     if len(results) == 1:
         add_entry(results[0].sys_id, results[0].shelfmark or query)
@@ -389,6 +396,15 @@ VIEWER_STYLES = '''
         .browse-bar-fact-label .q-btn__content > .block { font-size: 0; width: 0; overflow: hidden; }
         .browse-bar-fact-label .q-btn__content > .q-icon { margin: 0; }
     }
+    /* just over a phone's width the pager and the view switch keep one line: the page is named by the pager's
+       own box, so its name is out of sight, still read out */
+    @media not all and (max-width: 640px) {
+        @container (max-width: 610px) {
+            .browse-page-name { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+                clip-path: inset(50%); white-space: nowrap; border: 0; }
+            .browse-controls-card .browse-view-switch .q-btn.browse-view-opt { padding: 0 6px; }
+        }
+    }
     .browse-image-head { padding: 4px 8px !important; }
     .browse-image-title { display: none; }
     .browse-image-adjust { display: none !important; padding: 4px 8px !important; }
@@ -400,68 +416,125 @@ VIEWER_STYLES = '''
     /* Previous / page / Next on the image's own toolbar, in full screen only */
     .browse-fs-nav { display: none !important; }
     .fullscreen-mode .browse-fs-nav { display: flex !important; }
-    /* Laptop and up: the lookup is a short row, the green card is one line
-       WHEN IT FITS, with the title cut to the width, and the two panels get
-       the height. Nothing forces the line: beside the 280px drawer a 1024px
-       screen leaves 744px, and the shelfmark, links and buttons alone can
-       need more (Codex on #434), so the row still wraps. The title's box has
-       a zero flex basis and a 160px floor: it fills what is left of the first
-       line and drops to a line of its own only when less than that is left. */
-    @media (min-width: 1024px) {
-        .browse-lookup-card { max-width: 560px; }
-        .browse-header-center { gap: 8px !important; min-width: 0; }
-        .browse-header-center > h2 { white-space: nowrap; font-size: 1.15rem !important; }
-        .browse-header-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .browse-header-center > *:has(> .browse-header-title) { flex: 1 1 0%; min-width: 160px; }
-        .browse-header-center .q-btn { white-space: nowrap; }
-    }
+    /* Laptop and up: the lookup is a short row. */
+    @media (min-width: 1024px) { .browse-lookup-card { max-width: 560px; } }
     /* The manuscript page's bars (design review, 2026-12): each serves one thing, and every control
        is in sight beside what it acts on; a bar too narrow wraps whole groups, never into a menu.
-       The green card (the manuscript): the shelfmark, and at the end of its line the go-to box and Pick
-       from the shelf; then the title and the manuscript's actions; then the place on the shelf and the
-       plain record. A phone keeps its own card (below). */
-    .browse-card-goto { display: inline-flex; align-items: center; gap: 6px; flex: none; }
-    .browse-card-goto-field {
-        display: inline-flex; align-items: center; width: 236px; height: 34px; gap: 2px; border-radius: 8px;
-        background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.42); padding-inline: 10px 2px;
-    }
-    .browse-card-goto-field .q-field { flex: 1 1 auto; min-width: 0; }
-    .browse-card-goto-field :is(.q-field__control, .q-field__marginal, .q-field__native) { height: 32px; min-height: 32px; }
-    .browse-card-goto-field .q-field__native { color: var(--text-on-masthead); padding: 0; font-size: 13.5px; }
-    .browse-card-goto-field .q-field__native::placeholder { color: var(--text-on-masthead-soft); opacity: 1; }
-    .browse-card-goto-field .q-field__control::before, .browse-card-goto-field .q-field__control::after { display: none; }
-    .browse-card-goto-field .q-btn { color: var(--text-on-masthead) !important; }
-    .browse-h2-sm { white-space: nowrap; }  /* a shelfmark never breaks across lines */
+       The green card (the manuscript) says what it is on one side, one line under the other from one edge: the
+       place on the shelf, small; the shelfmark, large, with previous and next beside it; the title. On the
+       other side, what can be done: another manuscript (the go-to box, Pick from the shelf, Recently Viewed
+       and Start over, one control), and under it this one's links and actions, plain until pointed at.
+       A phone keeps its own card (below). */
     @media not all and (max-width: 640px) {
-        /* at the line's end, and at the end of a line of its own when it wraps */
-        .browse-card-acts { border-inline-start: 1px solid rgba(255, 255, 255, 0.3); padding-inline-start: 6px; gap: 2px;
-                            margin-inline-start: auto; }
-    }
-    /* a narrow card (a laptop beside the side menu): a shorter box, Pick from the shelf its icon (its name
-       in its tooltip and for a screen reader) */
-    .browse-header-card { container-type: inline-size; }
-    @container (max-width: 820px) {
-        .browse-card-goto-field { width: 160px; }
-        :is(.browse-card-shelf, .browse-card-start-over) .q-btn__content > .block { font-size: 0; width: 0; overflow: hidden; }
-        :is(.browse-card-shelf, .browse-card-start-over) .q-btn__content > .q-icon { margin: 0; }
-    }
-    /* the start page lists the recent manuscripts itself */
-    .browse-root:has(.browse-start) .browse-lookup-recent { display: none !important; }
-    .browse-recent-menu { width: 360px; max-width: 94vw; }
-    .browse-recent-menu .browse-recent-panel { padding: 10px 12px 8px; }
-    @media not all and (max-width: 640px) {
-        .browse-header-center { justify-content: flex-start !important; row-gap: 6px !important; column-gap: 8px !important; }
-        .browse-header-center > :is(.browse-header-h2, .browse-header-part) { order: -3; }
-        /* the shelfmark shares its line with the go-to box, which drops below it when less is left */
-        /* the title shares its line with the go-to box, wrapping between the library and the shelfmark */
-        .browse-header-center > .browse-header-h2 { width: auto !important; flex: 1 1 0%; min-width: 240px; }
-        .browse-header-center > .browse-card-goto { order: -2; margin-inline-start: auto; }
-        .browse-header-center > .browse-card-break { order: -1; flex: 0 0 100%; height: 0; }
+        .browse-header-card { container-type: inline-size; padding: 12px 18px !important; }
+        .browse-card-row { flex-wrap: nowrap !important; }
+        .browse-header-center {
+            display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center !important;
+            gap: 10px 28px !important; flex: 1 1 100%;
+        }
+        .browse-card-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+        .browse-card-side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+        .browse-header-card .q-btn { min-height: 32px; }
+        .browse-header-card :is(a, button, [role="button"]):focus-visible { outline-color: var(--text-on-masthead) !important; }  /* the site's is the card's own green */
+
+        /* the place on the shelf: one line at every width; with less room, its first step, the library's
+           name, is cut with "..." (the whole of it is still read out), and only then the others */
+        .browse-card-foot, .browse-shelf-place { display: flex; align-items: center; flex-wrap: nowrap; white-space: nowrap; min-width: 0; }
+        .browse-card-foot { font-size: 12.5px; line-height: 20px; gap: 6px; }
+        .browse-shelf-place { gap: 6px; }
+        .browse-card-foot > a, .browse-shelf-place > * { flex: none; }
+        [data-theme] .browse-masthead .browse-card-foot a { color: var(--text-on-masthead-soft); text-decoration: none; }
+        [data-theme] .browse-masthead .browse-card-foot a:is(:hover, :focus-visible) { color: var(--text-on-masthead); text-decoration: underline; text-underline-offset: 3px; }
+        .browse-card-foot :is(.browse-card-sep, .browse-card-foot-dot) { opacity: 0.65; }
+        .browse-shelf-place > a[data-node] { flex: 0 1 auto; min-width: 2.5em; overflow: hidden; text-overflow: ellipsis; }
+        .browse-shelf-place > a[data-testid="shelf-place-library"] { flex-shrink: 1000; min-width: 5em; }
+
+        /* the shelfmark; its library is the path's first step (a screen reader has both), and stands before
+           it, small, where the path has none or another's (``card_foot`` marks what is repeated) */
+        .browse-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
+        .browse-card-head > .browse-header-h2 { width: auto !important; min-width: 0; }
+        .browse-header-card .browse-header-h2 h2 { font-size: 1.5rem !important; line-height: 32px; font-weight: 700; letter-spacing: -0.01em; text-shadow: none !important; }
+        .browse-h2-sm { display: inline-block; max-width: 100%; white-space: normal; }  /* it breaks when longer than the whole line, not before */
+        .browse-h2-lib { font-size: 0.95rem; font-weight: 500; letter-spacing: 0; color: var(--text-on-masthead-soft); }
+        .browse-card-main:has(.repeats-library) .browse-h2-lib {
+            position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+            clip-path: inset(50%); white-space: nowrap; border: 0; }
+        .browse-header-card .browse-header-part { font-size: 1rem; font-weight: 500; text-shadow: none !important; }
+        .browse-card-pager { display: inline-flex; align-items: center; height: 28px; border-radius: 14px; background: rgba(255, 255, 255, 0.13); }
+        .browse-header-card .browse-card-pager .q-btn { min-width: 30px; min-height: 28px; width: 30px; height: 28px; border-radius: 14px; }
+        .browse-card-pager .q-icon { font-size: 18px; }
+        .browse-card-position { font-size: 12.5px; padding-inline: 2px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .browse-header-titlebox { font-size: 14.5px; line-height: 22px; }
+        .browse-header-titlebox > .browse-header-title { flex: 0 1 auto; }  /* its original's button beside it */
+
+        /* another manuscript: one control, its parts divided by a hair line */
+        .browse-card-goto {
+            display: flex; align-items: stretch; height: 36px; border-radius: 10px;
+            background: rgba(255, 255, 255, 0.13); border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+        .browse-card-goto:focus-within { border-color: rgba(255, 255, 255, 0.75); }
+        .browse-card-goto-field { display: flex; align-items: center; flex: 1 1 auto; width: 250px; padding-inline: 12px 4px; }
+        .browse-card-goto-field .q-field { flex: 1 1 auto; min-width: 0; }
+        .browse-card-goto-field :is(.q-field__control, .q-field__marginal, .q-field__native) { height: 34px; min-height: 34px; }
+        .browse-card-goto-field .q-field__native { color: var(--text-on-masthead); padding: 0; font-size: 14px; text-overflow: ellipsis; }
+        .browse-card-goto-field .q-field__native::placeholder { color: var(--text-on-masthead-soft); opacity: 1; }
+        .browse-card-goto-field .q-field__control::before, .browse-card-goto-field .q-field__control::after { display: none; }
+        .browse-card-goto > .q-btn { border-radius: 0; min-width: 38px; padding: 0 10px; border-inline-start: 1px solid rgba(255, 255, 255, 0.2); }
+        .browse-card-goto > .q-btn:last-child { border-start-end-radius: 9px; border-end-end-radius: 9px; }
+        .browse-card-goto > .q-btn .q-icon { font-size: 19px; }
+
+        /* this manuscript's links and actions */
+        .browse-card-end { display: flex; align-items: center; gap: 6px; }
+        .browse-card-links { gap: 2px !important; }
+        .browse-card-links > :is(a, .q-btn), .browse-card-links > span > a {
+            display: inline-flex; align-items: center; gap: 5px; height: 32px; min-height: 32px; padding: 0 9px; border-radius: 8px;
+            font-size: 13.5px; font-weight: 500; line-height: 1; text-decoration: none; white-space: nowrap;
+        }
+        [data-theme] .browse-masthead .browse-card-links a:hover { background: rgba(255, 255, 255, 0.14); color: var(--text-on-masthead); }
+        .browse-card-links a .q-icon { order: 2; font-size: 15px !important; line-height: 1; opacity: 0.75; }  /* leads out: after the name */
+        .browse-card-links a > div { font-size: 13.5px; font-weight: 500; line-height: 20px; }
+        .browse-card-links .q-btn .q-icon { font-size: 19px; }
+        .browse-card-acts { border-inline-start: 1px solid rgba(255, 255, 255, 0.25); padding-inline-start: 6px; gap: 0; }
+        .browse-card-acts .q-btn { min-width: 34px; width: 34px; height: 32px; border-radius: 8px; }
+        .browse-card-acts .q-icon { font-size: 19px; }
+
+        /* less room: the names of the controls go one after the other (they stay in the tooltip and for a
+           screen reader), and the path leaves out its first word, Start over's, and a shelfmark that is the
+           heading's own; then the controls are a line of their own, from edge to edge */
+        @container (max-width: 1239px) {
+            .browse-card-goto-field { width: 200px; }
+            .browse-card-start-over .q-btn__content > .block { font-size: 0; width: 0; overflow: hidden; }
+            .browse-card-start-over .q-btn__content > .q-icon { margin: 0; }
+            .browse-shelf-place > [data-testid="shelf-place-start"], .browse-shelf-place > [data-testid="shelf-place-start"] + * { display: none; }
+        }
+        @container (max-width: 960px) {
+            .browse-card-goto-field { width: 170px; }
+            :is(.browse-card-shelf, .browse-card-links .browse-icon-collapse) .q-btn__content > .block { font-size: 0; width: 0; overflow: hidden; }
+            :is(.browse-card-shelf, .browse-card-links .browse-icon-collapse) .q-btn__content > .q-icon { margin: 0; }
+            .repeats-number > [data-testid="shelf-place-number"], .repeats-number > :has(+ [data-testid="shelf-place-number"]) { display: none; }
+        }
+        @container (max-width: 760px) {
+            .browse-header-center { grid-template-columns: minmax(0, 1fr); }
+            .browse-card-side { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+            .browse-card-goto { flex: 9999 1 auto; }
+            .browse-card-goto-field { width: 124px; }
+            .browse-card-goto > .q-btn { min-width: 34px; padding: 0 7px; }
+            .browse-card-end { flex: 1 1 auto; justify-content: space-between; }
+        }
         /* a manuscript shown: its card has the go-to box, and the lookup's own card goes. A phone keeps
            the card: the site header's box is not the same, it takes "T-S NS" for
            a text search where the card offers the shelfmarks that begin so. */
         .browse-root:has(.browse-card-goto) .browse-lookup-card { display: none !important; }
     }
+    /* The path's links have a finger's height below 768px (common.css), their words in its middle: in line with
+       the signs between them. A mouse needs less. */
+    .browse-card-foot a { display: inline-block; line-height: 44px; }
+    @media (hover: hover) and (pointer: fine) { .browse-card-foot a { min-height: 20px; line-height: 20px; } }
+    @media (min-width: 768px) { .browse-card-foot a { min-height: 20px; line-height: 20px; } }
+    /* the start page lists the recent manuscripts itself */
+    .browse-root:has(.browse-start) .browse-lookup-recent { display: none !important; }
+    .browse-recent-menu { width: 360px; max-width: 94vw; }
+    .browse-recent-menu .browse-recent-panel { padding: 10px 12px 8px; }
     /* The page's bar (this page): its name, the pager and the view; its tools; what is known of the
        manuscript. One page | All pages | Reading mode is one switch, the view shown marked. */
     .browse-view-switch { display: inline-flex; border: 1px solid var(--border-light); border-radius: 8px; overflow: hidden; flex: none; }
@@ -539,20 +612,25 @@ VIEWER_STYLES = '''
         .browse-header-card { padding: 6px 4px !important; }
         .browse-card-row { flex-wrap: wrap !important; justify-content: center !important; gap: 0 4px !important; }
         .browse-card-row > .browse-header-center { display: contents; }
+        .browse-header-center :is(.browse-card-main, .browse-card-head, .browse-card-pager, .browse-card-side, .browse-card-end) { display: contents; }
         .browse-card-row:has(.browse-header-titlebox)::before { content: ''; order: 3; flex: 0 0 100%; height: 0; }
-        .browse-card-row:has(.browse-header-titlebox) > [data-action="prev-manuscript"] { order: 4; }
-        .browse-card-row > [data-action="next-manuscript"] { order: 6; }
+        .browse-card-row:has(.browse-header-titlebox) [data-action="prev-manuscript"] { order: 4; }
+        .browse-card-row [data-action="next-manuscript"] { order: 6; }
         /* a long shelfmark is cut with "...", never its tools pushed to a line of their own */
-        .browse-header-center > .browse-header-h2 { order: 1; flex: 1 1 0%; max-width: max-content; width: auto; min-width: 0; }
-        .browse-header-h2 h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .browse-header-center .browse-header-h2 { order: 1; flex: 1 1 0%; max-width: max-content; width: auto; min-width: 0; }
+        .browse-header-h2 h2, .browse-h2-sm { white-space: nowrap; }
+        .browse-header-h2 h2 { overflow: hidden; text-overflow: ellipsis; }
+        /* ... and a tap shows all of it, on lines of its own over the rest (_SHELFMARK_TAP_JS) */
+        .browse-header-center .browse-header-h2.is-open { order: -1; flex: 1 0 100%; max-width: 100%; padding: 6px 10px 0; text-align: center; }
+        .browse-header-h2.is-open :is(h2, .browse-h2-sm) { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
         /* out of sight, not out of the heading: a screen reader still says "library, shelfmark" (Codex #107) */
         .browse-h2-lib { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
             clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
         /* an Oxford part's badge stays beside its shelfmark (the default order, 0, put it first: Codex #107) */
-        .browse-header-center > .browse-header-part { order: 1; flex: none; white-space: nowrap; }
-        .browse-header-center > .browse-header-more { order: 2; }
-        .browse-header-center > .browse-header-tool { order: 2; flex: none; }
-        .browse-header-center > .browse-header-titlebox { order: 5; flex: 1 1 0%; min-width: 0; justify-content: center; }
+        .browse-header-center .browse-header-part { order: 1; flex: none; white-space: nowrap; }
+        .browse-header-center .browse-header-more { order: 2; }
+        .browse-header-center .browse-header-tool { order: 2; flex: none; }
+        .browse-header-center .browse-header-titlebox { order: 5; flex: 1 1 0%; min-width: 0; justify-content: center; }
         .browse-header-title.is-open { white-space: normal; overflow: visible; }
         .browse-shelf-place { display: none !important; }
         /* the text's line: its tools and the version's name on one line at 375px (16px gaps put the name on a
@@ -569,6 +647,8 @@ VIEWER_STYLES = '''
         /* what is known follows the page's tools on their line, chip by chip, not as one block under them */
         .browse-page-facts, .browse-page-facts > span:not(.browse-discovery-slot) { display: contents; }
         .browse-page-bar-grow { display: none; }
+        /* ... at every phone's width: on a wider one the tools began on the pager's line and left one icon over */
+        .browse-page-pager { flex: 1 0 100%; }
     }
     /* The top of the page (owner, 2026-11-23: too much room above the lookup): the shell's 8px, then the
        lookup; the screen-reader title takes no place in the column (it was a 16px gap of its own). */
@@ -625,8 +705,7 @@ VIEWER_STYLES = '''
     /* not .q-icon: an icon takes its button's colour (the "New! Reading mode" pill is amber on cream) */
     [data-theme] .browse-masthead :is(a, h2, h3, .q-btn) { color: var(--text-on-masthead); }
     [data-theme] .browse-masthead .browse-on-masthead-soft { color: var(--text-on-masthead-soft) !important; }
-    .browse-masthead-link { text-decoration: none; background: rgba(255, 255, 255, 0.2); }
-    .browse-masthead-button { background: rgba(255, 255, 255, 0.15) !important; }
+    .browse-masthead-link { text-decoration: none; }
     /* The image sources' chips: the main colour, the source shown filled. */
     .q-btn.browse-source-chip {
         border: 1.5px solid currentColor; border-radius: 12px; min-height: 22px; font-weight: 600;
@@ -831,7 +910,7 @@ VIEWER_STYLES = '''
     // The zoom is applied here, in the browser, and the page hears the level
     // afterwards (2026-11-03): every viewer on this page reports its scale
     // through the `browse_zoom` event, which the page's ui.on handler stores,
-    // so a rebuilt page (Prev/Next, Show Metadata, Edit) draws the image at
+    // so a rebuilt page (Prev/Next, Edit) draws the image at
     // the level the reader sees.
     window.browseZoomChanged = function(viewer) {
         if (typeof emitEvent === 'function') {
@@ -935,28 +1014,25 @@ VIEWER_STYLES = '''
 # BrowsePageRefs imported from web.pages.browse_enrichment
 
 
-def _document_transcription_html(full_text: str) -> str:
-    """HTML for the "View whole document" dialog's PGP transcription.
+def _desk_text_note(note: str) -> None:
+    """Over a page's automatic text on the Reading Desk: whose it is, where it is not MiDRASH-v0.8's."""
+    if note:
+        ui.label(note.strip(' \u00b7')).classes('text-xs browse-muted')
 
-    The text is ESCAPED: it is rendered with ``ui.html(..., sanitize=False)``,
-    and PGP editions use tag-like notation ('al-Ṣa<y>dalānī', '<upside down>')
-    that a browser would otherwise parse as markup and drop. The only markup is
-    this wrapper; ``white-space: pre-wrap`` keeps the line breaks. ``translate="no"``: a browser
-    translating the page leaves the manuscript's words alone (web/verbatim.py).
-    """
-    return (
-        f'<div dir="rtl" {VERBATIM_ATTR} style="'
-        'white-space: pre-wrap; '
-        "font-family: 'SBL Hebrew', 'Frank Ruehl CLM', 'Ezra SIL', serif; "
-        'font-size: 1.1rem; '
-        'line-height: 1.8; '
-        'padding: 12px; '
-        'background: var(--bg-secondary); '
-        'border-radius: 8px; '
-        'border: 1px solid var(--border-light); '
-        'color: var(--text-primary);'
-        f'">{html_module.escape(full_text or "")}</div>'
-    )
+
+def _desk_automatic_text(pages, at: int) -> None:
+    """The automatic text of the page at place *at* (0 the first) of a fragment on the Reading Desk: its
+    place, not its number, which each volume counts from 1."""
+    page = pages[at] if at < len(pages) else None
+    text = getattr(page, 'text', '')
+    _desk_text_note(page_note(page, tr))
+    if text:
+        verbatim(ui.label(text)).style(
+            'font-size: calc(1.2rem * var(--gs-text-scale, 1)); line-height: 1.9; direction: rtl; text-align: right; '
+            'font-family: "David", "Frank Ruehl", "Noto Sans Hebrew", serif; white-space: pre-wrap; '
+            'overflow-wrap: break-word; word-break: break-word; color: var(--text-primary);')
+    else:
+        ui.label(tr('No text available')).classes('italic browse-muted')
 
 
 class _JsClick(str):
@@ -1004,7 +1080,7 @@ def _nli_viewer_open_js(sys_id: str, page_idx: int) -> _JsClick:
     4 seconds without an answer.
     """
     base = ('https://www.nli.org.il/he/discover/manuscripts/hebrew-manuscripts/viewerpage'
-            f'?vid=MANUSCRIPTS&docid=PNX_MANUSCRIPTS{sys_id}-1')
+            f'?vid=MANUSCRIPTS&docid=PNX_MANUSCRIPTS{with_pages(sys_id)}-1')
     return _JsClick(
         '() => {'
         f' const base = {json.dumps(base)}, idx = {int(page_idx)};'
@@ -1059,7 +1135,7 @@ def _source_external_button(target: str, tooltip: str):
 
 
 def _external_link(text: str, url: str):
-    """A link in the metadata panel's "External link" row: its text, then ``open_in_new``."""
+    """A link to another site: its text, then ``open_in_new``."""
     with ui.link(target=url, new_tab=True).classes(
         'text-sm inline-flex items-center gap-1 browse-icon-wide'
     ).style('color: var(--primary-600);') as link:
@@ -1100,7 +1176,7 @@ def _menu_entry(text: str, icon: str, *, on_click=None, href: str = '', js: str 
     return item
 
 
-def _header_more_menu(page, state, on_shelf, meta_label: str, star_icon: str, *, ktiv_url, on_parallels, on_metadata,
+def _header_more_menu(page, state, on_shelf, star_icon: str, *, ktiv_url, on_parallels,
                       on_list, on_desk, on_place, joins: bool, on_start_over=None):
     """The green card's ⋮, a phone's only menu: the card's links and buttons, the manuscript's
     joins and the place on the shelf, which the phone does not show (the card is the shelfmark and the
@@ -1124,7 +1200,6 @@ def _header_more_menu(page, state, on_shelf, meta_label: str, star_icon: str, *,
             if record_href(page.sys_id):  # the plain record, which a wider screen has in the card's corner; English
                 _menu_entry(PLAIN_RECORD_WORDS, 'description', href=record_href(page.sys_id), classes=phone).props('lang=en')
             _menu_entry(tr('Search for Parallels'), tool_icon('parallels'), on_click=on_parallels, classes=phone)
-            _menu_entry(meta_label, 'info', on_click=on_metadata, classes=phone)
             _menu_entry(tr('In List') if star_icon == 'star' else tr('Add to List'), star_icon, on_click=on_list,
                         classes=f'{phone} browse-star-filled')
             _menu_entry(tr('Add to Reading Desk'), 'library_add', on_click=on_desk, classes=phone)
@@ -1132,7 +1207,8 @@ def _header_more_menu(page, state, on_shelf, meta_label: str, star_icon: str, *,
                 _menu_entry(tr('Joined Fragments'), 'link', js=_click_tool_js('joins'), classes=phone)
             if on_shelf is not None and on_shelf['crumbs']:
                 # the place on the shelf, the library first: what the card's own line shows on a wider screen
-                text = f"{tr('Place on the shelf')}: " + f' {CRUMB_SEP} '.join(name for _nid, name in on_shelf['crumbs'])
+                steps = [name for _nid, name in on_shelf['crumbs']] + [shelf_number_at(on_shelf.get('leaf'))]
+                text = f"{tr('Place on the shelf')}: " + f' {CRUMB_SEP} '.join(filter(None, steps))
                 pos = on_shelf['position']
                 if pos is not None:
                     text += ' · ' + tr('{index} of {total}').format(index=f'{pos.index:,}', total=f'{pos.total:,}')
@@ -1151,6 +1227,9 @@ _SHORT_LIBRARY_LABELS = {'Cambridge Digital Library': 'CUDL'}
 
 #: A tap on the green card's title shows it whole on a phone (its CSS cuts it to a line), and cuts it again.
 _TITLE_TAP_JS = "(e) => e.currentTarget.classList.toggle('is-open')"
+#: The same for the shelfmark; one that is whole already stays as it is.
+_SHELFMARK_TAP_JS = ("(e) => { const box = e.currentTarget, h = box.querySelector('h2'); "
+                     "if (box.classList.contains('is-open') || h.scrollWidth > h.clientWidth) box.classList.toggle('is-open'); }")
 
 
 def _print_js(part: str = '') -> str:
@@ -1255,8 +1334,6 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
             initial_sys_id, catalogue_search.get('query'), bool(catalogue_search.get('near_spellings')),
             bool(catalogue_search.get('include_translations', True)))
 
-    # Track metadata panel visibility
-    show_metadata = {'value': False}
 
     # "Print all manuscript pages" is a two-step: switch to Full Manuscript
     # View, then print. `toggle_view_all` REBUILDS the content tree, which
@@ -1491,8 +1568,10 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
     ui.add_head_html(VIEWER_STYLES)
     ui.add_head_html(browse_reading.head_html())
     ui.add_head_html(text_size_head(text_size_now()))  # the visitor's text size (A- A+)
-    ui.add_head_html(word_positions.head_html())
+    ui.add_head_html(word_positions.head_html() + reading_differences.head_html())
     ui.add_head_html(image_scale.head_html() + line_measure.head_html() + gap_tool.head_html())
+    info = BrowseInfo(state, address=lambda: _citation_page_url())
+    ui.add_head_html(info.head_html())
 
     def update_search_error():
         """Update the inline search error display below the search bar."""
@@ -1545,7 +1624,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
             if not results:
                 # Show inline error below search bar instead of full-page error
-                state.search_error = tr('No manuscript found') + f": '{state.shelfmark_query}'"
+                state.search_error = tr('Shelfmark not found: {}').format(f'\u2068{_query}\u2069')
                 state.is_loading = False
                 # Clear stale page so update_content shows error/welcome, not old manuscript
                 state.current_page = None
@@ -1645,13 +1724,13 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         dialog.open()
 
     async def load_page(direction: int = 0, p_num: Optional[int] = None, fl_id: Optional[str] = None,
-                        _ux_nav: bool = False):
+                        _ux_nav: bool = False, asked: Optional[int] = None):
         """Load a page of the manuscript with async two-phase loading.
 
         Phase A (fast): Fetch page data via run.io_bound → render image + header immediately.
         Phase B (background): Fetch PGP + FJMS enrichment → update placeholder containers.
 
-        ``_ux_nav``: the page's own URL started this load (web/ux_timing.py).
+        ``_ux_nav``: the page's own URL started this load (web/ux_timing.py). ``asked``: the image it names, or the reader.
         """
         _ux_t0 = time.perf_counter()
         if not state.sys_id and not fl_id:
@@ -1762,6 +1841,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                 _leave_edit(page)
                 if not await _ensure_shelf_place(page.sys_id, my_gen):
                     return  # Superseded by newer load
+                tell_shown_instead(content_container, asked, page.p_num)
 
                 # Save position to storage for persistence (via helper).
                 # embed: skip — an embedded candidate must not overwrite a
@@ -1967,16 +2047,17 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         _update_enrichment_sections_fn(state, refs)
 
     async def go_to_page(new_page: int):
-        """Navigate to a specific page number."""
-        if new_page < 1:
-            new_page = 1
-        if state.current_page and state.current_page.total_pages and new_page > state.current_page.total_pages:
-            new_page = state.current_page.total_pages  # an unknown count (0) is no ceiling
-        await load_page(p_num=new_page)
+        """The *new_page*-th page there is: its number, where the numbers have gaps, is another (``places``)."""
+        page, new_page = state.current_page, max(1, new_page)
+        if page and page.total_pages:                   # an unknown count (0) is no ceiling
+            new_page = min(new_page, page.total_pages)
+        if page and page.places:
+            new_page, state.volume_ie = page.places[new_page - 1]
+        await load_page(p_num=new_page, asked=new_page)
 
-    async def _open_other_manuscript(new_sys_id: str):
-        """Leave the current manuscript for another, from its first page (previous / next, the
-        shelf picker)."""
+    async def _open_other_manuscript(new_sys_id: str, image: Optional[int] = None):
+        """Leave the current manuscript for another, from its first page, or the image chosen (previous /
+        next, the shelf picker)."""
         _clear_search_scope_for_new_manuscript(new_sys_id)
         state.sys_id = new_sys_id
         state.view_all = False  # Reset to single page view
@@ -1985,10 +2066,10 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         state.full_manuscript_images = []
         state.reading_desk_entries = []
         state.active_source = 'nli'  # Reset image source for new manuscript
-        state.volume_ie = None  # Reset volume for new manuscript
+        state.volume_ie = first_volume(new_sys_id) if image else None  # an image is counted in the first
         state.source_user_override = False
         enrichment_refs.clear()  # Prevent stale ref usage across navigations
-        await load_page(p_num=1)  # Load first page of new manuscript
+        await load_page(p_num=image or 1, asked=image)
 
     async def navigate_shelfmark(direction: int):
         """Next/previous manuscript: on the shelf (the shelf tree) when
@@ -2077,7 +2158,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                 # link opens at it again.
                 first = shelf_place_of(tree, sys_id) if placement_id else place
                 return {'crumbs': [(n.id, shelf_display_name(n, lang)) for n in shelf_crumbs(place)],
-                        'leaf': place.leaf, 'position': shelf_position(tree, place.leaf),
+                        'leaf': place.leaf, 'codes': tree.codes_of_library(place.leaf.library_id), 'position': shelf_position(tree, place.leaf),
                         'prev': prev_leaf, 'next': next_leaf,
                         'chosen': first is not None and first.leaf.id != place.leaf.id}
             try:
@@ -2113,22 +2194,24 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
             signed_in=GlobalAuthState.is_logged_in(), shelf_tree=tree,
             open_shelf_at=open_shelf_picker_at if tree is not None else None)
 
+    async def _keep_edits() -> bool:
+        """Before the reader leaves Browse or signs out: a correction not yet written is kept as its page's
+        draft, as a page turn keeps it; one that cannot be kept keeps the reader here, with it, and says so."""
+        kept, detail = await keep_all(state, io_bound=run.io_bound, author_id=GlobalAuthState.get_user_id(),
+                                      client=get_user_client(), create=create_correction, update=update_correction)
+        if not kept:
+            ui.notify(detail or tr('The change could not be saved. Check your connection and try again.'), type='negative')
+        return kept
+
+    keep_before_sign_out(_page_client, _keep_edits)
+
     async def start_over(_e=None):
         """Start over: the manuscript and the Reading Desk closed, the start page shown. The place kept
         for the next visit goes with them (else /browse would open them again); what was open stays in
-        Recently Viewed. A correction not yet written is kept as its page's draft first, as a page
-        turn keeps it; one that cannot be kept keeps the reader here, with it, and says so."""
-        for kept in edits_to_keep(state):
-            outcome, detail = await keep_draft(
-                kept, lock=state.correction_lock, io_bound=run.io_bound, author_id=GlobalAuthState.get_user_id(),
-                client=get_user_client(), create=create_correction, update=update_correction)
-            if outcome == 'failed':
-                ui.notify(detail or tr('The change could not be saved. Check your connection and try again.'),
-                          type='negative')
-                return
-            state.unkept.pop(kept.page.key(), None)
-        clear_browse_snapshot()
-        ui.navigate.to('/browse')
+        Recently Viewed."""
+        if await _keep_edits():
+            clear_browse_snapshot()
+            ui.navigate.to('/browse')
 
     refs.start_over = start_over
 
@@ -2142,7 +2225,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
         async def _picked(selection: dict):
             shelf_info['want'] = (selection['sys_id'], selection['placement_id'])
-            await _open_other_manuscript(selection['sys_id'])
+            await _open_other_manuscript(selection['sys_id'], selection.get('image'))
         opened_on = state.reading_desk_entries if state.view_joined else None
         # A click selects, Open opens; Add to List and Add to Puzzle beside it, in both modes.
         # A tick is limited by the choice alone: the desk's room is applied when "Open them in
@@ -2563,11 +2646,6 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
             logger.error(f"Error navigating to parallels: {e}")
             ui.notify(tr('Error'), type='negative')
 
-    def toggle_metadata():
-        """Toggle metadata panel visibility."""
-        show_metadata['value'] = not show_metadata['value']
-        update_content()
-
     def export_browse_data():
         """Prepare browse data for export."""
         if not state.current_page:
@@ -2616,7 +2694,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
             # exported and MiDRASH is the correct unconditional credit. The
             # single-page branch below pairs this with the displayed text.
             'version_info': (None if state.view_all
-                             else enrichment_refs.get('current_version_info')),
+                             else shown_info(enrichment_refs.get('current_version_info'), state.current_page.uid)),
             # FULL MANUSCRIPT VIEW contains every folio, so naming the one
             # that happened to be selected before entering it describes the
             # document as something it is not -- the same reason `version_info`
@@ -2632,7 +2710,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                 {
                     'p_num': p.p_num,
                     'text': p.text,
-                    'full_header': p.full_header
+                    'full_header': p.full_header,
+                    'reading': p.reading,
                 }
                 for p in state.full_manuscript
             ]
@@ -3157,189 +3236,165 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
             # instead; see the `.print-only` block in the transcription panel.
             with ui.card().classes('w-full p-3 mb-3 browse-header-card browse-masthead print-hide'):
                 with ui.row().classes('w-full items-center justify-between browse-card-row'):
-                    # Prev Shelfmark Button
+                    # The place on the shelf: its path above the shelfmark, and the pager beside it
                     _on_shelf = shelf_info.get('info') if shelf_info.get('sys_id') == page.sys_id else None
-                    _prev_tip = tr('Previous manuscript')
-                    if _on_shelf is not None:
-                        _prev_tip = (tr('Previous on the shelf: {shelfmark}').format(shelfmark=_on_shelf['prev'].shelfmark)
-                                     if _on_shelf['prev'] else tr('At the start of the shelf'))
-                    ui.button(
-                        icon='skip_next' if is_rtl() else 'skip_previous',
-                        on_click=lambda: navigate_shelfmark(-1)
-                    ).props('flat round aria-label="Previous manuscript" data-action="prev-manuscript" data-ux="browse_page"').tooltip(_prev_tip)
-
-                    # Shelfmark and Title
                     with ui.row().classes('flex-1 items-center justify-center gap-4 browse-header-center'):
-                        # Shelfmark with Library Name - H2 (a phone: the shelfmark alone; the library
-                        # is in the ⋮ menu's place on the shelf and the metadata)
-                        _BrowseHeading(page.library_name, _record_heading(page) or f"ID: {page.sys_id}",
-                                       classes='text-xl font-bold',
-                                       style='text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);'
-                                       ).classes('browse-header-h2')
+                        # What the manuscript is, one line under the other from one edge: its place on the shelf, the
+                        # shelfmark with previous and next beside it, its title. Then what can be done: another manuscript,
+                        # and this one's links and actions. (VIEWER_STYLES; on a phone the groups are display: contents.)
+                        with ui.element('div').classes('browse-card-main'):
+                            # Each level opens the picker there; then the manuscript's plain record. A phone has both in
+                            # the card's ⋮ menu.
+                            _has_place = _on_shelf is not None and bool(_on_shelf['crumbs'])
+                            _has_record = bool(record_href(page.sys_id))
+                            if _has_place or _has_record:
+                                toolbars.card_foot(_on_shelf if _has_place else None, page.sys_id if _has_record else None,
+                                                   open_shelf_picker_at, start_over=None if embedded else start_over,
+                                                   heading=_record_heading(page), library_code=page.library_code)
 
-                        # Oxford Part badge (e.g. [part 6], or [fol. 27] when the Part is the
-                        # whole codex). Computed once by the shared codicological helper in
-                        # browse_enrichment -- never re-derived here by splitting on "part".
-                        if page.oxford_part_label:
-                            ui.label(f"[{page.oxford_part_label}]").classes(
-                                'text-lg font-bold browse-header-part browse-on-masthead-soft'
-                            ).style('text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);')
+                            with ui.element('div').classes('browse-card-head'):
+                                # Shelfmark with Library Name - H2 (a phone: the shelfmark alone; the library
+                                # is in the ⋮ menu's place on the shelf and the metadata)
+                                _BrowseHeading(page.library_name, _record_heading(page) or f"ID: {page.sys_id}",
+                                               classes='text-xl font-bold',
+                                               style='text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);'
+                                               ).classes('browse-header-h2').on('click', js_handler=_SHELFMARK_TAP_JS)
 
-                        # Another manuscript, at the end of the shelfmark's line: the go-to box and Pick
-                        # from the shelf, which were a bar of their own above the card (design review,
-                        # 2026-12). A wider screen's: a phone has them in the site's header.
-                        if not embedded:
-                            toolbars.card_goto(
-                                _card_go,
-                                (lambda: open_shelf_picker_at(_shelf_start())) if shelf_tree_service() is not None else None,
-                                recent=lambda: recent_button(
-                                    _browse_starts(), skip=lambda: state.sys_id, props='flat round dense',
-                                    classes='browse-masthead-button browse-card-recent'),
-                                start_over=start_over)
-                            ui.element('div').classes('browse-card-break browse-wide-only')
+                                # Oxford Part badge (e.g. [part 6], or [fol. 27] when the Part is the
+                                # whole codex). Computed once by the shared codicological helper in
+                                # browse_enrichment -- never re-derived here by splitting on "part".
+                                if page.oxford_part_label:
+                                    ui.label(f"[{page.oxford_part_label}]").classes(
+                                        'text-lg font-bold browse-header-part browse-on-masthead-soft'
+                                    ).style('text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);')
 
-                        # Title (truncated with tooltip, language-aware)
-                        _overlay_title = page.title
-                        if state.title_translation:
-                            _ol_lang = get_language()
-                            if _ol_lang == 'he':
-                                _overlay_title = state.title_translation.get('hebrew_title') or state.title_translation.get('english_title') or page.title
-                            else:
-                                _overlay_title = state.title_translation.get('english_title') or state.title_translation.get('hebrew_title') or page.title
-                        if _overlay_title:
-                            # The whole title, cut to the line by the CSS ("..."), its tooltip the whole
-                            # of it; a tap shows it all on a phone, which has no tooltip.
-                            # It was cut at five words, whatever the room.
-                            _ol_dir = 'rtl-text hebrew-text' if not (state.title_translation and get_language() != 'he' and state.title_translation.get('english_title')) else ''
-                            _ol_has_toggle = state.title_translation and _overlay_title != page.title
-                            with ui.row().classes('items-center gap-0 no-wrap browse-header-titlebox'):
-                                _ol_lbl = ui.label(_overlay_title).classes(
-                                    _ol_dir + ' browse-header-title'
-                                ).style('opacity: 0.95;').on('click', js_handler=_TITLE_TAP_JS)
-                                # The whole title on hover, in a box of bounded size (a long title's filled the
-                                # page); ONE tooltip, its text set by the toggle below (each
-                                # `.tooltip()` call adds another).
-                                _ol_tip = ui.tooltip(_overlay_title).classes('browse-header-title-tip')
-                                _ol_tip.props['target'] = f'#{_ol_lbl.html_id}'
-                                _ol_tip.props['max-width'] = 'min(640px, 90vw)'
-                                _ol_tip.props['max-height'] = '40vh'
-                                if _ol_has_toggle:
-                                    _ol_st = {'showing_original': False}
+                                toolbars.card_pager(_on_shelf, navigate_shelfmark)
 
-                                    def _make_ol_toggle(lbl, tip, orig_title, trans_title, flag, trans_dir):
-                                        def handler():
-                                            flag['showing_original'] = not flag['showing_original']
-                                            if flag['showing_original']:
-                                                lbl.text = orig_title
-                                                lbl.classes(remove=trans_dir, add='rtl-text hebrew-text')
-                                                tip.text = orig_title
-                                            else:
-                                                lbl.text = trans_title
-                                                lbl.classes(remove='rtl-text hebrew-text', add=trans_dir)
-                                                tip.text = trans_title
-                                        return handler
-                                    ui.button(icon='swap_horiz').props('flat dense round size=xs').style(
-                                        'min-width: 18px; min-height: 18px; padding: 0; opacity: 0.5;'
-                                    ).tooltip(tr('Show original title')).on(
-                                        'click.stop', _make_ol_toggle(_ol_lbl, _ol_tip, page.title or '', _overlay_title,
-                                                                      _ol_st, _ol_dir)
-                                    )
+                            # Title (truncated with tooltip, language-aware)
+                            _overlay_title = page.title
+                            if state.title_translation:
+                                _ol_lang = get_language()
+                                if _ol_lang == 'he':
+                                    _overlay_title = state.title_translation.get('hebrew_title') or state.title_translation.get('english_title') or page.title
+                                else:
+                                    _overlay_title = state.title_translation.get('english_title') or state.title_translation.get('hebrew_title') or page.title
+                            if _overlay_title:
+                                # The whole title, cut to the line by the CSS ("..."), its tooltip the whole
+                                # of it; a tap shows it all on a phone, which has no tooltip.
+                                # It was cut at five words, whatever the room.
+                                _ol_dir = 'rtl-text hebrew-text' if not (state.title_translation and get_language() != 'he' and state.title_translation.get('english_title')) else ''
+                                _ol_has_toggle = state.title_translation and _overlay_title != page.title
+                                with ui.row().classes('items-center gap-0 no-wrap browse-header-titlebox'):
+                                    _ol_lbl = ui.label(_overlay_title).classes(
+                                        _ol_dir + ' browse-header-title'
+                                    ).style('opacity: 0.95;').on('click', js_handler=_TITLE_TAP_JS)
+                                    # The whole title on hover, in a box of bounded size (a long title's filled the
+                                    # page); ONE tooltip, its text set by the toggle below (each
+                                    # `.tooltip()` call adds another).
+                                    _ol_tip = ui.tooltip(_overlay_title).classes('browse-header-title-tip')
+                                    _ol_tip.props['target'] = f'#{_ol_lbl.html_id}'
+                                    _ol_tip.props['max-width'] = 'min(640px, 90vw)'
+                                    _ol_tip.props['max-height'] = '40vh'
+                                    if _ol_has_toggle:
+                                        _ol_st = {'showing_original': False}
 
-                        # The manuscript's labelled links, one group that wraps whole: Metadata, Parallels
-                        # Search, Ktiv and the library's own pages. A wider screen's (a phone: the ⋮ menu).
-                        with ui.element('span').classes('inline-flex flex-wrap items-center gap-2 browse-card-links browse-wide-only'):
-                            # Metadata button. One label for the text, the aria-label
-                            # and the tooltip: the aria-label replaces the text for a
-                            # screen reader, so a fixed "Show Metadata" named the
-                            # opposite action while the panel was open.
-                            # The card says "Metadata"; the name says the action.
-                            _meta_label = tr('Hide Metadata') if show_metadata['value'] else tr('Show Metadata')
-                            ui.button(
-                                tr('Metadata'),
-                                icon='info',
-                                on_click=toggle_metadata
-                            ).props(f'flat dense aria-label="{_meta_label}"').tooltip(_meta_label).classes(
-                                'browse-icon-collapse browse-wide-only browse-masthead-button')
+                                        def _make_ol_toggle(lbl, tip, orig_title, trans_title, flag, trans_dir):
+                                            def handler():
+                                                flag['showing_original'] = not flag['showing_original']
+                                                if flag['showing_original']:
+                                                    lbl.text = orig_title
+                                                    lbl.classes(remove=trans_dir, add='rtl-text hebrew-text')
+                                                    tip.text = orig_title
+                                                else:
+                                                    lbl.text = trans_title
+                                                    lbl.classes(remove='rtl-text hebrew-text', add=trans_dir)
+                                                    tip.text = trans_title
+                                            return handler
+                                        ui.button(icon='swap_horiz').props('flat dense round size=xs').style(
+                                            'min-width: 18px; min-height: 18px; padding: 0; opacity: 0.5;'
+                                        ).tooltip(tr('Show original title')).on(
+                                            'click.stop', _make_ol_toggle(_ol_lbl, _ol_tip, page.title or '', _overlay_title,
+                                                                          _ol_st, _ol_dir)
+                                        )
 
-                            # Search for Parallels button: short on the card, the whole name
-                            # in its tooltip; its name is its words
-                            ui.button(
-                                tr('Parallels Search'),
-                                icon=tool_icon('parallels'),
-                                on_click=search_for_parallels
-                            ).props(f'flat dense aria-label="{tr("Parallels Search")}"').tooltip(
-                                tr('Search for Parallels')).classes('browse-icon-collapse browse-wide-only browse-masthead-button')
+                        with ui.element('div').classes('browse-card-side'):
+                            # Another manuscript, at the end of the shelfmark's line: the go-to box and Pick
+                            # from the shelf, which were a bar of their own above the card (design review,
+                            # 2026-12). A wider screen's: a phone has them in the site's header.
+                            if not embedded:
+                                toolbars.card_goto(
+                                    _card_go,
+                                    (lambda: open_shelf_picker_at(_shelf_start())) if shelf_tree_service() is not None else None,
+                                    recent=lambda: recent_button(
+                                        _browse_starts(), skip=lambda: state.sys_id, props='flat round dense',
+                                        classes='browse-card-recent'),
+                                    start_over=start_over)
 
-                            # Ktiv link — hidden for synthetic sys_ids (no NLI Alma record)
-                            if not is_synthetic_sys_id(page.sys_id):
-                                ktiv_url = f"https://www.nli.org.il/he/discover/manuscripts/hebrew-manuscripts/itempage?vid=KTIV&scope=KTIV&docId=PNX_MANUSCRIPTS{page.sys_id}"
-                                with ui.link(target=ktiv_url, new_tab=True).classes(
-                                    'flex items-center gap-1 px-2 py-1 rounded browse-wide-only browse-masthead-link'
-                                ):
-                                    ui.icon('open_in_new', size='sm')
-                                    ui.label(tr('Ktiv')).classes('text-sm font-semibold')
+                            with ui.element('div').classes('browse-card-end'):
+                                # The manuscript's labelled links, one group that wraps whole: Parallels
+                                # Search, Ktiv and the library's own pages. A wider screen's (a phone: the ⋮ menu).
+                                with ui.element('span').classes('inline-flex flex-wrap items-center gap-2 browse-card-links browse-wide-only'):
+                                    # Search for Parallels button: short on the card, the whole name
+                                    # in its tooltip; its name is its words
+                                    ui.button(
+                                        tr('Parallels Search'),
+                                        icon=tool_icon('parallels'),
+                                        on_click=search_for_parallels
+                                    ).props(f'flat dense no-caps aria-label="{tr("Parallels Search")}"').tooltip(
+                                        tr('Search for Parallels')).classes('browse-icon-collapse browse-wide-only')
 
-                            # PGP link button placeholder (populated by enrichment Phase B)
-                            pgp_link_el = ui.element('span').classes('browse-wide-only')
-                            enrichment_refs['pgp_link_container'] = pgp_link_el
-                            if state.enrichment_loaded and state.pgp_metadata and state.pgp_metadata.get('pgp_url'):
-                                with pgp_link_el:
-                                    with ui.link(target=state.pgp_metadata['pgp_url'], new_tab=True).classes(
-                                        'flex items-center gap-1 px-2 py-1 rounded browse-masthead-link'
-                                    ):
-                                        ui.icon('open_in_new', size='sm')
-                                        ui.label('PGP').classes('text-sm font-semibold')
+                                    # Ktiv link — hidden for synthetic sys_ids (no NLI Alma record)
+                                    if not is_synthetic_sys_id(page.sys_id):
+                                        ktiv_url = f"https://www.nli.org.il/he/discover/manuscripts/hebrew-manuscripts/itempage?vid=KTIV&scope=KTIV&docId=PNX_MANUSCRIPTS{page.sys_id}"
+                                        with ui.link(target=ktiv_url, new_tab=True).classes(
+                                            'flex items-center gap-1 px-2 py-1 rounded browse-wide-only browse-masthead-link'
+                                        ):
+                                            ui.icon('open_in_new', size='sm')
+                                            ui.label(tr('Ktiv')).classes('text-sm font-semibold')
 
-                            # Library digital collection link (header)
-                            if page.library_viewer_url and page.library_viewer_url.get('url'):
-                                lib_info = page.library_viewer_url
-                                if not (page.is_oxford and page.external_url) and not (page.is_cambridge and page.external_url):
-                                    _lib_name = tr(lib_info.get('label') or 'Library')
-                                    with ui.link(target=lib_info['url'], new_tab=True).classes(
-                                        'flex items-center gap-1 px-2 py-1 rounded browse-wide-only browse-masthead-link'
-                                    ).tooltip(_lib_name):
-                                        ui.icon('open_in_new', size='sm')
-                                        ui.label(_SHORT_LIBRARY_LABELS.get(lib_info.get('label') or '', _lib_name)).classes(
-                                            'text-sm font-semibold')
+                                    # PGP link button placeholder (populated by enrichment Phase B)
+                                    pgp_link_el = ui.element('span').classes('browse-wide-only')
+                                    enrichment_refs['pgp_link_container'] = pgp_link_el
+                                    if state.enrichment_loaded and state.pgp_metadata and state.pgp_metadata.get('pgp_url'):
+                                        with pgp_link_el:
+                                            with ui.link(target=state.pgp_metadata['pgp_url'], new_tab=True).classes(
+                                                'flex items-center gap-1 px-2 py-1 rounded browse-masthead-link'
+                                            ):
+                                                ui.icon('open_in_new', size='sm')
+                                                ui.label('PGP').classes('text-sm font-semibold')
 
-                        # The manuscript's own actions, after a rule, one group that wraps whole: a list,
-                        # copy the shelfmark, copy the link (the Reading Desk is in the page bar's view
-                        # switch). A phone shows the last two beside ⋮ (the group is placed by the
-                        # phone's rule for .browse-header-tool).
-                        from web.state import state as app_state
-                        from web.components import get_star_icon
-                        star_icon = get_star_icon(app_state.lists_mgr, page.sys_id) if page else 'star_border'
-                        toolbars.card_actions(star_icon, add_manuscript_to_list, _record_heading(page) or page.sys_id or '')
+                                    # Library digital collection link (header)
+                                    if page.library_viewer_url and page.library_viewer_url.get('url'):
+                                        lib_info = page.library_viewer_url
+                                        if not (page.is_oxford and page.external_url) and not (page.is_cambridge and page.external_url):
+                                            _lib_name = tr(lib_info.get('label') or 'Library')
+                                            with ui.link(target=lib_info['url'], new_tab=True).classes(
+                                                'flex items-center gap-1 px-2 py-1 rounded browse-wide-only browse-masthead-link'
+                                            ).tooltip(_lib_name):
+                                                ui.icon('open_in_new', size='sm')
+                                                ui.label(_SHORT_LIBRARY_LABELS.get(lib_info.get('label') or '', _lib_name)).classes(
+                                                    'text-sm font-semibold')
+
+                                # The manuscript's own actions, after a rule, one group that wraps whole: a list,
+                                # copy the shelfmark, copy the link (the Reading Desk is in the page bar's view
+                                # switch). A phone shows the last two beside ⋮ (the group is placed by the
+                                # phone's rule for .browse-header-tool).
+                                from web.state import state as app_state
+                                from web.components import get_star_icon
+                                star_icon = get_star_icon(app_state.lists_mgr, page.sys_id) if page else 'star_border'
+                                toolbars.card_actions(star_icon, add_manuscript_to_list, _record_heading(page) or page.sys_id or '')
                         reading.toggle_button('card')  # a phone's reading mode (F); wider, the page bar's
 
                         # ⋮, a phone's: every control above, the green card being the
                         # shelfmark and the title alone there.
                         _header_more_menu(
-                            page, state, _on_shelf, _meta_label, star_icon,
+                            page, state, _on_shelf, star_icon,
                             ktiv_url=None if is_synthetic_sys_id(page.sys_id) else ktiv_url,
-                            on_parallels=search_for_parallels, on_metadata=toggle_metadata,
+                            on_parallels=search_for_parallels,
                             on_list=add_manuscript_to_list, on_desk=add_to_reading_desk,
                             on_place=open_shelf_picker_at,
                             joins=bool(page_has_reading_view(page) and page.shelfmark),
                             on_start_over=None if embedded else start_over)
-
-                    # Next Shelfmark Button
-                    _next_tip = tr('Next manuscript')
-                    if _on_shelf is not None:
-                        _next_tip = (tr('Next on the shelf: {shelfmark}').format(shelfmark=_on_shelf['next'].shelfmark)
-                                     if _on_shelf['next'] else tr('At the end of the shelf'))
-                    ui.button(
-                        icon='skip_previous' if is_rtl() else 'skip_next',
-                        on_click=lambda: navigate_shelfmark(1)
-                    ).props('flat round aria-label="Next manuscript" data-action="next-manuscript" data-ux="browse_page"').tooltip(_next_tip)
-                # The card's last line: the place on the shelf, each level opening the picker there, then
-                # the manuscript's plain record (in the card's top corner until the go-to box ended the
-                # shelfmark's line). A phone has both in the card's ⋮ menu.
-                _has_place = _on_shelf is not None and bool(_on_shelf['crumbs'])
-                _has_record = bool(record_href(page.sys_id))
-                if _has_place or _has_record:
-                    toolbars.card_foot(_on_shelf if _has_place else None, page.sys_id if _has_record else None,
-                                       open_shelf_picker_at, start_over=None if embedded else start_over)
 
             # Opened from a catalogue search's result: where the search found this manuscript.
             if catalogue_found['lookup'] and page.sys_id == catalogue_found['sys_id']:
@@ -3349,735 +3404,6 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
             # === Action Buttons Row ===
             # Removed - buttons moved to appropriate headers
-
-            # === Metadata Panel (Expandable) ===
-            if show_metadata['value']:
-                with ui.card().classes('w-full p-4 mb-3').style('background: var(--bg-tertiary); border: 1px solid var(--border-light);'):
-                    with ui.row().classes('w-full items-center justify-between mb-3'):
-                        # Changed to H3
-                        h3(tr('Metadata'), classes='text-lg font-bold', style='color: var(--text-primary);')
-                        ui.button(
-                            icon='close',
-                            on_click=toggle_metadata
-                        ).props('flat round dense size=sm').tooltip(tr('Close'))
-
-                    # Metadata grid
-                    with ui.grid(columns=2).classes('w-full gap-4'):
-                        # Library
-                        if page.library_name:
-                            with ui.column().classes('gap-1 col-span-2'):
-                                ui.label(tr('Library')).classes('text-xs font-bold').style('color: var(--text-secondary);')
-                                ui.label(page.library_name).classes('text-sm').style('color: var(--text-primary);')
-
-                        # Shelfmark (with Neubauer-Cowley catalog entry)
-                        # Read crossref metadata from enrichment state (fetched in parallel by _load_enrichment)
-                        _crossref = state.crossref_data or {}
-                        _catalog_entry_str = _crossref.get('catalog_entry', '') or ''
-                        _collection_storage = _crossref.get('collection_storage')
-
-                        with ui.column().classes('gap-1'):
-                            ui.label(tr('Shelfmark')).classes('text-xs font-bold').style('color: var(--text-secondary);')
-                            with ui.row().classes('items-center gap-2'):
-                                verbatim(ui.label(_record_heading(page) or 'N/A')).classes('text-sm').style('color: var(--text-primary);')
-                            if _catalog_entry_str:
-                                ui.label(_catalog_entry_str).classes('text-xs').style('color: var(--text-tertiary);')
-
-                        # System ID
-                        with ui.column().classes('gap-1'):
-                            ui.label(tr('System ID')).classes('text-xs font-bold').style('color: var(--text-secondary);')
-                            ui.label(page.sys_id).classes('text-sm font-mono').style('color: var(--text-primary);')
-
-                        # Title (language-aware with swap toggle)
-                        if page.title:
-                            with ui.column().classes('gap-1 col-span-2'):
-                                ui.label(tr('Title')).classes('text-xs font-bold').style('color: var(--text-secondary);')
-                                _meta_title = page.title
-                                _meta_dir = 'rtl-text hebrew-text'
-                                if state.title_translation:
-                                    _mt_lang = get_language()
-                                    if _mt_lang == 'he':
-                                        _meta_title = state.title_translation.get('hebrew_title') or state.title_translation.get('english_title') or page.title
-                                    else:
-                                        _meta_title = state.title_translation.get('english_title') or state.title_translation.get('hebrew_title') or page.title
-                                        if state.title_translation.get('english_title'):
-                                            _meta_dir = ''
-                                if state.title_translation and _meta_title != page.title:
-                                    _mt_st = {'showing_original': False}
-                                    with ui.row().classes('items-center gap-0'):
-                                        _mt_lbl = ui.label(_meta_title).classes(f'text-sm {_meta_dir}').style('color: var(--text-primary);')
-                                        def _make_mt_toggle(lbl, orig, resolved, flag, resolved_dir):
-                                            def handler():
-                                                flag['showing_original'] = not flag['showing_original']
-                                                if flag['showing_original']:
-                                                    lbl.text = orig
-                                                    lbl.classes(remove=resolved_dir, add='rtl-text hebrew-text')
-                                                else:
-                                                    lbl.text = resolved
-                                                    lbl.classes(remove='rtl-text hebrew-text', add=resolved_dir)
-                                            return handler
-                                        ui.button(icon='swap_horiz').props('flat dense round size=xs').style(
-                                            'min-width: 18px; min-height: 18px; padding: 0; opacity: 0.4;'
-                                        ).tooltip(tr('Show original title')).on(
-                                            'click.stop', _make_mt_toggle(_mt_lbl, page.title, _meta_title, _mt_st, _meta_dir)
-                                        )
-                                else:
-                                    ui.label(_meta_title).classes(f'text-sm {_meta_dir}').style('color: var(--text-primary);')
-
-                        # Total Pages (0: not known)
-                        if page.total_pages:
-                            with ui.column().classes('gap-1'):
-                                ui.label(tr('Pages')).classes('text-xs font-bold').style('color: var(--text-secondary);')
-                                ui.label(str(page.total_pages)).classes('text-sm').style('color: var(--text-primary);')
-
-                        # FL ID (if available)
-                        if page.fl_id:
-                            with ui.column().classes('gap-1'):
-                                ui.label('FL ID').classes('text-xs font-bold').style('color: var(--text-secondary);')
-                                ui.label(f'FL{page.fl_id}').classes('text-sm font-mono').style('color: var(--text-primary);')
-
-                        # Material type (NLI crossref)
-                        if page.physical_metadata and page.physical_metadata.get('material'):
-                            with ui.column().classes('gap-1'):
-                                ui.label(tr('Material')).classes('text-xs font-bold').style('color: var(--text-secondary);')
-                                ui.label(tr(page.physical_metadata['material'])).classes('text-sm').style('color: var(--text-primary);')
-
-                        # Folio count (NLI crossref)
-                        if page.physical_metadata:
-                            num_folio = page.physical_metadata.get('num_folio', '')
-                            num_bifolio = page.physical_metadata.get('num_bifolio', '')
-                            folio_parts = []
-                            if num_folio and num_folio != '0':
-                                folio_parts.append(f"{num_folio} {tr('Folios')}")
-                            if num_bifolio and num_bifolio != '0':
-                                folio_parts.append(f"{num_bifolio} {tr('Bifolios')}")
-                            if folio_parts:
-                                with ui.column().classes('gap-1'):
-                                    ui.label(tr('Folios')).classes('text-xs font-bold').style('color: var(--text-secondary);')
-                                    ui.label(' + '.join(folio_parts)).classes('text-sm').style('color: var(--text-primary);')
-
-                        # Oxford Metadata (Part Title, Contents, Provenance)
-                        if page.oxford_part_metadata:
-                            _ox_trans = state.oxford_translations or {}
-                            _ox_is_heb = get_language() == 'he'
-                            for _ox_field, _ox_label in [('title', tr('Part Title')), ('contents', tr('Contents')), ('provenance', tr('Provenance'))]:
-                                _ox_eng = page.oxford_part_metadata.get(_ox_field, '').strip()
-                                if not _ox_eng:
-                                    continue
-                                _ox_heb = _ox_trans.get(_ox_eng)
-                                _ox_display = _ox_heb if (_ox_is_heb and _ox_heb) else _ox_eng
-                                _ox_dir = 'direction: rtl; text-align: right;' if (_ox_is_heb and _ox_heb) else ''
-                                with ui.column().classes('gap-1 col-span-2'):
-                                    ui.label(_ox_label).classes('text-xs font-bold').style('color: var(--text-secondary);')
-                                    _ox_lbl = ui.label(_ox_display).classes('text-sm whitespace-pre-wrap').style(f'color: var(--text-primary); {_ox_dir}')
-                                    if _ox_heb and _ox_heb != _ox_eng:
-                                        _ox_st = {'showing_original': False if _ox_is_heb else True}
-                                        _ox_badge_ref = [None]
-                                        def _make_ox_toggle(lbl, badge_ref, eng, heb, flag):
-                                            def handler():
-                                                flag['showing_original'] = not flag['showing_original']
-                                                if flag['showing_original']:
-                                                    lbl.text = eng
-                                                    lbl.style('color: var(--text-primary);')
-                                                    badge_ref[0].text = 'Original'
-                                                else:
-                                                    lbl.text = heb
-                                                    lbl.style('color: var(--text-primary); direction: rtl; text-align: right;')
-                                                    badge_ref[0].text = tr('Translated')
-                                            return handler
-                                        _init_badge = tr('Translated') if _ox_is_heb else 'Original'
-                                        _ox_badge = ui.badge(_init_badge, color='light-blue').props('dense outline').classes('text-xs cursor-pointer')
-                                        _ox_badge_ref[0] = _ox_badge
-                                        _ox_badge.on('click', _make_ox_toggle(_ox_lbl, _ox_badge_ref, _ox_eng, _ox_heb, _ox_st))
-                                        from web.components.translation_report import create_report_button
-                                        create_report_button(
-                                            dataset='oxford', record_id=str(page.sys_id),
-                                            field_name=_ox_field, direction='en2he',
-                                            source_text=_ox_eng, translated_text=_ox_heb,
-                                        )
-
-                    # External Links
-                    ui.separator().classes('my-3')
-                    # Changed to H3 (or small title)
-                    h3(tr('External link'), classes='text-xs font-bold mb-2', style='color: var(--text-secondary);')
-                    with ui.row().classes('gap-2 flex-wrap'):
-                        # NLI Ktiv — hidden for synthetic sys_ids
-                        if not is_synthetic_sys_id(page.sys_id):
-                            ktiv_url = f"https://www.nli.org.il/he/discover/manuscripts/hebrew-manuscripts/itempage?vid=KTIV&scope=KTIV&docId=PNX_MANUSCRIPTS{page.sys_id}"
-                            _external_link('NLI Ktiv', ktiv_url)
-
-                        # Oxford Bodleian
-                        if page.is_oxford:
-                            volume_url = page.bodleian_links.get('volume')
-                            if page.external_url and page.external_url != volume_url:
-                                _external_link(tr('Bodleian part'), page.external_url)
-                            if volume_url:
-                                _external_link(f"{tr('Bodleian')} · {tr('Whole volume')}", volume_url)
-
-                        # Cambridge CUDL
-                        if page.is_cambridge and page.external_url:
-                            _external_link('Cambridge CUDL', page.external_url)
-
-                        for component in page.katz_component_links:
-                            _external_link(f"{tr('Katz Center')} · {component['label']}", component['url'])
-
-                        # Princeton Geniza Project
-                        if state.pgp_metadata and state.pgp_metadata.get('pgp_url'):
-                            _external_link('Princeton Geniza Project', state.pgp_metadata['pgp_url'])
-
-                        # Library digital collection (from NLI crossref)
-                        if page.library_viewer_url and page.library_viewer_url.get('url'):
-                            lib_url = page.library_viewer_url
-                            # Only show if not already covered by Oxford/Cambridge links above
-                            if not (page.is_oxford and page.external_url) and not (page.is_cambridge and page.external_url):
-                                _external_link(
-                                    tr(lib_url.get('label') or 'View in Library Catalog'),
-                                    lib_url['url'],
-                                )
-
-                    # === PGP Metadata Section ===
-                    if state.pgp_metadata:
-                        ui.separator().classes('my-3')
-                        # Header with link to PGP
-                        with ui.row().classes('items-center gap-2 mb-2'):
-                            h3(tr('Princeton Geniza Project'), classes='text-xs font-bold', style='color: var(--text-secondary);')
-                            if state.pgp_metadata.get('pgp_url'):
-                                ui.link('', state.pgp_metadata['pgp_url'], new_tab=True).props(
-                                    'icon=open_in_new flat dense round size=xs'
-                                ).style('color: var(--primary-600);').tooltip(tr('View on PGP'))
-
-                        # Document Type + Languages (inline row)
-                        doc_type = state.pgp_metadata.get('document_type')
-                        lang_primary = state.pgp_metadata.get('languages_primary')
-                        lang_secondary = state.pgp_metadata.get('languages_secondary')
-                        if doc_type or lang_primary:
-                            with ui.column().classes('gap-1 mb-2'):
-                                ui.label(tr('Document Type')).classes('text-xs font-bold').style('color: var(--text-secondary);')
-                                type_parts = []
-                                if doc_type:
-                                    type_parts.append(doc_type)
-                                if lang_primary:
-                                    type_parts.append(lang_primary)
-                                if lang_secondary:
-                                    type_parts.append(lang_secondary)
-                                type_text = ' \u00b7 '.join(type_parts)
-                                # Show document_type_he when UI is Hebrew and translation toggle is on
-                                _browse_type_he = None
-                                _browse_type_lang = get_language()
-                                _browse_pgpid = state.pgp_metadata.get('pgpid')
-                                # Class A wrapper collapsed — safe_user_get absorbs prune-race AssertionError.
-                                _browse_show_trans = safe_user_get('show_translations', False)
-                                if _browse_show_trans and _browse_type_lang == 'he' and _browse_pgpid:
-                                    try:
-                                        from shared.translation_service import TranslationService
-                                        _tsvc_type = TranslationService(thread_safe=True)
-                                        _browse_type_he = _tsvc_type.get_pgp_document_type_he(_browse_pgpid)
-                                        _tsvc_type.close()
-                                    except Exception:
-                                        pass  # Translation lookup failed; continue without translation
-                                if _browse_type_he:
-                                    ui.label(_browse_type_he).classes('text-sm').style('color: var(--text-primary); direction: rtl;')
-                                else:
-                                    ui.label(type_text).classes('text-sm').style('color: var(--text-primary);')
-
-                        # Tags (clickable badges)
-                        tags = state.pgp_metadata.get('tags', [])
-                        if tags:
-                            with ui.column().classes('gap-1 mb-2'):
-                                ui.label(tr('Tags')).classes('text-xs font-bold').style('color: var(--text-secondary);')
-                                with ui.row().classes('gap-1 flex-wrap'):
-                                    for tag in tags:
-                                        ui.badge(tag, color='green').props('outline clickable').classes(
-                                            'text-xs cursor-pointer'
-                                        ).on('click', lambda t=tag: ui.navigate.to(f'/search?tag={quote(t)}'))
-
-                        # Description (full length, with translate button or pre-translated)
-                        description = (state.pgp_metadata.get('description') or '').strip()
-                        if description:
-                            with ui.column().classes('gap-1 mb-2'):
-                                ui.label(tr('Description')).classes('text-xs font-bold').style('color: var(--text-secondary);')
-                                # Show translated description when toggle is on
-                                # Class A wrapper collapsed — safe_user_get absorbs prune-race AssertionError.
-                                _show_trans_browse = safe_user_get('show_translations', False)
-                                _pgpid_browse = state.pgp_metadata.get('pgpid')
-                                _trans_desc_he = None
-                                _browse_lang = get_language()
-                                if _show_trans_browse and _browse_lang == 'he' and _pgpid_browse:
-                                    try:
-                                        from shared.translation_service import TranslationService
-                                        _tsvc = TranslationService(thread_safe=True)
-                                        _trans_desc_he = _tsvc.get_pgp_description_he(_pgpid_browse)
-                                        _tsvc.close()
-                                    except Exception:
-                                        pass  # Translation lookup failed; continue without translation
-                                if _trans_desc_he:
-                                    _br_st = {'showing_original': False}
-                                    with ui.row().classes('w-full items-start gap-1'):
-                                        _br_lbl = ui.label(_trans_desc_he).classes('flex-1 text-sm whitespace-pre-wrap').style(
-                                            'color: var(--text-primary); direction: rtl;'
-                                        )
-                                        _br_badge_ref = [None]
-                                        def _make_browse_toggle(lbl, badge_ref, orig, trans, flag):
-                                            def handler():
-                                                flag['showing_original'] = not flag['showing_original']
-                                                if flag['showing_original']:
-                                                    lbl.text = orig
-                                                    lbl.style('color: var(--text-primary); direction: ltr; white-space: pre-wrap;')
-                                                    badge_ref[0].text = tr('Original')
-                                                else:
-                                                    lbl.text = trans
-                                                    lbl.style('color: var(--text-primary); direction: rtl; white-space: pre-wrap;')
-                                                    badge_ref[0].text = tr('Translated')
-                                            return handler
-                                        _br_btn = ui.button(tr('Translated')).props(
-                                            'flat dense no-caps size=xs'
-                                        ).classes('text-xs px-1 py-0 rounded shrink-0 self-start mt-1').style(
-                                            'background: color-mix(in srgb, var(--q-info) 12%, transparent) !important; color: var(--q-info) !important; font-style: italic; font-size: 0.65rem; min-height: 0; line-height: 1.2;'
-                                        )
-                                        _br_btn.on('click.stop', _make_browse_toggle(_br_lbl, _br_badge_ref, description, _trans_desc_he, _br_st))
-                                        _br_badge_ref[0] = _br_btn
-                                        from web.components.translation_report import create_report_button
-                                        create_report_button(
-                                            dataset='pgp', record_id=str(_pgpid_browse),
-                                            field_name='description', direction='en2he',
-                                            source_text=description, translated_text=_trans_desc_he,
-                                        )
-                                else:
-                                    ui.label(description).classes('text-sm whitespace-pre-wrap').style('color: var(--text-primary);')
-
-                        # Dates
-                        inferred_display = state.pgp_metadata.get('inferred_date_display')
-                        doc_date_standard = state.pgp_metadata.get('doc_date_standard')
-                        doc_date_original = state.pgp_metadata.get('doc_date_original')
-                        date_rationale = state.pgp_metadata.get('inferred_date_rationale')
-
-                        # Show dates section if any date info exists
-                        if inferred_display or doc_date_standard or doc_date_original:
-                            with ui.column().classes('gap-1 mb-2'):
-                                ui.label(tr('Date')).classes('text-xs font-bold').style('color: var(--text-secondary);')
-                                # Primary: inferred display date, fallback to standard date
-                                primary_date = inferred_display or doc_date_standard
-                                if primary_date:
-                                    ui.label(primary_date).classes('text-sm font-medium').style('color: var(--text-primary);')
-                                # Secondary: original date (only if different from primary)
-                                if doc_date_original and doc_date_original != primary_date:
-                                    ui.label(f"({doc_date_original})").classes('text-xs').style('color: var(--text-tertiary);')
-                                # Rationale
-                                if date_rationale:
-                                    ui.label(date_rationale).classes('text-sm').style('color: var(--text-tertiary); font-style: italic; font-size: 0.75rem;')
-
-                    # === FJMS Catalog Metadata (pre-fetched in load_page) ===
-                    from shared.fjms_service import merge_catalog_records, parse_textual_frame, qualify_domain_name
-                    fjms_data = state.fjms_data or {}
-                    catalog_records = fjms_data.get('catalog_records')
-                    if catalog_records:
-                            ui.separator().classes('my-3')
-                            # Section header with purple FJMS badge
-                            with ui.row().classes('items-center gap-2 mb-2'):
-                                h3(tr('FJMS Catalog'), classes='text-xs font-bold', style='color: var(--text-secondary);')
-                                ui.badge('FJMS', color='purple').props('outline dense').classes('text-xs')
-
-                            merged = merge_catalog_records(catalog_records)
-                            lang = get_language()
-
-                            # Title (language-aware)
-                            title = merged.get('title_heb') if lang == 'he' else merged.get('title')
-                            if title and title.strip():
-                                with ui.column().classes('gap-1 mb-2'):
-                                    ui.label(tr('Title')).classes('text-xs font-bold').style('color: var(--text-secondary);')
-                                    ui.label(title).classes('text-sm').style('color: var(--text-primary);')
-
-                            # Author (prominent, clickable link to catalog browse)
-                            if merged.get('author_text') and merged['author_text'].strip():
-                                with ui.column().classes('gap-1 mb-2'):
-                                    ui.label(tr('Author')).classes('text-xs font-bold').style('color: var(--text-secondary);')
-                                    ui.link(
-                                        merged['author_text'],
-                                        f'/catalog-browse?author={quote(merged["author_text"])}'
-                                    ).classes('text-sm').style('color: var(--primary-600);')
-
-                            # Copy Date and Place (inline row)
-                            date = merged.get('copy_date')
-                            place = merged.get('copy_place')
-                            if date or place:
-                                with ui.row().classes('gap-6 mb-2'):
-                                    if date:
-                                        with ui.column().classes('gap-1'):
-                                            ui.label(tr('Copy Date')).classes('text-xs font-bold').style('color: var(--text-secondary);')
-                                            ui.label(str(date)).classes('text-sm').style('color: var(--text-primary);')
-                                    if place:
-                                        with ui.column().classes('gap-1'):
-                                            ui.label(tr('Place')).classes('text-xs font-bold').style('color: var(--text-secondary);')
-                                            ui.label(place).classes('text-sm').style('color: var(--text-primary);')
-
-                            # Content Identifications (TextualFrames)
-                            frames = merged.get('textual_frames', [])
-                            if frames:
-                                with ui.column().classes('gap-1 mb-2'):
-                                    ui.label(tr('Content Identification')).classes('text-xs font-bold').style('color: var(--text-secondary);')
-
-                                    # Determine how many to show initially
-                                    max_initial = 10
-                                    show_frames = frames[:max_initial] if len(frames) > max_initial else frames
-
-                                    for frame in show_frames:
-                                        text = frame.get('heb') if lang == 'he' else frame.get('eng')
-                                        if not text or not text.strip():
-                                            # Fallback to other language if preferred is empty
-                                            text = frame.get('eng') if lang == 'he' else frame.get('heb')
-                                        if text and text.strip():
-                                            category, content = parse_textual_frame(text)
-                                            source = frame.get('source_name_heb') if lang == 'he' else frame.get('source_name')
-                                            with ui.row().classes('gap-1 items-baseline'):
-                                                if category:
-                                                    ui.label(category).classes('text-xs font-bold text-accent')
-                                                    ui.label(content).classes('text-sm').style('color: var(--text-primary);')
-                                                else:
-                                                    ui.label(text).classes('text-sm').style('color: var(--text-primary);')
-                                                if source and source.strip():
-                                                    ui.label(f'({source})').classes('text-xs').style('color: var(--text-tertiary);')
-
-                                    # "Show all N identifications" expansion for 10+ frames
-                                    if len(frames) > max_initial:
-                                        remaining = frames[max_initial:]
-                                        with ui.expansion(f'{tr("Show all")} {len(frames)} {tr("identifications")}').classes('text-xs'):
-                                            for frame in remaining:
-                                                text = frame.get('heb') if lang == 'he' else frame.get('eng')
-                                                if not text or not text.strip():
-                                                    text = frame.get('eng') if lang == 'he' else frame.get('heb')
-                                                if text and text.strip():
-                                                    category, content = parse_textual_frame(text)
-                                                    source = frame.get('source_name_heb') if lang == 'he' else frame.get('source_name')
-                                                    with ui.row().classes('gap-1 items-baseline'):
-                                                        if category:
-                                                            ui.label(category).classes('text-xs font-bold text-accent')
-                                                            ui.label(content).classes('text-sm').style('color: var(--text-primary);')
-                                                        else:
-                                                            ui.label(text).classes('text-sm').style('color: var(--text-primary);')
-                                                        if source and source.strip():
-                                                            ui.label(f'({source})').classes('text-xs').style('color: var(--text-tertiary);')
-
-                    # === FJMS Domain Classifications ===
-                    domains = fjms_data.get('domains')
-                    if domains:
-                        with ui.column().classes('gap-1 mb-2'):
-                            ui.label(tr('Subject Domains')).classes('text-xs font-bold').style('color: var(--text-secondary);')
-                            with ui.row().classes('gap-2 flex-wrap'):
-                                lang = get_language()
-                                # Deduplicate: skip parent if child already shown
-                                all_domain_names = {d['domain'] for d in domains}
-                                for dom in domains:
-                                    parent = dom.get('parent_domain')
-                                    if parent and parent in all_domain_names and parent != dom['domain']:
-                                        continue
-                                    display_name = dom['domain_heb'] if lang == 'he' else dom['domain']
-                                    ui.link(
-                                        display_name,
-                                        f'/catalog-browse?domain={quote(qualify_domain_name(dom["domain"], parent))}'
-                                    ).classes('text-sm').style('color: var(--primary-600);')
-
-                    # === Catalog Cross-References ===
-                    cat_refs = fjms_data.get('catalog_refs')
-                    if cat_refs:
-                        ui.separator().classes('my-2')
-                        with ui.row().classes('items-center gap-2 mb-2'):
-                            h3(tr('Catalog References'), classes='text-xs font-bold', style='color: var(--text-secondary);')
-                            ui.badge('FJMS', color='purple').props('outline dense').classes('text-xs')
-
-                        with ui.column().classes('gap-1'):
-                            for ref in cat_refs:
-                                acronym = ref.get('cat_acronym', '')
-                                cat_entry = ref.get('catalog_entry', '')
-                                display = f"{acronym} #{cat_entry}" if cat_entry else acronym
-                                ui.label(display).classes('text-sm').style('color: var(--text-primary);')
-
-                    # === Scholarly Source Names ===
-                    source_names = fjms_data.get('source_names')
-                    if source_names:
-                        with ui.column().classes('gap-1 mb-2 mt-2'):
-                            ui.label(tr('Scholarly Sources')).classes('text-xs font-bold').style('color: var(--text-secondary);')
-                            with ui.row().classes('gap-2 flex-wrap'):
-                                for sn in source_names:
-                                    ui.label(sn).classes('text-sm').style('color: var(--text-primary);')
-
-                    # === Collection & Storage ===
-                    if _collection_storage:
-                        coll = _collection_storage.get('collection_name', '')
-                        box = _collection_storage.get('ob_box', '')
-                        vol_cs = _collection_storage.get('ob_volume', '')
-                        folio_cs = _collection_storage.get('ob_folio', '')
-                        if coll or box or vol_cs or folio_cs:
-                            with ui.column().classes('gap-1 mb-2'):
-                                ui.label(tr('Collection & Storage')).classes('text-xs font-bold').style('color: var(--text-secondary);')
-                                parts = []
-                                if coll:
-                                    parts.append(coll)
-                                storage = []
-                                if box:
-                                    storage.append(f'Box {box}')
-                                if vol_cs:
-                                    storage.append(f'Vol. {vol_cs}')
-                                if folio_cs:
-                                    storage.append(f'Fol. {folio_cs}')
-                                if storage:
-                                    parts.append(', '.join(storage))
-                                ui.label(' - '.join(parts)).classes('text-sm').style('color: var(--text-primary);')
-
-                    # === Related Fragments Section ===
-                    # The joins lookup is blocking Supabase + SQLite work, so it
-                    # never runs here, on the event loop. The section renders
-                    # from the joins cache when it is warm (the toolbar Joins
-                    # button fetches the same key off the loop on every view),
-                    # and otherwise fills its slot later from a worker.
-                    pgpid_for_joins = state.pgp_metadata.get('pgpid') if state.pgp_metadata else None
-
-                    def _render_related_fragments(joins_data, page=page, pgpid_for_joins=pgpid_for_joins):
-                        if joins_data.get('total_fragments', 1) > 1:
-                            ui.separator().classes('my-3')
-                            total_frags = joins_data['total_fragments']
-                            other_count = total_frags - 1  # Exclude current fragment from badge count
-
-                            # Header row: title + count badge
-                            with ui.row().classes('items-center gap-2 mb-2'):
-                                h3(tr('Related Fragments'), classes='text-xs font-bold', style='color: var(--text-secondary);')
-                                ui.badge(str(other_count), color='green').props('dense').classes('text-xs')
-
-                            # Build relationship/source lookup from joins data
-                            current_shelfmark_upper = (page.shelfmark or '').upper()
-                            joins_list = joins_data.get('joins', [])
-                            frag_info_map = {}  # shelfmark_upper -> {sources, relationship_type, scholar_name}
-                            for join_entry in joins_list:
-                                fa = join_entry.get('fragment_a', '')
-                                fb = join_entry.get('fragment_b', '')
-                                sources = join_entry.get('sources', [join_entry.get('source', 'user')])
-                                rel = join_entry.get('relationship_type', '')
-                                scholar = join_entry.get('scholar_name', '')
-                                # Map the OTHER fragment in each join pair, aggregating sources
-                                for target_key, check_key in [(fb.upper(), fa.upper()), (fa.upper(), fb.upper())]:
-                                    if check_key == current_shelfmark_upper and target_key:
-                                        if target_key in frag_info_map:
-                                            existing = frag_info_map[target_key]
-                                            for s in sources:
-                                                if s not in existing['sources']:
-                                                    existing['sources'].append(s)
-                                            if scholar and not existing.get('scholar_name'):
-                                                existing['scholar_name'] = scholar
-                                        else:
-                                            frag_info_map[target_key] = {'sources': list(sources), 'relationship_type': rel, 'scholar_name': scholar}
-
-                            # Clickable fragment rows (skip current fragment)
-                            for frag_shelfmark in joins_data.get('fragments', []):
-                                if frag_shelfmark.upper() == current_shelfmark_upper:
-                                    continue
-
-                                info = frag_info_map.get(frag_shelfmark.upper(), {})
-                                frag_sources = info.get('sources', [info.get('source', 'user')])
-                                frag_rel_type = info.get('relationship_type', '')
-
-                                # Navigation handler using search_shelfmark pattern
-                                def make_nav_to(target=frag_shelfmark):
-                                    async def nav():
-                                        state.shelfmark_query = target
-                                        await search_shelfmark()
-                                    return nav
-
-                                with ui.row().classes(
-                                    'items-center gap-2 cursor-pointer browse-hover p-1 rounded w-full'
-                                ).on('click', make_nav_to()):
-                                    ui.icon('description').classes('browse-muted').style('font-size: 1.1rem;')
-                                    verbatim(ui.label(frag_shelfmark)).classes('text-sm font-medium')
-                                    for frag_src in frag_sources:
-                                        if frag_src == 'FJMS':
-                                            ui.badge('FJMS', color='purple').props('outline dense').classes('text-xs')
-                                        elif frag_src and frag_src != 'user':
-                                            ui.badge(frag_src, color='blue').props('outline dense').classes('text-xs')
-                                    if frag_rel_type:
-                                        rel_label = {
-                                            'physical_join': tr('Physical join'),
-                                            'physical': tr('Physical join'),
-                                            'same_composition': tr('Same composition'),
-                                            'content': tr('Same composition'),
-                                            'uncertain': tr('Unknown'),
-                                        }.get(frag_rel_type, frag_rel_type)
-                                        ui.label(rel_label).classes('text-xs browse-muted')
-                                    scholar = info.get('scholar_name', '')
-                                    if scholar:
-                                        ui.label(f"({scholar})").classes('text-xs browse-muted italic')
-                                    ui.element('div').classes('flex-grow')
-                                    ui.icon('arrow_back' if is_rtl() else 'arrow_forward').classes('browse-muted')
-
-                            # View whole document button + dialog
-                            frag_details_for_dialog = joins_data.get('fragment_details', [])
-                            doc_pgpid = pgpid_for_joins
-
-                            def open_document_viewer():
-                                """Open dialog showing all fragment images and full transcription."""
-                                from shared.document_service import get_transcription_for_document
-                                dialog = ui.dialog()
-                                with dialog, ui.card().classes('w-[90vw] max-w-[900px] max-h-[90vh] p-0'):
-                                    # Header
-                                    with ui.row().classes('w-full items-center justify-between p-4 border-b browse-masthead'):
-                                        with ui.row().classes('items-center gap-2'):
-                                            ui.icon('auto_stories').classes('text-xl')
-                                            header_text = f'{tr("Document")} #{doc_pgpid}' if doc_pgpid else tr('Document')
-                                            ui.label(header_text).classes('text-lg font-bold')
-                                            ui.badge(f'{total_frags} {tr("fragments")}', color='white').props('outline dense').classes('text-xs')
-                                        ui.button(icon='close', on_click=dialog.close).props('flat round size=sm text-color=white')
-
-                                    # Scrollable content
-                                    with ui.scroll_area().classes('w-full').style('max-height: calc(90vh - 70px);'):
-                                        with ui.column().classes('w-full p-4 gap-4'):
-                                            # === Images for each fragment ===
-                                            for fd in frag_details_for_dialog:
-                                                frag_sm = fd.get('shelfmark', '')
-                                                frag_sid = fd.get('document_id', '')
-                                                if not frag_sid:
-                                                    continue
-
-                                                # Fragment header
-                                                is_current = frag_sm.upper() == current_shelfmark_upper
-                                                with ui.row().classes('items-center gap-2 mt-2'):
-                                                    ui.icon('description', size='xs').classes('text-primary')
-                                                    ui.label(frag_sm).classes('text-sm font-bold').style('color: var(--text-primary);')
-                                                    if is_current:
-                                                        ui.badge(tr('Current'), color='green').props('dense').classes('text-xs')
-
-                                                # Oxford detection for correct image endpoint
-                                                frag_library_code = ''
-                                                if getattr(state, 'meta_mgr', None) and frag_sid:
-                                                    try:
-                                                        frag_library_code = state.meta_mgr.get_library_for_id(frag_sid) or ''
-                                                    except Exception:
-                                                        frag_library_code = ''  # Library code lookup failed; use empty string
-                                                frag_is_oxford = is_oxford_manuscript(frag_sm, frag_library_code)
-
-                                                # Show recto and verso images side by side
-                                                with ui.row().classes('w-full gap-2 flex-wrap justify-center'):
-                                                    for pg_idx in range(2):  # 0=recto, 1=verso
-                                                        pg_label = tr('Recto') if pg_idx == 0 else tr('Verso')
-                                                        if frag_is_oxford:
-                                                            img_src = get_oxford_image_src(frag_sm, pg_idx)
-                                                            if not img_src:
-                                                                img_src = f'/api/oxford_image/{frag_sid}?page={pg_idx}'
-                                                        elif is_synthetic_sys_id(frag_sid):
-                                                            # Synthetic sys_ids have no NLI image source
-                                                            # — image_url stays empty so the <img> shows blank/error placeholder
-                                                            img_src = ''
-                                                        else:
-                                                            img_src = f'/api/nli_image_by_sysid/{frag_sid}?page={pg_idx}'
-
-                                                        with ui.column().classes('items-center'):
-                                                            ui.label(pg_label).classes('text-xs browse-muted mb-1')
-                                                            safe_sid = html_module.escape(json.dumps(frag_sid)[1:-1].replace("'", "\\'"), quote=True)
-                                                            is_ox_js = 'true' if frag_is_oxford else 'false'
-                                                            ui.html(f'''
-                                                                <img src="{html_module.escape(img_src, quote=True)}"
-                                                                     style="max-height: 350px; max-width: 400px; object-fit: contain; border: 1px solid var(--border-light); border-radius: 4px;"
-                                                                     loading="lazy"
-                                                                     onerror="
-                                                                         if ({is_ox_js}) {{
-                                                                             this.style.display='none';
-                                                                             this.parentElement.style.display='none';
-                                                                         }} else {{
-                                                                             var ox='/api/oxford_image/{safe_sid}?page={pg_idx}';
-                                                                             if (this.src.indexOf('oxford_image')===-1) {{
-                                                                                 this.onerror=function(){{ this.style.display='none'; this.parentElement.style.display='none'; }};
-                                                                                 this.src=ox;
-                                                                             }} else {{
-                                                                                 this.style.display='none';
-                                                                                 this.parentElement.style.display='none';
-                                                                             }}
-                                                                         }}
-                                                                     "
-                                                                />
-                                                            ''', sanitize=False)
-                                                ui.separator().classes('my-2')
-
-                                            # === Full Transcription ===
-                                            if doc_pgpid:
-                                                full_text = get_transcription_for_document(doc_pgpid)
-                                                if full_text:
-                                                    with ui.row().classes('items-center gap-2 mb-2'):
-                                                        ui.icon('text_snippet', size='xs').classes('text-primary')
-                                                        ui.label(tr('Full Transcription')).classes('text-sm font-bold').style('color: var(--text-primary);')
-                                                        ui.badge('PGP', color='blue').props('outline dense').classes('text-xs')
-                                                    # Escaped by the builder: notation such as
-                                                    # '<upside down>' shows literally.
-                                                    ui.html(_document_transcription_html(full_text), sanitize=False)
-
-                                dialog.open()
-
-                            ui.button(
-                                tr('View whole document'), icon='auto_stories',
-                                on_click=open_document_viewer
-                            ).props('dense outline color=primary').classes('w-full mt-2')
-
-                    related_slot = ui.column().classes('w-full gap-0')
-                    _joins_kwargs = dict(shelfmark=page.shelfmark, document_id=page.sys_id, pgpid=pgpid_for_joins)
-                    _cached_joins = peek_connected_fragments(**_joins_kwargs)
-                    if _cached_joins is not None:
-                        with related_slot:
-                            _render_related_fragments(_cached_joins)
-                    else:
-                        # Captured now, checked when the worker returns: by then
-                        # the visitor may have moved to another page, closed the
-                        # metadata panel, or update_content may have rebuilt
-                        # (and deleted) the slot. The UI language is a process
-                        # global that every page render resets, so it is
-                        # captured here; the deferred render (synchronous, no
-                        # await) runs in it and then restores whatever another
-                        # visitor's render had set.
-                        _joins_gen = _load_generation['value']
-                        _joins_sys_id = page.sys_id
-                        _joins_lang = get_language()
-
-                        def _joins_still_current():
-                            return (_load_generation['value'] == _joins_gen
-                                    and show_metadata['value']
-                                    and state.current_page is not None
-                                    and state.current_page.sys_id == _joins_sys_id)
-
-                        def _render_joins_deferred(joins_data):
-                            with using_language(_joins_lang):
-                                _render_related_fragments(joins_data)
-
-                        background_tasks.create(
-                            load_connected_fragments_into(
-                                related_slot, _render_joins_deferred, _joins_still_current,
-                                **_joins_kwargs,
-                            ),
-                            name='browse-related-fragments',
-                        )
-
-                    # Export
-                    ui.separator().classes('my-3')
-                    # Changed to H3 (or small title)
-                    h3(tr('Export'), classes='text-xs font-bold mb-2', style='color: var(--text-secondary);')
-                    with ui.row().classes('gap-2'):
-                        ui.button(
-                            tr('Export Word'),
-                            icon='description',
-                            on_click=export_browse_data
-                        ).props('flat dense color=primary')
-                        # Print / Save as PDF.
-                        #
-                        # `window.print()`, not a server-side renderer: the
-                        # browser's own print dialog already offers "Save as
-                        # PDF" on every platform we ship to, it needs no
-                        # dependency, and it prints exactly the transcription
-                        # the reader is looking at — including whichever
-                        # version they picked in the version selector, which a
-                        # server-side render would have to reconstruct.
-                        #
-                        # What makes it usable is the `@media print` block in
-                        # common.css: it strips the chrome, kills Quasar's
-                        # layout offsets, and un-scrolls the transcription's
-                        # scroll area so the whole page prints rather than the
-                        # one screenful that happened to be in view.
-                        ui.button(
-                            tr('Print / Save as PDF'),
-                            icon='print',
-                            on_click=lambda: ui.run_javascript('window.print()')
-                        ).props('flat dense color=primary')
 
             # === Main Content ===
             if state.view_all:
@@ -4151,7 +3477,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         ]
                         _fmv_rows += [
                             f'<div>{html_module.escape(_l)}</div>'
-                            for _l in _fmv_credit.citation_lines
+                            for _l in [*_fmv_credit.citation_lines,
+                                       *reading_credit_lines([vars(p) for p in state.full_manuscript], lang=get_language())]
                         ]
                         _fmv_rows += [
                             f'<div style="margin-top: 3px;">{html_module.escape(_l)}</div>'
@@ -4184,7 +3511,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     # its id is the place the image pane follows, and goes to
                                     with ui.row().classes('w-full items-baseline gap-3 browse-fmv-page' + (' is-first' if idx == 0 else '')).props(
                                             f'id="{TEXT_PAGE_PREFIX}{idx}"'):
-                                        h3(f"{tr('Page')} {doc_page.p_num}", classes='font-bold text-base text-primary m-0')
+                                        h3(f"{tr('Page')} {doc_page.p_num}{page_note(doc_page, tr)}", classes='font-bold text-base text-primary m-0')
                                         if doc_page.full_header:
                                             ui.label(doc_page.full_header).classes('text-xs font-mono browse-muted')
 
@@ -4595,6 +3922,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             can_arrange=WEB_PUZZLE_ENABLED, library_for=rd_library_for)
                         rd_shown_frag = rd_shown['frag_idx'] if rd_shown else None
                         rd_shown_page = rd_shown['page_index'] if rd_shown else None
+                        rd_shown_at = rd_shown['page_at'] if rd_shown else None     # its place among the fragment's pages
                         rd_text_card.clear()
                         with rd_text_card:
                             # The texts' head: their title (by fragment) and A- A+
@@ -4724,7 +4052,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         if _stored_choice in source_options:
                                             default_key = _stored_choice
 
-                                        # Text containers for each page (for version switching)
+                                        # Text containers for each page (for version switching), by its place
+                                        # among the fragment's pages: (its number in its volume, the container)
                                         text_containers = {}
 
                                         if len(source_options) <= 1:
@@ -4749,7 +4078,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                             is_fgp = source_provider(src) == 'fgp'
                                                             from shared.document_service import parse_transcription_sections
                                                             sections = parse_transcription_sections(content)
-                                                            for pg_key, container in t_containers.items():
+                                                            for pg_at, (pg_key, container) in t_containers.items():
                                                                 container.clear()
                                                                 with container:
                                                                     pg_section = 'recto' if pg_key == 0 else 'verso'
@@ -4760,7 +4089,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                                         # recto/verso, so show the full content once
                                                                         # (under the first page) — never side-split or
                                                                         # hidden on a later page.
-                                                                        section_text = content if pg_key == min(t_containers) else ''
+                                                                        section_text = content if pg_at == min(t_containers) else ''
                                                                     else:
                                                                         section_text = '\n\n'.join(section_texts) if section_texts else content
                                                                     if section_text:
@@ -4774,24 +4103,10 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                                         ui.label(tr('No text for this page')).classes('italic browse-muted')
                                                         else:
                                                             # V0.8 - use original page text
-                                                            for pg_key, container in t_containers.items():
+                                                            for pg_at, (_pg_key, container) in t_containers.items():
                                                                 container.clear()
                                                                 with container:
-                                                                    pg_text = ''
-                                                                    for p in f_pages:
-                                                                        p_num = p.p_num if hasattr(p, 'p_num') else 0
-                                                                        if max(0, p_num - 1) == pg_key:
-                                                                            pg_text = p.text if hasattr(p, 'text') else ''
-                                                                            break
-                                                                    if pg_text:
-                                                                        verbatim(ui.label(pg_text)).style(
-                                                                            'font-size: calc(1.2rem * var(--gs-text-scale, 1)); line-height: 1.9; direction: rtl; text-align: right; '
-                                                                            'font-family: "David", "Frank Ruehl", "Noto Sans Hebrew", serif; white-space: pre-wrap; '
-                                                                            'overflow-wrap: break-word; word-break: break-word; '
-                                                                            'color: var(--text-primary);'
-                                                                        )
-                                                                    else:
-                                                                        ui.label(tr('No text available')).classes('italic browse-muted')
+                                                                    _desk_automatic_text(f_pages, pg_at)
                                                     return on_change
 
                                                 ui.select(
@@ -4824,7 +4139,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                             pg_num = pg.p_num if hasattr(pg, 'p_num') else (pg_i + 1)
                                             pg_idx = max(0, pg_num - 1)
                                             pg_text = pg.text if hasattr(pg, 'text') else ''
-                                            if rd_shown_page is not None and pg_idx != rd_shown_page:
+                                            if rd_shown_at is not None and pg_i != rd_shown_at:
                                                 continue
                                             pg_label = desk_page_label(pg_idx, len(frag_pages))
 
@@ -4832,7 +4147,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
                                             # Text content container (replaceable by version selector)
                                             tc = ui.column().classes('w-full px-3 py-2').style('min-width: 0;')
-                                            text_containers[pg_idx] = tc
+                                            text_containers[pg_i] = (pg_idx, tc)
 
                                             with tc:
                                                 # Show PGP source text if available and selected by default
@@ -4844,7 +4159,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                     # FGP: full content shown once (navigable per-image
                                                     # list; its image numbering does not map to the
                                                     # fragment's recto/verso, so no side split).
-                                                    display_text = initial_source.get('content', '') if pg_idx == (rd_shown_page or 0) else ''
+                                                    display_text = initial_source.get('content', '') if pg_i == (rd_shown_at or 0) else ''
                                                     if initial_is_ltr:
                                                         text_dir = 'ltr'
                                                         text_align = 'left'
@@ -4860,6 +4175,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                         text_dir = 'ltr'
                                                         text_align = 'left'
 
+                                                _desk_text_note(page_note(pg, tr) if display_text == pg_text else '')
                                                 if display_text:
                                                     # A translation's text stays translatable; the page's own text not.
                                                     verbatim(ui.label(display_text),
@@ -5182,12 +4498,13 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         val = int(e.value)
                                     except (ValueError, TypeError):
                                         return
-                                    if val != page.p_num:
+                                    if val != _place:
                                         await go_to_page(val)
 
+                                _place = min(max(page.place, 1), page.total_pages)
                                 ui.select(
                                     options={n: str(n) for n in range(1, page.total_pages + 1)},
-                                    value=min(max(page.p_num, 1), page.total_pages),
+                                    value=_place,
                                     on_change=handle_page_pick,
                                 ).classes('browse-page-select').props(
                                     f'dense outlined options-dense aria-label="{tr("Page")}" data-ux=browse_page')
@@ -5204,7 +4521,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         val = 1
                                     await go_to_page(val)
 
-                                page_input.on('keydown.enter', handle_go_click)
+                                page_input.on('keydown.enter', handle_go_click).props('enterkeyhint=go')
 
                             if page.total_pages:  # 0: not known (yet) -- never "/ 0"
                                 ui.label(f"/ {page.total_pages}").classes('text-xs').style('color: var(--text-secondary);')
@@ -5223,11 +4540,15 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             with ui.row().classes('items-center no-wrap browse-tools-tail').style('gap: 4px;'):
                                 toolbars.view_switch(state.view_all, toggle_view_all, reading, add_to_reading_desk)
 
+                        # The image, Info and the text, each shown or hidden (a page alone; All pages has no panes)
+                        if not state.view_all:
+                            ui.html(info_pane.switch_html(), sanitize=False).classes('browse-pane-slot')
+
                         # -- Volume selector for multi-IE manuscripts --
                         if page.volume_count > 1 and page.volumes:
                             _vol_options = {}
                             for _v in page.volumes:
-                                _vp = _v.get('transcription_pages') or _v['page_count']
+                                _vp = page.volume_pages.get(_v['ie_id']) or _v.get('transcription_pages') or _v['page_count']
                                 _label = f"{tr('Volume')} {_v['suffix']} ({_vp} {tr('Pages').lower()})"
                                 _vol_options[_v['ie_id']] = _label
                             _vol_current = page.volume_ie or page.volumes[0]['ie_id']
@@ -5250,18 +4571,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         with ui.row().classes('items-center gap-1 browse-page-tools'):
                             # Print / Save as PDF -- ON THE ALWAYS-VISIBLE TOOLBAR.
                             #
-                            # It was first put beside "Export Word" in the
-                            # Export group, which lives inside the metadata
-                            # panel -- and that panel is COLLAPSED by default
-                            # (`show_metadata` starts False), so the reader had
-                            # to click "Show Metadata" before the button existed
-                            # at all.
-                            #
-                            # Worth recording how that shipped: printing was
-                            # verified by driving `window.print()` directly to a
-                            # real PDF, which proves the STYLESHEET and bypasses
-                            # the button entirely. A working feature behind an
-                            # unreachable control is not a working feature.
+                            # In sight, never inside what a press opens: it was first put in the
+                            # metadata panel, closed by default, and readers did not find it.
                             #
                             # Icon-only with a tooltip, matching the star and
                             # image buttons either side of it. `print-hide` so
@@ -5295,9 +4606,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 if not state.view_all:
                                     print_pending['value'] = False
 
-                            # In sight at every width, a phone's too (design review 2026-12: its ⋮ for them
-                            # stood alone on a line of its own). The page's print, its edit and its comment are on the text's version line when the
-                            # page has one; here, the print alone, for a page without.
+                            # In sight at every width. The page's print, edit and comment are on the text's version
+                            # line when the page has one; here, the print alone, for a page without.
                             _tools_by_text = page_has_reading_view(page)
                             # The text's line is drawn in view mode only: while the page is edited its print
                             # stays here, every page's print with it.
@@ -5336,20 +4646,10 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                 _entry.tooltip(tr('Leave Full Manuscript View or '
                                                                   'finish editing to print one page'))
                                         _menu_entry(_all_label, 'print', on_click=_print_all_pages)
+                                        _menu_entry(tr('Export the text (Word)'), 'description', on_click=export_browse_data)
 
                             if _print_on_toolbar:
                                 _print_button('text-primary browse-bar-label', named=True)
-
-                            # The image hidden (its head's Hide image), the way back: at the start of the
-                            # text's head, the image's side (design review 2026-12: here, on the bar above,
-                            # it was hard to find); here for a page without that head (no text, or edited).
-                            image_show_btns = []
-                            if has_image and _print_on_toolbar:
-                                _bar_show = ui.button(tr('Show image'), icon='image').props(
-                                    f'flat dense no-caps aria-label="{tr("Show image")}" data-testid="browse-show-image"'
-                                ).classes('text-primary browse-bar-label').tooltip(tr('Show image'))
-                                _bar_show.set_visibility(False)
-                                image_show_btns.append(_bar_show)
 
                             # Edit, Comment, Notes, and Joins buttons -- also on a page without an
                             # automatic transcription (its text is then empty)
@@ -5399,18 +4699,18 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         # Spacer (a wider screen's: a phone's facts follow the tools on their line)
                         ui.element('div').classes('flex-grow browse-page-bar-grow')
 
-                        # -- what is known of the manuscript: catalogues, measurements, visual similarity,
-                        # joins, computed identifications. The image's sources are drawn once, in the
+                        # -- what leads on from the manuscript: visual similarity, joins, computed
+                        # identifications; what is known of it is in Info. The image's sources are drawn once, in the
                         # image's head at every width (with no image here, they are links to the
                         # library's own, and stay on this bar) --
                         with ui.row().classes('items-center gap-2 browse-page-facts'):
                             if not has_image:
                                 _draw_sources()
-                            # Bibliography & Catalog Buttons (inline, deferred)
-                            bib_catalog_el = ui.element('span').classes('inline-flex items-center gap-1')
-                            enrichment_refs['bib_catalog_container'] = bib_catalog_el
+                            # Visual Similarity (inline, deferred)
+                            similarity_el = ui.element('span').classes('inline-flex items-center gap-1')
+                            enrichment_refs['similarity_container'] = similarity_el
                             if state.enrichment_loaded:
-                                populate_bib_catalog_buttons(bib_catalog_el, state, page)
+                                populate_similarity_button(similarity_el, state, page)
 
                             if page_has_reading_view(page):
                                 # Joins button placeholder (populated by enrichment Phase B). A phone shows
@@ -5462,27 +4762,9 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                 draw_readers_line(page.sys_id)  # the Community posts about this manuscript
 
                 # === SIDE-BY-SIDE LAYOUT: Image (left) + Text (right) ===
-                # State for image panel visibility
-                show_image_panel = {'value': has_image}  # Start visible if image available
+                # What of the image, Info and the text is in sight: web/static/js/browse_panes.js
                 image_panel_ref = {'container': None}
-
                 _image_adjust_ref = {'row': None}  # the image's slider row, which its head's tune opens
-
-                def toggle_image_panel():
-                    """The image's head hides it (Hide image), the text's head shows it again (Show image;
-                    the page's bar's, for a page without that head)."""
-                    show_image_panel['value'] = not show_image_panel['value']
-                    if image_panel_ref['container']:
-                        if show_image_panel['value']:
-                            image_panel_ref['container'].style('display: block;')
-                        else:
-                            image_panel_ref['container'].style('display: none;')
-                    for _show in image_show_btns:
-                        if not _show.is_deleted:
-                            _show.set_visibility(not show_image_panel['value'])
-
-                for _show in image_show_btns:
-                    _show.on('click', toggle_image_panel)
 
                 # Discovery connections panel body.
                 #
@@ -5510,7 +4792,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                     # `update_content()` CLEARS `content_container` and rebuilds
                     # every placeholder inside it as empty. The other four are
                     # re-populated inline on that same pass; the discovery pair
-                    # was not, so any later `update_content()` -- Show Metadata,
+                    # was not, so any later `update_content()` --
                     # the line-number toggle, entering edit mode, a comment
                     # refresh -- left both the toolbar control and the panel body
                     # as empty divs. The panel had not failed and the reader had
@@ -5542,7 +4824,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                     blau_popover = dictionaries.popover()
 
                 # Main container with flex row
-                with ui.element('div').classes('viewer-panels').style(
+                with ui.element('div').classes('viewer-panels' + (' is-editing' if state.edit_mode or state.edit_loading else '')).style(
                     'display: flex; flex-direction: row; gap: 16px; min-height: 60vh; width: 100%;'
                 ):
 
@@ -5577,7 +4859,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         zoom=f'{zoom_percent(state.zoom_level)}%', zoom_js=(ZOOM_OUT_JS, ZOOM_IN_JS, ZOOM_RESET_JS),
                                         rotate=(rotate_left, rotate_right), reset=zoom_reset,
                                         adjust=lambda e: image_adjust.heard_toggle(e, _image_adjust_ref['row']),
-                                        fullscreen=toggle_image_fullscreen, hide=toggle_image_panel,
+                                        fullscreen=toggle_image_fullscreen, hide=HIDE_IMAGE_JS,
                                         measure=image_scale.TOGGLE_JS if image_scale.image_scale_enabled() else None,
                                         words_on_image=words_on_image,
                                         gap=gap_tool.TOGGLE_JS if gap_tool.gap_tool_enabled() else None)
@@ -5734,6 +5016,9 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 ui.label(tr('Catalogue details from {date}').format(date=_stale_date)).classes(
                                     'text-xs w-full text-center py-1'
                                 ).style('color: var(--text-muted); font-style: italic;').props('data-role="nli-stale-note"')
+
+                    # === What is known of the manuscript, between the image and the text ===
+                    info.draw()
 
                     # === RIGHT PANEL: Transcription ===
                     text_panel_flex = 'flex: 1 1 auto; min-width: 0;' if has_image else 'flex: 1 1 100%; min-width: 0;'
@@ -5894,6 +5179,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     # 'version_container'/'version_change_handler'
                                     # and cleared on navigation.
                                     enrichment_refs['current_version_info'] = version_info
+                                    version_info = shown_info(version_info, page.uid)  # for the credit alone
                                     # (b) The citation chip.
                                     _update_citation_chip(version_info)
                                     credit = resolve_transcription_credit(
@@ -5952,7 +5238,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             # pane's words are looked up; unmarked, a click on
                             # a word does nothing.
                             blau_lookup_on = dictionaries.mark_pane(text_container)
-                            word_places = word_positions.WordPlaces(page, _img_result, text_container, choices=words_on_image)
+                            word_places = reading_differences.TextMarks(page, text_container, word_positions.WordPlaces(page, _img_result, text_container, choices=words_on_image))
                             # 'translation': the text shown is a translation (the chooser's version_info),
                             # which a browser may translate; a transcription it must leave alone.
                             current_text = {'value': page.text, 'translation': False}
@@ -6092,13 +5378,11 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     # The image hidden, the way back where it was: first in this head, on the
                                     # image's side (.browse-text-show-image), its name in words
                                     if has_image:
-                                        _head_show = ui.button(tr('Show image'), icon='image',
-                                                               on_click=toggle_image_panel).props(
+                                        ui.button(tr('Show image'), icon='image').props(
                                             f'flat dense no-caps aria-label="{tr("Show image")}" '
                                             f'data-testid="browse-text-show-image"'
-                                        ).classes('text-primary browse-text-show-image').tooltip(tr('Show image'))
-                                        _head_show.set_visibility(not show_image_panel['value'])
-                                        image_show_btns.append(_head_show)
+                                        ).classes('text-primary browse-text-show-image').on(
+                                            'click', js_handler=SHOW_IMAGE_JS).tooltip(tr('Show image'))
                                     version_slot, text_lines_row, text_acts_row, text_display_row = \
                                         toolbars.text_head_groups()
                                 enrichment_refs['version_container'] = version_slot
@@ -6167,6 +5451,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                             # A scholarly transcription's hit: that edition.
                                             prefer_version=target_version_for(state, page),
                                             reading=page.reading,
+                                            published=published_text(page.uid),
                                         )
                                         _note_stale_edition(state)
                                     reading.place_chooser(_chooser, version_slot)  # in the reading mode's bar
@@ -6417,7 +5702,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                     if state.shelfmark_query.strip():
                         await search_shelfmark()
 
-                search_input.on('keydown.enter', do_search)
+                search_input.on('keydown.enter', do_search).props('enterkeyhint=go')
 
                 # Go button
                 ui.button(
@@ -6531,7 +5816,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
             state.is_loading = True
             update_content()
             # Cat-2: deferred init - container must mount before async load.
-            asyncio.ensure_future(load_page(p_num=bootstrap['p_num'], _ux_nav=True))
+            asyncio.ensure_future(load_page(p_num=bootstrap['p_num'], _ux_nav=True, asked=initial_page))
         elif action == 'restore_desk':
             # Reuses the existing local _restore_reading_desk_state() helper.
             # NOTE: _restore_reading_desk_state is responsible for
@@ -6559,7 +5844,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
             # Shelfmark passed via URL param - auto-search on load.
             state.shelfmark_query = bootstrap['shelfmark']
             # Show it in the box (the homepage box sends readers here), so a
-            # "No manuscript found" can be corrected in place.
+            # "Shelfmark not found" can be corrected in place.
             search_input.value = state.shelfmark_query
             # Cat-2: bootstrap deferred init.
             asyncio.ensure_future(search_shelfmark())

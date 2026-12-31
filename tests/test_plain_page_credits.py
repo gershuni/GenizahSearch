@@ -105,6 +105,22 @@ def test_a_pages_page_names_the_licence_under_its_automatic_text_only(client):
     assert empty.status_code == 200 and LICENCE_URL not in empty.text
 
 
+@pytest.mark.parametrize('reading, status', [
+    (None, 200), ({'text': 'א', 'added': '2027-01', 'only': False}, 200), ({'text': 'א', 'added': '2027-01', 'only': True}, 404)])
+def test_a_page_only_a_reading_has_is_no_page_here(client, monkeypatch, reading, status):
+    """Its text is MiDRASH-Dicta's (shared/new_pages.py): these pages credit MiDRASH alone."""
+    from shared import browse_service
+    fetch = browse_service.fetch_browse_page
+
+    async def with_reading(**asked):
+        page = await fetch(**asked)
+        page.reading = reading
+        return page
+    monkeypatch.setattr(browse_service, 'fetch_browse_page', with_reading)
+    answer = client.get(f'/manuscript/{fx.SYS_DATED}/page/{fx.D1}')
+    assert answer.status_code == status and (MIDRASH_HEADING in answer.text) is (status == 200)
+
+
 def test_the_whole_text_links_browse_at_its_top(client):
     page = client.get(f'/manuscript/{fx.SYS_DATED}/text')
     browse = f'/browse?sys_id={fx.SYS_DATED}'

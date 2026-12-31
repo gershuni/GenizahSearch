@@ -137,7 +137,7 @@ class ShareForm:
         with ui.element('div').classes('cm-adding'):
             self.typed = ui.input(placeholder='T-S 13J1.1').props(
                 f'outlined dense dir=ltr aria-label="{tr("Shelfmark")}"').classes('cm-grow')
-            self.typed.on('keydown.enter', self._add_typed)
+            self.typed.on('keydown.enter', self._add_typed).props('enterkeyhint=done')
             self.add = ui.button(tr('Add'), icon='add', on_click=self._add_typed).props('outline color=primary no-caps')
             shelf_pick_button(lambda chosen: self.take(chosen['sys_id'], chosen['shelfmark']), confirm_label=tr('Select'),
                               props='flat no-caps color=primary', testid='community-shelf-pick')

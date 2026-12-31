@@ -36,8 +36,7 @@ TESTID = 'browse-plain-record'
 WORDS = 'Plain record'
 TIP = "The manuscript's details on one plain page in English, made for AI assistants and easy for people to read"
 ENGLISH = 'lang="en" dir="ltr"'
-STYLE = ('font-size: 12px; line-height: 1.3; color: var(--text-on-masthead) !important; opacity: 0.9; '
-         'text-decoration: underline; text-underline-offset: 2px; white-space: nowrap;')
+STYLE = 'font-size: 12px; opacity: 0.85; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap;'
 
 
 def record_href(sys_id: object) -> Optional[str]:

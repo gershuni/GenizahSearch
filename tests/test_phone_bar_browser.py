@@ -81,7 +81,10 @@ _STATE = """() => {
 
 
 def _state(page) -> dict:
-    page.wait_for_timeout(250)  # the chip's 0.18s move
+    page.evaluate("""async () => {          // the chip's move, however long this computer takes for it
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {})));
+    }""")
     return page.evaluate(_STATE)
 
 

@@ -385,8 +385,7 @@ def create_correction_page(manuscript: CorrectedManuscript, correction_id: Optio
             if GlobalAuthState.is_admin():
                 ui.button(tr('Delete'), icon='delete', on_click=lambda: confirm(
                     tr('Delete this correction?'), tr('Delete'), lambda: _delete_pages(manuscript),
-                    note=tr('The corrected pages of this manuscript by this reader: {n}. This cannot be undone.').format(
-                        n=len(manuscript.pages)))).props('flat dense no-caps color=negative')
+                    note=words.deletion_note(manuscript, tr))).props('flat dense no-caps color=negative')
         for page in manuscript.pages:
             with ui.element('section').classes('cm-pair').props(f'id=correction-{page.id}'):
                 PictureBox((page.place,), arrows=False)

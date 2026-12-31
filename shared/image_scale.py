@@ -18,8 +18,13 @@ against the ruler, label or squared paper in them, 2026-12-26 and 27):
 * the libraries of ``LIBRARIES``. The British Library has values too, but they disagree with the
   catalogue.
 * only near 300 or 600 dpi, what these photographs were taken at: Cambridge's few far from 600 are wrong
-  by 4% to 27%. Manchester's camera has no one resolution, and is not held to this: its photographs could
-  not be fetched to be checked, which is to be done before the switch is turned on.
+  by 4% to 27%.
+* Cambridge's near 600 are all taken as ``CUL_NEAR_600``. FGP has 584 to 612, but the label with its four
+  centimetres in 275 of the photographs gives 594 to 613, and no nearer what FGP has for each: by its figures one
+  in six of the T-S photographs is off by more than 3%, by the one figure one in thirty (2026-12-28).
+* Manchester's camera had no one resolution, and FGP's figure is sometimes twice the real one: there it is
+  the ruler in each photograph that says (``shared/manchester_scale.py``), and where it could not be read
+  there is no size.
 * AIU's are nearly all given as 450 or 453, the resolution of a copy at three quarters of the size: the
   photograph's own is 4/3 of it (``AIU_GIVEN``). So it was in all 39 checked, to 0.6%, ten of them with a
   page measured as larger than the photograph (FGP has the page turned, or wrong; the resolution is right).
@@ -38,13 +43,16 @@ import re
 from dataclasses import dataclass
 from typing import Any, Mapping, Optional
 
+from shared import manchester_scale
+
 ENV_ENABLED = "IMAGE_SCALE_ENABLED"
 
 LIBRARIES = frozenset({"CUL", "AIU", "Mosseri", "Manchester", "Budapest, MTA", "JTS"})
 RESOLUTIONS = (300, 600)
 RESOLUTION_TOLERANCE = 0.03
-ANY_RESOLUTION = frozenset({"Manchester"})
+BY_ITS_RULER = "Manchester"
 AIU_GIVEN = {450: 600, 453: 604}       # what AIU's photographs are given as, and what they are
+CUL_NEAR_600 = 602
 BOTH_SIDES_ALIKE = frozenset({"CUL", "AIU", "Mosseri"})
 SIDES_SIZE_TOLERANCE = 0.25
 EDGE_TOLERANCE = 1.03          # a measured page may pass the photograph's edge by this much
@@ -63,7 +71,8 @@ class PhotoSize:
 
 
 def image_scale_enabled() -> bool:
-    return os.environ.get(ENV_ENABLED, "").strip().lower() in ("1", "true", "yes", "on")
+    """On unless it is turned off."""
+    return os.environ.get(ENV_ENABLED, "1").strip().lower() not in ("0", "false", "no", "off")
 
 
 def _pixels(photo: Optional[Mapping[str, Any]]) -> Optional[tuple[int, int]]:
@@ -71,9 +80,9 @@ def _pixels(photo: Optional[Mapping[str, Any]]) -> Optional[tuple[int, int]]:
     return (width, height) if width and height and width > 0 and height > 0 else None
 
 
-def measured_dpi(library: str, photo: Optional[Mapping[str, Any]]) -> Optional[int]:
-    """The resolution a photograph was measured at (*photo*: ``FjmsService.get_photo_measurements``),
-    or None where it was not measured or the measurement is not one to rely on."""
+def measured_dpi(library: str, photo: Optional[Mapping[str, Any]], fgp_image_number: str) -> Optional[int]:
+    """The resolution of a photograph FGP measured (*photo*: ``FjmsService.get_photo_measurements``), or None
+    where it was not measured or the measurement is not one to rely on."""
     size, rows = _pixels(photo), (photo or {}).get("measured")
     if not size or not rows or library not in LIBRARIES:
         return None
@@ -88,9 +97,12 @@ def measured_dpi(library: str, photo: Optional[Mapping[str, Any]]) -> Optional[i
             return None
     if library == "AIU":
         dpi = AIU_GIVEN.get(dpi, dpi)
-    if library not in ANY_RESOLUTION and not any(abs(dpi - known) <= RESOLUTION_TOLERANCE * known for known in RESOLUTIONS):
+    if library == BY_ITS_RULER:
+        return manchester_scale.photo_dpi(fgp_image_number)
+    near = next((known for known in RESOLUTIONS if abs(dpi - known) <= RESOLUTION_TOLERANCE * known), None)
+    if near is None:
         return None
-    return dpi
+    return CUL_NEAR_600 if library == "CUL" and near == 600 else dpi
 
 
 def other_side(image_name: str) -> str:
@@ -120,13 +132,13 @@ def photo_size(fgp_image_number: str, *, nli: Any = None, fjms: Any = None) -> O
     pixels = _pixels(photo)
     if not pixels:
         return None
-    dpi = measured_dpi(library, photo)
+    dpi = measured_dpi(library, photo, fgp_image_number)
     if dpi is None and not photo["measured"] and library in BOTH_SIDES_ALIKE:
         other = nli.get_photo_number(named["shelfmark"], other_side(named["image_name"]))
         its_photo = fjms.get_photo_measurements(f"C{other}") if other else None
         its_pixels = _pixels(its_photo)
         if its_pixels and _alike(pixels, its_pixels):
-            dpi = measured_dpi(library, its_photo)
+            dpi = measured_dpi(library, its_photo, other)
     if dpi is None:
         return None
     return PhotoSize(_MM * pixels[0] / dpi, _MM * pixels[1] / dpi)

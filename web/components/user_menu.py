@@ -16,10 +16,11 @@ import logging
 from nicegui import background_tasks, ui
 
 from web import community_notices as notices
-from web.auth_state import GlobalAuthState, do_logout
+from web.auth_state import GlobalAuthState
 from web.client_guard import client_gone
 from web.community_notices import News
 from web.components.community_news import heading, notices_html, reader_news
+from web.sign_out import sign_out
 from web.translations import tr
 
 logger = logging.getLogger(__name__)
@@ -69,7 +70,7 @@ class UserMenu:
                 _link(tr('My Lists'), '/lists', 'star_outline')
                 _link(tr('My Edits & Comments'), '/corrections', 'edit')
                 ui.separator()
-                with ui.item(on_click=self._sign_out).props('dense').classes('acc-item'):
+                with ui.item(on_click=sign_out).props('dense').classes('acc-item'):
                     with ui.item_section().props('avatar').classes('acc-icon'):
                         ui.icon('logout').props('aria-hidden="true"')
                     with ui.item_section():
@@ -80,12 +81,6 @@ class UserMenu:
             self.show(ready)
         elif self.user_id:
             background_tasks.create(self._bring(), name='reader-news')
-
-    @staticmethod
-    def _sign_out() -> None:
-        do_logout()
-        ui.notify(tr('Logged out'), type='info')
-        ui.navigate.reload()
 
     async def _bring(self) -> None:
         try:

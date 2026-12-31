@@ -19,7 +19,7 @@ import genizah_core
 import desktop.widgets.shelfmark_tree_picker as picker
 from shared.shelfmark_tree_details import LOOK_MAX, LOOK_MIN, look_sharp_width, look_width
 from shared.shelfmark_tree_service import ShelfmarkTreeService
-from tests.shelfmark_tree_fixture import SYS, build_fixture
+from tests.shelfmark_tree_fixture import SYS, build_fixture, settle_loads
 from tests.test_shelf_picker_desktop_round4 import _click_item, _close, _open, _switch_picker, _wait
 from tests.test_shelf_picker_desktop_round5 import _Meta, _focus, _image, _key
 
@@ -70,6 +70,7 @@ def _look_from_list(dialog, sid):
     _key(grid, Qt.Key.Key_Q)
     look = dialog.look
     assert look.isVisible() and look.leaf is not None and look.leaf.sys_id == sid
+    assert _wait(lambda: look.pages)                    # its images are known: a key before that steps nothing
     return look
 
 
@@ -147,7 +148,8 @@ def test_the_next_shelfmark_s_picture_is_fetched_ahead(svc, fetched):
         # this one's next page first, then the next shelfmark's first image
         _key(look, Qt.Key.Key_Right, Qt.KeyboardModifier.ControlModifier)
         _key(look, Qt.Key.Key_Right, Qt.KeyboardModifier.ControlModifier)
-        assert _wait(lambda: any(f"FL{nxt}1/full/{look.width_asked}," in u for u in fetched))
+        assert _wait(lambda: any(f"FL{nxt}1/full/{look.width_asked}," in u for u in fetched)
+                     and not look._ahead_loads.busy())                # asked for, and here
         before = len(fetched)
         _key(look, Qt.Key.Key_Right)
         assert look.leaf.sys_id == nxt
@@ -237,6 +239,7 @@ def test_enter_in_the_single_choice_takes_it(svc, fetched):
     finally:
         if dialog.isVisible():
             _close(dialog)
+        settle_loads(QApplication.instance())               # closed by the key: its loads end here too
 
 
 def test_tab_and_ctrl_f_stay_with_it_and_the_hebrew_arrows_are_mirrored(svc, fetched):

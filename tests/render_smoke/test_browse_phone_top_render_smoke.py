@@ -21,7 +21,7 @@ from __future__ import annotations
 import re
 from dataclasses import replace
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 from nicegui import ui
 
@@ -60,7 +60,6 @@ def _run(page, driver, svc=None, lang='en'):
     with patch.object(browse, 'get_service', return_value=svc), \
             patch('shared.nli_crossref_service.get_nli_crossref_service', return_value=crossref), \
             patch('web.components.image_resolution.resolve_external_images', side_effect=_external_images(page)), \
-            patch.object(browse, 'load_connected_fragments_into', AsyncMock()), \
             patch.object(browse.GlobalAuthState, 'is_logged_in', return_value=True), \
             patch.object(browse.GlobalAuthState, 'get_user_id', return_value=None):
         _run_home_smoke(driver, lang=lang)
@@ -128,13 +127,13 @@ def test_the_green_card_is_the_shelfmark_and_the_whole_title_with_the_rest_in_it
     assert taps == [browse._TITLE_TAP_JS]
     # no puzzle button on the card; every other button there is a wide screen's
     # share in sight on a phone too, copying the shelfmark before it
-    assert seen['inline'] == [('info', True), ('parallels', True), ('share', False), ('star_border', True)]
+    assert seen['inline'] == [('parallels', True), ('share', False), ('star_border', True)]
     assert seen['ktiv_link_wide']
     assert seen['more'] == (True, 'More actions')                       # a phone's only (the puzzle is on the toolbar)
     entries = seen['entries']
     # the plain record: a wider screen has it in the card's corner
     # Start over last, after a line
-    assert [t for t, _phone, _h in entries] == ['Ktiv', 'Plain record', 'Search for Parallels', 'Show Metadata',
+    assert [t for t, _phone, _h in entries] == ['Ktiv', 'Plain record', 'Search for Parallels',
                                                 'Add to List', 'Add to Reading Desk', 'Joined Fragments',
                                                 'Start over']
     assert [t for t, phone, _h in entries if not phone] == []
@@ -148,40 +147,55 @@ def test_every_piece_of_the_card_has_its_place_on_a_phone():
     seen = {}
     placed = {'browse-header-h2': 1, 'browse-header-part': 1, 'browse-header-more': 2, 'browse-header-tool': 2,
               'browse-header-titlebox': 5}
+    groups = {'browse-card-main', 'browse-card-head', 'browse-card-pager', 'browse-card-side', 'browse-card-end'}
 
     async def driver(user):
         await _open_browse(user, lambda texts: 'Edit' in texts)
         [center] = [d for d in _card(user).descendants() if 'browse-header-center' in d.classes]
-        # what shows in the row: tooltips open out of it
-        seen['pieces'] = [(next((c for c in placed if c in el.classes), None), 'browse-wide-only' in el.classes)
-                          for el in center.default_slot.children if not isinstance(el, ui.tooltip)]
-        # the card's row: previous, the middle, next; the middle's pieces are the row's own on a phone
+        # what shows in the row: tooltips open out of it, and a wider screen's groups are not drawn as boxes
+        def pieces(parent):
+            for el in parent.default_slot.children:
+                if isinstance(el, ui.tooltip):
+                    continue
+                if groups & set(el.classes):
+                    seen.setdefault('groups', set()).update(groups & set(el.classes))
+                    yield from pieces(el)
+                else:
+                    yield el
+        seen['pieces'] = [(el.props.get('data-action') or next((c for c in placed if c in el.classes), None),
+                           'browse-wide-only' in el.classes) for el in pieces(center)]
+        [heading] = [el for el in center.descendants() if 'browse-header-h2' in el.classes]
+        seen['tap'] = [ls.js_handler for ls in heading._event_listeners.values() if ls.type == 'click']
+        # the middle's pieces are the row's own on a phone
         row = center.parent_slot.parent
-        seen['row'] = ('browse-card-row' in row.classes,
-                       [el.props.get('data-action', 'center' if el is center else None)
-                        for el in row.default_slot.children if not isinstance(el, ui.tooltip)])
+        seen['row'] = 'browse-card-row' in row.classes and [
+            el for el in row.default_slot.children if not isinstance(el, ui.tooltip)] == [center]
 
     _run(replace(PAGE, oxford_part_label='part 6'), driver)
     pieces = seen['pieces']
     assert ('browse-header-part', False) in pieces
     assert [p for p in pieces if p[0] is None and not p[1]] == [], pieces
-    assert seen['row'] == (True, ['prev-manuscript', 'center', 'next-manuscript'])
+    assert ('prev-manuscript', False) in pieces and ('next-manuscript', False) in pieces
+    assert seen['row'] and seen['groups'] == groups
+    assert seen['tap'] == [browse._SHELFMARK_TAP_JS]
     phone = browse.VIEWER_STYLES.split('@media (max-width: 640px) {')[1]
     for cls, order in placed.items():
-        assert re.search(rf'\.browse-header-center > \.{cls} \{{ order: {order};', phone), cls
+        assert re.search(rf'\.browse-header-center \.{cls} \{{ order: {order};', phone), cls
     # the middle's pieces flow in the card's row; a line ends before previous when there is a title
     for rule in ('.browse-card-row > .browse-header-center { display: contents; }',
+                 '.browse-header-center :is(.browse-card-main, .browse-card-head, .browse-card-pager, .browse-card-side, .browse-card-end) { display: contents; }',
                  ".browse-card-row:has(.browse-header-titlebox)::before { content: ''; order: 3; flex: 0 0 100%;",
-                 '.browse-card-row:has(.browse-header-titlebox) > [data-action="prev-manuscript"] { order: 4; }',
-                 '.browse-card-row > [data-action="next-manuscript"] { order: 6; }',
+                 '.browse-card-row:has(.browse-header-titlebox) [data-action="prev-manuscript"] { order: 4; }',
+                 '.browse-card-row [data-action="next-manuscript"] { order: 6; }',
                  # a long shelfmark is cut, its tools kept on its line
-                 '.browse-header-center > .browse-header-h2 { order: 1; flex: 1 1 0%; max-width: max-content;'):
+                 '.browse-header-center .browse-header-h2 { order: 1; flex: 1 1 0%; max-width: max-content;',
+                 # ... and a tap shows all of it (tests/test_browse_card_browser.py taps it)
+                 '.browse-header-center .browse-header-h2.is-open { order: -1; flex: 1 0 100%;'):
         assert rule in phone, rule
 
 
 def test_the_cards_words_are_short_and_its_names_whole():
-    # "Parallels Search" and "Metadata" on the card; the metadata button's name says
-    # the action (it contains its words); CUDL for the Cambridge Digital Library, its whole name a tooltip
+    # "Parallels Search" on the card; CUDL for the Cambridge Digital Library, its whole name a tooltip
     seen = {}
 
     async def driver(user):
@@ -195,7 +209,7 @@ def test_the_cards_words_are_short_and_its_names_whole():
 
     _run(PAGE, driver)
     # Start over on the card's line: a wider screen's (``browse-wide-only``)
-    assert seen['buttons'] == [('Metadata', 'Show Metadata'), ('Parallels Search', 'Parallels Search'),
+    assert seen['buttons'] == [('Parallels Search', 'Parallels Search'),
                                ('Start over', 'Start over')]
     assert browse._SHORT_LIBRARY_LABELS['Cambridge Digital Library'] == 'CUDL'
 
@@ -219,6 +233,27 @@ def test_the_page_is_chosen_from_a_list():
     assert seen['options'] == ({1: '1', 2: '2', 3: '3'}, 1, 'Page')
     assert seen['go'] == []                                             # the page's Go and its arrow are gone
     assert 2 in seen['asked']
+
+
+def test_the_list_is_of_the_pages_there_are():
+    # Page 9 of pages 1, 7 and 9 is the third of three, and the second row opens page 7.
+    page = replace(PAGE, p_num=9, current_idx=3, total_pages=3, places=[(1, 'IE1'), (7, 'IE1'), (9, 'IE1')])
+    svc = _service(page)
+    seen = {}
+
+    async def driver(user):
+        await _open_browse(user, lambda texts: 'Edit' in texts)
+        [select] = [e for e in _all_elements(user) if isinstance(e, ui.select) and 'browse-page-select' in e.classes]
+        seen['list'] = (list(select.options), select.value)
+        svc.get_browse_page.reset_mock()
+        with user.client:
+            select.value = 2
+        await _wait_until(lambda: svc.get_browse_page.called)
+        seen['asked'] = [(c.kwargs.get('p_num'), c.kwargs.get('volume_ie')) for c in svc.get_browse_page.call_args_list]
+
+    _run(page, driver, svc)
+    assert seen['list'] == ([1, 2, 3], 3)
+    assert (7, 'IE1') in seen['asked']
 
 
 def test_view_all_keeps_its_words():

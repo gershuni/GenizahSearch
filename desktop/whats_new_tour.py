@@ -26,8 +26,12 @@ from desktop.tour_examples import Examples
 from desktop.whats_new import News
 from desktop.widgets.info_bar import InfoBar
 from genizah_core import tr
-from shared.whats_new_tour import Stop, in_language, tour
+from shared import whats_new_gains
+from shared.whats_new_tour import Look, Stop, in_language, look_open, tour
 
+#: The parts of the window that show what is new in one of the main item's examples: the version of a page's text,
+#: and what a search found only in the new texts.
+OF_LOOK = {'page': 'browse:browse_version_combo', 'results': 'search:matched_in_combo'}
 #: What is said while the example a control waits for is on its way.
 EXAMPLE_COMES = "An example is opening, one moment."
 #: How long the bar is in sight before this day counts as one it was shown on, in ms.
@@ -102,11 +106,14 @@ class TourStrip(InfoBar):
     previous_requested = pyqtSignal()
     next_requested = pyqtSignal()
     window_requested = pyqtSignal()
+    #: One of the main item's examples was pressed: its key.
+    look_requested = pyqtSignal(str)
     closed = pyqtSignal()
 
     def __init__(self, parent=None):
         super().__init__(theme.SUCCESS_KIND, parent, wrap=True)
         self.lbl_msg.setTextFormat(Qt.TextFormat.RichText)
+        self.lbl_msg.linkActivated.connect(self.look_requested)
         # Before Previous and Next, which so stay where they are when it appears at the last step.
         self.btn_news = self.add_link(tr("What's new"))
         self.btn_news.clicked.connect(self.window_requested)
@@ -121,12 +128,22 @@ class TourStrip(InfoBar):
         self.btn_close = self.add_close(tr("Finish and close"))
         self.btn_close.clicked.connect(self.closed)
         self._said = self._hint = self._spoken = ""
+        self._looks: Sequence[Look] = ()
+        self._look: Look | None = None
 
-    def show_step(self, stop: Stop, index: int, total: int, *, touring: bool, news: str = "") -> None:
-        """*index* counts from 0. *news*: the label of the way to the window, "" for none."""
+    def show_step(self, stop: Stop, index: int, total: int, *, touring: bool, news: str = "",
+                  looks: Sequence[Look] = (), look: Look | None = None) -> None:
+        """*index* counts from 0. *news*: the label of the way to the window, "" for none. *looks*: the main item's
+        examples, and *look* the one that is open, None for the stop's own place."""
         lang = _lang()
         title = in_language(stop.title, lang)
-        self._said = f"<b>{html.escape(apart(title))}.</b> {html.escape(in_language(stop.text, lang))}"
+        text = look and in_language(look.text, lang) or in_language(stop.text, lang)
+        self._looks, self._look = looks, look_open(looks, look)
+        # A link takes the keyboard, so the message does only where it has one.
+        self.lbl_msg.setTextInteractionFlags(
+            (Qt.TextInteractionFlag.LinksAccessibleByMouse | Qt.TextInteractionFlag.LinksAccessibleByKeyboard)
+            if looks else Qt.TextInteractionFlag.NoTextInteraction)
+        self._said = f"<b>{html.escape(apart(title))}.</b> {html.escape(text)}"
         if touring and total > 1:
             place = tr("{index} of {total}").format(index=index + 1, total=total)
             self._said = f"{html.escape(place)} \u00b7 {self._said}"
@@ -149,7 +166,23 @@ class TourStrip(InfoBar):
         self._hint = hint
         self._describe()
         mark = "\u200f" if _lang() == 'he' else "\u200e"
-        self.lbl_msg.setText(mark + self._said + (f" {html.escape(hint)}" if hint else ""))
+        self.lbl_msg.setText(mark + self._said + (f" {html.escape(hint)}" if hint else "") + self._examples())
+
+    def _examples(self) -> str:
+        """The examples, on a line of their own: each a link in the bar's colour, the open one in bold."""
+        if not self._looks:
+            return ""
+        lang, colour, shown = _lang(), theme.bar_tones(self.kind, theme.dark_now()).text, []
+        for look in self._looks:
+            said = html.escape(apart(in_language(look.label, lang).replace(' ', '\u00a0')))      # whole on its line
+            shown.append(f"<b>{said}</b>" if look is self._look else
+                         f'<a href="{look.key}" style="color: {colour}">{said}</a>')
+        return f"<br>{html.escape(tr('Examples:'))} " + " \u00b7 ".join(shown)
+
+    def changeEvent(self, event):  # noqa: N802 - Qt API
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.PaletteChange and getattr(self, '_looks', ()):
+            self.set_hint(self._hint)           # the links' colour is written in the message
 
     def take_focus(self, said: str) -> None:
         """Give the keyboard to the strip's main button and have a screen reader say *said* with
@@ -197,10 +230,12 @@ class WhatsNew(QObject):
         self.strip.previous_requested.connect(lambda: self._go(self._at - 1))
         self.strip.next_requested.connect(self._next)
         self.strip.window_requested.connect(self._back_to_the_window)
+        self.strip.look_requested.connect(self._look_at)
         self.strip.closed.connect(self.finish)
         self._stops: list[Stop] = []        # of the tour, or the one place; [] while neither is on
         self._at = 0
         self._from_window = self._stays = False     # begun by "Show me", and still at the place it asked for
+        self._looks: list[Look] = []        # the examples of the step that is on
         self._more = 0                      # new things the tour leaves to the window
         self._since: str | None = None      # what the window counted from when it was left
         self._place: show_me.Place | None = None
@@ -243,11 +278,11 @@ class WhatsNew(QObject):
         self._window._emit_feature_opened(feature_name='whats_new', action='window')
         dialog.exec()
         # Asked for in the window, begun once it is gone: a modal window keeps the focus.
-        chosen, first, self._since = dialog.chosen, dialog.first, dialog.since()
+        chosen, first, look, self._since = dialog.chosen, dialog.first, dialog.look, dialog.since()
         dialog.deleteLater()
         if first is not None:
             self._window._emit_feature_opened(feature_name='whats_new', action='show_me')
-            self._begin(tour(chosen, len(chosen)), first=first, focus=focus)
+            self._begin(tour(chosen, len(chosen)), first=first, look=look, focus=focus)
         elif chosen:
             self.take_tour(chosen, focus)
 
@@ -268,9 +303,10 @@ class WhatsNew(QObject):
         stops = tour(found)
         self._begin(stops, more=len(found) - len(stops), focus=focus)
 
-    def _begin(self, stops: list[Stop], *, first: Stop | None = None, more: int = 0,
+    def _begin(self, stops: list[Stop], *, first: Stop | None = None, look: Look | None = None, more: int = 0,
                focus: QWidget | None = None) -> None:
-        """Go round *stops*. *first*: the one "Show me" asked for, with the others before and after it."""
+        """Go round *stops*. *first*: the one "Show me" asked for, with the others before and after it; at *look*,
+        one of its examples, if that was asked for."""
         self.finish()
         self._stops, self._more, self._from_window = stops, more, first is not None
         self._home, self._opened = self._window.tabs.currentWidget(), None
@@ -279,10 +315,18 @@ class WhatsNew(QObject):
         if ring is not self._ring:
             self._ring = ring
             ring.told.connect(self._explain)
-        self._go(stops.index(first) if first else 0)
+        self._go(stops.index(first) if first else 0, look)
         self._stays = first is not None
 
-    def _go(self, index: int) -> None:
+    def _look_at(self, key: str) -> None:
+        """Open one of the examples of the step that is on."""
+        look = next((look for look in self._looks if look.key == key), None)
+        if look is not None:
+            self._window._emit_feature_opened(feature_name='whats_new', action='example')
+            self._go(self._at, look)
+
+    def _go(self, index: int, look: Look | None = None) -> None:
+        """The step *index*, at its own place or at *look*, one of its examples."""
         if not 0 <= index < len(self._stops):
             return
         self._at, self._stays = index, False
@@ -290,26 +334,30 @@ class WhatsNew(QObject):
         news = "" if not self._from_window and index + 1 < total else tr("What's new") if not self._more else (
             tr("One more in What's new") if self._more == 1
             else tr("{n} more in What's new").format(n=self._more))
-        self.strip.show_step(stop, index, total, touring=total > 1 or not self._from_window, news=news)
-        self._place = show_me.open_place(self._window, stop.show, stop.state)
-        if not stop.show.startswith(show_me.WINDOW + ':'):
+        self._looks = whats_new_gains.looks(stop.main)
+        self.strip.show_step(stop, index, total, touring=total > 1 or not self._from_window, news=news,
+                             looks=self._looks, look=look)
+        show, state = (OF_LOOK[look.state], look.state) if look else (stop.show, stop.state)
+        self._place = show_me.open_place(self._window, show, state)
+        if not show.startswith(show_me.WINDOW + ':'):
             self._opened = self._window.tabs.currentWidget()
         if self._place is None:
             self._ring.leave()
             self._explain(NOT_IN_SIGHT)
         else:
-            self.examples.bring(self._place)
+            self.examples.bring(self._place, look)
             self._ring.point_at(self._place)
         title = in_language(stop.title, _lang())
         said = (tr("What's new, {index} of {total}: {title}").format(index=index + 1, total=total, title=title)
                 if total > 1 else title)
-        self.strip.take_focus(f"{said}. {in_language(stop.text, _lang())}")
+        text = look and in_language(look.text, _lang()) or in_language(stop.text, _lang())
+        self.strip.take_focus(f"{said}. {text}")
 
     def _explain(self, why: str) -> None:
         """*why* the control itself is not ringed, "" when it is."""
         self._why = why
         if self._stops:                         # else a tip's ring
-            said = EXAMPLE_COMES if self.examples.coming and why in WAITS else why
+            said = EXAMPLE_COMES if self.examples.coming and (why in WAITS or self.examples.chosen()) else why
             self.strip.set_hint(tr(said) if said else "")
 
     def _next(self) -> None:

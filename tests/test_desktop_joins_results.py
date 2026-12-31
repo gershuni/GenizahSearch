@@ -21,7 +21,7 @@ pytestmark = pytest.mark.gui   # imports PyQt6: gui bucket only
 @pytest.fixture(autouse=True)
 def in_english(monkeypatch):
     english(monkeypatch)
-    monkeypatch.delenv("IMAGE_SCALE_ENABLED", raising=False)        # with it: test_desktop_joins_measures.py
+    monkeypatch.setenv("IMAGE_SCALE_ENABLED", "0")        # with it: test_desktop_joins_measures.py
 
 
 @pytest.fixture

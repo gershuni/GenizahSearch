@@ -78,14 +78,22 @@ def shows_library_images(meta: Dict[str, Any]) -> bool:
     return bool(images_ext) and (not images_nli or len(images_ext) == len(images_nli))
 
 
+def known_images(sys_id: str, meta: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """``fragment_image_list``, but none where the entry does not say which volume its images are of (an
+    earlier version's): they are fetched again, and may be another volume's than the text beside them."""
+    from shared.metadata_manager import images_volume
+    return fragment_image_list(meta) if images_volume(sys_id, meta or {}) is not None else []
+
+
 def fragment_image_list(meta: Dict[str, Any]) -> List[Dict[str, Any]]:
     """The images of one fragment, from its metadata cache entry (``meta_mgr.nli_cache``):
     the library's own (``shows_library_images``), else NLI's; with neither, the image of the
-    fragment's FL id. Each a dict with ``label`` and ``url``."""
+    fragment's FL id, but none while NLI is not answering: that one is often of the binding.
+    Each a dict with ``label`` and ``url``."""
     meta = meta or {}
     image_list = meta.get('images_ext' if shows_library_images(meta) else 'images_nli') or []
-    if image_list:
-        return list(image_list)
+    if image_list or meta.get('nli_images_unanswered') or (meta.get('images_nli_volume') or 1) != 1:
+        return list(image_list)         # the catalogue names the first volume's image
     fl_ids = meta.get('fl_ids') or []
     if isinstance(fl_ids, str):
         fl_ids = [fl_ids]
@@ -94,6 +102,26 @@ def fragment_image_list(meta: Dict[str, Any]) -> List[Dict[str, Any]]:
         if digits:
             return [{'label': f"FL{digits}", 'url': f"{Config.NLI_IIIF_BASE}/FL{digits}/full/2000,/0/default.jpg"}]
     return []
+
+
+def place_in_volume(sys_id: str, meta: Dict[str, Any], index: int) -> Optional[tuple]:
+    """``(the volume's IE, the place in it)`` of a fragment's image *index* (``fragment_image_list``), None in a
+    manuscript of one volume: NLI's list is one volume's, a library's own has every volume's in turn. Each
+    volume's pages are numbered from 1, so the page beside an image is told by both."""
+    from genizah_core import get_volumes_for_sys_id
+    from shared.metadata_manager import images_volume
+    volumes = sorted(get_volumes_for_sys_id(sys_id), key=lambda v: v.get('suffix') or 1)
+    if len(volumes) < 2:
+        return None
+    if not shows_library_images(meta):
+        on_desk = images_volume(sys_id, meta) or 1
+        return next(((v['ie_id'], index) for v in volumes if v.get('suffix') == on_desk), None)
+    for volume in volumes:
+        pages = volume.get('transcription_pages') or 0
+        if index < pages:
+            return volume['ie_id'], index
+        index -= pages
+    return None
 
 
 def full_image_url(url: str) -> str:
@@ -392,6 +420,7 @@ class ReadingDeskImagePane(QWidget):
         self._state: Any = None
         self._image_lists: Dict[str, List[Dict[str, Any]]] = {}
         self._pending: frozenset = frozenset()
+        self._silent: frozenset = frozenset()       # those whose list NLI did not send
         self._current_sys_id = ''
         self._document_desk = False
         self._loaders: List[ImageLoaderThread] = []
@@ -488,12 +517,12 @@ class ReadingDeskImagePane(QWidget):
     # -- the host's side ----------------------------------------------------
 
     def set_desk(self, state: Any, image_lists: Dict[str, List[Dict[str, Any]]], *, current_sys_id: str = '',
-                 document_desk: bool = False, pending: Iterable[str] = ()) -> None:
+                 document_desk: bool = False, pending: Iterable[str] = (), silent: Iterable[str] = ()) -> None:
         """Redraw for the desk ``state`` (its entries and the reader's choices). ``pending``: the
         manuscripts whose image lists are on their way."""
         self._state = state
         self._image_lists = dict(image_lists)
-        self._pending = frozenset(pending)
+        self._pending, self._silent = frozenset(pending), frozenset(silent)
         self._current_sys_id = current_sys_id or ''
         self._document_desk = bool(document_desk)
         self._rebuild()
@@ -663,7 +692,13 @@ class ReadingDeskImagePane(QWidget):
         return loader
 
     def _none_yet(self, sys_id: str) -> str:
-        return tr("Loading...") if sys_id in self._pending else tr("No images available")
+        return self._why_none([sys_id])
+
+    def _why_none(self, sys_ids: List[str]) -> str:
+        if self._pending.intersection(sys_ids):
+            return tr("Loading...")
+        return tr("The library's image server is not answering.") if self._silent.intersection(sys_ids) else tr(
+            "No images available")
 
     # The list column: every image, under its manuscript's name ------------------
 
@@ -812,8 +847,7 @@ class ReadingDeskImagePane(QWidget):
             self._thumb_queue.append((image['key'], image['url']))
         shown = shown_image(images, self._state.image_shown or None, self._current_sys_id)
         if shown is None:
-            waiting = any(entry.sys_id in self._pending for entry in self._state.entries)
-            self._fill(self.main_cell, said(tr("Loading...") if waiting else tr("No images available")))
+            self._fill(self.main_cell, said(self._why_none([entry.sys_id for entry in self._state.entries])))
         else:
             # The shown image's own load fills its thumbnail; no second download of it.
             self._thumb_queue = [q for q in self._thumb_queue if q[0] != shown['key']]

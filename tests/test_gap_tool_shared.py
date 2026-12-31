@@ -230,8 +230,8 @@ def test_what_is_kept_of_an_image():
     assert not g.KeptGaps(lambda: ["not a dictionary"], write).get("a")
 
 
-@pytest.mark.parametrize("value, on", [("1", True), ("on", True), ("0", False), ("", False), (None, False)])
-def test_the_switch(monkeypatch, value, on):
+@pytest.mark.parametrize("value, on", [("1", True), ("on", True), ("", True), (None, True), ("0", False), (" Off ", False)])
+def test_the_switch_is_on_unless_it_is_turned_off(monkeypatch, value, on):
     monkeypatch.delenv(g.ENV_ENABLED, raising=False)
     if value is not None:
         monkeypatch.setenv(g.ENV_ENABLED, value)

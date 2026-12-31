@@ -103,8 +103,6 @@ TRANSLATIONS = {
     "Metadata load cancelled. Loaded {}/{}.": "טעינת נתונים בוטלה. נטענו {}/{}.",
     "Loaded {} items.": "נטענו {} פריטים.",
     "Search for parallels": "חפש מקבילות",
-    "Show Extended Info": "הצג מידע מורחב",
-    "Hide Extended Info": "הסתר מידע מורחב",
     "External Website": "אתר חיצוני",
     "Cambridge": "קיימברידג'",
     "Oxford": "אוקספורד",
@@ -1408,6 +1406,8 @@ TRANSLATIONS = {
     "Enable Lab Mode algorithms": "הפעל אלגוריתמים של מצב מעבדה",
     "Searches more candidates for comprehensive results": "מחפש יותר מועמדים לתוצאות מקיפות",
     "Export Word": "יצא Word",
+    "Export Info (Word)": "ייצוא המידע (Word)",
+    "Export the text (Word)": "ייצוא הטקסט (Word)",
     "Print / Save as PDF": "הדפסה / שמירה כ-PDF",
     "Show facing pages": "הצג שני עמודים זה לצד זה",
     "Print this page": "הדפסת הדף הנוכחי",
@@ -1634,6 +1634,7 @@ TRANSLATIONS = {
     "Try again now": "ניסיון חוזר עכשיו",
     "Full Text": "טקסט מלא",
     "Metadata": "מטא-דאטא",
+    "The information could not be loaded. Try again.": "לא הצלחנו לטעון את המידע. נסו שוב.",
     "Library": "ספרייה",
     "Library:": "ספרייה:",
     "Cross-page match": "התאמה חוצת עמודים",
@@ -3058,7 +3059,24 @@ TRANSLATIONS = {
     "The word on the image": "המילה בתמונה",
     "Text: the arrow keys show each word on the image": "הטקסט: מקשי החיצים מראים כל מילה בתמונה",
     "Word places: Friedberg Genizah Project": "מקום המילים: פרויקט הגניזה של פרידברג",
-    "Word places: Kraken, with the PP-OCRv6 model": "מקום המילים: Kraken, במודל PP-OCRv6",
+    "Word places: {who}": "מקום המילים: {who}",
+    "Lines: {who}": "השורות: {who}",
+    "Kraken, with the PP-OCRv6 model (B. Kiessling).": "Kraken, במודל PP-OCRv6 (B. Kiessling).",
+    "Lines found with isaacmg's Cairo Genizah segmenter, trained on pages from Ktiv, the National Library of Israel.":
+        "השורות אותרו במודל של isaacmg לזיהוי שורות בכתבי הגניזה הקהירית, שאומן על דפים מאתר ״כתיב״ של הספרייה הלאומית.",
+
+    # The words of an automatic reading that no other reading has (web and desktop reading_differences.py)
+    "Where the readings differ": "הבדלים בין התעתיקים",
+    "Underlined: no other automatic reading of this page has the word. It may still be right.":
+        "מסומן בקו: באף תעתיק אוטומטי אחר של העמוד אין המילה הזאת. ייתכן שהיא נכונה.",
+    "Press a marked word to see the other readings.": "לחיצה על מילה מסומנת מציגה את התעתיקים האחרים.",
+    "The word in each automatic reading": "המילה בכל אחד מן התעתיקים האוטומטיים",
+    "no word here": "אין כאן מילה",
+    "line not found": "השורה לא נמצאה",
+    "Previous marked word": "המילה המסומנת הקודמת",
+    "Next marked word": "המילה המסומנת הבאה",
+    "Turn the marks off": "כיבוי הסימון",
+    "About the readings": "על התעתיקים",
 
     # The scale bar and the measuring tool on Browse's image (web/components/image_scale.py)
     "Measure": "מדידה",
@@ -3091,7 +3109,6 @@ TRANSLATIONS = {
     "1 line": "שורה אחת",
     "Line spacing {mm} mm": 'מרווח בין השורות {mm} מ"מ',
     "Written area {width} cm wide, {height} cm high": 'שטח הכתיבה: רוחב {width} ס"מ, גובה {height} ס"מ',
-    "Lines: Kraken, with the PP-OCRv6 model": "השורות: Kraken, במודל PP-OCRv6",
     "Measured by the Friedberg Genizah Project": "המדידות: פרויקט הגניזה של פרידברג",
     # The Fragment Puzzle at true size (web/components/puzzle_true_size.py)
     "Size not known": "גודל לא ידוע",
@@ -3115,9 +3132,10 @@ TRANSLATIONS = {
     # ... and in the Joins Lab, whose Compare shows two fragments at one scale
     "The two fragments at their true sizes beside each other: zooming one zooms the other.":
         "שני הקטעים בגודלם האמיתי זה לצד זה: הגדלה או הקטנה של אחד משנה גם את השני.",
-    "The lines of this photograph are not known.": "השורות בתצלום הזה אינן ידועות.",
+    "The lines of this photograph are not known.": "אין נתונים על מיקום השורות בתצלום הזה.",
     # ... and the line spacing of its results beside that of the reader's fragment (web/components/line_spacing.py)
     "Line spacing": "מרווח בין השורות",
+    "Letter height": "גובה האותיות",
     "Similar line spacing": "מרווח דומה בין השורות",
     "Different line spacing": "מרווח שונה בין השורות",
     "Line spacing not measured": "המרווח בין השורות לא נמדד",
@@ -3154,7 +3172,7 @@ TRANSLATIONS = {
     "Drag across a gap, from one letter in sight to the next: about how many letters it held, counting spaces.":
         "גוררים לרוחב הפער, מהאות הנראית שלפניו עד האות הנראית שאחריו: בערך כמה אותיות היו בו, כולל הרווחים.",
     "Press a word for a copy of it, to lay over the gap.":
-        "לחיצה על מילה נותנת עותק שלה, להנחה על הפער.",
+        "לחצו על מילה כדי לקבל עותק שלה ולהניח אותו על הפער.",
     "Drag across a gap, from one letter in sight to the next: about how many letters it held, counting spaces, by the writing you marked.":
         "גוררים לרוחב הפער, מהאות הנראית שלפניו עד האות הנראית שאחריו: בערך כמה אותיות היו בו, כולל הרווחים, לפי הכתב שסימנתם.",
     "First mark some clear writing: drag along it, and type what is written there, or how many letters it has, counting spaces.":
@@ -3219,7 +3237,6 @@ TRANSLATIONS = {
     "Parallels": "מקבילות",
     "Trans ON": "תרגום פעיל",
     "Trans OFF": "תרגום כבוי",
-    "Hide Info": "הסתר מידע",
     "External": "חיצוני",
     "Bib FJMS": "ביבל׳ פרידברג",
     "Bib Ktiv": "ביבל׳ כתיב",
@@ -4281,6 +4298,12 @@ TRANSLATIONS.update({
     "NLI Crossref": "קישורים לספרייה הלאומית",
     "National Library of Israel record links": "קישורים לרשומות הספרייה הלאומית",
     "FGP transcriptions": "תעתיקי FGP",
+    "Pages without a MiDRASH-v0.8 text": "דפים שאין להם טקסט של MiDRASH-v0.8",
+    "New automatic readings of pages that MiDRASH-v0.8 has no transcription of":
+        "תעתיקים אוטומטיים חדשים של דפים שאין להם תעתיק ב־MiDRASH-v0.8",
+    "No MiDRASH-v0.8 text for this page": "אין לדף הזה טקסט של MiDRASH-v0.8",
+    "Corrections to the transcriptions": "תיקונים לתעתיקים",
+    "Takes out of a page's transcription a text that belongs to another manuscript": "מוציא מתעתיק של דף טקסט ששייך לכתב יד אחר",
     "Word places on the images": "מיקומי המילים בתמונות",
     "On Browse, point at a word to see it on the image, or at the image to find its word":
         "בעיון: הצבעה על מילה מסמנת אותה בתמונה, והצבעה על התמונה מסמנת את המילה בטקסט",
@@ -4453,6 +4476,7 @@ TRANSLATIONS.update({
     "No document ID": "אין מזהה מסמך",
     "No shelfmark available": "אין מספר מדף זמין",
     "Shelfmark not found: {}": "מספר מדף לא נמצא: {}",
+    "Looking for {shelfmark}…": "מחפש את {shelfmark}…",
     "Failed to change password": "שינוי הסיסמה נכשל",
     "Bib": "ביבל׳",
     "Cat": "קטלוג",
@@ -4613,7 +4637,6 @@ TRANSLATIONS.update({
     # --- helper / panel strings (bootstrapped HERE, used there) ---
     "img":              "תמונה",                       # meta_brief image-count unit
     "Could not load joins. Click to retry.": "לא ניתן לטעון צירופים. לחץ לניסיון חוזר.",  # known-joins retry affordance
-    "No manuscript found for '{}'": "לא נמצא כתב יד עבור '{}'",  # cold-start no-match
     # --- Left-pane joins panel + puzzle multi-add) ---
     "Add selected to puzzle": "הוסף נבחרים לפאזל",
     "Joins context":          "הקשר הצירופים",
@@ -5090,7 +5113,7 @@ TRANSLATIONS.update({
     "Excel (XLSX)":                         "Excel (XLSX)",
     "Exporting the first 500 candidates.":  "מייצא את 500 המועמדים הראשונים.",
     "Preparing export…":                    "מכין ייצוא…",
-    "fragments fetched":                    "קטעים נשלפו",
+    "results fetched":                      "תוצאות נשלפו",
     "Export failed. Check your connection and try again.":
                                             "הייצוא נכשל. בדוק את החיבור לאינטרנט ונסה שוב.",
     "Retry":                                "נסה שוב",
@@ -6214,8 +6237,8 @@ TRANSLATIONS.update({
     # The catalogue search and Title's Fuzzy search.
     "**Catalog** mode searches what the catalogues say about each manuscript: the FJMS catalogue, PGP's descriptions and the library titles, in Hebrew and English. Type % and a space to switch to it.":
         "סוג החיפוש **קטלוג** מחפש במה שכתוב על כל כתב יד בקטלוגים: קטלוג FJMS, התיאורים של PGP וכותרות הספריות, בעברית ובאנגלית. הקלידו % ורווח כדי לעבור אליו.",
-    "Opened a manuscript from a **Catalog** search? **Found in the catalogue records** shows each record your words were found in, whole, with the words marked.":
-        "פתחתם כתב יד מתוצאות חיפוש **קטלוג**? **נמצא ברשומות הקטלוג** מציג כל רשומה שבה נמצאו המילים, במלואה, והמילים מסומנות בה.",
+    "Opened a manuscript from a **Catalog** search? **Info** opens at the catalogue record your words were found in, with the words marked.":
+        "פתחתם כתב יד מתוצאות חיפוש **קטלוג**? **מידע** נפתח ברשומת הקטלוג שבה נמצאו המילים, והן מסומנות בה.",
     "In **Title** search, **Fuzzy search** finds each word anywhere in the title, in any order, and in plene or defective spelling.":
         "בחיפוש **כותרת**, **חיפוש מקורב** מוצא כל מילה בכל מקום בכותרת, בכל סדר, ובכתיב מלא או חסר.",
     "Type a sign followed by a space to pick the search mode: ? שלום for **Variants**, ~ for **Fuzzy** (in Variants), $ for titles, % for the catalogues, # for shelfmarks, and & for **Advanced** search.":
@@ -6264,8 +6287,8 @@ TRANSLATIONS.update({
         "הכפתור 📋 **העתק מידע** שבפריט ברשימה מעתיק את פרטיו (בקצרה, בפירוט או עם קישור), מוכנים להדבקה במאמר.",
     "The **Joins Lab** helps you find the missing piece of a fragment, in three ways: **Visual similarity**, **Fill in the missing words** and **Search the texts**.":
         "**מעבדת צירופים** עוזרת לכם למצוא את החלק החסר של קטע, בשלוש דרכים: **דמיון חזותי**, **השלמת המילים החסרות** ו**חיפוש בטקסטים**.",
-    "In the **Joins Lab**, **Visual Similarity** finds fragments that look alike. Note: it is a computer algorithm that covers only about half of the Genizah fragments, so its suggestions add matches but never rule one out.":
-        "בחלון **מעבדת צירופים**, הכפתור **דמיון חזותי** מוצא קטעים שנראים דומים זה לזה. תשומת לב: זה אלגוריתם ממוחשב הכולל רק כמחצית מקטעי הגניזה, כך שהצעותיו מוסיפות אך לא פוסלות התאמות.",
+    "In the **Joins Lab**, **Visual similarity** suggests fragments that a computer algorithm finds similar to yours. It covers only about half of the Genizah, so its suggestions add matches but never rule one out.":
+        "בחלון **מעבדת צירופים**, הכפתור **דמיון חזותי** מציע קטעים דומים לקטע שלכם לפי אלגוריתם הדמיון החזותי. זהו אלגוריתם ממוחשב שחל על כחצי מהגניזה בלבד, כך שהצעותיו מוסיפות אך לא פוסלות התאמות.",
     "Want to join fragments to each other physically? 🧩 **Puzzle** on the Browse tab puts the fragment on a canvas: remove the background, rotate and fit the pieces together, then export the result as one image.":
         "רוצים לצרף קטעים פיזית אחד לשני? הכפתור 🧩 **פאזל** בלשונית **עיון לפי מספר מדף** מניח את הקטע על משטח עבודה: הסירו את הרקע, סובבו והתאימו את החלקים זה לזה, ואז ייצאו את התוצאה כתמונה אחת.",
     "In the **Community** tab, **Ask a question** or **Share a finding** about a manuscript, and other researchers can reply.":
@@ -6307,21 +6330,21 @@ TRANSLATIONS.update({
     "In the **Joins Lab**, **Compare** shows a result beside your fragment, and the arrow keys go to the next one. **Rotation** turns either image by any angle, to set the lines of the two against each other.":
         "בחלון **מעבדת צירופים**, **השוואה** מציגה תוצאה לצד הקטע שלכם, ומקשי החיצים עוברים לתוצאה הבאה. **סיבוב** מסובב כל תמונה בכל זווית, כדי ליישר את השורות של שני הקטעים זו מול זו.",
     "Can you guess what the missing piece says on both of its sides? In the **Joins Lab**, tick **The other side of the leaf too** and describe both.":
-        "אתם משערים מה כתוב בחלק החסר משני צדיו? בחלון **מעבדת צירופים**, סמנו **גם בצד השני של הדף** ותארו את שניהם.",
+        "אפשר לנחש מה כתוב בשני צדי החלק החסר? בחלון **מעבדת צירופים**, סמנו **גם בצד השני של הדף** ותארו את שניהם.",
     "The improved transcriptions, MiDRASH-Dicta, are searched too. **Matched in / What's new**, beside the count of results, can show only what was found in them and not in the earlier version, which is useful for running past searches again.":
-        "החיפוש עובר גם על התעתיקים המשופרים, MiDRASH-Dicta. **מקורות ההתאמה / מה חדש**, ליד מספר התוצאות, יכול להציג רק את מה שנמצא בהם ולא בגרסה הקודמת. שימושי להרצה מחדש של חיפושים שנעשו בעבר.",
-    "Point at a word of the text to see its place on the image, or at the image to find the word in the text. In the menu of **Words on image** you can also have the word enlarged, where it stands or in a corner.":
-        "הצביעו על מילה בטקסט כדי לראות את מקומה בתמונה, או על התמונה כדי למצוא את המילה בטקסט. בתפריט של **מילים בתמונה** אפשר לבחור שהמילה גם תוגדל, במקומה או בפינת התמונה.",
-    "The ruler among the image's tools, **Measure**, shows sizes in centimetres: drag between two points, or press a line of writing for its length, the height of its letters and the distance to the next line.":
-        "הסרגל שבין כלי התמונה, **מדידה**, מראה גדלים בסנטימטרים: גררו בין שתי נקודות, או לחצו על שורת כתב כדי לראות את אורכה, את גובה האותיות ואת המרחק לשורה הבאה.",
+        "החיפוש עובר גם על התעתיקים המשופרים, MiDRASH-Dicta. בלחיצה על **מקורות ההתאמה / מה חדש**, ליד מספר התוצאות, ניתן להציג רק את מה שנמצא בהם ולא בגרסה הקודמת. שימושי להרצה מחדש של חיפושים שנעשו בעבר.",
+    "Point at a word of the text to see its place on the image, or at the image to find the word in the text. In the menu of **Words on image** you can also have the word enlarged, where it stands or in a corner. On some images so far.":
+        "הצביעו על מילה בטקסט כדי לראות את מקומה בתמונה, או על התמונה כדי למצוא את המילה בטקסט. בתפריט של **מילים בתמונה** אפשר לבחור שהמילה גם תוגדל, במקומה או בפינת התמונה. קיים בחלק מהתמונות, ונוסף בהדרגה.",
+    "The ruler among the image's tools, **Measure**, shows sizes in centimetres: drag between two points, or press a line of writing for its length, the height of its letters and the distance to the next line. On some images so far.":
+        "הסרגל שבין כלי התמונה, **מדידה**, מראה גדלים בסנטימטרים: גררו בין שתי נקודות, או לחצו על שורת כתב כדי לראות את אורכה, את גובה האותיות ואת המרחק לשורה הבאה. קיים בחלק מהתמונות.",
     "What stood in the hole? **What fits in a gap**, among the image's tools, says about how many letters are missing, and whether the words you type would fit there in this scribe's hand. You can also lay copies of words from the page over the hole.":
         "מה היה כתוב בקרע או בקטע לא קריא? **מה נכנס בפער**, בין כלי התמונה, מראה כמה אותיות חסרות בערך, ואם המילים שתקלידו היו נכנסות שם בכתיבתו של הסופר הזה. אפשר גם להניח על הקרע או על הקטע הלא קריא עותקים של מילים מהעמוד.",
     "Can you guess what stood at the tear? In the **Joins Lab**, **Fill in the missing words** finds pages that have your words at that place. Two words beside each of three or four lines work best.":
-        "אפשר לנחש מה היה כתוב במקום הקרע? בחלון **מעבדת צירופים**, **השלמת המילים החסרות** מוצאת עמודים שהמילים שלכם נמצאות בהם באותו מקום. הכי טוב לכתוב שתי מילים ליד כל אחת משלוש או ארבע שורות.",
+        "אפשר לנחש מה היה כתוב במקום הקרע? בחלון **מעבדת צירופים**, **השלמת המילים החסרות** מוצאת עמודים שהמילים שלכם נמצאות בהם באותו מקום. מומלץ לכתוב שתי מילים ליד כל אחת משלוש או ארבע שורות.",
     "Do two pieces fit together? In the **Joins Lab**, press **Compare**: **Same scale** shows both at their true sizes, and **Extend the lines** draws the lines of writing of each on into the other, to see which of them meet.":
         "האם שני קטעים מתאימים זה לזה? בחלון **מעבדת צירופים** לחצו על **השוואה**: **אותו קנה מידה** מציג את שניהם בגודלם האמיתי, ו**הארכת השורות** ממשיכה את שורות הכתב של כל אחד אל תוך השני, כדי לראות אילו מהן נפגשות.",
     "Pieces of one manuscript usually have the same line spacing. Each result in the **Joins Lab** says whether its line spacing is like your fragment's, and **Hide a different line spacing**, above the results, leaves out those that differ.":
-        "בחלקים של כתב יד אחד המרווח בין השורות הוא בדרך כלל זהה. ליד כל תוצאה בחלון **מעבדת צירופים** כתוב אם המרווח בה דומה לזה שבקטע שלכם, ו**הסתרת מרווח שורות שונה**, מעל התוצאות, מסתירה את אלה שהמרווח בהן שונה.",
+        "בחלקים של כתב יד אחד המרווח בין השורות הוא בדרך כלל זהה. ליד כל תוצאה בחלון **מעבדת צירופים** כתוב אם המרווח בה דומה למרווח שבקטע שלכם, ו**הסתרת מרווח שורות שונה**, מעל התוצאות, מסתירה את התוצאות שהמרווח בהן שונה.",
     "In the **Fragment Puzzle**, measured fragments come in at their true sizes. While **Same scale** is on, resizing one fragment resizes them all; **Extend the lines** shows which lines of writing meet.":
         "ב**פאזל קטעים**, קטעים שנמדדו נכנסים בגודלם האמיתי. כש**אותו קנה מידה** פועל, שינוי הגודל של קטע אחד משנה את כולם; **הארכת השורות** מראה אילו שורות כתב נפגשות.",
     "**Browse by Identification** can show its list as **Images** or as a **Table** too. Select several manuscripts to open them together, add them to a list or to the Puzzle, or export them.":
@@ -6840,8 +6863,8 @@ TRANSLATIONS.update({
 
 # v12.0.0 the website's Download page: the thin installer (2026-12-09).
 TRANSLATIONS.update({
-    'Up to about 15 GB for the indexes and research data, on any drive; you choose which parts':
-        'עד כ-15 גיגה לאינדקסים ולנתוני המחקר, בכל כונן שתבחרו; אתם בוחרים אילו חלקים להוריד',
+    'Up to about 28 GB for the indexes and research data, on any drive; you choose which parts':
+        'עד כ-28 גיגה לאינדקסים ולנתוני המחקר, בכל כונן שתבחרו; אתם בוחרים אילו חלקים להוריד',
     'On first start, choose the indexes and research data to download, ready to use, and the drive they are kept on':
         'בהפעלה הראשונה בוחרים אילו אינדקסים ונתוני מחקר להוריד, מוכנים לשימוש, ובאיזה כונן לשמור אותם',
     'No internet on that computer? Install the offline data pack from the Releases page.':
@@ -7325,6 +7348,8 @@ TRANSLATIONS.update({
     "The other side of the leaf, page {n}": "הצד השני של הדף, עמוד {n}",
     "This page has no transcription here: write what you expect on the missing piece, line by line.":
         "אין כאן העתקה של העמוד הזה: כתבו מה צפוי בחלק החסר, שורה אחר שורה.",
+    "Only the first {n} words of a box are searched.": "החיפוש כולל רק את {n} המילים הראשונות בכל תיבה.",
+    "Only the first {n} boxes are searched.": "החיפוש כולל רק את {n} התיבות הראשונות.",
     "No fragment has these words": "אין קטע שיש בו המילים האלה",
     # Joins Lab, the search built line by line, and the sentence that says what it will find:
     "Matching": "התאמה",
@@ -7375,7 +7400,6 @@ TRANSLATIONS.update({
     "And on the other side of the leaf, {clauses}.": "ובצד השני של הדף {clauses}.",
     "Or, on the other side of the leaf, {clauses}.": "או שבצד השני של הדף {clauses}.",
     # Joins Lab, the results:
-    "{n} fragments": "{n} קטעים",
     "Most similar": "הדומים ביותר",
     "Smaller images": "תמונות קטנות יותר",
     "Larger images": "תמונות גדולות יותר",
@@ -7466,6 +7490,9 @@ TRANSLATIONS.update({
     "At the end of the shelf": "בסוף המדף",
     "Previous on the shelf: {shelfmark}": "הקודם על המדף: {shelfmark}",
     "Next on the shelf: {shelfmark}": "הבא על המדף: {shelfmark}",
+    # Quick View and the Manuscript Viewer, after a step along the shelf: the way back to the result
+    "Back to {shelfmark}": "חזרה אל {shelfmark}",
+    "Back to the result you came from": "חזרה לתוצאה שממנה יצאתם",
     "Shown inside {place}": "מוצג בתוך {place}",
     "Part: {part}": "חלק: {part}",
 })
@@ -7507,7 +7534,6 @@ TRANSLATIONS.update({
 # Pick from the shelf, several at once (shelf tree picker).
 TRANSLATIONS.update({
     "Save as a list": "שמירה כרשימה",
-    "+{n} more": "ועוד {n}",
     "Tick shelfmarks, or a whole volume, to choose them.": "סמנו סימני מדף, או כרך שלם, כדי לבחור אותם.",
     "{n} shelfmarks chosen": "{n} מספרי מדף מסומנים",
     "1 shelfmark chosen": "מספר מדף אחד מסומן",
@@ -7608,6 +7634,11 @@ TRANSLATIONS.update({
     "Choose all the joins": "בחר את כל הצירופים",
     "Untick all the joins": "בטל את סימון כל הצירופים",
     "Image {n} of {total}": "תמונה {n} מתוך {total}",
+    "One image": "תמונה אחת",
+    "All images": "כל התמונות",
+    "One image of each manuscript, or all of its images": "תמונה אחת מכל כתב יד, או כל התמונות שלו",
+    "+{n} more": "עוד {n}",
+    "See the other images": "לראות את שאר התמונות",
     "Previous image": "תמונה קודמת",
     "Next image": "תמונה הבאה",
 })
@@ -7892,8 +7923,8 @@ TRANSLATIONS.update({
         "עצירת חיפוש שרץ (חפש, חיפוש מקבילות)",
     "Open the result (Search, Parallels Search, Personal Lists)":
         "פתיחת התוצאה (חפש, חיפוש מקבילות, רשימות אישיות)",
-    "🔍 **Parallels**, on the Browse tab and in the viewer, sends the page you are reading to Parallels Search to find other copies of it.":
-        "הכפתור 🔍 **מקבילות**, בלשונית **עיון לפי מספר מדף** ובחלון הצפייה, שולח את העמוד שאתם קוראים ללשונית **חיפוש מקבילות** כדי למצוא עותקים נוספים שלו.",
+    "🔍 **Search for parallels**, on the Browse tab and in the viewer, sends the page you are reading to Parallels Search to find other copies of it.":
+        "הכפתור 🔍 **חפש מקבילות**, בלשונית **עיון לפי מספר מדף** ובחלון הצפייה, שולח את העמוד שאתם קוראים ללשונית **חיפוש מקבילות** כדי למצוא עותקים נוספים שלו.",
     "You can search your own files! **My Library** indexes your Word, PDF, text and Excel files, so **Search** and **Parallels Search** search them too when you choose **My Library** or **Genizah and My Library**.":
         "תוכלו לחפש בקבצים שלכם! הלשונית **הספרייה שלי** מוסיפה לאינדקס את קובצי ה-Word, ה-PDF, הטקסט וה-Excel שלכם, כך שהלשוניות **חפש** ו-**חיפוש מקבילות** יחפשו גם בהם, אם בוחרים **בספרייה שלי** או **בגניזה ובספרייה שלי**.",
     "In the viewer opened from Parallels Search, **Next Manuscript ▶▶** skips the remaining pages of the fragment you are reading.":
@@ -8364,6 +8395,8 @@ TRANSLATIONS.update({
         "השינויים בטקסט לא נשמרו. לשמור אותם כטיוטה?",
     "Exit without saving": "יציאה בלי לשמור",
     "Keep editing": "המשך עריכה",
+    # Quick View's list of manuscripts pressed while a page is edited (web/pages/search_results.py)
+    "Finish editing before you go to another manuscript": "יש לסיים את העריכה לפני המעבר לכתב יד אחר",
 })
 
 # The menus on a search result's badges (web/pages/search_badge_menus.py)
@@ -8461,7 +8494,9 @@ TRANSLATIONS.update({
     "Delete this note?": "למחוק את ההערה?",
     "Hide this puzzle?": "להסתיר את הפאזל?",
     "It will no longer be shown on the Community page.": "הוא לא יוצג עוד בעמוד הקהילה.",
-    "The corrected pages of this manuscript by this reader: {n}. This cannot be undone.": "עמודים שתיקן קורא זה בכתב היד: {n}. אי אפשר לבטל את הפעולה.",
+    "Pages of this manuscript corrected by this reader: {n}. This cannot be undone.": "עמודים שתיקן הקורא בכתב היד: {n}. אי אפשר לבטל את הפעולה.",
+    "Pages of this manuscript corrected by this reader: {n}. Saved versions that will be deleted: {versions}. This cannot be undone.":
+        "עמודים שתיקן הקורא בכתב היד: {n}. גרסאות שמורות שיימחקו: {versions}. אי אפשר לבטל את הפעולה.",
     "The joins shown together here: {n}. This cannot be undone.": "צירופים שמוצגים כאן יחד: {n}. אי אפשר לבטל את הפעולה.",
     "It could not be saved. Try again later.": "השמירה לא הצליחה. נסו שוב מאוחר יותר.",
     "1 place changed": "שינוי במקום אחד",
@@ -8514,7 +8549,7 @@ TRANSLATIONS.update({
     "Opened recently:": "נפתחו לאחרונה:",
     "It is already here.": "הוא כבר כאן.",
     "Could not look it up. Try again.": "החיפוש לא הצליח. נסו שוב.",
-    "No manuscript with this shelfmark was found.": "לא נמצא כתב יד במספר המדף הזה.",
+    "No manuscript with this shelfmark was found.": "מספר המדף הזה לא נמצא.",
     "Which one?": "איזה מהם?",
     "The whole manuscript": "כל כתב היד",
     "Post it": "שליחה",
@@ -8698,7 +8733,7 @@ TRANSLATIONS.update({
     "Hide the toolbars": "הסתרת סרגלי הכלים",
     "Show the toolbars": "הצגת סרגלי הכלים",
     "More room for the manuscript": "עוד מקום לכתב היד",
-    "Images: Cambridge University Library": "התמונות: ספריית אוניברסיטת קיימברידג׳",
+    "Images: University of Pennsylvania Libraries": "התמונות: ספריות אוניברסיטת פנסילבניה",
     # The credits of the Excel file of Browse by Identification (shared/best_text.py)
     'Whose edition each text is stands beside it, under "Source".': 'המהדיר של כל טקסט רשום לידו, בעמודה "מקור".',
     "Unselect {}": "ביטול הבחירה של {}",
@@ -8722,6 +8757,10 @@ TRANSLATIONS.update({
     "About this file": "על הקובץ",
     "Exported on": "תאריך הייצוא",
 })
+# An image without a transcription was asked for, and another is shown (shared/image_note.py).
+TRANSLATIONS.update({
+    "Image {n} has no transcription; image {shown} is shown.": "לתמונה {n} אין תעתיק; מוצגת תמונה {shown}.",
+})
 # What's New since a version: its cards and its tour, in both apps (shared/whats_new_tour.py; the
 # stops' own words are in shared/whats_new_stops.py).
 TRANSLATIONS.update({
@@ -8738,7 +8777,8 @@ TRANSLATIONS.update({
     "Earlier versions": "גרסאות קודמות",
     "The latest changes": "השינויים האחרונים",
     "Nothing new to see since version {version}.": "אין דברים חדשים לראות מאז גרסה {version}.",
-    # The website's line on the home page, by the number of stops.
+    # The website's line on the home page: in the release's own words, else by the number of stops.
+    "New on the site: {names}, and more.": "חדש באתר: {names} ועוד.",
     "New on the site: {a}.": "חדש באתר: {a}.",
     "New on the site: {a}, {b}.": "חדש באתר: {a}, {b}.",
     "New on the site: {a}, {b} and one more.": "חדש באתר: {a}, {b} ועוד אחד.",
@@ -8759,17 +8799,75 @@ TRANSLATIONS.update({
     "Back to where you were": "חזרה למקום שהייתם בו",
     "{n} more in What's new": "עוד {n} ב\"מה חדש\"",
     "One more in What's new": "עוד אחד ב\"מה חדש\"",
-    "This is not on the screen right now.": "זה לא מוצג כרגע במסך.",
-    "This cannot be used right now.": "אי אפשר להשתמש בזה כרגע.",
-    "Open a manuscript to see this.": "כדי לראות את זה, פתחו כתב יד.",
-    "Run a search to see this.": "כדי לראות את זה, הריצו חיפוש.",
-    "Choose a subject to see this.": "כדי לראות את זה, בחרו תחום.",
-    "To see this, search the texts with All chosen in Transcriptions.": "כדי לראות את זה, חפשו בטקסטים כשבתיבה \"תעתיקים\" נבחר \"הכל\".",
+    "This is not on the screen right now.": "לא מוצג כרגע במסך.",
+    "This cannot be used right now.": "האפשרות אינה זמינה כרגע.",
+    "Open a manuscript to see this.": "האפשרות מופיעה כשכתב יד פתוח.",
+    "Run a search to see this.": "האפשרות מופיעה אחרי חיפוש.",
+    "Choose a subject to see this.": "האפשרות מופיעה אחרי בחירת תחום.",
+    "To see this, search the texts with All chosen in Transcriptions.": "האפשרות מופיעה אחרי חיפוש בטקסטים, כשבתיבה \"תעתיקים\" נבחר \"הכל\".",
     "This will be here in a few minutes, when the scholarly transcriptions are ready for search.":
-        "זה יוצג כאן בעוד כמה דקות, כשהתעתיקים המדעיים יהיו מוכנים לחיפוש.",
-    "To see this, search again.": "כדי לראות את זה, חפשו שוב.",
+        "האפשרות תופיע כאן בעוד כמה דקות, כשהתעתיקים המדעיים יהיו מוכנים לחיפוש.",
+    "To see this, search again.": "האפשרות תופיע אחרי חיפוש נוסף.",
     "The scholarly transcriptions cannot be searched now, so this is not shown.":
-        "אי אפשר לחפש כרגע בתעתיקים המדעיים, ולכן זה לא מוצג.",
+        "אי אפשר לחפש כרגע בתעתיקים המדעיים, ולכן האפשרות אינה מוצגת.",
     "An example is opening, one moment.": "דוגמה נפתחת, רק רגע.",
-    "Sign in to see this.": "כדי לראות את זה, התחברו.",
+    "Sign in to see this.": "האפשרות מופיעה אחרי ההתחברות.",
+})
+
+# What is known about a manuscript, in one pane (desktop/info_pane.py)
+TRANSLATIONS.update({
+    "In brief": "בקצרה",
+    "Content": "תוכן",
+    "Catalogues": "קטלוגים",
+    "1 record": "רשומה אחת",
+    "{n} records": "{n} רשומות",
+    "Also: {names}": "וגם: {names}",
+    "Other descriptions": "תיאורים נוספים",
+    "Compare in a table": "השוואה בטבלה",
+    "by the catalogue": "לפי הקטלוג",
+    "by the catalogues": "לפי הקטלוגים",
+    "By the catalogues": "לפי הקטלוגים",
+    "by the photograph": "לפי התצלום",
+    "by the photographs": "לפי התצלומים",
+    "up to {size}": "עד {size}",
+    "All {n} publications": "כל {n} הפרסומים",
+    "With a transcription": "עם העתקה",
+    "{n} with a transcription": "{n} עם העתקה",
+    "{n} discussion": "{n} דיון",
+    "{n} index": "{n} אינדקס",
+    "{n} mention": "{n} איזכור",
+    "Also as": "רשום גם בשם",
+    "Friedberg": "פרידברג",
+    "Princeton": "פרינסטון",
+    "This image": "התמונה הזאת",
+    "above": "עליון",
+    "below": "תחתון",
+    "right": "ימני",
+    "left": "שמאלי",
+    "Sizes in cm, width by height; line spacing and letter height in mm; text density per 10 cm.":
+        'הגדלים בס"מ, רוחב על גובה; המרווח בין השורות וגובה האותיות במ"מ; צפיפות הטקסט ל-10 ס"מ.',
+    "Nothing found": "לא נמצאו תוצאות",
+    "Nothing is recorded here.": "לא רשום כאן דבר.",
+    "Search the records...": "חיפוש ברשומות...",
+    "Author, title or year...": "מחבר, כותר או שנה...",
+    "Copy the list": "העתקת הרשימה",
+    "left leaf": "הדף השמאלי",
+    "right leaf": "הדף הימני",
+    "Read at {site}": "לקריאה ב-{site}",
+})
+
+# The Manuscript Viewer's bars (desktop/viewer_bars.py)
+TRANSLATIONS.update({
+    "Show:": "הצגה:",
+    "Back to the viewer": "חזרה למציג כתבי היד",
+    "Open the Manuscript Viewer again, at the result you came from": "פתיחת מציג כתבי היד מחדש, בתוצאה שממנה הגעתם",
+    "Open in...": "פתיחה ב...",
+    "The manuscript on other websites": "כתב היד באתרים אחרים",
+    "Dicta Genizah website": "אתר הגניזה של דיקטה",
+    "Ktiv: the manuscript": "כתיב: כתב היד",
+    "Ktiv: this image": "כתיב: התמונה הזאת",
+    "Library website: {name}": "אתר הספרייה: {name}",
+    "Link to this page": "קישור לעמוד הזה באתר",
+    "What is known about the manuscript: catalogues, bibliography, measurements":
+        "מה שידוע על כתב היד: קטלוגים, ביבליוגרפיה, מידות",
 })

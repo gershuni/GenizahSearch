@@ -26,7 +26,8 @@ logger = logging.getLogger(__name__)
 
 #: ``numbers``'s key for the whole list.
 ALL = ('all', '')
-#: The subjects' pictures, a JPEG each. The manuscripts are Cambridge University Library's.
+#: The subjects' pictures, a JPEG each. The manuscripts are the Katz Center's; the University of Pennsylvania Libraries
+#: provide the photographs and mark each "No Copyright - United States".
 PICTURES = Path(__file__).resolve().parent / 'subject_pictures'
 
 
@@ -62,21 +63,21 @@ def _feature(name: str, label: str, icon: str, **criteria) -> StartChoice:
 
 #: The subjects, in the order of the page.
 SUBJECTS = (
-    _subject('Bible: Texts and Translations', 'Bible and translations', '990051912960205171', .10, .10, .95, .62),
-    _subject('Rabbinic Literature', 'Talmud and Midrash', '990051173450205171', .08, .20, .92, .60),
-    _subject('Halakhic Literature and Talmudic Commentaries', 'Halakha', '990051318370205171', .05, .08, .95, .75),
-    _subject('Liturgy and Brakhot', 'Prayers and blessings', '990052021120205171', .05, .08, .95, .70),
-    _subject('Piyyut', 'Piyyut', '990052051560205171', .05, .06, .95, .55),
-    _subject('Philology', 'Hebrew grammar', '990051298890205171', .05, .10, .95, .75),
-    _subject('Letters', 'Letters', '990051238450205171', .10, .07, .92, .42),
-    _subject('Personal Status Documents and Legal documents', 'Legal documents', '990051334610205171',
-             .03, .04, .95, .42),
-    _subject('Medicine', 'Medicine', '990051306860205171', .05, .10, .95, .45),
-    _subject('Occult Sciences', 'Magic and amulets', '990051202220205171', .10, .10, .92, .55),
-    _subject('Philosophy, Theology, Ethical literature', 'Philosophy and ethics', '990052138840205171',
-             .05, .05, .95, .75),
+    _subject('Bible: Texts and Translations', 'Bible and translations', '990001932460205171', .12, .05, .92, .55),
+    _subject('Rabbinic Literature', 'Talmud and Midrash', '990001933440205171', .02, .08, .98, .95),
+    _subject('Halakhic Literature and Talmudic Commentaries', 'Halakha', '990001933870205171', .05, .42, .97, .95),
+    _subject('Liturgy and Brakhot', 'Prayers and blessings', '990053956590205171', .03, .25, .97, .72),
+    _subject('Piyyut', 'Piyyut', '990053957080205171', .05, .03, .95, .52),
+    _subject('Philology', 'Hebrew grammar', '990001933300205171', .02, .03, .98, .97),
+    _subject('Letters', 'Letters', '990053958390205171', .02, .02, .98, .75),
+    _subject('Personal Status Documents and Legal documents', 'Legal documents',
+             '990053958250205171', .02, .40, .98, .92),
+    _subject('Medicine', 'Medicine', '990053965690205171', .05, .03, .95, .55),
+    _subject('Occult Sciences', 'Magic and amulets', '990053958870205171', .05, .05, .80, .45),
+    _subject('Philosophy, Theology, Ethical literature', 'Philosophy and ethics',
+             '990001935130205171', .02, .03, .98, .80),
     _subject('Teaching Aids,Pen Trials,Writing Exercises,Scribblings,Jotting', 'Writing exercises',
-             '990051204220205171', .02, .05, .98, .85),
+             '990053959100205171', .05, .10, .95, .72),
 )
 WORKS = (
     StartChoice('work', '7267', 'Mishneh Torah'),

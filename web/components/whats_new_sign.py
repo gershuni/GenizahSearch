@@ -19,7 +19,7 @@ from typing import Callable, Optional
 from nicegui import ui
 from nicegui.storage import request_contextvar
 
-from shared.whats_new_tour import in_language
+from shared.whats_new_tour import in_language, line_stops
 from web.client_nav import make_link
 from web.translations import get_language, is_rtl, tr
 from web.whats_new import (
@@ -184,9 +184,14 @@ def header_button(signs: Signs) -> None:
 
 
 def _line_text(news: PageNews, lang: str) -> str:
-    """"New on the site: ...", as HTML: the titles are isolated, so an English name in the Hebrew
+    """"New on the site: ...", as HTML: the names are isolated, so an English one in the Hebrew
     line keeps its own direction."""
     found = news.fresh
+    said = [stop.line for stop in line_stops(found, NAMED)]
+    if len(found) > 1 and all(said):
+        names = ', '.join(f'<bdi>{html.escape(in_language(line, lang))}</bdi>' for line in said)
+        return (tr('New on the site: {names}, and more.').format(names=names) if len(found) > len(said)
+                else tr('New on the site: {a}.').format(a=names))
     names = [f'<bdi>{html.escape(in_language(stop.title, lang))}</bdi>' for stop in found[:NAMED]]
     more = len(found) - NAMED
     pattern = ('New on the site: {a}.' if len(found) == 1 else

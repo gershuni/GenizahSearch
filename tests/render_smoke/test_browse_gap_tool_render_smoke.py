@@ -54,7 +54,7 @@ def test_the_row_its_switches_and_what_it_asks_for(monkeypatch, lang, hint, name
 
 
 def test_nothing_of_it_while_it_is_off(monkeypatch):
-    monkeypatch.delenv('GAP_TOOL_ENABLED', raising=False)
+    monkeypatch.setenv('GAP_TOOL_ENABLED', '0')
 
     async def driver(user):
         await _open_browse(user, lambda texts: 'Edit' in texts)

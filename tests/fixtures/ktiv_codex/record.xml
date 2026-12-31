@@ -1,0 +1,47 @@
+<record xmlns="http://www.loc.gov/MARC21/slim">
+  <leader>03278ntm a2200493 a 4500</leader>
+  <controlfield tag="001">990000639330205171</controlfield>
+  <datafield ind1="0" ind2="0" tag="245">
+    <subfield code="a">קובץ.</subfield>
+  </datafield>
+  <datafield ind1=" " ind2=" " tag="260">
+    <subfield code="c">מאה י"ב-י"ג.</subfield>
+  </datafield>
+  <datafield ind1=" " ind2=" " tag="300">
+    <subfield code="a">52 עמ'.</subfield>
+  </datafield>
+  <datafield ind1=" " ind2=" " tag="500">
+    <subfield code="a">לתוכן וקישור לפריטים בקובץ ראה למטה.</subfield>
+  </datafield>
+  <datafield ind1="8" ind2=" " tag="505">
+    <subfield code="a">1) עמ' 1-:10 ילקוט מדרשים קדום.</subfield>
+  </datafield>
+  <datafield ind1="8" ind2=" " tag="505">
+    <subfield code="a">2) עמ' 10-:18 פרקי רבנו הקדוש.</subfield>
+  </datafield>
+  <datafield ind1="8" ind2=" " tag="505">
+    <subfield code="a">3) עמ' 19-:34 סדר אליהו זוטא.</subfield>
+  </datafield>
+  <datafield ind1="8" ind2=" " tag="505">
+    <subfield code="a">4) עמ' 35-:40 מדרש (קטע).</subfield>
+  </datafield>
+  <datafield ind1="8" ind2=" " tag="505">
+    <subfield code="a">5) עמ' 40-:45 פרק שלום ירושלמי.</subfield>
+  </datafield>
+  <datafield ind1="8" ind2=" " tag="505">
+    <subfield code="a">6) עמ' 45-:52 יוסף בן אהרן מלך תוגרמי: אגרת יוסף בן אהרן מלך תוגרמי אל חסדאי בן יצחק.</subfield>
+  </datafield>
+  <datafield ind1=" " ind2=" " tag="597">
+    <subfield code="a">From the collections of The National Library of Russia, The National Library of Israel. "Ktiv" Project, The National Library of Israel.</subfield>
+  </datafield>
+  <datafield ind1="1" ind2="8" tag="773">
+    <subfield code="w">990001972840205171</subfield>
+  </datafield>
+  <datafield ind1="1" ind2=" " tag="942">
+    <subfield code="a">The National Library of Russia</subfield>
+    <subfield code="x">St. Petersburg</subfield>
+    <subfield code="c">Russia</subfield>
+    <subfield code="9">lat</subfield>
+    <subfield code="z">Ms. EVR II A 157</subfield>
+  </datafield>
+  </record>

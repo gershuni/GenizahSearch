@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Optional, List, Dict, Any, Tuple, Callable
 
 from web.safe_storage import safe_user_get, safe_user_set, safe_user_pop
+from shared import text_corrections
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 
 _SEARCH_KEY = 'export_search_payload'
@@ -753,6 +754,7 @@ def set_search_export(
         'result_domains': _domains_dict,
         # Hebrew domain substitution.
         'domain_name_map': _domain_name_map,
+        'corrections': text_corrections.stamp(),
     })
 
 
@@ -765,7 +767,8 @@ def get_search_export() -> Optional[Dict[str, Any]]:
     the contract explicit -- return type is dict-or-None, never list/str/etc.
     """
     payload = safe_user_get(_SEARCH_KEY, None)
-    if not isinstance(payload, dict):
+    if not isinstance(payload, dict) or not text_corrections.restorable(
+            payload.get('results'), payload.get('corrections')):
         return None
     compacted, changed = _compact_search_export_payload(payload)
     if changed:
@@ -880,6 +883,7 @@ def set_parallels_export(
         'truncated': results_trunc or filtered_trunc,
         'total_count': results_total,
         'filtered_total_count': filtered_total,
+        'corrections': text_corrections.stamp(),
     })
 
 
@@ -930,7 +934,8 @@ def get_parallels_export() -> Optional[Dict[str, Any]]:
     poisoned-shape defense applies. Returns dict-or-None invariant.
     """
     payload = safe_user_get(_PARALLELS_KEY, None)
-    if not isinstance(payload, dict):
+    if not isinstance(payload, dict) or not text_corrections.restorable(
+            [payload.get(rows) for rows in ('results', 'filtered', 'stage_groups')], payload.get('corrections')):
         return None
     compacted, changed = _compact_parallels_export_payload(payload)
     if changed:

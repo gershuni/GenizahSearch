@@ -179,6 +179,7 @@ class _Browse:
 
     def __init__(self, app, desk_open):
         _bind(self, app.GenizahGUI, ("browse_load",))
+        self._browse_volume_of = app.GenizahGUI._browse_volume_of
         self.searcher = object()
         self.browse_reading_desk_active = desk_open
         self.browse_sys_input = QLineEdit(SID)
@@ -426,3 +427,42 @@ def test_a_picked_fragment_b_of_the_same_shelfmark_is_another_record(monkeypatch
         assert len(made) == 1
     finally:
         dialog.deleteLater()
+
+
+# -- the image chosen in the picker ------------------------------------------------------------------------------
+
+def _folios(n, **more):
+    return [{"label": str(i + 1), "fl_id": f"FL{i + 1}", "page_index": i, **more} for i in range(n)]
+
+
+def test_the_puzzle_adds_the_image_chosen():
+    puzzle = _Puzzle({SID: _folios(4)})
+    puzzle._add_resolved_shelfmark(SID, "T-S AS 2.1", image=3)
+    puzzle._add_resolved_shelfmark(SID, "T-S AS 2.1", image=9)                # not in its list: the first
+    puzzle._add_resolved_shelfmark(SID, "T-S AS 2.1")
+    assert [added[3] for added in puzzle.added] == ["FL3", "FL1", "FL1"]
+
+
+def test_cambridge_s_images_are_in_its_own_order(monkeypatch):
+    from desktop import puzzle
+    monkeypatch.setattr(puzzle, "image_place", lambda _sid, page, _images, whose: page if whose == "cambridge" else None)
+    images = _folios(4, external_provider="cambridge", image_url="u")         # a cover comes first
+    assert puzzle._chosen_folio(SID, images, 2)["label"] == "3"
+    assert puzzle._chosen_folio(SID, images, 1)["label"] == puzzle._chosen_folio(SID, images)["label"] == "1"
+
+
+def test_browse_opens_at_the_image_chosen_and_the_list_keeps_it(monkeypatch):
+    from desktop import browse_hit
+    opened, told = [], []
+    window = SimpleNamespace(browse_reading_desk_active=False, searcher=object(), meta_mgr=SimpleNamespace(
+        parse_full_id_components=lambda header: {"fl_id": header}), _normalize_fl_id=lambda fl: fl.strip("FL"))
+    window._browse_open_field = lambda kind, sid: opened.append((sid, browse_hit.image_to_open(window))) or kind
+    monkeypatch.setattr(browse_hit, "tell_shown_instead", lambda _w, sid, image: told.append((sid, image)))
+    assert browse_hit.open_shelf_pick(window, SID, {**_sel(), "image": 7}) == "sys_id"
+    assert browse_hit.open_shelf_pick(window, SID, _sel()) == "sys_id"
+    assert opened == [(SID, 7), (SID, None)] and told == [(SID, 7)]
+    assert window._browse_shelf_want == (SID, f"inv:1:{SID}") and browse_hit.image_to_open(window) is None
+    monkeypatch.setattr(browse_hit, "page_of_image", lambda _e, _sid, image: {"full_header": "FL55"} if image == 7 else None)
+    assert browse_hit.list_entries(window, [SID], [{**_sel(), "image": 7}]) == [{"sys_id": SID, "fl_id": "55", "img": 7}]
+    assert browse_hit.list_entries(window, [SID], [{**_sel(), "image": 8}]) == [{"sys_id": SID}]      # it has no page
+    assert browse_hit.list_entries(window, [SID], [_sel()]) == [{"sys_id": SID}]

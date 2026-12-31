@@ -35,7 +35,8 @@ NAMES_A_VERSION = ('whats_new_seen', 'telemetry_consent_version', 'telemetry_las
 OTHERWISE = '12.7.0'
 
 #: What a stop may need, each answered for this computer now.
-GATES = ('passage', 'shelf', 'catalogue', 'word_positions', 'readings', 'lookalikes', 'image_scale', 'gap_tool')
+GATES = ('passage', 'shelf', 'catalogue', 'word_positions', 'readings', 'lookalikes', 'image_scale', 'gap_tool',
+         'reading_differences')
 
 
 def reader_state() -> ReaderState | None:
@@ -71,6 +72,9 @@ def is_ready(window, gate: str) -> bool:
         return shelfmark_tree_picker.shelf_tree_service() is not None
     if gate == 'catalogue':
         return bool(getattr(window, '_catalog_offered', False))
+    if gate == 'reading_differences':
+        from shared.reading_differences import reading_differences_enabled
+        return reading_differences_enabled() and is_ready(window, 'word_positions')
     if gate == 'word_positions':
         from shared import word_positions_service as positions
         # The service is not opened without its file: it would answer for the file that comes later.

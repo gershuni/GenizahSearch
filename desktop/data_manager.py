@@ -425,6 +425,7 @@ class DataManagerDialog(QDialog):
             label = QTableWidgetItem(row_label(s))
             label.setToolTip(tr(s.powers))
             self.table.setItem(r, 0, label)
+            self.table.setRowHidden(r, bool(s.follows) and not row.disk.present and row.offer is None)
             self.table.setItem(r, 1, QTableWidgetItem(ltr(row.disk.version or "")))
             self.table.setItem(r, 2, QTableWidgetItem(source_label(row.disk.source) if row.disk.present
                                                       else source_label(None)))
@@ -836,7 +837,8 @@ class DataManagerDialog(QDialog):
         try:
             for suffix in ('', '-wal', '-shm'):
                 if os.path.exists(disk.path + suffix):
-                    os.remove(disk.path + suffix)
+                    data_update.while_in_use(lambda path=disk.path + suffix: os.remove(path))
+            data_update.read_again(s.name)
             if s.name == dc.CORPUS_NAME and os.path.exists(dc.corpus_attribution_path(disk.path)):
                 os.remove(dc.corpus_attribution_path(disk.path))   # its credit goes with it
         except OSError:
@@ -951,7 +953,7 @@ def settings_summary(data_dir: Optional[str] = None, index_dir: Optional[str] = 
     lines.append((tr("Research databases"), tr("{done} of {count} installed").format(done=have, count=len(recommended)),
                   have == len(recommended)))
     for s in dc.SPECS:
-        if s.kind == dc.SQLITE and not s.recommended:
+        if s.kind == dc.SQLITE and not s.with_the_databases:
             present = not missing(s.name, data_dir)
             lines.append((tr(s.label), tr("Installed") if present else tr("Not installed (optional)"), present))
     return lines

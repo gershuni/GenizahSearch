@@ -237,7 +237,7 @@ class TestBreakerBehaviorIntegration:
         with patch.object(MetadataManager, '_make_session', new=fake_make_session):
             result = mm.fetch_iiif_manifest('some_sysid_d22_iiif')
 
-        assert result == {'physical_desc': '', 'canvas_map': {}, 'attribution': ''}
+        assert result == {'physical_desc': '', 'canvas_map': {}, 'attribution': '', 'unanswered': True}
         assert session_get_called['n'] == 0, (
             'fetch_iiif_manifest hit network with open breaker'
         )

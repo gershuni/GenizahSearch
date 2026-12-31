@@ -853,6 +853,7 @@ Given with `uid`, the parameters `p_num`, `volume_ie` and `fl_id` must agree wit
 | `text` | string | the page's text (see `text_source`), cut at a word boundary to `text_cap` characters; a cut ends with `…` |
 | `text_source` | enum | where `text` comes from: see [`text_source` enum](#text_source-enum) |
 | `text_truncated` | bool | `true` when `text` was cut; a `transcription_truncated` warning says the same |
+| `automatic_text` | object | only on a page whose automatic text is not MiDRASH-v0.8's, because v0.8 has none: `{name, added}`, the transcription's name (`Dicta`) and the month it was added |
 | `metadata.pgp` | object \| null | the Princeton Geniza Project's data for the page's document: `description`, `tags`, `document_type`, `languages_primary`, `languages_secondary`, `doc_date_original`, `doc_date_standard`, `inferred_date_display`, `pgpid`, `pgp_url`, `transcription_source` (the citation of the transcription, when supplied), `doc_relation` and `fragments`. `null` when PGP has no document for the page, or when the lookup failed or timed out (then a warning names the source). |
 | `metadata.pgp.languages_primary`, `languages_secondary` | lists of strings | the document's languages, one name each: `["Hebrew", "Judaeo-Arabic"]` |
 | `metadata.pgp.fragments` | list | the PGP document's fragments in PGP's order, this manuscript among them, each `{shelfmark, sys_id}` (`sys_id` is `null` where the fragment has no record here). More than one means the document is a join: a `pgp_transcription` is then the text of the whole document, and may include what is written on the other fragments. A failed lookup makes `metadata.pgp` `null` with `enrichment_failed`, never a list of one. |
@@ -870,7 +871,7 @@ manuscript), an edition or translation by `edition.credit`, and the automatic tr
 ### `text_source` enum
 
 - `pgp_transcription` — `text` is the PGP transcription of the page's document section.
-- `snippet` — `text` is the page's automatic (machine) transcription from the search index, not a scholarly transcription.
+- `snippet` — `text` is the page's automatic (machine) transcription from the search index, not a scholarly transcription. It is MiDRASH-v0.8's unless `automatic_text` names another. A `[…]` can stand for a piece of another manuscript's text that was taken out of the page.
 - `none` — no text for this page; `text` is empty.
 - `fgp_edition` / `pgp_edition` — the request named a scholarly edition (`version`); `text` is that edition, whole, and `edition.credit` names whom to credit.
 - `fgp_translation` / `pgp_translation` — the request named a translation (`version`); `text` is that translation, whole: a modern translation, not the manuscript's words.

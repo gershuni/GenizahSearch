@@ -171,8 +171,8 @@ def test_the_field_gives_way_to_a_magnifying_glass_and_no_tab_name_is_cut(made):
     assert kinds == sorted(kinds) and set(kinds) == {"field", "glass"}                   # one change, and no going back
     fields = [width for kind, width, _site in seen if kind == "field"]
     assert fields == sorted(fields, reverse=True) and fields[0] > fields[-1] > 100       # it narrows before that
-    # the website's name goes first, and is there again in a wide window
-    assert seen[0][2] and not any(site for _kind, width, site in seen if width < fields[0])
+    # the website's name goes first, and is there again in a wide window (or where the glass took less room than the field)
+    assert seen[0][2] and not any(site for kind, width, site in seen if kind == "field" and width < fields[0])
 
 
 def test_what_is_beside_it_may_change_its_width(made):

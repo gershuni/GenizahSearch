@@ -194,40 +194,6 @@ class TestApiEndpointGuards:
 
 
 # ---------------------------------------------------------------------------
-# browse_enrichment.py marc_bib short-circuit (line 503 area)
-# ---------------------------------------------------------------------------
-
-
-class TestBrowseEnrichmentMarcBib:
-    def test_marc_bib_empty_for_synthetic_branch_present(self):
-        """Branch-correctness: marc_bib assignment area has is_synthetic_sys_id
-        guard. The 503 line in the original is the cached.get('marc',...).get('bibliography', []);
-        post-fix, marc_bib must be reset to [] for synthetic before the cache read."""
-        path = os.path.join(ROOT, "web", "pages", "browse_enrichment.py")
-        with open(path, "r", encoding="utf-8") as f:
-            src = f.read()
-
-        assert "is_synthetic_sys_id" in src, \
-            "web/pages/browse_enrichment.py: is_synthetic_sys_id guard missing"
-        # Verify the marc_bib assignment is present
-        assert "marc_bib" in src, "marc_bib variable missing"
-        # Verify the synthetic short-circuit pattern: the synthetic guard appears
-        # before the cached.get('marc',...) read.
-        lines = src.splitlines()
-        for i, line in enumerate(lines):
-            if "cached.get('marc'" in line or 'cached.get("marc"' in line:
-                # Window the 5 preceding lines
-                window = "\n".join(lines[max(0, i - 8):i + 1])
-                assert "is_synthetic_sys_id" in window, (
-                    f"line {i+1}: cached.get('marc'...) not preceded by "
-                    f"is_synthetic_sys_id guard within 8 lines"
-                )
-                return  # found and verified — done
-        # If we never found the cached.get('marc'...) line, the test is stale —
-        # but acceptable as long as the marc_bib synthetic short-circuit exists.
-
-
-# ---------------------------------------------------------------------------
 # web/services.py defensive marker
 # ---------------------------------------------------------------------------
 
@@ -290,8 +256,8 @@ class TestUiBranchCorrectness:
     SITES = [
         # web/pages/browse.py — KTIV link sites + marc_bib + auto-default
         ("web/pages/browse.py", r"PNX_MANUSCRIPTS\{page\.sys_id\}", 8),
-        # web/pages/browse_enrichment.py — marc_bib
-        ("web/pages/browse_enrichment.py", r"cached\.get\(['\"]marc['\"]", 8),
+        # web/pages/browse_info.py — the National Library's record, for the bibliography
+        ("web/pages/browse_info.py", r"meta = dict\(.*nli_cache", 2),
         # web/pages/search_results.py
         ("web/pages/search_results.py", r"/api/nli_image_by_sysid/\{sys_id\}", 10),
         # web/components/bibliography_dialog.py

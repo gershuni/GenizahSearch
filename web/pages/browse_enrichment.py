@@ -3,7 +3,7 @@
 Browse Enrichment Functions
 
 Extracted from web/pages/browse.py. Holds the BrowsePageRefs dataclass and the three
-enrichment functions (load_enrichment, update_enrichment_sections, populate_bib_catalog_buttons).
+enrichment functions (load_enrichment, update_enrichment_sections, populate_similarity_button).
 
 Each function that was a closure in create_browse_page() now takes explicit
 state and refs parameters instead of capturing them via closure.
@@ -32,6 +32,7 @@ from web.pages.browse_editions import claim_target, keep_target, resolve_target,
 from web.page_count import apply_page_count, count_pages
 from web.safe_storage import safe_user_get, safe_user_set
 from shared.synthetic_sys_id import is_synthetic_sys_id
+from shared.text_corrections import published_text
 from shared.url_hosts import CAMBRIDGE_HOSTS, is_on_host
 
 #: Per-user: has this reader OPENED the connections panel at least once? Drives
@@ -300,14 +301,8 @@ async def load_enrichment(state: BrowseState, refs: BrowsePageRefs, page, genera
             from shared.fjms_service import get_fjms_service
             fjms = get_fjms_service(thread_safe=True)
             if fjms.is_available():
-                result = {
-                    'catalog_records': fjms.get_catalog_records(_page_sys_id),
-                    'domains': fjms.get_domains(_page_sys_id),
-                    'bibliography': fjms.get_bibliography(_page_sys_id),
-                    'source_names': fjms.get_source_names(_page_sys_id),
-                    'catalog_refs': fjms.get_catalog_refs(_page_sys_id),
-                    'has_measurements': fjms.has_measurements(_page_sys_id),
-                }
+                # The catalogues, the bibliography and the rest are read by Info, when it is open
+                result = {}
                 # Visual Similarity availability check
                 try:
                     from shared.visual_similarity_service import get_vs_service
@@ -835,6 +830,7 @@ def update_enrichment_sections(state: BrowseState, refs: BrowsePageRefs):
                     pgp_transcription=state.pgp_transcription,
                     all_sources=state.all_sources,
                     full_original_text=getattr(state, 'fgp_full_htr_text', None),
+                    published=published_text(page.uid),
                     # Search-scoped phrase from the
                     # `/browse?highlight=` deep link, when present.
                     # Same folio scoping as browse.py: the phrase applies only
@@ -876,10 +872,10 @@ def update_enrichment_sections(state: BrowseState, refs: BrowsePageRefs):
                     label=tr('Joins'),  # named on the page's bar, like the facts beside it
                 )
 
-    # Bibliography & Catalog buttons
-    bib_catalog_container = refs.enrichment_refs.get('bib_catalog_container')
-    if bib_catalog_container:
-        populate_bib_catalog_buttons(bib_catalog_container, state, state.current_page)
+    # Visual Similarity
+    similarity_container = refs.enrichment_refs.get('similarity_container')
+    if similarity_container:
+        populate_similarity_button(similarity_container, state, state.current_page)
 
     # The discovery connections panel -- the FIFTH placeholder,
     # filled on the same staleness-guarded path as the four above.
@@ -1127,8 +1123,9 @@ def update_discovery_panel_section(state: BrowseState, refs: BrowsePageRefs):
                                            highlight_new=highlight_new)
 
 
-def populate_bib_catalog_buttons(container, state: BrowseState, page):
-    """Populate bibliography and catalog buttons in the page navigation pane.
+def populate_similarity_button(container, state: BrowseState, page):
+    """Visual Similarity on the page's bar. The catalogues, the bibliographies and the measurements, which had
+    buttons beside it, are in Info (web/pages/browse_info.py).
 
     Called both inline (if enrichment already loaded) and from
     update_enrichment_sections (deferred enrichment Phase B).
@@ -1136,84 +1133,15 @@ def populate_bib_catalog_buttons(container, state: BrowseState, page):
     if not page:
         return
     container.clear()
-
     fjms_data = state.fjms_data or {}
-    fjms_bib = fjms_data.get('bibliography', [])
-
-    # NLI/Ktiv bibliography from crossref cache
-    marc_bib = []
-    # Synthetic sys_ids have no NLI MARC record — skip the cache
-    # read entirely so the bibliography panel doesn't render a "Bibliography Ktiv"
-    # chip with empty contents.
-    if not is_synthetic_sys_id(page.sys_id):
-        try:
-            from web.state import state as app_state
-            if app_state.meta_mgr and hasattr(app_state.meta_mgr, 'nli_cache'):
-                cached = app_state.meta_mgr.nli_cache.get(page.sys_id, {})
-                marc_bib = cached.get('marc', {}).get('bibliography', [])
-        except Exception:
-            pass  # Cache operation failed; continue without cached data
-
-    catalog_source_count = len(fjms_data.get('source_names', []))
-
-    has_meas = fjms_data.get('has_measurements', False)
-    has_vs = fjms_data.get('has_visual_suggestions', False)
-    if not fjms_bib and not marc_bib and catalog_source_count == 0 and not has_meas and not has_vs:
+    if not fjms_data.get('has_visual_suggestions', False):
         return
-
-    from web.components.bibliography_dialog import create_fjms_bibliography_dialog, create_nli_bibliography_dialog
-    from web.components.catalog_dialog import show_catalog_dialog
-
-    bib_chip_style = 'border: 1.5px solid #7e57c2; border-radius: 12px; min-height: 22px; color: #7e57c2; font-weight: 600;'
-    catalog_chip_style = 'border: 1.5px solid #5c6bc0; border-radius: 12px; min-height: 22px; color: #5c6bc0; font-weight: 600;'
-
+    from web.components.visual_similarity_dialog import show_visual_similarity_dialog
+    vs_chip_style = 'border: 1.5px solid #ef6c00; border-radius: 12px; min-height: 22px; color: #ef6c00;'
+    vs_count = fjms_data.get('visual_suggestion_count', 0)
     with container:
-        if fjms_bib:
-            fjms_dlg = create_fjms_bibliography_dialog(
-                fjms_bib, page.sys_id,
-                shelfmark=page.shelfmark or '',
-            )
-            ui.button(
-                f'{tr("Bib. FJMS")} ({len(fjms_bib)})',
-                icon='menu_book',
-                on_click=fjms_dlg.open,
-            ).props('flat dense size=sm no-caps').classes('text-xs px-2 py-0 browse-icon-wide').style(bib_chip_style)
-        if marc_bib:
-            nli_dlg = create_nli_bibliography_dialog(
-                marc_bib, page.sys_id,
-                shelfmark=page.shelfmark or '',
-            )
-            ui.button(
-                f'{tr("Bib. Ktiv")} ({len(marc_bib)})',
-                icon='menu_book',
-                on_click=nli_dlg.open,
-            ).props('flat dense size=sm no-caps').classes('text-xs px-2 py-0 browse-icon-wide').style(bib_chip_style)
-        if catalog_source_count > 0:
-            ui.button(
-                f'{tr("Catalog rec.")} ({catalog_source_count})',
-                icon='info',
-                on_click=lambda s=page.sys_id, sm=page.shelfmark or '': show_catalog_dialog(s, sm),
-            ).props('flat dense size=sm no-caps').classes('text-xs px-2 py-0 browse-icon-wide').style(catalog_chip_style)
-
-        # Measurements button (teal chip, distinct from catalog indigo and bib purple)
-        if has_meas:
-            from web.components.measurements_dialog import show_measurements_dialog
-            measurements_chip_style = 'border: 1.5px solid #00897b; border-radius: 12px; min-height: 22px; color: #00897b; font-weight: 600;'
-            _meas_side = 'recto' if page.p_num == 1 else 'verso'
-            ui.button(
-                f'{tr("Measurements")}',
-                icon='straighten',
-                on_click=lambda s=page.sys_id, sm=page.shelfmark or '', side=_meas_side: show_measurements_dialog(s, sm, image_side=side),
-            ).props('flat dense size=sm no-caps').classes('text-xs px-2 py-0 browse-icon-wide').style(measurements_chip_style)
-
-        # Visual Similarity chip (orange, distinct from other enrichment colors)
-        has_vs = fjms_data.get('has_visual_suggestions', False)
-        if has_vs:
-            from web.components.visual_similarity_dialog import show_visual_similarity_dialog
-            vs_chip_style = 'border: 1.5px solid #ef6c00; border-radius: 12px; min-height: 22px; color: #ef6c00;'
-            vs_count = fjms_data.get('visual_suggestion_count', 0)
-            ui.button(
-                f'{tr("Visual Similarity")} ({vs_count})',
-                icon='compare',
-                on_click=lambda s=page.sys_id, sm=page.shelfmark or '': show_visual_similarity_dialog(s, sm),
-            ).props('flat dense size=sm no-caps').classes('text-xs px-2 py-0 browse-icon-wide').style(vs_chip_style)
+        ui.button(
+            f'{tr("Visual Similarity")} ({vs_count})',
+            icon='compare',
+            on_click=lambda s=page.sys_id, sm=page.shelfmark or '': show_visual_similarity_dialog(s, sm),
+        ).props('flat dense size=sm no-caps').classes('text-xs px-2 py-0 browse-icon-wide').style(vs_chip_style)

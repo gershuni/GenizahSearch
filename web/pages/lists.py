@@ -42,6 +42,7 @@ from web.tool_icons import tool_icon
 from web.user_lists import localize_list_name
 from shared.lists_manager import ListsManager
 from shared.shelfmark_tree_limits import limit_for, refusal_message
+from shared.shown_shelfmark import former_of, shown_now
 from web.auth_state import GlobalAuthState, create_login_dialog
 from web.client_guard import client_gone
 from genizah_core import get_library_display
@@ -146,7 +147,7 @@ def list_item_view(item_id: str, item: dict, meta_mgr) -> dict:
     ``display_shelfmark``: the same after the library's name, as the edit dialog names it.
     """
     sys_id = item.get('sys_id', item_id)
-    shelfmark = item.get('shelfmark', 'Unknown')
+    shelfmark = shown_now(sys_id, item.get('shelfmark', 'Unknown'))
     title = item.get('title', '') or ''
     page = item.get('page')
     if not shelfmark or shelfmark == 'Unknown':
@@ -169,7 +170,7 @@ def list_item_view(item_id: str, item: dict, meta_mgr) -> dict:
         'catalogue_shelfmark': catalogue_shelfmark, 'display_shelfmark': display_shelfmark,
         'library_code': library_code, 'library_name': library_name, 'title': title,
         'note': note, 'tags': tags, 'browse_url': list_item_browse_url(sys_id, page),
-        'search_text': ' '.join(str(x) for x in (shelfmark, library_name, title, note, *tags) if x).casefold(),
+        'search_text': ' '.join(str(x) for x in (shelfmark, former_of(sys_id), library_name, title, note, *tags) if x).casefold(),
     }
 
 
@@ -519,7 +520,7 @@ def create_lists_page():
                 else:
                     ui.notify(tr('Lists manager not available'), type='negative')
 
-            list_name.on('keydown.enter', create_list)
+            list_name.on('keydown.enter', create_list).props('enterkeyhint=done')
             with ui.row().classes('w-full justify-end gap-2 mt-4'):
                 ui.button(tr('Cancel'), on_click=dialog.close).props('flat no-caps')
                 ui.button(tr('Create'), on_click=create_list).props('unelevated no-caps color=primary')
@@ -863,7 +864,7 @@ def create_lists_page():
                     except (TypeError, ValueError):
                         count = 0
                 project = projects.get(str(lst.get('project_id'))) if lst.get('project_id') else None
-                tile = ui.element('div').classes('lists-tile').props('role=button tabindex=0 data-tour=lists-preview')
+                tile = ui.element('div').classes('lists-tile').props('role=button tabindex=0')
                 tile.style(f'--list-colour: {colour};')
 
                 async def _open(_e=None, lid=list_id, mgr=lists_mgr, threaded=snap):
@@ -1350,7 +1351,7 @@ def create_lists_page():
                         ).props(f'dense aria-label="{tr("Choose")}: {view["shelfmark"]}"').classes('lists-item-check')
                         page_state.checks.append(check)
                         main = ui.element('div').classes('lists-item-main').props(
-                            f'role=button tabindex=0 data-tour=lists-preview aria-label="{tr("Preview")}: {view["shelfmark"]}"')
+                            f'role=button tabindex=0 aria-label="{tr("Preview")}: {view["shelfmark"]}"')
 
                         async def _preview(_e=None, i=index):
                             await show_preview(i)

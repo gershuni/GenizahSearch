@@ -13,6 +13,8 @@ rather than raising exceptions.
 import logging
 from typing import Optional, List, Dict, Any
 
+from shared.same_manuscript import of_manuscript
+
 logger = logging.getLogger(__name__)
 
 
@@ -51,9 +53,9 @@ def get_pending_corrections_for_page(
         return []
 
     try:
-        response = client.table('corrections').select(
+        response = of_manuscript(client.table('corrections').select(
             'id, corrected_text, status, created_at, notes, original_text'
-        ).eq('sys_id', sys_id).eq(
+        ), sys_id).eq(
             'page_number', page_number
         ).eq('author_id', user_id).in_(
             'status', ['draft', 'pending', 'under_review']

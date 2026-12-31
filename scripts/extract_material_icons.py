@@ -29,7 +29,7 @@ FAMILY = "Material Icons Outlined"
 # The Material names the desktop draws, by the website's name for each (``ui.icon('save')``).
 NAMES = (
     "account_circle", "add_link", "anchor", "arrow_downward", "arrow_upward", "auto_stories", "block",
-    "brightness_6", "cancel", "category", "check_circle", "chevron_left", "chevron_right", "close", "comment", "compare", "compare_arrows",
+    "brightness_6", "cancel", "category", "check_circle", "chevron_left", "chevron_right", "close", "comment", "compare", "compare_arrows", "difference",
     "content_copy", "contrast", "crop", "crop_rotate", "delete", "density_medium", "description", "download", "edit", "edit_note",
     "expand_less", "expand_more", "explore", "fact_check", "filter_alt", "flip_to_back", "flip_to_front", "folder", "format_line_spacing", "format_quote", "fullscreen",
     "grid_view", "help_center", "help_outline", "highlight_alt", "history", "home", "hourglass_top", "image", "info", "invert_colors",

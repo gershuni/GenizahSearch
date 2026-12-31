@@ -5,9 +5,10 @@ from PyQt6.QtWidgets import (
     QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton,
     QTableWidget, QTableWidgetItem, QTextBrowser, QVBoxLayout,
 )
-from PyQt6.QtCore import Qt, QUrl
-from PyQt6.QtGui import QDesktopServices, QPalette
+from PyQt6.QtCore import QEvent, Qt, QUrl
+from PyQt6.QtGui import QDesktopServices, QFontMetricsF, QPalette, QTextLength, QTextTable
 
+from desktop import theme
 from genizah_core import CURRENT_LANG, load_app_config, tr
 from shared.synthetic_sys_id import is_synthetic_sys_id
 
@@ -212,6 +213,24 @@ class FjmsBibliographyDialog(QDialog):
             self.detail_panel.setVisible(False)
 
 
+def shares(wanted: list, room: float, least: float) -> list:
+    """*room* among columns that would each fit their text in *wanted*: what is over goes to all alike; where it is
+    short, those that ask for little have it, and the others share the rest. None is narrower than *least*."""
+    if not wanted:
+        return []
+    wanted = [max(least, one) for one in wanted]
+    over = room - sum(wanted)
+    if over >= 0:
+        return [one + over / len(wanted) for one in wanted]
+    level, left, narrow = 0.0, room, sorted(wanted)
+    for n, one in enumerate(narrow):
+        level = left / (len(narrow) - n)
+        if one > level:
+            break
+        left -= one
+    return [min(one, max(least, level)) for one in wanted]
+
+
 class FjmsCatalogDialog(QDialog):
     """Dialog showing FJMS catalog records with multi-team scholarly descriptions.
 
@@ -219,13 +238,19 @@ class FjmsCatalogDialog(QDialog):
     teams as columns, fields as rows, grouped into 5 labeled sections:
     1. Shelfmark Description  2. Content Description  3. Script Description
     4. Format Description  5. Miscellaneous
+
+    The window opens as large as its table, up to most of the screen, and the table's columns fill it.
     """
+
+    #: The least width of a catalogue's column, and the most that the window opens with for one.
+    COLUMN_LEAST, COLUMN_MOST = 170, 460
+    #: How much of the screen the window may open on, across and down.
+    OF_SCREEN = (0.92, 0.86)
 
     def __init__(self, detail: dict, sys_id: str = '', shelfmark: str = '', parent=None):
         super().__init__(parent)
         self.setWindowTitle(f'{tr("Catalog Records")} \u2014 {shelfmark}' if shelfmark else tr('Catalog Records'))
-        self.setMinimumSize(800, 500)
-        self.resize(900, 650)
+        self.setMinimumSize(420, 260)
         self._detail = detail
         self._shelfmark = shelfmark or ''
         self.sys_id = sys_id or ''
@@ -238,7 +263,7 @@ class FjmsCatalogDialog(QDialog):
         palette = QApplication.palette()
         is_dark = palette.color(QPalette.ColorRole.Window).lightness() < 128
         header_color = '#bb86fc' if is_dark else '#6c3483'
-        header = QLabel(f'<h3 style="color: {header_color};">{tr("Catalog Records")} \u2014 {shelfmark}</h3>')
+        self._header = header = QLabel(f'<h3 style="color: {header_color};">{tr("Catalog Records")} \u2014 {shelfmark}</h3>')
         layout.addWidget(header)
 
         # Content browser — rely on app-level RTL layout direction for Hebrew.
@@ -247,6 +272,7 @@ class FjmsCatalogDialog(QDialog):
         self.text_browser = QTextBrowser()
         self.text_browser.setOpenExternalLinks(False)
         self.text_browser.anchorClicked.connect(self._on_anchor_clicked)
+        self.text_browser.viewport().installEventFilter(self)
         self.text_browser.setHtml(self._build_html(detail, shelfmark=shelfmark or ''))
         layout.addWidget(self.text_browser)
 
@@ -257,6 +283,76 @@ class FjmsCatalogDialog(QDialog):
         close_btn.clicked.connect(self.accept)
         btn_row.addWidget(close_btn)
         layout.addLayout(btn_row)
+        self._to_size(close_btn)
+
+    # -- the table's size, and the window's ---------------------------------------------------------
+
+    def _table(self):
+        """The table in the text, or None where there is nothing to compare."""
+        return next((frame for frame in self.text_browser.document().rootFrame().childFrames()
+                     if isinstance(frame, QTextTable)), None)
+
+    def _wanted(self, table) -> list:
+        """How wide each column would be with every text of it in one line."""
+        wide = [0.0] * table.columns()
+        for row in range(table.rows()):
+            for column in range(table.columns()):
+                cell = table.cellAt(row, column)
+                if cell.columnSpan() > 1:
+                    break
+                block, last = cell.firstCursorPosition().block(), cell.lastCursorPosition().block()
+                while block.isValid():
+                    said = QFontMetricsF(block.begin().fragment().charFormat().font() if not block.begin().atEnd()
+                                         else self.text_browser.font())
+                    wide[column] = max(wide[column], said.horizontalAdvance(block.text()))
+                    if block == last:
+                        break
+                    block = block.next()
+        return [one + 2 * self.PAD + 2 for one in wide]
+
+    PAD = 8
+
+    def _fit(self, room: float) -> None:
+        """The columns, over *room*: the fields' names as wide as they are, the catalogues over the rest."""
+        table = self._table()
+        if table is None:
+            return
+        wanted = self._wanted(table)
+        names = len(wanted) - 1 if CURRENT_LANG == 'he' else 0
+        catalogues = [one for n, one in enumerate(wanted) if n != names]
+        widths = shares(catalogues, room - 2 * self.text_browser.document().documentMargin() - wanted[names],
+                        self.COLUMN_LEAST)
+        widths.insert(names, wanted[names])
+        layout = table.format()
+        layout.setColumnWidthConstraints([QTextLength(QTextLength.Type.FixedLength, int(one)) for one in widths])
+        table.setFormat(layout)
+
+    def _to_size(self, close_btn) -> None:
+        """The window as large as its table, and no larger than its part of the screen."""
+        frame = 2 * self.text_browser.frameWidth()
+        bar = self.text_browser.verticalScrollBar().sizeHint().width()
+        margins, spacing = self.layout().contentsMargins(), self.layout().spacing()
+        across = margins.left() + margins.right() + frame + bar
+        down = (margins.top() + margins.bottom() + frame + 2 * spacing
+                + self._header.sizeHint().height() + close_btn.sizeHint().height())
+        screen = (self.parentWidget() or self).screen().availableGeometry()
+        table, document = self._table(), self.text_browser.document()
+        room = 480.0
+        if table is not None:
+            wanted = self._wanted(table)
+            names = len(wanted) - 1 if CURRENT_LANG == 'he' else 0
+            room = wanted[names] + 2 * document.documentMargin() + sum(
+                min(self.COLUMN_MOST, max(self.COLUMN_LEAST, one)) for n, one in enumerate(wanted) if n != names)
+        room = min(max(room, 560.0), screen.width() * self.OF_SCREEN[0] - across)
+        self._fit(room)
+        document.setTextWidth(room)
+        self.resize(int(room) + across + 1, int(min(document.size().height() + down + 2, screen.height() * self.OF_SCREEN[1])))
+
+    def eventFilter(self, watched, event):  # noqa: N802 - Qt API
+        if event.type() == QEvent.Type.Resize and event.oldSize().width() != event.size().width() \
+                and watched is self.text_browser.viewport():
+            self._fit(event.size().width())
+        return super().eventFilter(watched, event)
 
     def _on_anchor_clicked(self, url):
         """Handle anchor clicks: toggle translation or open external links."""
@@ -266,6 +362,7 @@ class FjmsCatalogDialog(QDialog):
             self._cat_toggle_state[field_key] = not self._cat_toggle_state.get(field_key, False)
             scroll_pos = self.text_browser.verticalScrollBar().value()
             self.text_browser.setHtml(self._build_html(self._detail, shelfmark=self._shelfmark))
+            self._fit(self.text_browser.viewport().width())
             self.text_browser.verticalScrollBar().setValue(scroll_pos)
         elif url_str.startswith('http'):
             from PyQt6.QtGui import QDesktopServices
@@ -348,30 +445,12 @@ class FjmsCatalogDialog(QDialog):
         if num_teams == 0 and not free_descriptions and not full_texts:
             return f'<p style="color: {c["muted"]};">No catalog data available</p>'
 
-        # Calculate column widths for table-layout:fixed
-        label_width = 130
-        team_col_width = max(150, (700 - label_width) // max(num_teams, 1)) if num_teams > 0 else 150
-
+        near = 'right' if is_heb else 'left'
         html_parts = []
         html_parts.append(
-            f'<table style="width:100%; border-collapse:collapse; table-layout:fixed; '
-            f'font-family:Arial; font-size:13px; color:{c["text"]};">'
+            f'<table width="100%" cellspacing="0" style="border-collapse:collapse; '
+            f'font-size:{theme.text_pt(0.75):.1f}pt; color:{c["text"]};">'
         )
-        # Column width definitions — RTL: reverse column order (team cols first,
-        # label last) so Hebrew readers see labels on the right.  Qt handles
-        # text alignment within cells automatically via app-level RTL.
-        if num_teams > 0:
-            html_parts.append('<colgroup>')
-            if is_heb:
-                for _ in teams:
-                    html_parts.append(f'<col style="width:{team_col_width}px;"/>')
-                html_parts.append(f'<col style="width:{label_width}px;"/>')
-            else:
-                html_parts.append(f'<col style="width:{label_width}px;"/>')
-                for _ in teams:
-                    html_parts.append(f'<col style="width:{team_col_width}px;"/>')
-            html_parts.append('</colgroup>')
-
         if num_teams > 0:
             # === Team header row ===
             team_ths = []
@@ -381,9 +460,8 @@ class FjmsCatalogDialog(QDialog):
                 if is_heb and header_name == team["source_name"] and team.get("source_name_heb"):
                     header_name = team["source_name_heb"]
                 team_ths.append(
-                    f'<th style="padding:8px; border-bottom:2px solid {c["header_border"]}; '
-                    f'overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="{header_name}">'
-                    f'{header_name}</th>'
+                    f'<th align="{near}" valign="bottom" style="padding:{self.PAD}px; '
+                    f'border-bottom:2px solid {c["header_border"]};">{header_name}</th>'
                 )
             empty_th = f'<th style="padding:8px;"></th>'
             html_parts.append('<tr>')
@@ -715,7 +793,7 @@ class FjmsCatalogDialog(QDialog):
                                 dim = f"{self._fmt_num(sx)} \u00d7 {self._fmt_num(sy)}"
                                 if isx and isy:
                                     dim += f" ({tr('Inner Size')}: {self._fmt_num(isx)} \u00d7 {self._fmt_num(isy)})"
-                                dim += " mm"
+                                dim += f" {tr('cm')}"
                                 size_parts.append(dim)
                 size_parts = self._dedup_preserve_order(size_parts)
                 size_vals.append('; '.join(size_parts) if size_parts else '')
@@ -852,14 +930,19 @@ class FjmsCatalogDialog(QDialog):
         if _trans_svc:
             _trans_svc.close()
 
-        return '\n'.join(html_parts)
+        # A section that no catalogue says anything in has no heading either
+        parts = [part for part in html_parts if part]
+        return '\n'.join(part for part, after in zip(parts, parts[1:] + [''])
+                         if not (part.startswith(self.SECTION) and (after.startswith(self.SECTION) or after == '</table>')))
+
+    SECTION = '<tr class="section">'
 
     def _section_row(self, title: str, colspan: int) -> str:
         """Build a section header row."""
         c = self._colors
         return (
-            f'<tr><td colspan="{colspan}" style="background:{c["section_bg"]}; font-weight:bold; '
-            f'padding:8px; color:{c["section_text"]}; font-size:13px;">{title}</td></tr>'
+            f'{self.SECTION}<td colspan="{colspan}" style="background:{c["section_bg"]}; font-weight:bold; '
+            f'padding:6px 8px; color:{c["section_text"]};">{title}</td></tr>'
         )
 
     @staticmethod
@@ -891,14 +974,15 @@ class FjmsCatalogDialog(QDialog):
         if not any(v for v in values):
             return ''
         c = self._colors
-        label_cell = f'<td style="padding:6px 8px; font-weight:bold; color:{c["label"]}; vertical-align:top; word-wrap:break-word; overflow-wrap:break-word;">{label}</td>'
+        side = 'align="right"' if is_heb else 'align="left"'
+        label_cell = f'<td {side} style="padding:6px 8px; font-weight:bold; color:{c["label"]}; vertical-align:top;">{label}</td>'
         value_cells = []
         for val in values:
             display = str(val).strip() if val else '\u2014'
-            style = f'padding:6px 8px; border-bottom:1px solid {c["border"]}; vertical-align:top; word-wrap:break-word; overflow-wrap:break-word;'
+            style = f'padding:6px 8px; border-bottom:1px solid {c["border"]}; vertical-align:top;'
             if not val:
                 style += f' color:{c["muted"]};'
-            value_cells.append(f'<td style="{style}">{display}</td>')
+            value_cells.append(f'<td {side} style="{style}">{display}</td>')
         if is_heb:
             return '<tr>' + ''.join(value_cells) + label_cell + '</tr>'
         return '<tr>' + label_cell + ''.join(value_cells) + '</tr>'
@@ -941,417 +1025,3 @@ class FjmsCatalogDialog(QDialog):
         if s.endswith('.0'):
             return s[:-2]
         return s
-
-
-class FjmsMeasurementsDialog(QDialog):
-    """Dialog showing physical measurements for a manuscript.
-
-    Displays catalog dimensions, computed per-image measurements (page size,
-    margins, line count, text density), and blank image fragment dimensions.
-    """
-
-    def __init__(self, data: dict, sys_id: str = '', shelfmark: str = '', parent=None, image_side: str = None):
-        import html as html_module
-        super().__init__(parent)
-        self._image_side = image_side
-        self.setWindowTitle(f'{tr("Measurements")} \u2014 {shelfmark}' if shelfmark else tr('Measurements'))
-        self.setMinimumSize(700, 450)
-        self.resize(800, 600)
-
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(10, 10, 10, 10)
-
-        # Header with teal color (dark mode aware)
-        palette = QApplication.palette()
-        is_dark = palette.color(QPalette.ColorRole.Window).lightness() < 128
-        header_color = '#4db6ac' if is_dark else '#00695c'
-        header = QLabel(f'<h3 style="color: {header_color};">{tr("Measurements")} \u2014 {html_module.escape(shelfmark)}</h3>')
-        layout.addWidget(header)
-
-        # Content browser
-        browser = QTextBrowser()
-        browser.setOpenExternalLinks(False)
-        layout.addWidget(browser)
-
-        html_content = self._build_html(data, is_dark)
-        browser.setHtml(html_content)
-
-        # Close button
-        btn_row = QHBoxLayout()
-        btn_row.addStretch()
-        close_btn = QPushButton(tr("Close"))
-        close_btn.clicked.connect(self.accept)
-        btn_row.addWidget(close_btn)
-        layout.addLayout(btn_row)
-
-    def _build_html(self, data: dict, is_dark: bool) -> str:
-        """Build HTML content for the measurements dialog."""
-        import html as html_module
-
-        text_color = '#e0e0e0' if is_dark else '#333333'
-        border_color = '#555' if is_dark else '#ddd'
-        header_bg = '#1a3a3a' if is_dark else '#e0f2f1'
-        header_fg = '#4db6ac' if is_dark else '#00695c'
-        alt_bg = '#1e1e1e' if is_dark else '#fafafa'
-
-        css = f"""
-        <style>
-        body {{ color: {text_color}; font-size: 13px; }}
-        h4 {{ color: {header_fg}; margin: 16px 0 8px 0; padding: 6px 10px;
-              background: {header_bg}; border-radius: 4px; }}
-        table {{ border-collapse: collapse; width: 100%; margin-bottom: 12px; }}
-        th, td {{ border: 1px solid {border_color}; padding: 5px 8px; text-align: left; }}
-        th {{ background: {header_bg}; color: {header_fg}; font-weight: bold; }}
-        tr:nth-child(even) {{ background: {alt_bg}; }}
-        .dim {{ font-weight: 600; }}
-        .muted {{ color: {'#888' if is_dark else '#999'}; font-style: italic; }}
-        </style>
-        """
-
-        summary = data.get("summary")
-        catalog_sizes = data.get("catalog_sizes", [])
-        computed = data.get("computed", [])
-        extra_info = data.get("extra_info", [])
-        blank_images = data.get("blank_images", [])
-
-        # Filter per-image computed data to current side when specified
-        # Note: blank_images don't have Image_Side in the DB, so don't filter them
-        if self._image_side and computed:
-            side_lower = self._image_side.lower()
-            computed = [r for r in computed if side_lower in str(r.get("Image_Side", "")).lower()]
-
-        parts = [css]
-
-        if not summary and not catalog_sizes and not computed and not blank_images:
-            parts.append(f'<p class="muted">{html_module.escape(tr("No measurement data available"))}</p>')
-            return ''.join(parts)
-
-        # Section 1: Summary
-        if summary:
-            parts.append(f'<h4>{html_module.escape(tr("Physical Measurements"))}</h4>')
-            parts.append('<table>')
-
-            cw = summary.get("catalog_width_cm")
-            ch = summary.get("catalog_height_cm")
-            if cw is not None and ch is not None:
-                parts.append(f'<tr><th>{html_module.escape(tr("Catalog Dimensions"))}</th>'
-                             f'<td class="dim">{float(cw):.1f} \u00d7 {float(ch):.1f} cm</td></tr>')
-
-            ciw = summary.get("catalog_inner_width_cm")
-            cih = summary.get("catalog_inner_height_cm")
-            if ciw is not None and cih is not None:
-                parts.append(f'<tr><th>{html_module.escape(tr("Catalog Dimensions"))} ({html_module.escape(tr("Inner"))})</th>'
-                             f'<td class="dim">{float(ciw):.1f} \u00d7 {float(cih):.1f} cm</td></tr>')
-
-            min_w = summary.get("min_computed_width_cm")
-            max_w = summary.get("max_computed_width_cm")
-            min_h = summary.get("min_computed_height_cm")
-            max_h = summary.get("max_computed_height_cm")
-            if min_w is not None and max_w is not None:
-                if abs(float(min_w) - float(max_w)) < 0.05 and abs(float(min_h) - float(max_h)) < 0.05:
-                    range_str = f'{float(min_w):.1f} \u00d7 {float(min_h):.1f} cm'
-                else:
-                    range_str = (f'{tr("Width")}: {float(min_w):.1f}-{float(max_w):.1f} cm, '
-                                 f'{tr("Height")}: {float(min_h):.1f}-{float(max_h):.1f} cm')
-                parts.append(f'<tr><th>{html_module.escape(tr("Computed Dimensions"))}</th>'
-                             f'<td class="dim">{html_module.escape(range_str)}</td></tr>')
-
-            material = summary.get("material")
-            if material:
-                parts.append(f'<tr><th>{html_module.escape(tr("Material"))}</th>'
-                             f'<td>{html_module.escape(tr(str(material)))}</td></tr>')
-
-            size_cat = summary.get("size_category")
-            if size_cat:
-                parts.append(f'<tr><th>{html_module.escape(tr("Size Category"))}</th>'
-                             f'<td>{html_module.escape(str(size_cat))}</td></tr>')
-
-            min_lines = summary.get("min_num_lines")
-            max_lines = summary.get("max_num_lines")
-            avg_lines = summary.get("avg_num_lines")
-            if min_lines is not None and max_lines is not None:
-                if min_lines == max_lines:
-                    lines_str = str(int(min_lines))
-                else:
-                    lines_str = f"{int(min_lines)}-{int(max_lines)}"
-                if avg_lines is not None:
-                    lines_str += f" ({tr('avg')}: {float(avg_lines):.1f})"
-                parts.append(f'<tr><th>{html_module.escape(tr("Lines"))}</th>'
-                             f'<td>{html_module.escape(lines_str)}</td></tr>')
-
-            avg_density = summary.get("avg_text_density")
-            if avg_density is not None:
-                parts.append(f'<tr><th>{html_module.escape(tr("Text Density"))}</th>'
-                             f'<td>{float(avg_density):.1f} {html_module.escape(tr("per 10cm"))}</td></tr>')
-
-            parts.append('</table>')
-
-        # Section 2: Catalog Sizes
-        if catalog_sizes:
-            parts.append(f'<h4>{html_module.escape(tr("Catalog Dimensions"))}</h4>')
-            parts.append('<table><tr><th>{}</th><th>{}</th><th>{}</th><th>{}</th></tr>'.format(
-                html_module.escape(tr("Page Size")),
-                html_module.escape(tr("Written Area")),
-                html_module.escape(tr("Margins")),
-                html_module.escape(tr("Material")),
-            ))
-            for sz in catalog_sizes:
-                sx = sz.get("SizeX_cm")
-                sy = sz.get("SizeY_cm")
-                isx = sz.get("InnerSizeX_cm")
-                isy = sz.get("InnerSizeY_cm")
-                scope = html_module.escape(str(sz.get("Measurement_Scope") or ""))
-                unit = html_module.escape(str(sz.get("SizeUnit") or "cm"))
-
-                outer = f'{float(sx):.1f} \u00d7 {float(sy):.1f} {unit}' if sx and sy else '\u2014'
-                inner = f'{float(isx):.1f} \u00d7 {float(isy):.1f} {unit}' if isx and isy else '\u2014'
-                parts.append(f'<tr><td class="dim">{outer}</td><td>{inner}</td>'
-                             f'<td>{scope}</td><td>{unit}</td></tr>')
-            parts.append('</table>')
-
-        # Section 3: Computed Measurements
-        if computed:
-            parts.append(f'<h4>{html_module.escape(tr("Computed Dimensions"))}</h4>')
-
-            # Group by Image_Side
-            side_groups = {}
-            ei_map = {ei.get("FGP"): ei for ei in extra_info if ei.get("FGP")}
-            for row in computed:
-                side = row.get("Image_Side") or "Unknown"
-                side_groups.setdefault(side, []).append(row)
-
-            for side, rows in side_groups.items():
-                side_label = tr("Recto") if "recto" in str(side).lower() else (
-                    tr("Verso") if "verso" in str(side).lower() else html_module.escape(str(side)))
-                parts.append(f'<p><b>{side_label}</b></p>')
-                parts.append('<table><tr>'
-                             f'<th>FGP</th>'
-                             f'<th>{html_module.escape(tr("Page Size"))}</th>'
-                             f'<th>{html_module.escape(tr("Written Area"))}</th>'
-                             f'<th>{html_module.escape(tr("Margins"))} (cm)</th>'
-                             f'<th>{html_module.escape(tr("Lines"))}</th>'
-                             f'<th>{html_module.escape(tr("Text Density"))}</th>'
-                             f'<th>{html_module.escape(tr("DPI Quality"))}</th>'
-                             '</tr>')
-
-                for row in rows:
-                    fgp = row.get("FGP") or ""
-                    pw = row.get("Page_Width_cm")
-                    ph = row.get("Page_Height_cm")
-                    ww = row.get("Written_Width_cm")
-                    wh = row.get("Written_Height_cm")
-                    lm = row.get("Left_Margin_cm")
-                    rm = row.get("Right_Margin_cm")
-                    tm = row.get("Top_Margin_cm")
-                    bm = row.get("Bottom_Margin_cm")
-                    nl = row.get("Num_Lines")
-                    density = row.get("Text_Density_per10cm")
-                    dpi = row.get("DpiGrid")
-
-                    page_dim = f'{float(pw):.1f} \u00d7 {float(ph):.1f}' if pw and ph else '\u2014'
-                    written = f'{float(ww):.1f} \u00d7 {float(wh):.1f}' if ww and wh else '\u2014'
-
-                    margin_parts = []
-                    if tm is not None: margin_parts.append(f'\u2191{float(tm):.1f}')
-                    if bm is not None: margin_parts.append(f'\u2193{float(bm):.1f}')
-                    if lm is not None: margin_parts.append(f'\u2190{float(lm):.1f}')
-                    if rm is not None: margin_parts.append(f'\u2192{float(rm):.1f}')
-                    margins_str = ' '.join(margin_parts) if margin_parts else '\u2014'
-
-                    lines_str = str(int(nl)) if nl is not None else '\u2014'
-                    density_str = f'{float(density):.1f}' if density is not None else '\u2014'
-                    dpi_str = html_module.escape(tr("Grid calibrated")) if dpi and float(dpi) > 0 else html_module.escape(tr("Ruler only"))
-
-                    parts.append(f'<tr><td>{html_module.escape(str(fgp))}</td>'
-                                 f'<td class="dim">{page_dim}</td><td>{written}</td>'
-                                 f'<td>{margins_str}</td><td>{lines_str}</td>'
-                                 f'<td>{density_str}</td><td>{dpi_str}</td></tr>')
-                parts.append('</table>')
-
-        # Section 4: Blank Images
-        if blank_images:
-            parts.append(f'<h4>{html_module.escape(tr("Fragment Dimensions (no text block)"))}</h4>')
-            parts.append(f'<table><tr><th>FGP</th>'
-                         f'<th>{html_module.escape(tr("Page Size"))}</th>'
-                         f'<th>{html_module.escape(tr("Material"))}</th></tr>')
-            for bi in blank_images:
-                fgp = bi.get("FGP") or ""
-                fw = bi.get("Fragment_Width_cm")
-                fh = bi.get("Fragment_Height_cm")
-                not_whole = bi.get("IsNotWhole")
-                dim = f'{float(fw):.1f} \u00d7 {float(fh):.1f} cm' if fw and fh else '\u2014'
-                note = f' ({html_module.escape(tr("Incomplete fragment"))})' if not_whole else ''
-                parts.append(f'<tr><td>{html_module.escape(str(fgp))}</td>'
-                             f'<td class="dim">{dim}{note}</td><td></td></tr>')
-            parts.append('</table>')
-
-        return ''.join(parts)
-
-
-class NliBibliographyDialog(QDialog):
-    """NLI bibliography dialog with MARC 581 reference strings."""
-
-    def __init__(self, marc_strings, sys_id='', shelfmark='', parent=None):
-        super().__init__(parent)
-        from shared.fjms_service import _parse_marc_annotations, strip_marc_annotation_suffix, _ts_symbol
-        self.marc_strings = marc_strings
-        self.sys_id = sys_id
-        self._ts_symbol = _ts_symbol
-        self.setWindowTitle(f"{tr('Bibliography Ktiv')} \u2014 {shelfmark}" if shelfmark else tr('Bibliography Ktiv'))
-        self.setMinimumSize(900, 500)
-
-        # Pre-parse all MARC strings
-        self.parsed = []
-        for ms in marc_strings:
-            ann = _parse_marc_annotations(ms)
-            ref = strip_marc_annotation_suffix(ms)
-            self.parsed.append({
-                'reference': ref,
-                'raw': ms,
-                'mention_type': ann.get('mention_type', ''),
-                'has_image': ann.get('has_image', False),
-                'transcription': ann.get('transcription', ''),
-                'translation': ann.get('translation', ''),
-            })
-
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(10, 10, 10, 10)
-
-        # Filter row
-        filter_row = QHBoxLayout()
-        self.text_filter = QLineEdit()
-        self.text_filter.setPlaceholderText(tr('Filter references...'))
-        self.text_filter.textChanged.connect(self._filter_rows)
-        filter_row.addWidget(self.text_filter, 1)
-        self.type_combo = QComboBox()
-        for label, val in [(tr('All'), 'All'), (tr('Discussion'), 'Discussion'),
-                           (tr('Mentioned'), 'Mentioned'), (tr('Index'), 'Index')]:
-            self.type_combo.addItem(label, val)
-        self.type_combo.currentIndexChanged.connect(lambda _: self._filter_rows())
-        filter_row.addWidget(QLabel(tr('Type') + ':'))
-        filter_row.addWidget(self.type_combo)
-        layout.addLayout(filter_row)
-
-        check_row = QHBoxLayout()
-        self.chk_transcription = QCheckBox(tr('Has Transcription'))
-        self.chk_transcription.toggled.connect(self._filter_rows)
-        check_row.addWidget(self.chk_transcription)
-        self.chk_translation = QCheckBox(tr('Has Translation'))
-        self.chk_translation.toggled.connect(self._filter_rows)
-        check_row.addWidget(self.chk_translation)
-        self.chk_image = QCheckBox(tr('Has Image'))
-        self.chk_image.toggled.connect(self._filter_rows)
-        check_row.addWidget(self.chk_image)
-        check_row.addStretch()
-        layout.addLayout(check_row)
-
-        # Table: Reference, D, T, S, I
-        headers = [tr('Reference'), tr('col_D'), tr('col_T'), tr('col_S'), tr('col_I')]
-        self.table = QTableWidget(len(self.parsed), len(headers))
-        self.table.setHorizontalHeaderLabels(headers)
-        hdr_model = self.table.horizontalHeader().model()
-        for col_idx, tooltip in [(1, tr('Discussion')), (2, tr('Transcription')),
-                                  (3, tr('Translation')), (4, tr('Image'))]:
-            hdr_model.setHeaderData(col_idx, Qt.Orientation.Horizontal, tooltip, Qt.ItemDataRole.ToolTipRole)
-        self.table.setSortingEnabled(False)
-        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.horizontalHeader().setStretchLastSection(True)
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
-        self.table.verticalHeader().setVisible(False)
-        self.table.setAlternatingRowColors(True)
-        for col_idx in (1, 2, 3, 4):
-            self.table.setColumnWidth(col_idx, 36)
-
-        for row, pe in enumerate(self.parsed):
-            item0 = QTableWidgetItem(pe['reference'])
-            item0.setData(Qt.ItemDataRole.UserRole, row)
-            self.table.setItem(row, 0, item0)
-            self.table.setItem(row, 1, QTableWidgetItem('\u2713' if pe['mention_type'] == 'Discussion' else ''))
-            self.table.setItem(row, 2, QTableWidgetItem(_ts_symbol(pe['transcription'])))
-            self.table.setItem(row, 3, QTableWidgetItem(_ts_symbol(pe['translation'])))
-            self.table.setItem(row, 4, QTableWidgetItem('\u2713' if pe['has_image'] else ''))
-
-        self.table.resizeColumnsToContents()
-        for col_idx in (1, 2, 3, 4):
-            self.table.setColumnWidth(col_idx, 36)
-        self.table.setSortingEnabled(True)
-        self.table.currentCellChanged.connect(self._on_row_selected)
-        layout.addWidget(self.table, 1)
-
-        # Detail panel
-        self.detail_panel = QTextBrowser()
-        self.detail_panel.setMaximumHeight(80)
-        self.detail_panel.setVisible(False)
-        self.detail_panel.setStyleSheet("border: 1px solid #ccc; padding: 4px; font-size: 12px;")
-        layout.addWidget(self.detail_panel)
-
-        # Bottom row
-        bottom_row = QHBoxLayout()
-        # Synthetic sys_ids hide the KTIV button (no NLI Alma record)
-        if sys_id and not is_synthetic_sys_id(sys_id):
-            ktiv_url = f"https://www.nli.org.il/he/discover/manuscripts/hebrew-manuscripts/itempage?vid=KTIV&scope=KTIV&docId=PNX_MANUSCRIPTS{sys_id}"
-            btn_ktiv = QPushButton(tr('Open in KTIV'))
-            btn_ktiv.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(ktiv_url)))
-            bottom_row.addWidget(btn_ktiv)
-        bottom_row.addStretch()
-        btn_close = QPushButton(tr('Close'))
-        btn_close.clicked.connect(self.close)
-        bottom_row.addWidget(btn_close)
-        layout.addLayout(bottom_row)
-
-    def _filter_rows(self):
-        text_val = self.text_filter.text().strip().lower()
-        type_val = self.type_combo.currentData() or 'All'
-        need_trans = self.chk_transcription.isChecked()
-        need_transl = self.chk_translation.isChecked()
-        need_image = self.chk_image.isChecked()
-        skip_vals = ('', 'None', 'Unknown')
-
-        for row in range(self.table.rowCount()):
-            item = self.table.item(row, 0)
-            orig_idx = item.data(Qt.ItemDataRole.UserRole) if item else -1
-            if not isinstance(orig_idx, int) or orig_idx < 0 or orig_idx >= len(self.parsed):
-                continue
-            pe = self.parsed[orig_idx]
-            show = True
-            if type_val != 'All' and pe['mention_type'] != type_val:
-                show = False
-            if show and need_trans:
-                if not pe['transcription'] or pe['transcription'] in skip_vals:
-                    show = False
-            if show and need_transl:
-                if not pe['translation'] or pe['translation'] in skip_vals:
-                    show = False
-            if show and need_image:
-                if not pe['has_image']:
-                    show = False
-            if show and text_val:
-                if text_val not in pe['reference'].lower() and text_val not in pe['raw'].lower():
-                    show = False
-            self.table.setRowHidden(row, not show)
-
-    def _on_row_selected(self, row, col, prev_row, prev_col):
-        item = self.table.item(row, 0)
-        orig_idx = item.data(Qt.ItemDataRole.UserRole) if item else -1
-        if isinstance(orig_idx, int) and 0 <= orig_idx < len(self.parsed):
-            pe = self.parsed[orig_idx]
-            parts = [pe['raw']]
-            details = []
-            if pe['mention_type']:
-                details.append(tr(pe['mention_type']))
-            if pe['transcription']:
-                details.append(f"{tr('Transcription')}: {tr(pe['transcription'])}")
-            if pe['translation']:
-                details.append(f"{tr('Translation')}: {tr(pe['translation'])}")
-            if pe['has_image']:
-                details.append(tr('Has Image'))
-            if details:
-                parts.append(', '.join(details))
-            self.detail_panel.setPlainText('\n'.join(parts))
-            self.detail_panel.setVisible(True)
-        else:
-            self.detail_panel.setVisible(False)
-
-
-

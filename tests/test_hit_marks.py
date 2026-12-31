@@ -20,7 +20,10 @@ import ast
 import re
 from pathlib import Path
 
+import pytest
+
 from shared.search_engine import SearchEngine
+from web import hit_marks
 from web.first_hit import HIT_ANCHOR
 from web.hit_marks import (LINE_BREAK_SIGN, marked_html, merge_spans, pattern_spans, phrase_marked_html,
                            phrase_regex, phrase_spans)
@@ -33,6 +36,14 @@ COMMON_CSS = ROOT / "web" / "static" / "common.css"
 # T-S NS 86.13, page 2 (V0.8): the hit "הן . רבי" runs over a line break.
 PAGE = "סרק שני קצב\nתלמידים היו לו לרבן יוחנן בן זכאי ואלו הן .\nרבי אליעזר בן הורקנוס : ורבי יהושע"
 SNIPPET_TERM = f"הן . {LINE_BREAK_SIGN} רבי"
+
+
+@pytest.fixture(autouse=True)
+def _time_to_mark(monkeypatch):
+    """The marks are what is tested here, not the quarter of a second they are given: on a busy machine a
+    match can take longer."""
+    budget = hit_marks.search_budget
+    monkeypatch.setattr(hit_marks, "search_budget", lambda seconds: budget(seconds=30))
 
 
 def _marks(markup, tag):

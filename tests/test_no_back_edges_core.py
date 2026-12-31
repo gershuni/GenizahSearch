@@ -93,7 +93,9 @@ EXTRACTED_MODULES = [
     "shared/shelfmark_tree_service.py",  # shelf tree sidecar reader
     "shared/word_positions.py",  # a transcription's words matched to their places on the photograph
     "shared/word_positions_service.py",  # word positions sidecar reader
+    "shared/reading_differences.py",  # the words of a page's automatic reading that its other readings do not have
     "shared/image_scale.py",             # the size of a photograph in millimetres, for a scale on it
+    "shared/manchester_scale.py",        # the same for Manchester, by the ruler in each photograph
     "shared/line_spacing.py",            # how far apart the lines of two manuscripts stand
     "shared/line_guides.py",             # where a page's lines of writing go on past the writing
     "shared/same_book.py",               # whether two manuscripts may be leaves of one book
@@ -123,6 +125,8 @@ EXTRACTED_MODULES = [
     "shared/editions_search.py",         # editions search: switch, source choice, grouping
     "shared/new_readings.py",            # the second automatic transcription, in dated batches (preview)
     "shared/readings_data.py",           # its data file, and the index the desktop builds from it
+    "shared/new_pages.py",               # its pages that MiDRASH-v0.8 has no text of
+    "shared/text_corrections.py",        # corrections to MiDRASH's own transcriptions
     "shared/editions_preview.py",        # editions search: the first grouped rows while it runs
     "shared/gc_pause.py",                # the collector paused while many rows are made
     "shared/edition_target.py",          # editions search: opening a hit on its edition
@@ -166,6 +170,10 @@ EXTRACTED_MODULES = [
     "shared/local_indexer_rtl.py",
     "shared/local_sys_id.py",
     "shared/manuscript_details.py",
+    "shared/catalog_in_info.py",         # where a Catalog search's words stand in it
+    "shared/codex_contents.py",          # the works of a codex, for the Info pane of both apps
+    "shared/manuscript_info.py",         # everything known about a manuscript, gathered for the desktop's Info pane
+    "shared/manuscript_bibliography.py",  # its two bibliographies as one list
     "shared/manuscript_record.py",     # the plain record page's record
     "shared/nli_circuit_breaker.py",
     "shared/host_circuit_breaker.py",   # a circuit breaker per upstream host (GS-111)
@@ -214,6 +222,7 @@ EXTRACTED_MODULES = [
     "shared/search_serializer.py",
     "shared/search_tokenizer.py",
     "shared/snippet_hit.py",             # where a result's hit stands, by its snippet's words
+    "shared/image_note.py",              # an image without a transcription was asked for
     "shared/text_changes.py",            # what a correction changed, word by word
     "shared/community.py",               # what readers made, as both apps show it
     "shared/community_notices.py",       # what is new for one reader
@@ -222,6 +231,11 @@ EXTRACTED_MODULES = [
     "shared/session_persistence.py",
     "shared/shelfmark_alias.py",         # a loose shelfmark's catalogue spellings
     "shared/heading_shelfmark.py",       # a numberless shelfmark's heading on the website
+    "shared/shown_shelfmark.py",         # which of a record's call numbers the apps show
+    "shared/current_shelfmarks.py",      # which of a library's two numbers of a manuscript is in use
+    "shared/same_manuscript.py",         # a manuscript the catalogue has twice
+    "shared/bibliography_names.py",      # an article's name with its letters, and in the other language
+    "shared/fgp_page_headings.py",       # the page's part of a transcription of many pages
     "shared/shelfmark_bridge.py",
     "shared/supabase_provider.py",
     "shared/synthetic_sys_id.py",
@@ -272,6 +286,7 @@ EXTRACTED_MODULES = [
     # What's New as places to see, in both apps: the rules and the stops.
     "shared/whats_new_tour.py",
     "shared/whats_new_stops.py",
+    "shared/whats_new_gains.py",
     "shared/new_controls.py",
 ]
 

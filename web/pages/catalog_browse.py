@@ -19,7 +19,7 @@ the list is then at the manuscript the reader was at, with the same ones ticked.
 from nicegui import ui, run
 from web.safe_storage import get_persisted_session_uuid, opened_by_tour, safe_user_get, safe_user_set
 from web.language_address import PARAM as LANGUAGE_PARAM
-from web.whats_new import ALL_PARAM, SINCE_PARAM, TOUR_PARAM
+from web.whats_new import ALL_PARAM, LOOK_PARAM, SINCE_PARAM, TOUR_PARAM
 from web.translations import tr, is_rtl, get_language
 from web.components.option_help import help_link
 from web.components.typography import h1
@@ -58,7 +58,7 @@ EXCEL_TEXT_CHARS = 1_000
 # (shared/catalog_criteria.py) or is reported as not understood.
 _PAGE_PARAMS = frozenset({'domain', 'author', 'work', 'page', 'text_phrase', 'text_all', 'text_any',
                           'text_not', 'library', 'pgp', 'editions', 'all', LANGUAGE_PARAM, TOUR_PARAM, SINCE_PARAM,
-                          ALL_PARAM})
+                          ALL_PARAM, LOOK_PARAM})
 # Parameters that links from elsewhere add (analytics), never reported.
 _IGNORED_PARAM_PREFIXES = ('utm_', 'fbclid', 'gclid', 'ref', '_')
 
@@ -1564,7 +1564,7 @@ def create_catalog_browse_page(
                         with words_box.add_slot('append'):
                             ui.button(icon='search', on_click=add_text_term).props(
                                 f'flat round dense size=sm aria-label="{tr("Search")}"')
-                    words_box.on('keydown.enter', add_text_term)
+                    words_box.on('keydown.enter', add_text_term).props('enterkeyhint=search')
                     text_input_ref['ref'] = words_box
                 # Button opens a checkbox dialog (_open_library_filter_dialog)
                 library_filter_btn_ref['ref'] = choice_button(_open_library_filter_dialog, mark='catalog-library')

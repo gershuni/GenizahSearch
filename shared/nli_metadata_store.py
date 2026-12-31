@@ -21,6 +21,8 @@ sys_id and manifest suffix) in one SQLite file beside the NLI image proxy's FL-i
 * only a successful parse with content is written: an error page, a placeholder, or a
   record with nothing in it is never stored, so the fallback can never be an error.
 
+``shared/codex_contents.py`` keeps here, for longer, the records of the works of a codex.
+
 Synthetic sys_ids never reach the store: the callers return before it,
 and the store refuses them too. The file is a cache: deleting it is safe, it refills.
 The location is read from the environment on every call (a dict lookup), so tests point
@@ -45,7 +47,8 @@ from shared.thread_local_db import sqlite_file_uri
 
 logger = logging.getLogger(__name__)
 
-KINDS = frozenset({'marc', 'manifest'})
+# 'works': the records of a codex's works, which shared/codex_contents.py asks for and keeps longer.
+KINDS = frozenset({'marc', 'manifest', 'works'})
 
 # How long a stored answer is served WITHOUT asking NLI again, seconds. 0 means every
 # call asks NLI and the row only serves an outage; the file keeps rows whatever the TTL.

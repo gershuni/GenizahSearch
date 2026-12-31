@@ -35,6 +35,9 @@ from supabase import create_client
 # beside the live sidecar and swapped in only after validation, instead of deleting it up
 # front. A new fail-closed check refuses to emit a sidecar that is missing any column
 # Supabase has -- the defect that hid the doc_relation loss for five months.
+#
+# The file's own version is the day it was made (`file_version`), not this number: a desktop
+# is offered a file only when its version is newer than the one it has.
 VERSION = "1.1.0"
 PAGE_SIZE = 1000
 
@@ -658,6 +661,11 @@ def source_revision():
         return (None, True)
 
 
+def file_version(made: datetime) -> str:
+    """The version a file made at ``made`` carries: ``2026.12.27``. Above every version up to 1.1.0."""
+    return f"{made.year}.{made.month}.{made.day}"
+
+
 def create_meta(cursor, doc_count, source_count, footnote_count, frag_count, supabase_url,
                 carried=(), provenance=None):
     """Create meta table with version, build metadata and upstream provenance."""
@@ -669,10 +677,12 @@ def create_meta(cursor, doc_count, source_count, footnote_count, frag_count, sup
         )
     """)
 
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(timezone.utc)
+    version = file_version(now)
     entries = [
-        ("version", VERSION),
-        ("created", now),
+        ("version", version),
+        ("export_version", VERSION),
+        ("created", now.isoformat()),
         ("source", "supabase"),
         ("supabase_url", supabase_url),
         ("documents_count", str(doc_count)),
@@ -703,7 +713,7 @@ def create_meta(cursor, doc_count, source_count, footnote_count, frag_count, sup
 
     cursor.executemany("INSERT INTO meta (key, value) VALUES (?, ?)", entries)
     cursor.connection.commit()
-    print(f"\n  Meta table created (version {VERSION}, {len(entries)} keys)")
+    print(f"\n  Meta table created (version {version}, {len(entries)} keys)")
 
 
 # PostgreSQL's query_canceled, which is how a statement timeout arrives.

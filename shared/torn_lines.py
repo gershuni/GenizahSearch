@@ -53,6 +53,7 @@ from typing import Any, Callable, NamedTuple, Optional
 
 from shared.line_marks import edges
 from shared.responsa import expand_grammatical_prefixes, expand_grammatical_suffixes
+from shared.text_corrections import shown_row
 
 LOGGER = logging.getLogger(__name__)
 
@@ -63,6 +64,8 @@ MAX_ROWS = 100
 #: Rows handed over while the search runs, and how often.
 PREVIEW_ROWS, PREVIEW_SECONDS = 24, 0.4
 MAX_PLACES, MAX_WORDS = 24, 12
+#: What the form says beside its boxes when more than that is written in them (``limits_note``).
+WORDS_LIMIT, PLACES_LIMIT = 'Only the first {n} words of a box are searched.', 'Only the first {n} boxes are searched.'
 #: What a word is worth as another spelling, against the word as typed.
 VARIANT_WORTH = 0.55
 #: And with a prefix or a suffix that was allowed.
@@ -223,6 +226,14 @@ def clean_places(raw: Any) -> list[Place]:
                              _with_brackets(text)[:MAX_WORDS],
                              _lines_away(item.get('from_top')), _lines_away(item.get('from_end'))))
     return sorted(out[:MAX_PLACES], key=lambda p: (p.back, p.line, SIDES.index(p.side)))
+
+
+def limits_note(raw: Any, tr: Callable[[str], str]) -> str:
+    """What the search leaves out of *raw*, the form's places as ``clean_places`` takes them, in the reader's
+    language; '' when it reads all of them."""
+    counts = [n for item in raw or [] if (n := len(split_words(edges(item.get('words'))[0])))]
+    return ' '.join(tr(said).format(n=most) for said, most, there_are in (
+        (WORDS_LIMIT, MAX_WORDS, max(counts, default=0)), (PLACES_LIMIT, MAX_PLACES, len(counts))) if there_are > most)
 
 
 # -- one page against the places ----------------------------------------------------
@@ -662,7 +673,7 @@ def _rows(engine: Any, best: dict, groups: dict, of: int, limit: int, also: Any 
         row['score'] = round(score, 2)
         row['torn'] = {'places': have, 'of': of, 'sides': [s for s in SIDES if s in sides], 'back': back,
                        'lines': lines}
-        out.append(row)
+        out.append(shown_row(row))
     out.sort(key=lambda row: -row['score'])
     rows, rest = out[:limit], out[limit:]
     seen = {str(row['display'].get('id') or '') for row in rows}

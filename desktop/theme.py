@@ -80,6 +80,8 @@ ROUND_ROLES = (CHIP_ROLE, CHIP_NOT_ROLE, PILL_ROLE)
 #: A role button that shares a fixed slot with another button (Stop beside Pause) sets this
 #: property to true: it has less padding at its sides, and its width is its code's alone.
 NARROW_PROPERTY = "narrow"
+#: A flat button that is an icon alone among others: it stands closer to them than words do.
+BARE_PROPERTY = "bare"
 #: A flat button whose words are bold: a name that opens what it names.
 STRONG_PROPERTY = "strong"
 #: On a button ``set_marked`` drew: true with the on look of a toggle, false with the off look.
@@ -127,6 +129,8 @@ BUTTON_MIN_WIDTH = 80
 #: The side padding of a narrow button: with the border, the 14 px a Fusion button puts around
 #: its label, so Stop keeps the room it had beside Pause at a larger text size.
 NARROW_PADDING_H = 6
+#: The side padding of a flat button that is an icon alone.
+BARE_PADDING_H = 3
 #: The least a narrow button may be squeezed to: its border and padding, no label. A narrow
 #: button gets no width from the theme, so the code that owns its slot sets this.
 NARROW_FLOOR = 2 * (NARROW_PADDING_H + BORDER)
@@ -173,7 +177,8 @@ class Shades:
     hit_text: str
     #: A selected row of the results table: a tint, under the window's own text colour.
     row_selected: str
-    #: A flat button under the pointer, and pressed: on the window's ground and on the card's.
+    #: A flat button under the pointer, and pressed: on the window's ground, on the card's and on a tab's, which
+    #: in a dark window is lighter than the window.
     flat_hover: str
     flat_pressed: str
     #: The card that names what is open (Browse's manuscript): its ground and its edge.
@@ -214,7 +219,7 @@ DARK = Shades(
     disabled_bg="#3a3d41", disabled_text="#7d838c", disabled_border="#4b5057",
     focus_ring="#ffffff", quiet_focus="#34d399",
     hit_bg="#a16207", hit_text="#ffffff", row_selected="#064e3b",
-    flat_hover="#474b50", flat_pressed="#565b61", card_bg="#22332c", card_border="#3b5a4d",
+    flat_hover="#5c6269", flat_pressed="#696f77", card_bg="#22332c", card_border="#3b5a4d",
     muted_text="#aab2bd",
     chip=("#1e3a5f", "#cfe0fd", "#3b6ea5", "#27496f"), chip_not=("#5c1f1f", "#fbd5d5", "#a35050", "#702828"),
     pill_border="#3f7f68",
@@ -449,6 +454,7 @@ def _flat_rules(tones: Shades) -> list[str]:
     whole button opens it."""
     grown = FOCUS_BORDER - BORDER
     narrow, strong = f'[{NARROW_PROPERTY}="true"]', f'[{STRONG_PROPERTY}="true"]'
+    bare = f'[{BARE_PROPERTY}="true"]'
     rules = []
     for kind in ("QPushButton", "QToolButton"):
         def of(state=""):
@@ -467,6 +473,8 @@ def _flat_rules(tones: Shades) -> list[str]:
             f"padding: {PADDING_V - grown}px {NARROW_PADDING_H - grown}px; }}",
             f"{of(narrow)} {{ padding: {PADDING_V}px {NARROW_PADDING_H}px; }}",
             f"{of(narrow + ':focus')} {{ padding: {PADDING_V - grown}px {NARROW_PADDING_H - grown}px; }}",
+            f"{of(bare)} {{ padding: {PADDING_V}px {BARE_PADDING_H}px; }}",
+            f"{of(bare + ':focus')} {{ padding: {PADDING_V - grown}px {BARE_PADDING_H - grown}px; }}",
             f"{of('::menu-indicator')} {{ image: none; }}",
             f"{of(':disabled')} {{ background-color: transparent; color: {tones.disabled_text}; "
             f"border-color: transparent; }}",
@@ -800,6 +808,13 @@ def set_role(button, role: str, *, narrow: bool | None = None) -> None:
     _attach(button)
 
 
+def set_bare(button, bare: bool) -> None:
+    """A flat button is an icon alone now (*bare*), or has its words again: the room at its sides."""
+    if bool(button.property(BARE_PROPERTY)) != bare:
+        button.setProperty(BARE_PROPERTY, bare)
+        _attach(button)
+
+
 def clear_role(button) -> None:
     """Take *button*'s role and its look away, now: for a button that is a role on one face and
     has a look of its own on another (Resume and Pause). The caller then gives it that look."""
@@ -853,8 +868,10 @@ def marked_sheet(tool_button: bool = False, dark: bool = False, on: bool = True,
         padding = f"{PADDING_V + BORDER - width}px {NARROW_PADDING_H + BORDER - width}px"
     # A tool button's menu arrow, drawn inside the border: with a box of its own it stood
     # outside the outline.
+    # And no arrow on a button that is all menu: Qt drew it in the corner, under the label, which says it
+    # itself (the Manuscript Viewer's Joins).
     arrow = (f"{kind}::menu-button {{ border: none; background: transparent; width: {MENU_ARROW_WIDTH}px; }}\n"
-             if tool_button else "")
+             f"{kind}::menu-indicator {{ image: none; }}\n" if tool_button else "")
     return (f"{kind} {{ background-color: {bg}; color: {text}; border: {width}px solid {border}; "
             f"border-radius: {RADIUS}px; padding: {padding}; }}\n"
             f"{kind}:hover {{ background-color: {hover}; }}\n" + arrow +

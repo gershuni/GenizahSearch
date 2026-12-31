@@ -35,7 +35,7 @@ import desktop.widgets.shelfmark_tree_picker as picker
 from shared.exclusion_service import ExclusionSource, shelf_exclusion_source
 from shared.shelfmark_tree_selection import ALL, Selection, members_function
 from shared.shelfmark_tree_service import ShelfmarkTreeService
-from tests.shelfmark_tree_fixture import SYS, build_fixture
+from tests.shelfmark_tree_fixture import SYS, build_fixture, settle_loads
 
 pytestmark = pytest.mark.gui
 
@@ -99,6 +99,7 @@ def _open(svc, start=None, store=None, on_confirm=None, purpose="search_exclude"
 def _close(dialog):
     dialog.reject()
     dialog.deleteLater()
+    settle_loads(_APP)
     _APP.processEvents()
 
 

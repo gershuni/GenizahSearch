@@ -77,6 +77,7 @@ _SIDECAR_DIR = "nli_data"
 
 
 _PENN_ITEMS = 'https://digitalcollections.library.upenn.edu/items/'
+_PENN_IMAGES = 'https://iiif-images.library.upenn.edu/iiif/3/'
 
 
 @lru_cache(maxsize=1)
@@ -112,6 +113,12 @@ def katz_viewer_url(sys_id: str) -> Optional[dict]:
         'label': 'Katz Center', 'library_abbrev': 'Penn CAJS',
         'library_name_eng': 'Library at the Katz Center, University of Pennsylvania',
     }
+
+
+def katz_first_image(sys_id: str) -> str:
+    """The address of the record's first scan on Penn's image server (IIIF, without the size), or ''."""
+    _, sides = _katz_references()[0].get(sys_id, ('', {}))
+    return _PENN_IMAGES + next(iter(sides.values())) if sides else ''
 
 
 def katz_component_links(sys_id: str) -> list[dict]:
@@ -187,7 +194,7 @@ def katz_canvases(sys_id: str, nli_images: list[dict]) -> list[dict]:
         images.append({
             'label': folio, 'folio_num': int(match[1]), 'folio_side': match[2].lower(),
             'fl_id': image['fl_id'],
-            'url': f'https://iiif-images.library.upenn.edu/iiif/3/{asset}',
+            'url': _PENN_IMAGES + asset,
         })
     return images
 
@@ -441,8 +448,15 @@ class NliCrossrefService:
             Ordered by leaf number then side (recto before verso).
 
             *strict*: as get_images.
+
+        A second record of a manuscript shows the pages of the first (shared/same_manuscript.py), so its images
+        here are the first's too: the caller pairs image n with page n.
         """
-        images = self.get_images(sys_id, strict=strict)
+        from shared.same_manuscript import with_pages
+        shown = with_pages(sys_id)
+        images = self.get_images(shown, strict=strict)
+        if not images and shown != sys_id:
+            images = self.get_images(sys_id, strict=strict)
         fallback_counter = 0
         for img in images:
             label = parse_folio_label(img.get('image_name', ''))

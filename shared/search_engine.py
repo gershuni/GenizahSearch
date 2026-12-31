@@ -36,11 +36,13 @@ from shared.search_regex import (
     compile as compile_search_regex, compile_generated as compile_generated_regex,
     SearchBudgetExceeded, bounded_search, _check_deadline,
 )
-from shared.text_normalize import strip_nikud, strip_search_diacritics
+from shared.text_normalize import spell_alef_lamed, strip_nikud, strip_search_diacritics
 from shared.query_clean import (clean_query, clean_words, strip_format_chars,  # noqa: F401 (clean_query: re-exported for genizah_app)
                                 strip_leading_invisible)
-from shared.browse_map_utils import natural_sort_key, dedupe_browse_map, _extract_ie_from_header
+from shared.browse_map_utils import natural_sort_key, dedupe_browse_map, page_places, _extract_ie_from_header
 from shared.misbound_volumes import misbound_document, misbound_header
+from shared import new_pages, same_manuscript, text_corrections
+from shared.text_corrections import CorrectingSearcher, shown, shown_row
 from shared.search_tokenizer import register_search_tokenizers
 from shared.indexer import Indexer, in_edge_lines
 from shared.index_format import read_index_format, seam_index_path
@@ -1614,6 +1616,16 @@ class _CrossingPlan:
 _FL_ID_RE = re.compile(r'FL(\d+)')
 
 
+def _page_text(engine, uid):
+    """``{'text'}`` of a page; with ``reading`` where the text is its reading's, the index having none
+    (shared/new_pages.py)."""
+    text = engine.get_full_text_by_id(uid)
+    only = None if text else new_pages.only_text(uid)
+    if not only:
+        return {'text': text}
+    return {'text': only['text'], 'reading': {'in': 'new', **{k: only[k] for k in ('batch', 'added', 'source', 'only')}}}
+
+
 class SearchEngine:
     """Run searches, build queries, and provide browsing utilities."""
     # Editions search, as class defaults so an engine made without __init__
@@ -1842,7 +1854,9 @@ class SearchEngine:
         if leaf is None or m is None:
             return None
         kind, eid = m.groups()
-        for entry in (getattr(leaf, '_browse_map_cache', None) or {}).get(str(sys_id)) or []:
+        # An edition of the manuscript's other record is opened on the record with the pages.
+        held = getattr(leaf, '_browse_map_cache', None) or {}
+        for entry in [*(held.get(str(sys_id)) or ()), *(held.get(same_manuscript.also(sys_id)) or ())]:
             if INDEX_SOURCE_KINDS.get(entry.get('source')) != kind:
                 continue
             if str(entry.get('edition_id')) == eid or eid in {str(i) for i in entry.get('also_ids') or []}:
@@ -2554,6 +2568,11 @@ class SearchEngine:
         # The cross-manuscript order Browse walks (get_browse_page / the neighbour lookup)
         # is the old map's key order: forgotten too.
         self._ordered_sys_ids = []
+        self.pages_changed()
+
+    def pages_changed(self):
+        """The page map has other pages (``browse_map_replaced``, shared/new_pages.py): build the FL-id
+        lookup again."""
         with self._fl_id_index_lock:
             self._fl_id_index_generation += 1
             self._fl_id_index = None
@@ -2628,6 +2647,8 @@ class SearchEngine:
                 if all(_index_has_field(seam_index, f) for f in ('content', 'content_search', 'sys_ids')):
                     self.seam_index = seam_index
                     self.seam_searcher = seam_index.searcher()
+                    if isinstance(self.searcher, CorrectingSearcher):
+                        self.seam_searcher = CorrectingSearcher(self.seam_searcher, pages=self.searcher.pages)
                     self.seam_words = int(self.index_format['seams']['words_each_side'])
                 else:
                     LOGGER.warning("Seam index [%s] lacks its fields; searching without seams", seam_path)
@@ -2681,6 +2702,10 @@ class SearchEngine:
                     for _msg in content_search_staleness_messages(False, None):
                         LOGGER.warning("Stale index [%s]: %s", db_path, _msg)
                 self.searcher = self.index.searcher()
+                if not getattr(self, '_edition_leaf', False) and not getattr(self, '_index_path', None):
+                    # MiDRASH's own texts, read with their corrections (shared/text_corrections.py).
+                    self.searcher = CorrectingSearcher(self.searcher, index=self.index)
+                    text_corrections.serve(self.searcher.pages)
                 self._page_scope_complete = None  # re-checked for the new index
                 self._open_index_format(db_path)
                 if getattr(self, '_editions_wanted', False) and not getattr(self, '_edition_leaf', False):
@@ -2757,6 +2782,13 @@ class SearchEngine:
     _browse_map_lock = threading.Lock()
 
     def _load_browse_map(self):
+        """The page map: the index's pages (``base_browse_map``) and, where the readings have them, those
+        with no transcription in the index (shared/new_pages.py). A manuscript the catalogue has twice has its
+        pages under both its records (shared/same_manuscript.py)."""
+        base = self.base_browse_map()
+        return base if getattr(self, '_edition_leaf', False) else same_manuscript.joined(new_pages.added_to(base))
+
+    def base_browse_map(self):
         """Load the browse map, deduplicate it, and persist corrections if needed.
 
         Uses class-level cache shared across all SearchEngine instances to avoid
@@ -3044,7 +3076,7 @@ class SearchEngine:
         docs only: a whole-manuscript doc or an Oxford part naming one of them would
         take one of a chunk's 50 slots and be dropped afterwards)."""
         should = tantivy.Occur.Should
-        sids = {str(s) for s in restrict_sys_ids}
+        sids = {str(s) for s in same_manuscript.both_records(restrict_sys_ids)}
         terms = sorted(s.lower() for s in sids if s.isalnum())   # as the default tokenizer indexes them
         clauses = [(should, tantivy.Query.term_set_query(self.index.schema, 'full_header', terms))]
         if not pages_only:
@@ -3443,7 +3475,7 @@ class SearchEngine:
                     'full_header': ov.get('full_header', ''),
                     'source': ov.get('source', '')
                 })
-        return {
+        return shown_row({
             'display': meta,
             'snippet': hl_c or "",
             'full_text': content,
@@ -3458,7 +3490,7 @@ class SearchEngine:
             # serialize_search_payload emits non-zero scores.
             'score': float(score),
             **({'_page_text': _matched_page_text(content, span, boundaries)} if page_text else {}),
-        }
+        })
 
     def _edition_members(self, doc, content, regex, accept, *, strip_br, score, pattern_for,
                          ids_only=False, excluded=None, page_text=False, count=False,
@@ -3877,7 +3909,7 @@ class SearchEngine:
         """The seams of these manuscripts: a seam's ``sys_ids`` names every manuscript its
         pages belong to (a part bridge, two). Each crossing is then tested by the pages
         its span covers (_page_in_restriction), as an aggregate's is."""
-        sids = sorted({str(s).lower() for s in restrict_sys_ids})
+        sids = sorted({str(s).lower() for s in same_manuscript.both_records(restrict_sys_ids)})
         should = tantivy.Occur.Should
         clauses = [(should, tantivy.Query.term_set_query(self.seam_index.schema, 'sys_ids',
                                                          [s for s in sids if s.isalnum()]))]
@@ -4000,7 +4032,7 @@ class SearchEngine:
         page_highlights = [{'uid': ov.get('uid'), 'p_num': ov.get('p_num'), 'span': ov.get('span'),
                             'full_header': ov.get('full_header', ''), 'source': ov.get('source', '')}
                            for ov in span_map.get('overlaps', []) if 'span' in ov and ov.get('uid')]
-        return {
+        return shown_row({
             'display': meta,
             'snippet': hl_c or "",
             'full_text': full_text,
@@ -4013,7 +4045,7 @@ class SearchEngine:
             'scope': SEAM_SCOPE,
             'score': float(score),
             **({'_page_text': full_text} if page_text else {}),
-        }
+        })
 
     @staticmethod
     def _order_all_star(rows, regex, strip):
@@ -4085,7 +4117,7 @@ class SearchEngine:
                 best_page = p
                 break
 
-        return best_page['text'], best_page['head'], best_page['src'], best_page['uid']
+        return shown(best_page['text']), best_page['head'], best_page['src'], best_page['uid']
 
     def parse_query_syntax(self, query, responsa_mode=False):
         """
@@ -4274,11 +4306,11 @@ class SearchEngine:
             yield from more
 
         restrict_uids = None
-        restrict_sids = None if restrict_sys_ids is None else {str(s) for s in restrict_sys_ids}
+        restrict_sids = None if restrict_sys_ids is None else {str(s) for s in same_manuscript.both_records(restrict_sys_ids)}
         if restrict_sys_ids is not None:
             browse_map = self._load_browse_map()
             restrict_uids = set()
-            for sid in restrict_sys_ids:
+            for sid in same_manuscript.both_records(restrict_sys_ids):
                 for page in browse_map.get(sid, []):
                     restrict_uids.add(page['uid'])
 
@@ -4308,7 +4340,7 @@ class SearchEngine:
                         'full_header': ov.get('full_header', ''),
                         'source': ov.get('source', '')
                     })
-            return {
+            return shown_row({
                 'display': meta,
                 'snippet': hl_c or "",
                 'full_text': content,
@@ -4321,7 +4353,7 @@ class SearchEngine:
                 'scope': scope,
                 # The matched lines' pages, for the exclusion check.
                 '_page_text': _matched_page_text(content, span, boundaries),
-            }
+            })
 
         try:
             for i, (score, doc_addr) in enumerate(_pages_then_aggregates()):
@@ -4416,12 +4448,12 @@ class SearchEngine:
                         hl_c, hl_f = self._highlight_pair(content, span)
                         if hl_c:
                             meta = self.meta_mgr.get_display_data(doc['full_header'][0], doc['source'][0])
-                            results.append({
+                            results.append(shown_row({
                                 'display': meta, 'snippet': hl_c, 'full_text': content,
                                 'uid': doc['unique_id'][0], 'raw_header': doc['full_header'][0],
                                 'raw_file_hl': hl_f, 'highlight_pattern': pattern_str,
                                 'scope': scope
-                            })
+                            }))
 
                 except SearchBudgetExceeded:
                     raise
@@ -4697,6 +4729,8 @@ class SearchEngine:
         # once (shared/query_clean.py) -- a Regex pattern never, it is the reader's own.
         if mode != 'Regex':
             query_str = strip_format_chars(query_str)
+            if corpus_scope != 'local':     # a file of the reader's may have the sign itself
+                query_str = spell_alef_lamed(query_str)
         exclude_words = clean_words(exclude_words)
         if mode == 'Catalog':
             if corpus_scope == 'local':
@@ -4882,7 +4916,7 @@ class SearchEngine:
         if leg not in ('main', 'editions'):
             raise ValueError(f"Unknown search leg: {leg!r}")
         if mode != 'Regex':   # shared/query_clean.py; a Regex pattern is the reader's own
-            query_str = strip_format_chars(query_str)
+            query_str = spell_alef_lamed(strip_format_chars(query_str))
         exclude_words = clean_words(exclude_words)
         if mode in ('Title', 'Shelfmark') or corpus_scope == 'local':
             raise ValueError("A search with editions reads the text modes in the Genizah corpus only.")
@@ -5520,11 +5554,11 @@ class SearchEngine:
         # Pre-compute allowed unique_ids for fast O(1) filtering
         # instead of running parse_header_smart regex on every hit
         restrict_uids = None
-        restrict_sids = None if restrict_sys_ids is None else {str(s) for s in restrict_sys_ids}
+        restrict_sids = None if restrict_sys_ids is None else {str(s) for s in same_manuscript.both_records(restrict_sys_ids)}
         if restrict_sys_ids is not None:
             browse_map = self._load_browse_map()
             restrict_uids = set()
-            for sid in restrict_sys_ids:
+            for sid in same_manuscript.both_records(restrict_sys_ids):
                 for page in browse_map.get(sid, []):
                     restrict_uids.add(page['uid'])
 
@@ -6012,7 +6046,7 @@ class SearchEngine:
                             hl_c, hl_f = self._highlight_pair(content, span)
                         if hl_c:
                             meta = self.meta_mgr.get_display_data(doc['full_header'][0], doc['source'][0])
-                            results.append({
+                            results.append(shown_row({
                                 'display': meta, 'snippet': hl_c, 'full_text': content,
                                 'uid': doc['unique_id'][0], 'raw_header': doc['full_header'][0],
                                 'raw_file_hl': hl_f, 'highlight_pattern': _row_pattern(content),
@@ -6021,7 +6055,7 @@ class SearchEngine:
                                 'score': float(score),
                                 **({'_matches': _count_matches(regex, match_content, False)}
                                    if _count_rows else {}),
-                            })
+                            }))
                 except (SearchBudgetExceeded, InterruptedError):
                     # InterruptedError is an OSError: a Stop raised inside a native
                     # match call (search_regex.cancel_check) must reach the handler
@@ -6396,7 +6430,7 @@ class SearchEngine:
         if restrict_sys_ids is not None:
             browse_map = self._load_browse_map()
             restrict_uids = set()
-            for sid in restrict_sys_ids:
+            for sid in same_manuscript.both_records(restrict_sys_ids):
                 for page in browse_map.get(sid, []):
                     restrict_uids.add(page['uid'])
             # In the query at any size. Above 500 manuscripts this was left out (the
@@ -6803,7 +6837,7 @@ class SearchEngine:
 
                 combined_pattern = "|".join(list(data['patterns'])) if data.get('patterns') else ""
 
-                final_items.append({
+                final_items.append(shown_row({
                     'score': base_score,
                     'final_score': final_score,
                     'uid': uid,
@@ -6831,7 +6865,7 @@ class SearchEngine:
                     # Filtering flag and reason
                     'is_filtered': data.get('is_filtered', False),
                     'filter_reason': data.get('filter_reason', '')
-                })
+                }))
                 if '_first_match' in data:
                     # A whole-manuscript / part doc: its uid (sys:/part:) and header (its
                     # first page) stay as they were -- the web page and the desktop tell
@@ -7130,6 +7164,8 @@ class SearchEngine:
         return main_list, appendix, summary
 
     def get_full_text_by_id(self, uid):
+        """A page's text as it is shown: corrected where a correction is in force (shared/text_corrections.py;
+        ``published_text`` there gives the published one)."""
         from shared.editions_search import is_edition_uid
         if is_edition_uid(uid):
             # An edition's indexed text: from the editions index.
@@ -7148,12 +7184,16 @@ class SearchEngine:
                 LOGGER.warning("Failed to retrieve edition text for uid %s: %s", uid, e)
             return None
         try:
-            q = self.index.parse_query(f'unique_id:"{uid}"', ["unique_id"])
-            res = self.searcher.search(q, 1)
-            if res.hits:
-                doc = self.searcher.doc(res.hits[0][1])
-                if not misbound_document(doc):
-                    return doc['content'][0]
+            # An index can hold the page twice, in either order: the older V0.7 text only stands in for V0.8.
+            older = None
+            for _score, address in self.searcher.search(self.index.parse_query(f'unique_id:"{uid}"', ["unique_id"]), 4).hits:
+                doc = self.searcher.doc(address)
+                if misbound_document(doc) or self._get_field(doc, 'unique_id', [uid])[0] != uid:
+                    continue
+                if self._get_field(doc, 'source', [''])[0] != 'V0.7':
+                    return shown(doc['content'][0])
+                older = doc['content'][0] if older is None else older
+            return shown(older)
         except MemoryError:
             raise
         except Exception as e:
@@ -7162,11 +7202,11 @@ class SearchEngine:
 
     def get_page_readings(self, uid) -> list:
         """The text of every machine reading of a page: two readings of it can stand in the
-        index under one *uid*, and ``get_full_text_by_id`` gives whichever comes first."""
+        index under one *uid*; ``get_full_text_by_id`` gives the newer."""
         try:
             hits = self.searcher.search(self.index.parse_query(f'unique_id:"{uid}"', ["unique_id"]), 8).hits
             docs = [self.searcher.doc(address) for _score, address in hits]
-            return [doc['content'][0] for doc in docs if doc['unique_id'][0] == uid and not misbound_document(doc)]
+            return [shown(doc['content'][0]) for doc in docs if doc['unique_id'][0] == uid and not misbound_document(doc)]
         except MemoryError:
             raise
         except Exception as e:
@@ -7221,7 +7261,7 @@ class SearchEngine:
             for _score, doc_addr in res.hits:
                 doc = self.searcher.doc(doc_addr)
                 if doc['full_header'][0] == full_header:
-                    return doc['content'][0]
+                    return shown(doc['content'][0])
         except MemoryError:
             raise
         except Exception as e:
@@ -7237,6 +7277,15 @@ class SearchEngine:
             return 0
         return len(browse_map.get(sys_id) or ())
 
+    def volume_page_counts(self, sys_id) -> dict:
+        """``{ie_id: pages}``: how many pages of each volume Browse goes through, from the page map
+        alone. The volume lists say it; the volume map's ``transcription_pages`` are those that had a
+        transcription when it was made, and MiDRASH-v0.8 ends at a volume's 253rd image."""
+        counts = {}
+        for page in (self._load_browse_map() or {}).get(sys_id) or ():
+            counts[page.get('ie_id')] = counts.get(page.get('ie_id'), 0) + 1
+        return counts
+
     def page_texts(self, sys_id, limit: Optional[int] = None):
         """The texts of a manuscript's pages in the index (the first ``limit``; None: all), in the
         browse map's order (Browse's: volume by volume, each in page order, ``dedupe_browse_map``; a
@@ -7249,7 +7298,7 @@ class SearchEngine:
             return
         pages = list(browse_map.get(sys_id) or ())
         for p in (pages if limit is None else pages[:max(0, limit)]):
-            yield self.get_full_text_by_id(p['uid']) or ''
+            yield _page_text(self, p['uid'])['text'] or ''
 
     def page_at(self, sys_id, at: int) -> Optional[dict]:
         """The page at a place in a manuscript (0 the first, ``page_texts``'s order): its ``uid``,
@@ -7261,7 +7310,8 @@ class SearchEngine:
         return {'uid': pages[at]['uid'], 'p_num': pages[at]['p_num'], 'total_pages': len(pages)}
 
     def get_full_manuscript(self, sys_id):
-        """Fetch ALL pages for a system ID, sorted by page number."""
+        """Fetch ALL pages for a system ID, sorted by page number. ``reading``: the text is a
+        reading's, of a page that has none of the index's own (shared/new_pages.py)."""
         browse_map = self._load_browse_map()
         if not browse_map: return []
 
@@ -7270,15 +7320,15 @@ class SearchEngine:
 
         full_content = []
         for p in pages_meta:
-            text = self.get_full_text_by_id(p['uid'])
-            if text:
+            text = _page_text(self, p['uid'])
+            if text['text']:
                 parsed = self.meta_mgr.parse_full_id_components(p.get('full_header', ''))
                 full_content.append({
                     'p_num': p['p_num'],
-                    'text': text,
+                    **text,
                     'uid': p['uid'],
                     'full_header': p.get('full_header', ''),
-                    'fl_id': parsed.get('fl_id')
+                    'fl_id': parsed.get('fl_id'),
                 })
         return full_content
 
@@ -7336,7 +7386,7 @@ class SearchEngine:
 
         # Prepare ordered list for cross-manuscript navigation
         if allow_cross and (not hasattr(self, '_ordered_sys_ids') or not self._ordered_sys_ids):
-            self._ordered_sys_ids = list(browse_map.keys())
+            self._ordered_sys_ids = [s for s in browse_map if not same_manuscript.is_second_record(s)]
 
         if sys_id not in browse_map:
             return self._get_metadata_only_browse_page(sys_id, p_num=p_num, absolute_index=absolute_index, next_prev=next_prev)
@@ -7365,24 +7415,25 @@ class SearchEngine:
         target_idx = -1
         missing_at = None  # where a p_num the map lacks would stand
 
-        # PRIORITY 1: Use Absolute Index if provided (Fixes duplicate page loop)
-        if absolute_index is not None:
-            if 0 <= absolute_index < len(pages):
-                target_idx = absolute_index
-            else:
-                # If index is invalid, fallback to p_num logic? No, just fail or reset.
-                pass
+        # An unreadable p_num starts at the first page (PRIORITY 3)
+        try: p_val = int(p_num) if p_num is not None else None
+        except (ValueError, TypeError): p_val = None
+
+        # PRIORITY 1: Use Absolute Index if provided (Fixes duplicate page loop). Pages can come and go under
+        # an index a caller kept (shared/new_pages.py): where the page there has another number, and a page has the
+        # number given, that is the page.
+        same = [i for i, p in enumerate(pages) if p['p_num'] == p_val] if p_val is not None else []
+        if absolute_index is not None and 0 <= absolute_index < len(pages) and (not same or absolute_index in same):
+            target_idx = absolute_index
 
         # PRIORITY 2: Search by p_num (Fallback / Initial Load)
         if target_idx == -1 and p_num is not None:
-            # Robust casting; an unreadable p_num starts at the first page (PRIORITY 3)
-            try: p_val = int(p_num)
-            except (ValueError, TypeError): p_val = None
-
-            if p_val is not None:
-                for i, p in enumerate(pages):
-                    if p['p_num'] == p_val:
-                        target_idx = i; break
+            if same and absolute_index is not None:
+                target_idx = min(same, key=lambda i: (abs(i - absolute_index), -i))    # pages mostly come
+            elif same:
+                # A number of several volumes, the volume not said: the page it named before pages were added.
+                added = new_pages.added() if len(same) > 1 else ()
+                target_idx = next((i for i in same if pages[i]['uid'] not in added), same[0])
 
             # A missing page sits between its neighbours: shown itself, the page below
             # (the first page before the first); stepped from, see below.
@@ -7418,16 +7469,16 @@ class SearchEngine:
         if new_idx < 0 or new_idx >= len(pages): return None
 
         target_page = pages[new_idx]
-        text = self.get_full_text_by_id(target_page['uid'])
 
         return {
             'uid': target_page['uid'],
             'p_num': target_page['p_num'],
             'full_header': target_page['full_header'],
-            'text': text,
+            **_page_text(self, target_page['uid']),
             'total_pages': len(pages),
             'current_idx': new_idx + 1, # Display is 1-based
             'internal_index': new_idx,  # 0-based for logic (NEW)
+            'places': page_places(pages),
             'sys_id': sys_id,
             'volume_ie': active_ie or target_page.get('ie_id'),
         }
@@ -7579,7 +7630,7 @@ class SearchEngine:
 
         def _build_fl_result(sid, all_pages, page, idx):
             """Build result dict with volume-aware page count and IE info."""
-            text = self.get_full_text_by_id(page['uid'])
+            text = _page_text(self, page['uid'])
             ie_id = page.get('ie_id') or _extract_ie_from_header(page.get('full_header', ''))
             # For multi-IE manuscripts, filter to the page's IE for correct page count
             from genizah_core import get_volume_pages  # noqa: PLC0415 -- lazy
@@ -7592,9 +7643,10 @@ class SearchEngine:
                         'uid': page['uid'],
                         'p_num': page['p_num'],
                         'full_header': page['full_header'],
-                        'text': text,
+                        **text,
                         'total_pages': len(volume_pages),
                         'current_idx': vol_idx + 1,
+                        'places': page_places(volume_pages),
                         'sys_id': sid,
                         'fl_id': fl_digits,
                         'volume_ie': ie_id,
@@ -7603,9 +7655,10 @@ class SearchEngine:
                 'uid': page['uid'],
                 'p_num': page['p_num'],
                 'full_header': page['full_header'],
-                'text': text,
+                **text,
                 'total_pages': len(all_pages),
                 'current_idx': idx + 1,
+                'places': page_places(all_pages),
                 'sys_id': sid,
                 'fl_id': fl_digits,
                 'volume_ie': ie_id,
@@ -7621,7 +7674,10 @@ class SearchEngine:
                 sid, idx = candidates[0]
                 if sid in browse_map and idx < len(browse_map[sid]):
                     page = browse_map[sid][idx]
-                    return _build_fl_result(sid, browse_map[sid], page, idx)
+                    match = _FL_ID_RE.search(page.get('full_header', ''))
+                    if match and match.group(1) == fl_digits:       # else the pages changed since
+                        return _build_fl_result(sid, browse_map[sid], page, idx)
+                    sys_id = sid
 
         # Fallback: linear scan (index not yet ready or FL ID not found in index)
         sys_candidates = [sys_id] if sys_id else list(browse_map.keys())
@@ -7658,7 +7714,8 @@ class SearchEngine:
 
         try:
             # Find current index
-            curr_idx = self._ordered_sys_ids.index(current_sys_id)
+            # (a second record of a manuscript stands where the record with its pages does)
+            curr_idx = self._ordered_sys_ids.index(same_manuscript.with_pages(current_sys_id))
             new_idx = curr_idx + offset
 
             # Check bounds

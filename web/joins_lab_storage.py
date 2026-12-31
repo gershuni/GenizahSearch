@@ -55,6 +55,7 @@ import dataclasses
 
 from typing import Any, Optional
 
+from shared import text_corrections
 from shared.shelfmark_tree_limits import PUZZLE_MAX_ITEMS
 from web.safe_storage import safe_user_get, safe_user_set, safe_user_pop
 
@@ -475,7 +476,8 @@ PUZZLE_STAGING_SOURCE_SHELF = 'shelf'  # the shelf picker's Add to Puzzle: added
 
 
 def stage_fragments_for_puzzle(sys_ids, source: str = PUZZLE_STAGING_SOURCE_JOIN) -> int:
-    """Leave ``sys_ids`` for the puzzle page to add when it next opens; the number left.
+    """Leave ``sys_ids`` for the puzzle page to add when it next opens; the number left. One may name its
+    image as ``/puzzle?add=`` does (``web/puzzle_add_link.py::puzzle_add_param``).
 
     The one-time handoff the Joins Lab already uses (``puzzle_staging``): the
     caller then navigates to ``/puzzle``, which takes the key and adds each
@@ -548,7 +550,7 @@ def persist_results_snapshot(
     stand at the tear (clean_fits).
 
     More results than the cap are not kept at all (``too_many``) and the search runs again: a part of
-    them read as all ("300 fragments"), and those that look alike could be missing from it.
+    them read as all ("300 results"), and those that look alike could be missing from it.
 
     :returns: ``True`` on success, ``False`` on storage failure (prune race).
     """
@@ -569,6 +571,7 @@ def persist_results_snapshot(
         'hits': clean_hits(hits),
         'fits': clean_fits(fits),
         'enrichment': enrichment if isinstance(enrichment, dict) and not too_many else {},
+        'corrections': text_corrections.stamp(),
     }
     return safe_user_set(_RESULTS_KEY, payload)
 
@@ -577,11 +580,14 @@ def read_results_snapshot() -> Optional[dict]:
     """Return the per-user candidate snapshot, or ``None`` when absent/stale.
 
     Returns ``None`` when the key is absent, the value is not a dict, or its
-    ``version`` does not match the current snapshot version.
+    ``version`` does not match the current snapshot version. Where MiDRASH's texts have other corrections now
+    (shared/text_corrections.py), its results are left out as ``too_many`` are: the search runs again.
     """
     data: Any = safe_user_get(_RESULTS_KEY, default=None)
     if not isinstance(data, dict) or data.get('version') != _RESULTS_SNAPSHOT_VERSION:
         return None
+    if data.get('corrections') != text_corrections.stamp():
+        return {**data, 'too_many': True, 'raw_text_candidates': [], 'vs_candidates': [], 'enrichment': {}}
     return data
 
 

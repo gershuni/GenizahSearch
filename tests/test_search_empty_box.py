@@ -147,3 +147,35 @@ def test_from_the_collapsed_strip_the_field_is_shown_and_focused(tags, monkeypat
         assert 'none' not in focused[-1][1], 'focused while the form was hidden'
     finally:
         set_language('he')
+
+
+def test_a_press_on_the_folded_searchs_words_opens_the_form_as_its_arrow_does(monkeypatch):
+    """On a phone the form folds to one line when a search starts; a press on its words did nothing."""
+    from nicegui import events
+    from web.translations import set_language
+
+    set_language('en')
+    try:
+        _sp, client = _build_search_page(monkeypatch)
+        els = list(client.elements.values())
+        expanded, strip = (next(e for e in els if f'search-panel-{name}' in e.classes) for name in ('expanded', 'collapsed'))
+        words = next(e for e in els if 'search-collapsed-query' in e.classes)
+        icons = {icon: next(e for e in els if type(e).__name__ == 'Button' and e._props.get('icon') == icon)
+                 for icon in ('expand_less', 'expand_more')}
+        assert any(e.parent_slot.parent is words for e in els if type(e).__name__ == 'Label' and e.parent_slot)
+
+        def press(el):
+            with client:
+                heard = [listener for listener in el._event_listeners.values() if listener.type == 'click']
+                assert heard
+                for listener in heard:
+                    events.handle_event(listener.handler, events.GenericEventArguments(sender=el, client=client, args={}))
+            return expanded._style.get('display', ''), strip._style.get('display', '')
+
+        folded = press(icons['expand_less'])
+        assert 'none' in folded[0] and 'block' in folded[1]
+        opened = press(icons['expand_more'])
+        assert 'block' in opened[0] and 'none' in opened[1]
+        assert press(icons['expand_less']) == folded and press(words) == opened
+    finally:
+        set_language('he')

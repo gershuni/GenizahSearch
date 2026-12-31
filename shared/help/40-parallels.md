@@ -10,7 +10,7 @@ also: composition
 @en
 Parallels Search takes a whole text, such as a piyyut, a prayer or a passage of a commentary, and finds the manuscripts that share a part of it: other copies of the work, and works that quote it. For a few words, use [Search](#search).
 
-1. [[web]]Paste the text into **Source text**.[[/web]][[desktop]]Paste the text into the box, or press **Load Text File**.[[/desktop]] While you read a manuscript in Browse, [[web]]**Parallels Search**[[/web]][[desktop]]**Parallels**[[/desktop]] brings its text here.
+1. [[web]]Paste the text into **Source text**.[[/web]][[desktop]]Paste the text into the box, or press **Load Text File**.[[/desktop]] While you read a manuscript in Browse, [[web]]**Parallels Search**[[/web]][[desktop]]**Search for parallels**[[/desktop]] brings its text here.
 2. Start the search. The settings as they stand suit most texts. [[web]]**Stop** ends a search, without results.[[/web]][[desktop]]**Ctrl+Enter** in the text does the same as **Search**.[[/desktop]]
 3. Go down [the results](#parallels-results) from the top: the best matches come first. Open one to see your text and the manuscript's side by side.
 
@@ -26,7 +26,7 @@ In the program, this tool was once called Composition Search.
 @he
 חיפוש מקבילות מקבל טקסט שלם, כמו פיוט, תפילה או קטע מפירוש, ומוצא את כתבי היד שיש בהם חלק ממנו: עדים נוספים של החיבור, וחיבורים שמצטטים אותו. למילים אחדות השתמשו ב[חיפוש](#search).
 
-1. [[web]]הדביקו את הטקסט ב**טקסט מקור**.[[/web]][[desktop]]הדביקו את הטקסט בתיבה, או לחצו על **טען קובץ טקסט**.[[/desktop]] כשאתם קוראים כתב יד בעיון, [[web]]**חיפוש מקבילות**[[/web]][[desktop]]**מקבילות**[[/desktop]] מביא לכאן את הטקסט שלו.
+1. [[web]]הדביקו את הטקסט ב**טקסט מקור**.[[/web]][[desktop]]הדביקו את הטקסט בתיבה, או לחצו על **טען קובץ טקסט**.[[/desktop]] כשאתם קוראים כתב יד בעיון, [[web]]**חיפוש מקבילות**[[/web]][[desktop]]**חפש מקבילות**[[/desktop]] מביא לכאן את הטקסט שלו.
 2. הפעילו את החיפוש. ההגדרות כפי שהן מתאימות לרוב הטקסטים. [[web]]**עצור** מפסיק את החיפוש, בלי להציג תוצאות.[[/web]][[desktop]]**Ctrl+Enter** בתוך הטקסט פועל כמו **חפש**.[[/desktop]]
 3. עברו על [התוצאות](#parallels-results) מראש הרשימה: ההתאמות הטובות ביותר מופיעות ראשונות. פתחו תוצאה כדי לראות את הטקסט שלכם ואת כתב היד זה לצד זה.
 

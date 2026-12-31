@@ -35,6 +35,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from nicegui import ui
 
+from shared.new_readings import page_note
 from shared.synthetic_sys_id import is_synthetic_sys_id
 from web.clipboard import copy_text_to_clipboard
 from web.components.image_resolution import failure_label_attrs, katz_place, resolve_image_url
@@ -328,7 +329,7 @@ def line_numbers_js(show: bool) -> str:
 def copy_text(pages: List[Any], citation: str = '') -> str:
     """Every page's text under its number ("Page 3"), then the citation; a page without text
     is left out."""
-    parts = [f"{tr('Page')} {page.p_num}\n{page.text.strip()}"
+    parts = [f"{tr('Page')} {page.p_num}{page_note(page, tr)}\n{page.text.strip()}"
              for page in pages if (getattr(page, 'text', '') or '').strip()]
     if citation:
         parts.append(citation)

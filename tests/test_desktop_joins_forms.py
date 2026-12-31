@@ -25,6 +25,7 @@ from desktop.joins_search_form import SearchForm
 from desktop.ui_widgets import ElidingLabel
 from genizah_core import tr
 from shared.joins_lab import Candidate, compose
+from shared.torn_lines import MAX_PLACES, MAX_WORDS, PLACES_LIMIT, WORDS_LIMIT
 
 
 def _plain(sentence):
@@ -286,6 +287,24 @@ def test_words_beside_a_line_are_asked_for_beside_it():
     asked = form.ask()
     assert asked.fill["gap"] == 3 and asked.places[0]["from_end"] == 2 and asked.places[1]["from_top"] == 0
     assert tr("the page's last line is on the fragment") in asked.sentence
+
+
+def test_the_form_says_what_the_search_leaves_out():
+    form = FillForm(lambda page, done: done(""))
+    form.show_page(1, 2, "\n".join(["\u05d0\u05d1"] * (MAX_PLACES + 1)))
+    boxes = [form.boxes[(1, "left", n)] for n in range(MAX_PLACES + 1)]
+    boxes[0].setText(" ".join(["\u05d2\u05d3"] * MAX_WORDS))
+    assert form.limits.isHidden()
+    boxes[0].setText(" ".join(["\u05d2\u05d3"] * (MAX_WORDS + 1)))
+    assert not form.limits.isHidden() and form.limits.text() == tr(WORDS_LIMIT).format(n=MAX_WORDS)
+    boxes[0].setText("\u05d2")
+    for box in boxes[1:]:
+        assert form.limits.isHidden()
+        box.setText("\u05d2")
+    assert not form.limits.isHidden() and form.limits.text() == tr(PLACES_LIMIT).format(n=MAX_PLACES)
+    form.toggle_side("right")
+    form.toggle_side("left")                        # a side that was taken off is not searched
+    assert form.limits.isHidden()
 
 
 def test_with_no_transcription_the_boxes_take_the_whole_width():

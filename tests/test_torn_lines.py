@@ -6,7 +6,9 @@ import pytest
 
 tantivy = pytest.importorskip('tantivy')
 
-from shared.torn_lines import _affixed, _leaf_backs, _Term, clean_places, finder, fit, shown_lines, split_words  # noqa: E402
+from shared.torn_lines import (  # noqa: E402
+    MAX_PLACES, MAX_WORDS, _affixed, _leaf_backs, _Term, clean_places, finder, fit, limits_note, shown_lines, split_words,
+)
 from tests.responsa_fixture import build_main, make_engine, release  # noqa: E402
 
 # One leaf, torn down the middle: the right piece's lines end where the left piece's begin.
@@ -386,6 +388,21 @@ def test_a_long_line_is_cut_round_its_words():
     line = ' '.join(f'w{i}' for i in range(60))
     (text, ((a, b),)), = [x for x in shown_lines(line, ((0, line.index('w30'), line.index('w30') + 3),)) if x]
     assert text[a:b] == 'w30' and text.startswith('…') and text.endswith('…') and len(text) < 70
+
+
+def test_what_is_left_out_of_the_search_is_said_and_nothing_else():
+    def note(*typed):
+        places = [_place('left', n, words) for n, words in enumerate(typed)]
+        read = clean_places(places)
+        whole = sum(len(p.words) for p in read) == sum(len(split_words(words)) for words in typed)
+        return limits_note(places, lambda text: text), whole
+    most = ' '.join(['aa'] * MAX_WORDS)
+    words, places = (f'Only the first {MAX_WORDS} words of a box are searched.',
+                     f'Only the first {MAX_PLACES} boxes are searched.')
+    assert note() == note('aa') == note(f'|{most} ...') == note(*['aa'] * MAX_PLACES, '...') == ('', True)
+    assert note('aa', f'{most} aa') == (words, False)
+    assert note(*['aa'] * (MAX_PLACES + 1)) == (places, False)
+    assert note(*[f'{most} aa'] * (MAX_PLACES + 1)) == (f'{words} {places}', False)
 
 
 def test_unreadable_places_are_dropped():

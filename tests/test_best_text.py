@@ -6,6 +6,7 @@ import pytest
 from shared import best_text as bt
 from shared import document_service, fgp_service
 from shared.best_text import BestText, BestTexts, TextCredit, credit_lines
+from shared.new_readings import SOURCE as MIDRASH_DICTA
 from shared.shelfmark_tree_details import item_details, read_pages
 from shared.shelfmark_tree_rows import beginning, row_details
 
@@ -87,7 +88,7 @@ def _begins(*texts):
 def test_pgp_then_fgp_then_dicta_then_the_indexs_own(sources, newer):
     assert _begins(ONE) == BestText(ONE, TextCredit(bt.V08))
     newer[f"{SID}_0"] = ONE + " ב"
-    assert _begins(ONE) == BestText(ONE + " ב", TextCredit(bt.DICTA, added="2026-11"))
+    assert _begins(ONE) == BestText(ONE + " ב", TextCredit(MIDRASH_DICTA, added="2026-11"))
     sources["fgp"] = [_fgp(ONE + " ג")]
     assert _begins(ONE) == BestText(ONE + " ג", TextCredit("fgp", "Ezra Fleischer"))
     sources["pgp"] = [_pgp(ONE + " ד")]
@@ -227,13 +228,13 @@ def test_a_credit_in_short_and_in_words():
     assert TextCredit("pgp", "S. D. Goitein").in_words(same, on_screen=True) == "PGP edition (\u2068S. D. Goitein\u2069)"
     assert TextCredit("fgp").in_words(same) == TextCredit("fgp").in_words(same, on_screen=True) == "FGP edition"
     assert TextCredit(bt.V08).in_words(same) == "Automatic transcription (MiDRASH-v0.8)"
-    assert TextCredit(bt.DICTA).in_words(same) == "Automatic transcription (MiDRASH-Dicta)"
+    assert TextCredit(MIDRASH_DICTA).in_words(same) == "Automatic transcription (MiDRASH-Dicta)"
 
 
 @pytest.mark.parametrize("lang", ("en", "he"))
 def test_the_files_credits_name_every_source_used_and_no_other(lang):
     lines = lambda *credits: "\n".join(credit_lines(credits, lang, str, "App"))   # noqa: E731
-    pgp, fgp, v08, dicta = TextCredit("pgp", "G"), TextCredit("fgp", "F"), TextCredit(bt.V08), TextCredit(bt.DICTA, added="2026-11")
+    pgp, fgp, v08, dicta = TextCredit("pgp", "G"), TextCredit("fgp", "F"), TextCredit(bt.V08), TextCredit(MIDRASH_DICTA, added="2026-11")
     beside = 'Whose edition each text is stands beside it, under "Source".'
     only = lines(pgp, pgp, None)
     assert "10.5281/zenodo.17734473" not in only and "(2)" in only and beside in only
@@ -242,3 +243,57 @@ def test_the_files_credits_name_every_source_used_and_no_other(lang):
     every = lines(pgp, fgp, v08, dicta)
     assert "10.5281/zenodo.17734473" in every and "Gemini" in every and every.count("(1)") == 2
     assert "10.5281/zenodo.17734473" in lines(None)                 # no text at all: the program's usual credits
+
+
+# -- one image's page and text (the shelf picker's pane) -------------------------------------------------------------
+
+class Pages(Engine):
+    """An index of numbered pages, ``(number, text, volume)`` in its order; one it lacks answers the page before."""
+
+    def __init__(self, *pages):
+        super().__init__(*(text for _n, text, _v in pages))
+        self.pages = pages
+
+    def page_at(self, sys_id, at):
+        return {"uid": f"{sys_id}_{at}", "p_num": self.pages[at][0], "total_pages": len(self.pages)} if at < len(self.pages) else None
+
+    def get_browse_page(self, sys_id, p_num=None, volume_ie=None):
+        here = [i for i, (_n, _t, volume) in enumerate(self.pages) if volume_ie in (None, volume)]
+        at = next((i for i in here if self.pages[i][0] == p_num), None)
+        at = at if at is not None else next((i for i in reversed(here) if self.pages[i][0] < p_num), here[0] if here else None)
+        if at is None:
+            return {"sys_id": sys_id, "p_num": p_num, "metadata_only": True}
+        return {"uid": f"{sys_id}_{at}", "p_num": self.pages[at][0], "text": self.pages[at][1],
+                "full_header": f"{sys_id}_{at}", "volume_ie": self.pages[at][2]}
+
+
+def test_an_image_has_its_own_page_s_text_and_one_without_a_page_none(sources, newer):
+    engine = Pages((1, ONE, None), (3, TWO, None))
+    best = BestTexts(lambda: engine)
+    newer[f"{SID}_1"] = ONE + " " + TWO
+    [first], [third] = best.of_image(SID, 1, "en"), best.of_image(SID, 3, "en")
+    assert (first["page"], first["text"], first["credit"].source) == (1, ONE, bt.V08)
+    assert (third["page"], third["text"], third["credit"].source) == (3, ONE + " " + TWO, MIDRASH_DICTA)
+    assert best.of_image(SID, 2, "en") == []                                  # not its neighbour's
+    assert bt.page_of_image(engine, SID, 2) is None and bt.page_of_image(engine, SID, 3)["uid"] == f"{SID}_1"
+
+
+def test_an_image_is_counted_in_the_first_volume(sources, newer, monkeypatch):
+    import genizah_core
+    monkeypatch.setattr(genizah_core, "get_volumes_for_sys_id",
+                        lambda _sid: [{"ie_id": "IE2", "suffix": 2}, {"ie_id": "IE1", "suffix": 1}])
+    engine = Pages((1, TWO, "IE2"), (2, TWO, "IE2"), (1, ONE, "IE1"))
+    best = BestTexts(lambda: engine)
+    assert bt.first_volume(SID) == "IE1"
+    assert best.of_image(SID, 1, "en")[0]["text"] == ONE
+    assert best.of_image(SID, 2, "en") == []                                  # the second volume's has one: not it
+
+
+def test_an_image_of_a_manuscript_the_index_lacks_and_no_index_yet(sources):
+    sources["pgp"] = [_pgp(ONE)]
+    [only] = BestTexts(lambda: Pages()).of_image(SID, 1, "en")
+    assert only["text"] == ONE and only["credit"].source == "pgp"
+    assert BestTexts(lambda: None).of_image(SID, 1, "en") is None and bt.page_of_image(None, SID, 1) is None
+    sources["pgp"] = []
+    long = BestTexts(lambda: Pages((1, "\u05d0" * 9000, None))).of_image(SID, 1, "en")[0]["text"]
+    assert len(long) == 6001 and long.endswith("\u2026")

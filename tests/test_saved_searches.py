@@ -146,14 +146,16 @@ def test_the_menu_lists_saved_searches_first_with_their_own_indexes(sp):
 
 
 def _painted(star):
-    """The colour the star's drawn icon is painted in: its most common opaque pixel."""
+    """The colour the star's drawn icon is painted in: the most common of its fullest pixels (an outline of a thin
+    font has none that is quite opaque)."""
     from collections import Counter
     from PyQt6.QtCore import QSize
     star.ensurePolished()                     # as when shown: its style sheet reaches its palette
     image = star.icon().pixmap(QSize(48, 48)).toImage()
-    counts = Counter(image.pixelColor(x, y).name() for x in range(image.width())
-                     for y in range(image.height()) if image.pixelColor(x, y).alpha() == 255)
-    return counts.most_common(1)[0][0]
+    pixels = [image.pixelColor(x, y) for x in range(image.width()) for y in range(image.height())]
+    fullest = max(pixel.alpha() for pixel in pixels)
+    assert fullest > 128, "nothing is drawn"
+    return Counter(pixel.name() for pixel in pixels if pixel.alpha() == fullest).most_common(1)[0][0]
 
 
 @pytest.mark.parametrize("style", ["modern", "classic"])

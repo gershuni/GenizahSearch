@@ -30,7 +30,7 @@ from genizah_core import tr
 from shared.line_guides import End, comes_to, goes_to, line_ends, turned_round
 from shared.line_press import press_lines
 from shared.puzzle_line_guides import COLOURS
-from shared.word_positions_service import PageLines
+from shared.word_positions_service import PageLines, kraken_credit
 
 #: A line as it goes on, on a view: where its writing ends, and another place on its way.
 Way = tuple[tuple[float, float], tuple[float, float]]
@@ -58,7 +58,7 @@ class LineGuides(QObject):
             return
         self.switch = toggle(tr("Extend the lines"), "density_medium", tip=(
             tr("Each line of writing goes on, as a thin line, past the fragment's edges.")
-            + "\n" + tr("Word places: Kraken, with the PP-OCRv6 model")))
+            + "\n" + kraken_credit(tr, "Word places: {who}")))
         self.switch.clicked.connect(self.turn)
         self.controls = (self.switch,)
         self.unknown = [Notice(pane.scroll_area, "lines", tr("The lines of this photograph are not known."), True, self._update)

@@ -18,7 +18,7 @@ import joins_compare_images as t  # noqa: E402
 from desktop.image_turn import TurnSlider, angle_at, place_of  # noqa: E402
 from genizah_core import tr  # noqa: E402
 from tests.test_desktop_image_scale_qt import _drag  # noqa: E402
-from tests.test_desktop_joins_line_guides import OWN_INK, across, crossings, near, turn_on  # noqa: E402
+from tests.test_desktop_joins_line_guides import OWN_INK, across, apart, crossings, near, turn_on  # noqa: E402
 from tests.test_desktop_joins_pair import at_one_scale, compare, per_mm, world  # noqa: E402,F401  (fixtures)
 
 _app = QApplication.instance() or QApplication(sys.argv)
@@ -195,7 +195,7 @@ def test_the_lines_go_with_it_and_can_be_laid_level(compare, world):  # noqa: F8
     first, second = crossings(other, 5, OWN_INK), crossings(other, 65, OWN_INK)
     assert first and second and second[0] - first[0] == pytest.approx(60 * slope, abs=1.6), "and on the other image too"
     wheel(leaf.turn, -120, 8)
-    t.settle()
+    apart(window)
     level = [across(window, scale.to_view(line.middle[0]).y(), leaf, other) for line in t.LEAF_LINES.lines]
     assert near(crossings(other, 5, OWN_INK), level)
 

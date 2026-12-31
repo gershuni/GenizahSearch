@@ -600,7 +600,7 @@ def test_a_toggle_is_quiet_when_off_and_outlined_in_green_when_on():
 
 
 def test_the_translations_buttons_are_toggles():
-    """Browse and the Manuscript Viewer's two: they were filled blue (grey in Browse) when
+    """Browse and the Manuscript Viewer's: they were filled blue (grey in Browse) when
     off and green when on, with no look the roles had. The Search tab has none: it stood out in
     row 2 more than anything a search needs, and Settings has the switch."""
     app_src = (ROOT / "genizah_app.py").read_text(encoding="utf-8")
@@ -609,12 +609,10 @@ def test_the_translations_buttons_are_toggles():
         assert "_search_toggle_translations" not in text, path
     bars = (ROOT / "desktop/browse_bars.py").read_text(encoding="utf-8")
     assert "(win.btn_b_translations, None)" in bars[:bars.index("flat(button, icon)")]    # flat: on, a toggle's look
-    viewer = (ROOT / "desktop/result_dialog.py").read_text(encoding="utf-8")
-    for name in ("self.btn_rd_translations", "self.btn_compact_translations"):
-        assert viewer.count(f"theme.set_role({name}, theme.TOGGLE_ROLE)") == 1, name
-    for text in (app_src, viewer):
-        for name in ("btn_search_translations", "btn_b_translations", "btn_rd_translations",
-                     "btn_compact_translations"):
+    viewer = (ROOT / "desktop/viewer_bars.py").read_text(encoding="utf-8")
+    assert 'd.btn_rd_translations = flat(QPushButton(tr("Translations"))' in viewer
+    for text in (app_src, viewer, (ROOT / "desktop/result_dialog.py").read_text(encoding="utf-8")):
+        for name in ("btn_search_translations", "btn_b_translations", "btn_rd_translations"):
             assert f"{name}.setStyleSheet(" not in text, name
 
 
@@ -674,6 +672,16 @@ def test_what_a_flat_button_and_the_card_say_reads_on_their_grounds(tones):
     assert _contrast(tones.muted_text, tones.card_bg) >= 4.5
 
 
+@pytest.mark.parametrize("tones,grounds", [
+    (theme.LIGHT, ("#efefef", "#fbfbfb", "#ffffff")), (theme.DARK, ("#3c3c3c", "#4b4b4b", "#2d2d2d"))], ids=["light", "dark"])
+def test_a_flat_button_under_the_pointer_shows_on_every_ground_it_stands_on(tones, grounds):
+    """The window, a tab (Fusion paints it lighter), a panel, and the card. On a dark tab the ground under the pointer
+    was the tab's own: Browse's buttons over the text and over the image did not light up."""
+    for ground in (*grounds, tones.card_bg):
+        assert _contrast(tones.flat_hover, ground) >= (1.25 if tones is theme.DARK else 1.05), ground
+        assert _contrast(tones.flat_pressed, ground) > _contrast(tones.flat_hover, ground), ground
+
+
 def test_a_theme_switch_redraws_a_marked_button_too():
     joins, plain = _Button(kind="QToolButton"), _Button(kind="QToolButton")
     theme.set_marked(joins, True)
@@ -697,24 +705,16 @@ def _desktop_sources():
 
 
 def test_the_joins_buttons_are_marked_when_the_page_has_joins_and_plain_when_not():
-    """Browse and the Manuscript Viewer's two: they were filled green or grey (blue before the
+    """Browse and the Manuscript Viewer's: they were filled green or grey (blue before the
     page was read), with white text."""
     app_src = (ROOT / "genizah_app.py").read_text(encoding="utf-8")
     assert app_src.count("browse_bars.show_joins(self.btn_b_joins, ") == 3
     assert app_src.count("browse_bars.show_joins(self.btn_b_joins)") == 2      # made, and none
     viewer = (ROOT / "desktop/result_dialog.py").read_text(encoding="utf-8")
-    for name in ("self.btn_joins", "self.btn_compact_joins"):
-        assert viewer.count(f"theme.set_marked({name}, True)") == 2, name
-        assert viewer.count(f"theme.set_marked({name}, False)") == 2, name     # made, and none
-    for text, names in ((app_src, ("btn_b_joins",)), (viewer, ("btn_joins", "btn_compact_joins"))):
-        for name in names:
-            assert f"self.{name}.setStyleSheet(" not in text, name
-
-
-def test_cite_and_copy_link_are_plain_tool_buttons():
-    viewer = (ROOT / "desktop/result_dialog.py").read_text(encoding="utf-8")
-    for name in ("btn_cite", "btn_compact_cite", "btn_rd_copy_web"):
-        assert f"self.{name}.setStyleSheet(" not in viewer, name
+    assert viewer.count("viewer_bars.show_known_joins(self, ") == 2
+    assert viewer.count("viewer_bars.show_known_joins(self)") == 1
+    for text, name in ((app_src, "btn_b_joins"), (viewer, "btn_joins")):
+        assert f"self.{name}.setStyleSheet(" not in text, name
 
 
 def test_comments_are_a_ring_not_a_filled_square():

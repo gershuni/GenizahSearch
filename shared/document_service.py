@@ -38,6 +38,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
 
+from shared.same_manuscript import also, of_either_record, with_other_records
 from shared.thread_local_db import ThreadLocalConnection, sqlite_file_uri
 
 logger = logging.getLogger(__name__)
@@ -401,8 +402,8 @@ class PgpService:
         try:
             # Get all fragment links for this sys_id
             cursor = self._conn.execute(
-                "SELECT document_id, page_info FROM document_fragments WHERE sys_id = ?",
-                (sys_id,)
+                "SELECT document_id, page_info FROM document_fragments WHERE sys_id IN (?, ?)",
+                (sys_id, also(sys_id) or sys_id)      # a manuscript the catalogue has twice: both its records'
             )
             frags = cursor.fetchall()
 
@@ -561,7 +562,8 @@ class PgpService:
         Returns:
             Set of sys_ids linked to a PGP document with transcription/translation text.
         """
-        sys_ids = list(sys_ids or [])
+        asked = list(sys_ids or [])
+        sys_ids = with_other_records(asked)     # its texts are shown under both
         if not sys_ids or not self._conn:
             return set()
 
@@ -579,7 +581,7 @@ class PgpService:
                     batch
                 )
                 result_set.update(row['sys_id'] for row in cursor)
-            return result_set
+            return of_either_record(asked, result_set)
         except Exception as e:
             logger.error(f"Error batch checking PGP text presence: {e}")
             return set()
@@ -659,7 +661,8 @@ class PgpService:
             if sys_ids is None:
                 cursor = self._conn.execute(base)
                 result_set.update(row['sys_id'] for row in cursor if row['sys_id'])
-                return result_set
+                return of_either_record(None, result_set)
+            asked, sys_ids = sys_ids, with_other_records(sys_ids)
             batch_size = 500  # stay under the SQLite variable limit (999)
             for i in range(0, len(sys_ids), batch_size):
                 batch = sys_ids[i:i + batch_size]
@@ -669,7 +672,7 @@ class PgpService:
                     batch,
                 )
                 result_set.update(row['sys_id'] for row in cursor if row['sys_id'])
-            return result_set
+            return of_either_record(asked, result_set)
         except Exception as e:
             if strict:
                 raise
@@ -891,6 +894,12 @@ class PgpService:
             Version string (e.g., '1.0.0') or None if unavailable.
         """
         return self.get_meta_value('version')
+
+    def count_documents(self) -> int:
+        """How many documents the sidecar has; 0 without it."""
+        if self._conn is None:
+            return 0
+        return self._conn.execute("SELECT count(*) FROM documents").fetchone()[0]
 
     def get_meta_value(self, key: str) -> Optional[str]:
         """One value of the sidecar's ``meta`` (e.g. ``upstream_commit``), or None."""

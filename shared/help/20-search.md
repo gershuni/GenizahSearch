@@ -65,7 +65,7 @@ More on [Advanced Search](#responsa), on [regular expressions](#regex) and on th
 **Title** has a **Fuzzy search** box: with it, each word may stand anywhere in the title, in any order, in plene or defective spelling.
 
 [[if catalog]]
-**Catalog** reads the FJMS catalogue, the PGP descriptions and the library titles, with their automatic translations unless you clear **Automatic translations**. **Fuzzy search** adds plene and defective spellings, and close spellings in Latin letters. Each result shows the catalogue text that matched and its source, and the manuscript opens with those catalogue records.
+**Catalog** reads the FJMS catalogue, the PGP descriptions and the library titles, with their automatic translations unless you clear **Automatic translations**. **Fuzzy search** adds plene and defective spellings, and close spellings in Latin letters. Each result shows the catalogue text that matched and its source, and the manuscript opens [[web]]with those catalogue records.[[/web]][[desktop]]with [**Info**](#browse) at those records, your words marked in red. Records that Info does not have are in the box **Found in the catalogue records**.[[/desktop]]
 [[/if catalog]]
 
 [[web]]
@@ -99,7 +99,7 @@ In [the search settings](#search-settings) you choose the mode the program opens
 במצב **כותרת** יש תיבת סימון **חיפוש מקורב**: כשהיא מסומנת, כל מילה יכולה להופיע בכל מקום בכותרת, בכל סדר, בכתיב מלא או חסר.
 
 [[if catalog]]
-במצב **קטלוג** מחפשים בקטלוג FJMS, בתיאורי PGP ובכותרות הספריות, וגם בתרגומים האוטומטיים שלהם, אלא אם הסרתם את הסימון מ**תרגומים אוטומטיים**. **חיפוש מקורב** מוסיף כתיב מלא וחסר, וכתיב קרוב באותיות לטיניות. כל תוצאה מציגה את הטקסט מהקטלוג שבו נמצאה ההתאמה ואת מקורו, וכתב היד נפתח עם רשומות הקטלוג האלה.
+במצב **קטלוג** מחפשים בקטלוג FJMS, בתיאורי PGP ובכותרות הספריות, וגם בתרגומים האוטומטיים שלהם, אלא אם הסרתם את הסימון מ**תרגומים אוטומטיים**. **חיפוש מקורב** מוסיף כתיב מלא וחסר, וכתיב קרוב באותיות לטיניות. כל תוצאה מציגה את הטקסט מהקטלוג שבו נמצאה ההתאמה ואת מקורו, וכתב היד נפתח [[web]]עם רשומות הקטלוג האלה.[[/web]][[desktop]]עם החלונית [**מידע**](#browse), ברשומות האלה, והמילים מסומנות בהן באדום. רשומות שאינן בחלונית מופיעות בתיבה **נמצא ברשומות הקטלוג**.[[/desktop]]
 [[/if catalog]]
 
 [[web]]
@@ -118,14 +118,14 @@ The line above the results says how many there are, and in how many shelfmarks. 
 ![Results of a search, with the names of their buttons](picture:result)
 
 [[web]]
-- **To read a result,** click it: its text and image open under it. **Quick View** shows them larger, over the list, and **Browse the shelfmark** opens the manuscript in [Browse](#browse). The [keys](#shortcuts) of Quick View go from result to result.
+- **To read a result,** click it: its text and image open under it. **Quick View** shows them larger, over the list, and **Browse the shelfmark** opens the manuscript in [Browse](#browse). The [keys](#shortcuts) of Quick View go from result to result. The two arrows beside the shelfmark go along the shelf instead, to the previous and next shelfmark, whether or not the search found it; a button over the text then leads back to the result.
 - **To filter,** use the buttons beside the number: **Domains**, **Prints**, **PGP**, **Scholarly transcriptions** and **Filter by library**. The menu of each says how many results every choice leaves.
 - **Badges:** the coloured badges on a result have the same choices: show only the results like it, or hide them. Most of them also lead to [Browse by Identification](#catalog-browse).
 - **Filter Results** filters by words in the shelfmark, the title or the text, and by the measurements of the page.
 - The filters stay on for your next search; for words you typed in **Filter Results**, press **Apply Filters** again. **Reset filters** clears them all.
 [[/web]]
 [[desktop]]
-- **To read a result,** double-click it or press the eye beside it: it opens in the Manuscript Viewer. The open book opens it in [Browse by Shelfmark](#browse).
+- **To read a result,** double-click it or press the eye beside it: it opens in the Manuscript Viewer. The open book opens it in [Browse by Shelfmark](#browse). In the viewer, the two arrows beside the shelfmark go along the shelf instead, to the previous and next shelfmark, whether or not the search found it; a button over the text then leads back to the result.
 - **To filter by a column,** press the funnel in its header. In **Library**, **Shelfmark**, **Title**, **Snippet** and **Domain** you type what to look for. **Exact phrase** looks for it just as you typed it; with **All words** or **Any of the words**, put spaces between words, or commas between terms of several words, such as T-S 12, ENA 2. In **Printed**, each press goes on to the next choice: without prints, only prints, everything.
 - **Filter:**, above the results, has **Domains** and **Measurements**, and also **Filter Local** when documents of your own are among the results.
 - A right click on the header chooses which columns are shown.
@@ -145,14 +145,14 @@ The line above the results says how many there are, and in how many shelfmarks. 
 ![תוצאות של חיפוש, ושמות הכפתורים שלהן](picture:result)
 
 [[web]]
-- **כדי לקרוא תוצאה,** לחצו עליה: הטקסט והתמונה שלה נפתחים מתחתיה. **מבט מהיר** מציג אותם בגדול מעל הרשימה, ו**עיון במספר המדף** פותח את כתב היד ב[עיון](#browse). ה[מקשים](#shortcuts) של המבט המהיר עוברים מתוצאה לתוצאה.
+- **כדי לקרוא תוצאה,** לחצו עליה: הטקסט והתמונה שלה נפתחים מתחתיה. **מבט מהיר** מציג אותם בגדול מעל הרשימה, ו**עיון במספר המדף** פותח את כתב היד ב[עיון](#browse). ה[מקשים](#shortcuts) של המבט המהיר עוברים מתוצאה לתוצאה. שני החצים שליד מספר המדף עוברים על המדף עצמו, אל מספר המדף הקודם והבא, גם אם החיפוש לא מצא אותו; כפתור שמעל הטקסט מחזיר אתכם אל התוצאה.
 - **כדי לסנן,** השתמשו בכפתורים שליד המספר: **תחומים**, **דפוסים**, **PGP**, **תעתיקים מדעיים** ו**סינון לפי ספרייה**. בתפריט של כל אחד כתוב כמה תוצאות משאירה כל בחירה.
 - **תגיות:** התגיות הצבעוניות שעל תוצאה מציעות אותן בחירות: להציג רק תוצאות כמוה, או להסתיר אותן. רובן מובילות גם אל [עיון לפי זיהוי](#catalog-browse).
 - **סנן תוצאות** מסנן לפי מילים במספר המדף, בכותרת או בטקסט, ולפי מידות העמוד.
 - הסינונים נשארים גם בחיפוש הבא; את המילים שהקלדתם ב**סנן תוצאות** יש להחיל שוב, בלחיצה על **החל מסננים**. **נקה סינונים** מבטל את כולם.
 [[/web]]
 [[desktop]]
-- **כדי לקרוא תוצאה,** לחצו עליה לחיצה כפולה, או לחצו על העין שלידה: היא נפתחת במציג כתבי היד. הספר הפתוח פותח אותה ב[עיון לפי מספר מדף](#browse).
+- **כדי לקרוא תוצאה,** לחצו עליה לחיצה כפולה, או לחצו על העין שלידה: היא נפתחת במציג כתבי היד. הספר הפתוח פותח אותה ב[עיון לפי מספר מדף](#browse). במציג, שני החצים שליד מספר המדף עוברים על המדף עצמו, אל מספר המדף הקודם והבא, גם אם החיפוש לא מצא אותו; כפתור שמעל הטקסט מחזיר אתכם אל התוצאה.
 - **כדי לסנן לפי עמודה,** לחצו על המשפך שבכותרת שלה. ב**ספרייה**, ב**מספר מדף**, ב**כותרת**, ב**קטע** וב**תחום** מקלידים מה לחפש. **ביטוי מדויק** מחפש אותו בדיוק כפי שהקלדתם; ב**כל המילים** או ב**אחת המילים** שימו רווח בין מילים, או פסיק בין מונחים של כמה מילים, כמו T-S 12, ENA 2. ב**דפוס** כל לחיצה עוברת לבחירה הבאה: בלי דפוסים, דפוסים בלבד, הכול.
 - בשורת **סינון:**, מעל התוצאות, נמצאים **תחומים** ו**מידות**, וגם **סנן מקומי** כשיש בתוצאות מסמכים שלכם.
 - לחיצה ימנית על כותרות העמודות בוחרת אילו עמודות מוצגות.
@@ -290,6 +290,10 @@ when: readings
 @en
 The automatic transcription of the MiDRASH project is named **MiDRASH-v0.8**. **MiDRASH-Dicta** is a newer one: MiDRASH's, as improved by Dicta with Gemini 3.8 Flash. It is added in batches, so not every page has it yet. Both are machine readings and may contain errors: check them against the image.
 
+Pages that had no automatic transcription are being added gradually. They were read from the photographs by AI (Gemini 3.8 Flash), with the help of Kraken's automatic reading. Their transcription is named Dicta. Some of these transcriptions were later corrected against the photographs by other methods.
+
+In MiDRASH-Dicta, [..] or [....] marks letters or words that were not read: check them against the image. In MiDRASH-v0.8, […] marks a passage that was taken out because it belongs to another manuscript.
+
 [[desktop]]
 - **Getting it:** in Settings, under **Manage data...**, install **New automatic readings (MiDRASH-Dicta)**. The program prepares it for searching in the background; until then, searches read MiDRASH-v0.8.
 [[/desktop]]
@@ -300,6 +304,10 @@ The automatic transcription of the MiDRASH project is named **MiDRASH-v0.8**. **
 
 @he
 התעתיק האוטומטי של פרויקט מדרש נקרא **MiDRASH-v0.8**. לצדו יש תעתיק חדש יותר, **MiDRASH-Dicta**: התעתיק של מדרש בשיפורים של דיקטה באמצעות Gemini 3.8 Flash. הוא נוסף במקבצים, ולכן עדיין אינו קיים לכל עמוד. שניהם קריאה של מחשב ועלולות להיות בהם טעויות: בדקו אותם מול התמונה.
+
+עמודים שלא היה להם תעתיק אוטומטי נוספים בהדרגה. הם נקראו מן התצלום על ידי בינה מלאכותית (Gemini 3.8 Flash), בעזרת תעתיק אוטומטי של Kraken. שם התעתיק הוא Dicta. חלק מהתעתיקים האלה תוקנו אחר כך מול התצלומים בשיטות נוספות.
+
+ב־MiDRASH-Dicta, הסימן [..] או [....] מציין אותיות או מילים שלא נקראו, וכדאי לבדוק אותן מול התמונה. ב־MiDRASH-v0.8, הסימן […] מציין קטע טקסט שהוסר כי הוא שייך לכתב יד אחר.
 
 [[desktop]]
 - **התקנה:** בהגדרות, תחת **ניהול נתונים...**, התקינו את **תעתיקים אוטומטיים חדשים (MiDRASH-Dicta)**. התוכנה מכינה אותם לחיפוש ברקע; עד אז מחפשים ב-MiDRASH-v0.8.

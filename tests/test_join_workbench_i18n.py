@@ -14,7 +14,7 @@ DESKTOP = pathlib.Path(__file__).parent.parent / "desktop"
 LAB = [DESKTOP / "join_workbench.py", *sorted(DESKTOP.glob("joins_*.py"))]
 
 #: The words that lead to the lab, and the file each stands in.
-HOST_KEYS = {"Find joins": ("genizah_app.py", "desktop/result_dialog.py"),
+HOST_KEYS = {"Find joins": ("genizah_app.py", "desktop/viewer_bars.py"),
              "find joins in joins lab": ("desktop/corrections_ui.py",)}
 
 
@@ -51,12 +51,14 @@ def test_every_string_of_the_lab_is_translated():
 def test_the_words_kept_in_tables_are_translated():
     """The names of buttons and ticks that stand in a table and are translated when they are drawn."""
     from desktop import joins_fill_form, joins_pane, joins_parts, joins_start
+    from shared import torn_lines
     from shared.genizah_translations import TRANSLATIONS
     words = {word for _value, word in joins_parts.MarkButtons.MARKS}
     words |= {name for _side, name in joins_fill_form.SIDES}
     words |= {word for _key, name, tip in joins_fill_form.OPTIONS for word in (name, tip)}
     words |= {note for _shelf, _sid, note in joins_start.EXAMPLES}
     words |= set(joins_pane.ORDER_NAMES.values()) | set(joins_fill_form.EDGES.values())
+    words |= {torn_lines.WORDS_LIMIT, torn_lines.PLACES_LIMIT}
     assert sorted(word for word in words if word not in TRANSLATIONS) == []
 
 

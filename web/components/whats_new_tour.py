@@ -14,11 +14,11 @@ import json
 import logging
 from pathlib import Path
 
-from shared.whats_new_tour import AREAS, Stop, area_label, in_language
+from shared.whats_new_tour import AREAS, Stop, area_label, in_language, look_open
 from web.language_address import localized_href
 from web.tool_icons import tool_icon_html
 from web.translations import get_language, tr, using_language
-from web.whats_new import PAGE, PageNews, page_href, stop_href
+from web.whats_new import PAGE, PageNews, look_address, page_href, stop_href
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +78,10 @@ STYLES = '<style>' + TAB_STYLES + '''
 .gs-tour-text { min-height: 0; overflow-y: auto; }
 .gs-tour-text p { margin: 0; font-size: .92rem; line-height: 1.5; color: var(--text-secondary); }
 .gs-tour-text .gs-tour-was { font-size: .88rem; color: var(--text-muted); }
+.gs-tour-looks { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .4rem; margin-top: .4rem; font-size: .85rem; }
+.gs-tour-looks b { font-weight: 600; color: var(--text-primary); }
+.gs-tour .gs-tour-btn.gs-tour-look { min-height: 1.75rem; padding: 0 .6rem; font-size: .85rem; }
+.gs-tour .gs-tour-look[aria-current] { color: var(--text-primary); background: var(--bg-tertiary); border-color: transparent; cursor: default; }
 .gs-tour-text .gs-tour-missing { margin-top: .25rem; font-weight: 600; color: var(--text-primary); }
 .gs-tour-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; margin-top: .3rem; }
 .gs-tour .gs-tour-btn {
@@ -101,9 +105,9 @@ STYLES = '<style>' + TAB_STYLES + '''
 @media (forced-colors: active) { .gs-tour-ring { outline: 3px solid Highlight; outline-offset: 2px; } }
 /* The page's end clears the card. */
 body.gs-tour-on .main-content { padding-bottom: calc(var(--gs-tour-room, 0px) + 16px) !important; }
-/* On a phone or a short screen the chip would lie on the control being shown; it is there for its own stop. */
+/* On a phone or a short screen the chip would lie on the control being shown. */
 @media (max-width: 640px), (max-height: 500px) {
-    body.gs-tour-on:not([data-gs-tour-stop="how-to-cite"]) .citation-chip { visibility: hidden; }
+    body.gs-tour-on .citation-chip { visibility: hidden; }
 }
 </style>
 '''
@@ -125,6 +129,21 @@ def _tab_words(stop: Stop, index: int, total: int, numbered: bool) -> dict:
             said[lang] = {'text': f'{news} \u00b7 {count}' if numbered else news, 'name': f'{news}: {title}',
                           'close': tr('Close')}
     return said
+
+
+def _at_look(news: PageNews, step: dict) -> None:
+    """The step on this page, with the main item's examples; at one of them, as it says what is there and
+    points at what shows it: the version of the text, or what was found only in the new ones."""
+    lang, tour = get_language(), news.tour
+    stop, here, on_screen = tour.stops[tour.index], tour.look, look_open(tour.looks, tour.look)
+    step['looks'] = [{'label': in_language(look.label, lang),
+                      'href': '' if look is on_screen else stop_href(stop, tour.since, whole=tour.whole, look=look)}
+                     for look in tour.looks]
+    if here is not None:
+        step.update(page=localized_href(look_address(here)), missing='',
+                    href=stop_href(stop, tour.since, whole=tour.whole, look=here),
+                    text=in_language(here.text, lang) or step['text'],
+                    ring='new-results' if here.words else step['key'])
 
 
 def tour_data(news: PageNews) -> dict:
@@ -149,11 +168,13 @@ def tour_data(news: PageNews) -> dict:
                      if tour.since else tr("What's new") + ': ' + title),
             'tab': _tab_words(stop, index, total, bool(tour.since)),
         })
+    if tour.looks:
+        _at_look(news, steps[tour.index])
     return {
         'steps': steps, 'index': tour.index,
         'page': page_href(tour.since) if tour.since else PAGE, 'more': _more(tour.more),
         'words': {'previous': tr('Previous'), 'next': tr('Next'), 'close': tr('Close'), 'later': tr('Minimize'),
-                  'back': tr('Back to where you were')},
+                  'back': tr('Back to where you were'), 'looks': tr('Examples:')},
     }
 
 

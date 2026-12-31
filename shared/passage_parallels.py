@@ -283,10 +283,11 @@ from shared.passage_cues import find_cue_hits, parse_cues
 from shared.passage_fusion import (fuse_routed, split_ids, tag_rows, witness_id_for,
                                    witness_text_key)
 from shared.passage_index import PassageIndex
-from shared.passage_normalize import nfc, norm_stream, project_span
+from shared.passage_normalize import nfc, norm_stream, norm_stream_fast, project_span
 from shared.passage_policy import PassagePolicy, get_preset
 from shared.passage_quoted import cited_text, has_own_text
-from shared.passage_search import search_passage
+from shared.passage_search import _merge_spans, record_letters, search_passage
+from shared.same_manuscript import both_records
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 
 # How many score-adjacent SURVIVORS each rendered row is compared against in
@@ -338,6 +339,57 @@ _WITNESS_REF_RE = re.compile(r'^[A-Za-z0-9_]+$')
 # 100,063-186,307 candidates in 2.5-7.2 s. Stop works inside verification.
 CONDITION_VERIFY_CAP = 500_000
 CONDITION_CANDIDATE_CAP = 2_000_000
+
+# A longer condition text is searched in pieces of this many letters, the caps
+# above applying to each. In one pass a long text both reaches the verify cap
+# and loses matches: a query gram is looked up at its FIRST position only, so
+# a passage whose words also occur earlier in the text keeps too few anchors.
+# Measured over 5,000 manuscripts, prayer texts of 100,000 letters: one pass
+# was cut at the verify cap or found fewer pages, the pieces completed.
+CONDITION_PIECE_LETTERS = 10_000
+# Letters two neighbouring pieces share. Only the lookup is in pieces: a match
+# is judged against the whole text (search_passage's `query_range`), so a cut
+# never changes the text around it. But a match longer than this over a
+# boundary is seen in two parts, each judged by itself; 2,000 letters is more
+# than most pages have.
+CONDITION_PIECE_OVERLAP = 2_000
+
+
+def _condition_pieces(n_letters: int) -> list:
+    """(start, end) letter ranges a condition text is searched in: one range
+    up to CONDITION_PIECE_LETTERS, else overlapping ones covering it all. The
+    last is always longer than the overlap, so never under the length floor."""
+    if n_letters <= CONDITION_PIECE_LETTERS:
+        return [(0, n_letters)]
+    step = CONDITION_PIECE_LETTERS - CONDITION_PIECE_OVERLAP
+    return [(a, min(a + CONDITION_PIECE_LETTERS, n_letters))
+            for a in range(0, n_letters - CONDITION_PIECE_OVERLAP, step)]
+
+
+def _join_piece_hits(found: list) -> list:
+    """One hit list from the hits of each piece: a record several pieces found
+    is one hit. Places are already the whole text's."""
+    by_record: dict = {}
+    for hits in found:
+        for h in hits:
+            by_record.setdefault(h.record, []).append(h)
+    out = []
+    for group in by_record.values():
+        if len(group) == 1:
+            out.append(group[0])
+            continue
+        spans = _merge_spans([s for h in group for s in h.spans])
+        matched = sum(q1 - q0 for q0, q1, *_rest in spans)
+        out.append(replace(
+            group[0], matched_letters=matched, score=float(matched),
+            best_density=min(h.best_density for h in group),
+            n_spans=len(spans), spans=spans,
+            # At least as many passages as any one piece kept apart.
+            rule_spans=tuple(map(max, zip(*(h.rule_spans for h in group if h.rule_spans)))),
+            windows=tuple(dict.fromkeys(w for h in group for w in h.windows)),
+            cores=tuple(dict.fromkeys(c for h in group for c in h.cores))))
+    out.sort(key=lambda h: (-h.score, h.record))
+    return out
 
 
 @dataclass(frozen=True)
@@ -839,7 +891,7 @@ class PassageSearcher:
             for row, hit in zip(rows, run.hits):
                 if (mask is not None and mask.any()
                         and not has_own_text(hit.cores, run.q_stream,
-                                             self.index.stream(hit.record), mask)):
+                                             record_letters(self.index, hit.record), mask)):
                     # Everything the record matched is text the researcher
                     # named as quoted: `filtered`, never `main`.
                     row['filter_reason'] = 'source_text'
@@ -1171,6 +1223,10 @@ class PassageSearcher:
         photography routing can drop one. Calls `search_passage` directly, not
         `_run_one_witness` (which filters by `min_boundary_matches`).
 
+        A text over CONDITION_PIECE_LETTERS is searched in overlapping pieces
+        and answered as one: the caps apply to each piece, and a cut in any
+        piece is on the report.
+
         `should_stop()` is asked before the search and before each candidate
         is verified; True stops it, and the result says `stopped=True` --
         the hits found so far are kept, but they no longer prove absence."""
@@ -1205,8 +1261,27 @@ class PassageSearcher:
                 return False
             return True
 
-        hits, report = search_passage(self.index, text, policy,
-                                      record_mask=mask, checkpoint=_checkpoint)
+        stream = norm_stream_fast(text or '')
+        pieces = _condition_pieces(len(stream))
+        if len(pieces) == 1:
+            hits, query_report = search_passage(
+                self.index, text, policy, record_mask=mask, checkpoint=_checkpoint)
+            report = query_report.as_dict()
+        else:
+            found, reports = [], []
+            for piece in pieces:
+                if not _checkpoint(0, 0):
+                    break
+                piece_hits, piece_report = search_passage(
+                    self.index, stream, policy, record_mask=mask,
+                    checkpoint=_checkpoint, query_range=piece)
+                found.append(piece_hits)
+                reports.append(piece_report.as_dict())
+                if stopped[0]:
+                    break
+            hits = _join_piece_hits(found)
+            report = _synthesize_query_report(reports) or QueryReport().as_dict()
+            report['query_letters'] = len(stream)
         rows = []
         if render_limit and hits:
             q_nfc = nfc(text or '')
@@ -1234,7 +1309,7 @@ class PassageSearcher:
         hit_windows = {h.record_id: tuple(h.windows) for h in hits}
         return ConditionSearch(tuple(h.record_id for h in hits),
                                tuple((h.record_id, tuple(h.spans)) for h in hits),
-                               report.as_dict(), stopped[0], tuple(rows),
+                               report, stopped[0], tuple(rows),
                                hit_windows)
 
     def _run_one_witness(self, wid: str, label: str, text: str,
@@ -1255,6 +1330,7 @@ class PassageSearcher:
         generalise to the chunk engine.
         """
         text = text or ''
+        restrict_sys_ids = None if restrict_sys_ids is None else both_records(restrict_sys_ids)
         # The restriction goes INTO the engine so the
         # candidate/verify caps are spent only on records the caller can
         # receive. Filtering hits afterwards (the old shape, kept below as

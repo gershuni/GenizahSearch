@@ -38,6 +38,7 @@ from shared.edition_search_text import CLEANER_VERSION, SOURCE_FGP, SOURCE_PGP, 
 from shared.editions_indexer import (DB_DIRNAME, REQUIRED_FIELDS, UID_PREFIX, default_generation_dir,
                                      edition_header, read_generation)
 from shared.new_readings import FILTER_NEW, filter_since, is_new
+from shared.same_manuscript import with_pages
 from shared.thread_local_db import sqlite_file_uri
 
 LOGGER = logging.getLogger("genizah." + __name__)
@@ -474,7 +475,7 @@ def counterparts(edition_rows: Sequence[Dict[str, Any]]) -> Tuple[set, set]:
     can lead with, whatever those rows rank (SearchEngine._first_grouped_rows builds them
     whole): every page an edition row is grouped under (``group_key``: its result holds that
     edition, and ``fold_same_text`` may join it with another result holding the same hit), and
-    the manuscript (``_row_sys_id``) of every edition row whose page was not identified (its
+    the manuscript (``_row_manuscript``) of every edition row whose page was not identified (its
     result is joined with a result of the same manuscript). No other main row is grouped,
     folded or joined with anything: it is a result of its own, where its rank puts it."""
     pages, sys_ids = set(), set()
@@ -482,7 +483,7 @@ def counterparts(edition_rows: Sequence[Dict[str, Any]]) -> Tuple[set, set]:
         key = group_key(row)
         pages.add(key)
         if key == (row.get("edition") or {}).get("uid"):     # group_results' page_identified False
-            sid = _row_sys_id(row)
+            sid = _row_manuscript(row)
             if sid:
                 sys_ids.add(sid)
     return pages, sys_ids
@@ -594,6 +595,12 @@ def _row_sys_id(row: Dict[str, Any]) -> Optional[str]:
     return str(sid) if sid else None
 
 
+def _row_manuscript(row: Dict[str, Any]) -> Optional[str]:
+    """The manuscript a row is joined by: its record, or, for a second record of a manuscript (Yevr. II A 157/1 is
+    157), the one that has its pages (shared/same_manuscript.py), so that its edition joins their results."""
+    return with_pages(_row_sys_id(row))
+
+
 def _editions_only(row: Dict[str, Any]) -> bool:
     members = row.get("members")
     return bool(members) and all(m.get("edition") for m in members)
@@ -628,9 +635,9 @@ def _fold_clusters(rows: Sequence[Dict[str, Any]]) -> List[List[Dict[str, Any]]]
     always one of its own: it shares no hit, and nothing looks for its manuscript. Most of a
     common word's results are (45,700 of the 53,100 for #שלום), and looking each of them up among
     the others was most of the time the two legs took to become one list."""
-    unplaced = {_row_sys_id(row) for row in rows if row.get("page_identified") is False}
+    unplaced = {_row_manuscript(row) for row in rows if row.get("page_identified") is False}
     alone = {id(row) for row in rows
-             if "members" not in row or (row.get("edition_match") is False and _row_sys_id(row) not in unplaced)}
+             if "members" not in row or (row.get("edition_match") is False and _row_manuscript(row) not in unplaced)}
     position = {id(row): i for i, row in enumerate(rows)}
     clusters = _fold_linked([row for row in rows if id(row) not in alone])
     clusters += [[row] for row in rows if id(row) in alone]
@@ -672,7 +679,7 @@ def _fold_linked(rows: Sequence[Dict[str, Any]]) -> List[List[Dict[str, Any]]]:
             hits.append(set())
             continue
         versions = _edition_versions(row)
-        sid = _row_sys_id(row)
+        sid = _row_manuscript(row)
         target = None
         if _editions_only(row):
             # An unplaced hit goes to its own manuscript's result first: naming a manuscript
@@ -734,7 +741,7 @@ class _Result:
             if not unplaced:
                 self.placed.append(hits)
             self.own += not _editions_only(row)
-            sid = _row_sys_id(row)
+            sid = _row_manuscript(row)
             if sid:
                 self.sids.add(sid)
                 if unplaced:
@@ -849,7 +856,8 @@ def _folded_row(cluster: List[Dict[str, Any]]) -> Dict[str, Any]:
                 seen.add(v)
                 members.append(m)
         sid = _row_sys_id(other)
-        if sid and sid != lead_sid and sid not in also:
+        # Not the manuscript's other record: it is this result's own manuscript.
+        if sid and with_pages(sid) != with_pages(lead_sid) and sid not in also:
             also[sid] = {"sys_id": sid, "shelfmark": (other.get("display") or {}).get("shelfmark") or sid}
     row["members"] = members
     row["sources"] = list(dict.fromkeys(source_label(m) for m in members))
@@ -868,8 +876,17 @@ def result_sys_ids(rows: Iterable[Dict[str, Any]]) -> set:
     them, so a folded fragment is part of the scope as it was when it was a result of its own."""
     out = set()
     for r in rows or ():
-        out.update(row_sys_ids(r))
+        ids = row_sys_ids(r)
+        out.update(ids)
+        # An edition of the manuscript's other record that was joined with it is searched too.
+        out.update(sid for sid in map(_row_sys_id, (r.get("members") if ids else None) or ())
+                   if sid and with_pages(sid) in ids)
     return out
+
+
+def manuscripts_found(rows: Iterable[Dict[str, Any]]) -> int:
+    """How many manuscripts *rows* are in: ``result_sys_ids``, two records of one manuscript counted once."""
+    return len({with_pages(sid) for sid in result_sys_ids(rows)})
 
 
 def row_sys_ids(row: Dict[str, Any]) -> List[str]:

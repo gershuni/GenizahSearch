@@ -1,4 +1,4 @@
-# Dicta Genizah Search Pro 12.7.0
+# Dicta Genizah Search Pro 13.0.0
 
 **Collaborative Research Platform for the Cairo Genizah**
 
@@ -12,34 +12,45 @@ A comprehensive research environment for the Cairo Genizah, featuring a **Web Pl
 
 **You need** Windows 10 or 11 and 8 GB of memory.
 
-1. **Download** `GenizahSearchPro_V12.7.0_Setup.exe` from the [latest release](https://github.com/gershuni/GenizahSearch/releases/latest) and run it.
+1. **Download** `GenizahSearchPro_V13.0.0_Setup.exe` from the [latest release](https://github.com/gershuni/GenizahSearch/releases/latest) and run it.
 2. **First start:** choose where the data is kept (any drive) and which parts to download. Only the
    search index (about 8 GB) is needed to search; the letter-level index and the research databases
-   are optional, up to about 15 GB in all. Settings → Data → **Manage data...** adds or removes
+   are optional, up to about 28 GB in all. Settings → Data → **Manage data...** adds or removes
    parts later.
 3. **Restart** when the program asks.
 
 **Upgrading:** run the new installer over the old one; your data, lists and settings stay.
 
 **Offline computers:** download the installer and the pack files from the newest `offline-<n>`
-release (now [offline-3](https://github.com/gershuni/GenizahSearch/releases/tag/offline-3)) into
+release (now [offline-4](https://github.com/gershuni/GenizahSearch/releases/tag/offline-4)) into
 one folder, copy it to the computer and run Setup from there. The release page has the steps in
 English and Hebrew.
 
 ---
 
-## What's New in Version 12.7.0?
+## What's New in Version 13.0.0?
 
-**Links to full manuscripts at MiDRASH.** MiDRASH, whose automatic transcriptions this site
-searches, has its own search of full manuscripts from Paris, the Vatican and Oxford, which are not
-in this site's index. The website now leads there: a small note under the search box, after a
-search (the same words, in the nearest mode), and under Parallels Search's text box. The links open
-in a new tab, and a reader can hide them.
+**Improved automatic transcriptions.** MiDRASH's transcriptions, improved by AI (Gemini 3.8 Flash),
+are being added gradually as another version, MiDRASH-Dicta; this release adds 541,000. A search reads
+both versions, MiDRASH-v0.8 stays beside the new version, and "Matched in / What's new" can show
+only what the new transcriptions found. On 6,500 pages that also have a scholarly transcription, 64 of 100 words
+are read correctly, against 52 before. This is still an automatic transcription: in a familiar
+text, such as verses of the Bible, the AI may write the known words and not what is on the page.
 
-- A visitor's search on the website no longer waits behind requests made through the public API.
-- Desktop: letter-level search in Parallels Search no longer asks about an index for an empty My Library, or offers to download the index while it is still being opened.
-- Desktop: the choices of which texts to search now read "Genizah", "My Library" and "Genizah and My Library", a new session opens on the Genizah, and a new setting chooses otherwise.
-- A new desktop installer, 12.7.0.
+- **Pages that had no automatic transcription** are being added gradually. They were read from the photographs by AI (Gemini 3.8 Flash), with the help of Kraken's automatic reading. Their transcription is named Dicta.
+- **Corrected pages**: on some pages, a passage that belongs to another manuscript was taken out of the automatic transcription. […] marks its place, and the text as MiDRASH published it is still in the list of versions.
+- **A word's place on the image**, and the reverse, on some of the images; more are added gradually.
+- **Measure on the image**, see what fits in a gap, and compare or arrange fragments at one scale, with their lines extended to see which meet.
+- **Joins Lab** rebuilt, with three ways to find the missing piece: Visual similarity, Fill in the missing words, Search the texts.
+- **Browse by Identification** with a page to start from, lists in pictures, and selecting several manuscripts.
+- **Community** rebuilt: questions, findings, joins, corrected readings and notes; "Comment or ask" from any manuscript.
+- **What's New since your version**, with a short tour.
+- Website: My Lists with a preview, a search page that scrolls as one, a bar at the foot of the screen on a phone.
+- Desktop: a calmer Search and Browse, a rebuilt Reading Desk, the website's icons, one text size for the menus, buttons and lists, a Go to box beside the tabs, and Print with a preview.
+- **Help** rewritten in short pages with pictures, the same in both apps.
+- Princeton Geniza Project data updated: 37,310 documents, 281 of them new.
+- Fixes: phrases at the start or end of a line are found on every such line, more manuscripts show the right images, and unrelated printed books no longer appear in the results.
+- A new desktop installer, 13.0.0.
 
 Earlier releases: [CHANGELOG.md](CHANGELOG.md).
 
@@ -65,6 +76,9 @@ Earlier releases: [CHANGELOG.md](CHANGELOG.md).
   save as PDF**
 - **Oxford Bodleian** support with Neubauer catalog integration, and an honest notice with a
   Bodleian link when no image can be fetched
+- **Two automatic transcriptions**: MiDRASH-v0.8 and MiDRASH-Dicta, its AI-improved version, searched
+  together
+- **Tools on the image**: a word's place, measuring in centimetres, and what fits in a gap
 - **Pick from the shelf**: find a fragment by library, collection, volume and shelfmark, as on the
   FGP site, with counts and a filter in every column; Browse shows the manuscript's place on the
   shelf, and previous / next follow the shelf
@@ -126,7 +140,7 @@ For detailed documentation, see the [docs/](docs/DOCUMENTATION_INDEX.md) directo
   - [Princeton Geniza Project (PGP)](https://geniza.princeton.edu/) — scholarly editions and translations, each credited to the scholars PGP names; document records (type, languages, dates, descriptions and subject tags); and its grouping of fragments into documents
   - [Bodleian Libraries](https://hebrew.bodleian.ox.ac.uk/) — the catalogue of its Genizah fragments (part titles, contents and provenance) and the images of the Oxford fragments, from its Genizah Fragments site
   - [Cambridge Digital Library](https://cudl.lib.cam.ac.uk/) — some catalogue data (its classmarks, which the shelfmark search accepts, and a link to each item's catalogue record) and images of manuscripts of Cambridge University Library and the Mosseri Collection, where they match the manuscript's pages
-  - The twelve pictures of subjects in Browse by Identification (`shared/subject_pictures/`) are details of manuscripts of Cambridge University Library, from images served by the National Library of Israel
+  - The twelve pictures of subjects in Browse by Identification (`shared/subject_pictures/`) are details of manuscripts of the Katz Center, from images provided by the University of Pennsylvania Libraries
   - The manuscripts in Help's pictures of the screen (`shared/help/pictures/`) are the Katz Center's, from images provided by the University of Pennsylvania Libraries
   - Images also from the University of Manchester Library (its LUNA server), the University of Pennsylvania Libraries (the Katz Center's manuscripts) and the Jewish Theological Seminary Library (through Princeton's digital library), for manuscripts they hold
   - [Sefaria](https://www.sefaria.org/) — texts of classical Jewish works: those loaded into the Parallels Search and, with other open sources, the known works that Computed Identifications match fragments against

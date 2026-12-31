@@ -74,7 +74,7 @@ def _rounded(value):
 
 def test_nothing_on_the_page_while_it_is_off(monkeypatch):
     assert '/static/js/gap_tool.js?v=' in gap_tool.head_html()
-    monkeypatch.delenv('GAP_TOOL_ENABLED')
+    monkeypatch.setenv('GAP_TOOL_ENABLED', '0')
     assert gap_tool.head_html() == ''
     gap_tool.row(PAGE, {})          # does not draw: there is no page here to draw on
 

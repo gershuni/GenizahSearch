@@ -112,7 +112,7 @@ def open_page(browser, site, monkeypatch):
     contexts = []
 
     def _open(*, on=True, hebrew=False, phone=False):
-        monkeypatch.setenv('IMAGE_SCALE_ENABLED', '1' if on else '')
+        monkeypatch.setenv('IMAGE_SCALE_ENABLED', '1' if on else '0')
         monkeypatch.setattr(puzzle_true_size, 'tr', (lambda text: TRANSLATIONS.get(text, text)) if hebrew else str)
         _Site.asked.clear()
         _Site.page = f'''<!doctype html><html dir="{'rtl' if hebrew else 'ltr'}"><head><meta charset="utf-8">
@@ -203,6 +203,23 @@ MIXED = 'Not all fragments are at one scale: a fit may mislead.'
 ALIGNED, LEFT = 'Brought to one scale.', 'Size not known, left as they are: {n}'
 TOGETHER, NOTHING = 'All were resized together.', 'No fragment here has a known size, so there is nothing to align by.'
 PER_MM = 1.44               # A at 60% of the 600 px canvas: 0.36 of its 1000 px, 288 px for its 200 mm
+
+
+@pytest.mark.parametrize('first', [1, 2])
+def test_a_pair_that_was_handed_over_stands_side_by_side(open_page, first):
+    """The first at the right, in whatever order their pictures come; and only on a canvas of their own."""
+    boxes = '''() => Object.fromEntries(Object.entries(window.puzzleCanvas.fragments).map(([k, o]) => {
+        const b = o.getBoundingRect(true); return [k, [b.left, b.left + b.width, b.top]]; }))'''
+    tab = open_page()
+    for key, place in ((A, 1), (B, 2)) if first == 1 else ((B, 2), (A, 1)):
+        add(tab, key, meta={'pair': place})
+    at = tab.evaluate(boxes)
+    assert 0 < at[B][0] < at[B][1] < at[A][0] and at[A][2] == at[B][2] and all_in_view(tab)
+    assert tab.evaluate("() => Object.values(window.puzzleCanvas.fragments).every((o) => !('pair' in o._fragmentMeta))")
+    add(tab, U)
+    was = tab.evaluate(boxes)
+    add(tab, B, meta={'pair': 2})
+    assert {k: v for k, v in tab.evaluate(boxes).items() if k != B} == {k: v for k, v in was.items() if k != B}
 
 
 def test_measured_fragments_come_in_at_one_scale(open_page):

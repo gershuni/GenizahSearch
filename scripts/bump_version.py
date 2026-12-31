@@ -118,6 +118,12 @@ def unfilled_stops(names: tuple) -> list[str]:
     return [match[1] for match, block in coming if match and "{n}" in block]
 
 
+def unfilled_texts() -> list[str]:
+    """The release texts that still say ``adds {n}``, the same number."""
+    return [name for name in ("README.md", "CHANGELOG.md")
+            if (ROOT / name).exists() and "adds {n}" in (ROOT / name).read_text(encoding="utf-8")]
+
+
 def bump(new_version: str, dry_run: bool = False, web_only: bool = False) -> list[str]:
     """Write *new_version* everywhere. At the version already set, this is the desktop's half of a
     release the website had first: the README's installer and the desktop's stops. A website stop
@@ -125,9 +131,9 @@ def bump(new_version: str, dry_run: bool = False, web_only: bool = False) -> lis
     major, minor, patch = parse_version(new_version)
     stops = ((NEXT_WEB,) if web_only else (NEXT_DESKTOP,) if new_version == get_current_version()
              else (NEXT_WEB, NEXT_DESKTOP))
-    waiting = unfilled_stops(stops)
+    waiting = [f"{STOPS_FILE}: {key}" for key in unfilled_stops(stops)] + unfilled_texts()
     if waiting:
-        message = f"{STOPS_FILE}: write the number in place of {{n}} ({', '.join(waiting)})"
+        message = f"Write the number in place of {{n}} ({', '.join(waiting)})"
         if not dry_run:
             raise SystemExit(f"Nothing written. {message}")
         print(f"  WARN {message}")

@@ -22,7 +22,7 @@ from PyQt6.QtWidgets import (
     QApplication, QFrame, QLabel, QMainWindow, QPushButton, QVBoxLayout, QWidget,
 )
 
-from desktop import theme
+from desktop import browse_toolbar, theme
 from desktop.top_go_to import as_row_icon
 
 pytestmark = pytest.mark.gui
@@ -230,7 +230,8 @@ def test_the_search_and_browse_toolbars_take_no_pixel_size():
     for fixed in ("browse_fl_input.setFixedWidth", "combo_browse_page.setFixedWidth",
                   "combo_browse_volume.setFixedWidth", "browse_rd_shelf_input.setMaximumWidth"):
         assert fixed not in browse, fixed
-    assert "browse_toolbar.fit_page_list(self.combo_browse_page)" in methods["browse_render_page"]   # its rows
+    assert "browse_toolbar.fill_pages(self, total, curr_idx)" in methods["browse_render_page"]
+    assert "fit_page_list(combo)" in inspect.getsource(browse_toolbar.fill_pages)                       # its rows
 
 
 def _shown_pt(widget):

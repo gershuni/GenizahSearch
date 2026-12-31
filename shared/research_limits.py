@@ -20,6 +20,27 @@ def available_memory():
     return _cgroup_available_memory(available, Path('/sys/fs/cgroup'), Path('/proc/self/cgroup'))
 
 
+def _reclaimable_cache(directory):
+    """Bytes of file cache this cgroup is charged for and the kernel frees on demand.
+
+    A cgroup's usage counts every file page read or written in it, so on a server that
+    reads large data files it climbs to the limit and stays there, however little the
+    processes hold. Pages still to be written to disk are left out."""
+    try:
+        stat = {}
+        for line in (directory / 'memory.stat').read_text().splitlines():
+            name, value = line.split()
+            stat[name] = int(value)
+    except (OSError, ValueError):
+        return 0
+    # cgroup v1: the total_ values cover the descendants, as its usage does.
+    prefix = 'total_' if 'total_inactive_file' in stat else ''
+    cache = stat.get(prefix + 'inactive_file', 0) + stat.get(prefix + 'active_file', 0)
+    unwritten = sum(stat.get(name, 0) for name in (
+        ('total_dirty', 'total_writeback') if prefix else ('file_dirty', 'file_writeback')))
+    return max(0, cache - unwritten)
+
+
 def _cgroup_available_memory(available, root, membership_path):
     """Apply limits from the membership's controller mount and its ancestors."""
     directories = [root, root / 'memory']
@@ -42,6 +63,7 @@ def _cgroup_available_memory(available, root, membership_path):
             try:
                 limit = int((directory / limit_name).read_text())
                 used = int((directory / used_name).read_text())
+                used = max(0, used - _reclaimable_cache(directory))
                 available = min(available, max(0, limit - used))
             except (OSError, ValueError):
                 pass

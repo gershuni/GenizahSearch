@@ -13,6 +13,414 @@ WITHOUT_ENTRY = (
 
 HISTORY = [
     {
+        "version": "13.0.0",
+        "date": "2027-01-01",
+        "apps": [
+            "web",
+            "desktop"
+        ],
+        "title": {
+            "en": "Improved transcriptions and rebuilt tools",
+            "he": "תעתיקים משופרים וכלים שנבנו מחדש"
+        },
+        "items": [
+            {
+                "category": "feature",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "MiDRASH's automatic transcriptions, improved by AI (Gemini 3.8 Flash), are being added gradually as another version, MiDRASH-Dicta. A search reads both versions, and each result says in which text it was found. MiDRASH-v0.8 stays beside the new version.",
+                "he": "התעתיקים האוטומטיים של MiDRASH עברו שיפור על ידי בינה מלאכותית (Gemini 3.8 Flash), והם נוספים בהדרגה כגרסה נוספת בשם MiDRASH-Dicta. החיפוש עובר על שתי הגרסאות, וליד כל תוצאה כתוב באיזה טקסט היא נמצאה. MiDRASH-v0.8 נשארת לצד הגרסה החדשה."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "Results found only in the new transcriptions are marked, and \"Matched in / What's new\" can show them alone, so a search made in the past can be run again for what is new in it.",
+                "he": "תוצאות שנמצאו רק בתעתיקים החדשים מסומנות, וב\"מקורות ההתאמה / מה חדש\" אפשר להציג רק אותן. כך אפשר להריץ שוב חיפוש שנעשה בעבר ולראות מה התחדש בו."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "Pages that had no automatic transcription are being added gradually. They were read from the photographs by AI (Gemini 3.8 Flash), with the help of Kraken's automatic reading. Their transcription is named Dicta.",
+                "he": "עמודים שלא היה להם תעתיק אוטומטי נוספים בהדרגה. הם נקראו מן התצלום על ידי בינה מלאכותית (Gemini 3.8 Flash), בעזרת תעתיק אוטומטי של Kraken. שם התעתיק הוא Dicta."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "A word of the text is marked on the image, and a place on the image is marked in the text. This exists for some of the images, and more are added gradually.",
+                "he": "מילה בטקסט מסומנת בתמונה, ומקום בתמונה מסומן בטקסט. האפשרות קיימת בחלק מהתמונות, ונוספת בהדרגה."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "Where the readings differ: in an automatic transcription, each word that no other automatic transcription of the page has is underlined. Press one to see it in the photograph and in each transcription.",
+                "he": "הבדלים בין התעתיקים: בתעתיק אוטומטי מסומנת בקו כל מילה שאינה באף אחד מהתעתיקים האוטומטיים האחרים של העמוד. לחיצה על מילה מסומנת מציגה אותה בתצלום ובכל אחד מהתעתיקים."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "Measure on the image, in centimetres: between two points, or a line of writing by one press, with the height of its letters and the distance to the next line. For the photographs whose size is known; for others the scale can be set by hand.",
+                "he": "מדידה בתמונה, בסנטימטרים: בין שתי נקודות, או שורת כתב בלחיצה אחת, עם גובה האותיות והמרחק לשורה הבאה. האפשרות קיימת בתצלומים שגודלם ידוע, ובאחרים אפשר לכייל ידנית."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "What fits in a gap: drag across a hole to see about how many letters are missing, type words to see if they fit, or lay copies of the scribe's own words over it.",
+                "he": "מה נכנס בפער: גוררים על פני קרע או קטע לא קריא ורואים כמה אותיות חסרות בערך, מקלידים מילים ורואים אם הן נכנסות, או מניחים על הפער עותקים של מילים בכתיבת הסופר עצמו."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "The Joins Lab says beside each result if its lines are spaced like your fragment's, and can hide those that are not. Compare shows the two fragments at one scale, turns each to any angle, and extends their lines to show which meet. A page very like yours in its measurements is marked as perhaps from the same book.",
+                "he": "במעבדת הצירופים כתוב ליד כל תוצאה אם מרווח השורות בה דומה למרווח שבקטע שלכם, ואפשר להסתיר את התוצאות שהמרווח בהן שונה. ההשוואה מציגה את שני הקטעים באותו קנה מידה, מאפשרת לסובב כל אחד בכל זווית, ומאריכה את השורות כדי להראות אילו מהן נפגשות. עמוד שמידותיו דומות מאוד לעמוד שלכם מסומן כעמוד שאולי הוא מאותו ספר."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "In the Fragment Puzzle, fragments whose size is known come in at one scale. With Same scale on, they are resized together; with it off, each alone. Extend the lines shows which lines of writing meet.",
+                "he": "ב\"פאזל קטעים\", קטעים שגודלם ידוע נכנסים באותו קנה מידה. כשהמתג \"אותו קנה מידה\" פועל הם משתנים יחד, וכשהוא כבוי כל אחד משתנה לבדו. \"הארכת השורות\" מראה אילו שורות כתב נפגשות."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "The Joins Lab was rebuilt. Beside the fragment there are three ways to look for the missing piece: Visual similarity, Fill in the missing words, and Search the texts. Compare shows two fragments side by side, with the words that were found marked.",
+                "he": "מעבדת הצירופים נבנתה מחדש. ליד הקטע יש שלוש דרכים לחפש את החלק החסר: דמיון חזותי, השלמת המילים החסרות וחיפוש בטקסטים. \"השוואה\" מציגה שני קטעים זה לצד זה, והמילים שנמצאו מסומנות."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "Browse by Identification opens with subjects, works and authors to choose from, and shows a list as images and text, as images or as a table. Several manuscripts can be selected, to open together, to add to a list or the Puzzle, or to export to Excel.",
+                "he": "העיון לפי זיהוי נפתח בבחירה של תחומים, חיבורים ומחברים, ומציג את הרשימה כתמונה וטקסט, כתמונות או כטבלה. אפשר לסמן כמה כתבי יד ולפתוח אותם יחד, להוסיף אותם לרשימה או לפאזל, או לייצא אותם ל־Excel."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "The Community was rebuilt: questions to the readers, findings, joins, corrected readings and notes in one place. \"Comment or ask\" writes a comment, a question or a finding from any manuscript, and a corrected reading shows which words changed.",
+                "he": "הקהילה נבנתה מחדש: שאלות לקוראים, תגליות, צירופים, תיקוני קריאה והערות במקום אחד. \"הערה או שאלה\" מאפשרת לכתוב הערה, שאלה או תגלית מכל כתב יד, ובתיקון קריאה רואים אילו מילים השתנו."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "What's New shows what was added since the version you know, and a short tour goes to each of the main changes and points at it.",
+                "he": "\"מה חדש\" מציג את מה שנוסף מאז הגרסה המוכרת לכם, וסיור קצר עובר בין השינויים העיקריים ומצביע על כל אחד מהם."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "web"
+                ],
+                "en": "My Lists shows the lists, the open list and a preview of the chosen manuscript side by side: its image, its text and your note. Several rows can be selected, to export, to open in the Reading Desk or to add to the Puzzle.",
+                "he": "\"הרשימות שלי\" מציגות זו לצד זו את הרשימות, את הרשימה הפתוחה ותצוגה של כתב היד שנבחר: התמונה, הטקסט וההערה שלכם. אפשר לסמן כמה שורות ולייצא אותן, לפתוח אותן בשולחן העיון או להוסיף אותן לפאזל."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "desktop"
+                ],
+                "en": "Visual Similarity, in Browse and in the Manuscript Viewer, shows how many fragments a computer algorithm finds similar to the one on show, and opens them in the Joins Lab. It covers only about half of the Genizah.",
+                "he": "הכפתור \"דמיון חזותי\", בעיון ובצפייה בכתב יד, מראה כמה קטעים דומים לקטע המוצג לפי אלגוריתם הדמיון החזותי, ופותח אותם במעבדת הצירופים. זהו אלגוריתם ממוחשב שחל על כחצי מהגניזה בלבד."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "web"
+                ],
+                "en": "All the information about a manuscript in one place. In Browse, Info opens the catalogues, the bibliography and the measurements beside the text. The information and the text can be saved as Word files.",
+                "he": "כל המידע על כתב היד במקום אחד. בעיון, הכפתור \"מידע\" פותח לצד הטקסט את הקטלוגים, הביבליוגרפיה והמידות. אפשר לשמור את המידע ואת הטקסט כקובצי Word."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "desktop"
+                ],
+                "en": "All the information about a manuscript in one place. In Browse and in the Manuscript Viewer, Info opens the catalogues, the bibliography and the measurements beside the text. A Catalog result opens at the record where your words were found. The Viewer's toolbars were rearranged.",
+                "he": "כל המידע על כתב היד במקום אחד. בעיון ובמציג כתבי היד, הכפתור \"מידע\" פותח לצד הטקסט את הקטלוגים, הביבליוגרפיה והמידות. תוצאה של חיפוש קטלוג נפתחת ברשומה שבה נמצאו המילים. סרגלי הכלים של המציג סודרו מחדש."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "For a codex that holds several works, Info now shows what Ktiv says of each of them. Until now it gave only the codex's general title, with no details.",
+                "he": "בקובץ ובו כמה חיבורים מופיע כעת מידע מ\"כתיב\" על כל אחד מהם. עד כה הובאה רק הכותרת הכללית של הקובץ, בלי פירוט."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "The search page scrolls as one page, and the count and the filters stay in sight (on a phone, the words you searched for). Before a search it offers examples for the mode chosen, and a badge on a result, such as its library or its domain, narrows the results to it or hides it.",
+                "he": "דף החיפוש נגלל כדף אחד, ומספר התוצאות והמסננים נשארים לנגד העיניים (בטלפון נשארות מילות החיפוש). לפני חיפוש מוצגות דוגמאות לפי מצב החיפוש, ותגית של תוצאה, כגון הספרייה או התחום, מציגה רק תוצאות כאלה או מסתירה אותן."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "desktop"
+                ],
+                "en": "The Search tab has its controls on one card, and the count, the filters and the exports on one line above the results. What is on stands under the search box, and one press takes it away.",
+                "he": "בלשונית החיפוש כל הבקרות נמצאות בכרטיס אחד, ומספר התוצאות, המסננים והייצוא בשורה אחת מעל התוצאות. מה שמופעל מוצג מתחת לתיבת החיפוש, ולחיצה אחת מסירה אותו."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "In Browse and in Quick View, each control stands beside what it acts on. All pages shows every page's image beside its text, and with no manuscript open there are examples, collections and the manuscripts you opened recently.",
+                "he": "בעיון ובמבט המהיר, כל כפתור נמצא ליד מה שהוא פועל עליו. \"כל העמודים\" מציג כל תמונה ליד הטקסט שלה, וכשלא פתוח כתב יד מוצגים דוגמאות, אוספים וכתבי היד שפתחתם לאחרונה."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "desktop"
+                ],
+                "en": "Browse has more room for the text and the image, one box that takes a shelfmark, a system number or an FL number, All pages with their images, and Print with a preview.",
+                "he": "בעיון יש יותר מקום לטקסט ולתמונה, תיבה אחת למספר מדף, למספר מערכת או למספר FL, \"כל העמודים\" עם התמונות, והדפסה עם תצוגה מקדימה."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "The Reading Desk has one bar with every way to add a manuscript: by shelfmark, from the shelf or from a list.",
+                "he": "בשולחן העיון יש סרגל אחד עם כל הדרכים להוסיף כתב יד: לפי מספר מדף, מהמדף או מרשימה."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "A filter for several words: an exact phrase, all the words or any of them. On the website in the title filter, in the desktop app in every text column.",
+                "he": "סינון לפי כמה מילים: ביטוי מדויק, כל המילים או אחת המילים. באתר במסנן הכותרת, ובתוכנה בכל עמודה של טקסט."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "desktop"
+                ],
+                "en": "Leaving a transcription you are editing asks first: save, exit without saving, or keep editing.",
+                "he": "יציאה מעריכה של תעתיק שואלת קודם: לשמור, לצאת בלי לשמור או להמשיך לערוך."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "desktop"
+                ],
+                "en": "The website's icons replace the coloured ones (Settings, Display, Icons brings those back), A− and A+ size the whole program except the transcription, and boxes and buttons are easy to see in light and dark.",
+                "he": "סמלים כמו באתר החליפו את הסמלים הצבעוניים (אפשר להחזיר אותם בהגדרות, \"תצוגה\", \"סמלים\"), A−‎ ו־A+‎ משנים את גודל הטקסט בכל התוכנה, חוץ מהתעתיק, ותיבות הסימון והכפתורים ברורים במצב בהיר ובמצב כהה."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "A manuscript is shown by its number at the library that holds it, where the catalogue gives it, and no longer by a former owner's: JTS Ms. 9690 was shown as \"Ms. 222\". The former number still finds it.",
+                "he": "כתב יד מוצג לפי מספר המדף שלו בספרייה שמחזיקה בו, כשהוא מופיע בקטלוג, ולא לפי המספר שהיה לו אצל בעלים קודמים: JTS Ms. 9690 הוצג עד כה כ־Ms. 222. אפשר עדיין למצוא אותו גם לפי המספר הקודם."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "desktop"
+                ],
+                "en": "A box beside the tabs opens a shelfmark, or searches the words you type, from anywhere in the program. Ctrl+G does the same.",
+                "he": "תיבה ליד הלשוניות פותחת מספר מדף, או מחפשת את המילים שהקלדתם, מכל מקום בתוכנה. אפשר גם להקיש Ctrl+G."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "desktop"
+                ],
+                "en": "The tips at the start of the program begin with what is new, and \"Previous tip\" goes back to the one before.",
+                "he": "הטיפים שבפתיחת התוכנה מתחילים במה שחדש, ו\"הטיפ הקודם\" חוזר לטיפ שלפניו."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "Help was rewritten in short pages by subject, with pictures and a search.",
+                "he": "העזרה נכתבה מחדש בעמודים קצרים לפי נושאים, עם תמונות וחיפוש."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "Princeton Geniza Project data updated: 37,310 documents, 281 of them new and 1,679 revised. 59 more documents have a transcription, 39 more have a translation, and 40 more join several manuscripts.",
+                "he": "נתוני פרויקט הגניזה של פרינסטון עודכנו: 37,310 מסמכים, מהם 281 חדשים ו-1,679 שעודכנו. ל-59 מסמכים נוספים יש תעתיק, ל-39 תרגום, ו-40 נוספים מצרפים כמה כתבי יד."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "On a phone, Home, Search, Browse, Parallels and Menu are at the foot of the screen.",
+                "he": "בטלפון, הבית, החיפוש, העיון, המקבילות והתפריט נמצאים בתחתית המסך."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "The home page, the Help Center, About and Download share one look, and every page is readable in the light, parchment and dark themes.",
+                "he": "לדף הבית, למרכז העזרה ולדפים \"אודות\" ו\"הורדה\" יש מראה אחד, וכל הדפים קריאים במצב בהיר, קלף וכהה."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "On some pages, a passage that belongs to another manuscript was taken out of the automatic transcription. […] marks its place, and the text as MiDRASH published it is still in the list of versions.",
+                "he": "בחלק מהעמודים הוסר מהתעתיק האוטומטי קטע טקסט השייך לכתב יד אחר. במקומו מופיע […], והטקסט כפי ש־MiDRASH פרסם אותו נשאר ברשימת הגרסאות."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "A search for a phrase at the start or at the end of a line finds it on every line that it opens or closes, so there are more results.",
+                "he": "חיפוש של ביטוי בתחילת שורה או בסוף שורה מוצא אותו בכל שורה שהוא פותח או סוגר, ולכן יש יותר תוצאות."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "In Browse by Identification, a domain lists all that stands under it, and the number beside a domain or an author is the number of shelfmarks in its list.",
+                "he": "בעיון לפי זיהוי, תחום כולל את כל מה שנמצא תחתיו, והמספר ליד תחום או מחבר מראה כמה מספרי מדף יש ברשימה שלו."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "Each page is shown with its own image. When the National Library's image list did not arrive, every page could show the same image.",
+                "he": "לכל עמוד מוצגת התמונה שלו. כשרשימת התמונות של הספרייה הלאומית לא הגיעה, כל העמודים היו עלולים להציג אותה תמונה."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "web"
+                ],
+                "en": "When a library's image server does not answer, Browse says so and tries again by itself. In a list of results, Cambridge's own image is shown where the National Library's does not load.",
+                "he": "כששרת התמונות של ספרייה אינו עונה, מוצגת על כך הודעה, והדף מנסה שוב מעצמו. ברשימת תוצאות מוצגת התמונה של קיימברידג' כשהתמונה של הספרייה הלאומית אינה נטענת."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "desktop"
+                ],
+                "en": "In the Joins Lab, the holding library's own image is shown where the National Library's does not load.",
+                "he": "במעבדת הצירופים מוצגת התמונה של הספרייה שכתב היד נמצא בה, כשהתמונה של הספרייה הלאומית אינה נטענת."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "web"
+                ],
+                "en": "Images of \"Ms. Heb.\" manuscripts at the National Library of Israel, the French national library and Harvard are shown.",
+                "he": "מוצגות תמונות של כתבי יד שסימנם \"Ms. Heb.\" בספרייה הלאומית, בספרייה הלאומית של צרפת ובהרווארד."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "A cataloguer's short excerpt no longer opens as the manuscript's text; it stays in the list of versions.",
+                "he": "מובאה קצרה שהעתיק מקטלג כבר אינה נפתחת כטקסט של כתב היד; היא נשארת ברשימת הגרסאות."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "desktop"
+                ],
+                "en": "In the Domains filter, Select None hides all the results, also those without a domain.",
+                "he": "במסנן התחומים, \"בטל בחירה\" מסתיר את כל התוצאות, גם את אלה שאין להן תחום."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "desktop"
+                ],
+                "en": "A search index whose build was stopped is not opened as a finished one: the program offers to download or build it again.",
+                "he": "אינדקס שבנייתו הופסקה אינו נפתח כאילו הושלם: התוכנה מציעה להוריד או לבנות אותו מחדש."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "Scans of unrelated printed books, attached by mistake to a few catalogue records, no longer appear in search results or in Browse. Where the manuscript's own images are known, Browse shows them.",
+                "he": "סריקות של ספרים מודפסים שצורפו בטעות לכמה רשומות בקטלוג כבר אינן מופיעות בתוצאות החיפוש ובעיון. כשידועות התמונות של כתב היד עצמו, העיון מציג אותן."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "In Manchester's manuscripts of ten leaves or more, Browse shows the image of the right page.",
+                "he": "בכתבי היד של מנצ'סטר שיש בהם עשרה דפים ויותר, העיון מציג את התמונה של העמוד הנכון."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "web"
+                ],
+                "en": "In the Fragment Puzzle, turning the page of a Mosseri fragment shows its other side, and an exported picture shows every fragment at the size it has on the canvas.",
+                "he": "ב\"פאזל קטעים\", דפדוף בקטע מאוסף מוסרי מציג את צדו השני, ובתמונה המיוצאת כל קטע מופיע בגודל שיש לו על משטח העבודה."
+            }
+        ]
+    },
+    {
         "version": "12.7.0",
         "date": "2026-12-17",
         "apps": [

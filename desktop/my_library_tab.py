@@ -1890,13 +1890,17 @@ class MyLibraryTab(QWidget):
         self._worker.file_finished.connect(self._on_file_finished)
         # Forward worker phase text to status bar.
         self._worker.status_updated.connect(self._on_worker_status_updated)
-        self._worker.finished_signal.connect(
-            lambda result: self._on_worker_finished(result, toast_on_complete)
-        )
+        # A method, not a lambda: a lambda holds the tab and the worker in one ring, and a signal that came
+        # after the ring was collected called a function already taken apart (an access violation).
+        self._toast_when_done = toast_on_complete
+        self._worker.finished_signal.connect(self._worker_came)
         self._worker.error_signal.connect(self._on_worker_error)
         self._worker.start()
         # Reset must be disabled while a scan runs.
         self._update_reset_button_state()
+
+    def _worker_came(self, result: dict) -> None:
+        self._on_worker_finished(result, self._toast_when_done)
 
     def _on_worker_finished(self, result: dict, toast: bool) -> None:
         """Worker completed: unlock mutex, reload indexes, always show summary.

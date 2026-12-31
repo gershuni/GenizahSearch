@@ -28,7 +28,7 @@
 
   // --- the address, and where the tour started from ------------------------------------------
 
-  var PARAMS = ['tour', 'since', 'tour_all'];
+  var PARAMS = ['tour', 'since', 'tour_all', 'tour_look'];
 
   // A reload, a bookmark or a copied address is the plain page.
   (function cleanAddress() {
@@ -140,6 +140,7 @@
     text.id = 'gs-tour-text';
     text.appendChild(make('p', '', step.text));
     if (step.was) text.appendChild(make('p', 'gs-tour-was', step.was));
+    if (step.looks) text.appendChild(drawLooks(step.looks));
     missing = make('p', 'gs-tour-missing', step.missing);
     missing.hidden = true;
     text.appendChild(missing);
@@ -157,6 +158,24 @@
     measureStrip();
     wantsFocus = true;
     takeFocus();
+  }
+
+  // The main item's examples: each opens its page or its search, and the tour stays at this step.
+  function drawLooks(looks) {
+    var row = make('div', 'gs-tour-looks');
+    row.appendChild(make('b', '', words.looks));
+    looks.forEach(function (look) {
+      var one;
+      if (look.href) {
+        one = link('gs-tour-look', look.label, look.href, function () { send('look'); keep(MOVING_KEY, '1'); });
+      } else {
+        one = make('span', 'gs-tour-btn gs-tour-look', look.label);
+        one.setAttribute('aria-current', 'true');
+      }
+      one.dir = 'auto';
+      row.appendChild(one);
+    });
+    return row;
   }
 
   function takeFocus() {
@@ -186,6 +205,7 @@
   function startStep() {
     target = null;
     readerMoved = false;
+    paneShown = false;
     settledUntil = 0;
     ring.hidden = true;
     drawn = '';                      // the next control may be this one again: a phone's menu
@@ -293,7 +313,8 @@
       window.getComputedStyle(el).visibility !== 'hidden';
   }
   function first(attribute) {
-    var all = document.querySelectorAll('[' + attribute + '~="' + data.steps[index].key + '"]');
+    var step = data.steps[index];
+    var all = document.querySelectorAll('[' + attribute + '~="' + (step.ring || step.key) + '"]');
     for (var i = 0; i < all.length; i++) {
       var el = all[i];
       // A field's attribute lands on a part of it; a button in a field is itself.
@@ -303,9 +324,27 @@
     return null;
   }
 
+  // The control is in a pane of Browse that is not in sight (a phone shows one: browse_panes.js): the pane is
+  // shown, once a step, so that the reader can turn to another.
+  var paneShown = false;
+  function showItsPane() {
+    if (paneShown || !window.browsePanes) return null;
+    var step = data.steps[index], all = document.querySelectorAll('[data-tour~="' + (step.ring || step.key) + '"]');
+    for (var i = 0; i < all.length; i++) {
+      var pane = all[i].closest('.browse-image-card, .browse-text-card');
+      if (!pane || pane.getClientRects().length) continue;
+      paneShown = true;
+      window.browsePanes.show(pane.classList.contains('browse-image-card') ? 'image' : 'text');
+      return first('data-tour');
+    }
+    return null;
+  }
+
   function lookAgain() {
     if (over || tab) return;
-    var found = first('data-tour') || first('data-tour-opener');
+    var found = first('data-tour');
+    if (found) paneShown = true;      // seen: a pane turned away from it is the reader's doing
+    found = found || showItsPane() || first('data-tour-opener');
     if (found !== target) {
       if (target) sizes.unobserve(target);
       target = found;
@@ -340,7 +379,7 @@
         return;
       }
       lookAgain();
-      if (over || target) return;
+      if (over || target || !data.steps[index].missing) return;
       missing.hidden = false;
       measureStrip();
     })();

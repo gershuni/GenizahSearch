@@ -764,7 +764,7 @@ def create_joins_builder(
                     _fire_on_change()
                 refs['single'].on('update:model-value', _typed_single)
                 if on_submit is not None:
-                    refs['single'].on('keydown.enter', on_submit)
+                    refs['single'].on('keydown.enter', on_submit).props('enterkeyhint=search')
                 refs['single_place'] = Choice(
                     _LINE_PLACES, 'any',
                     lambda key: _set_place({'start': 'line_start', 'end': 'line_end'}.get(key, 'anywhere')),

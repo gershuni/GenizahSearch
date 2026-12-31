@@ -17,6 +17,7 @@ from shared.exclusion_service import (
     ExclusionSource, parse_csv_shelfmarks, resolve_shelfmarks, shelf_exclusion_source,
 )
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
+from shared.shown_shelfmark import shelfmark_map
 
 
 class ExcludeDialog(QDialog):
@@ -610,15 +611,9 @@ class ExcludeDialog(QDialog):
         self._shelf_to_sys = {}
         if not self.meta_mgr:
             return
-        for sys_id, meta in self.meta_mgr.csv_bank.items():
-            self._add_shelf_map(meta.get("shelfmark"), sys_id)
-        for sys_id, meta in self.meta_mgr.nli_cache.items():
-            self._add_shelf_map(meta.get("shelfmark"), sys_id)
-
-    def _add_shelf_map(self, shelf, sys_id):
-        norm = self._normalize_shelfmark(shelf)
-        if norm and norm not in self._shelf_to_sys:
-            self._shelf_to_sys[norm] = sys_id
+        self._shelf_to_sys = shelfmark_map(
+            self.meta_mgr.csv_bank, self._normalize_shelfmark,
+            [(sys_id, meta.get("shelfmark")) for sys_id, meta in self.meta_mgr.nli_cache.items()])
 
     def _catalog_fallback(self):
         """Catalogue-form lookup for the lines the shelf map misses (exclusion_service.catalog_fallback).

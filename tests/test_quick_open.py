@@ -16,6 +16,7 @@ every key, a list checked against the keys the window binds.
 """
 
 import os
+from types import SimpleNamespace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -128,6 +129,7 @@ class _Window:
         self.gap_input = QLineEdit(self.search_tab)       # another field of the Search tab
         self.comp_text_area = QPlainTextEdit(self.composition_tab)
         self.browse_find_input = QLineEdit(self.browse_tab)
+        self.browse_info = SimpleNamespace(show_text=lambda: None)
         self.catalog_author_input = QLineEdit(self.catalog_browse_tab)
         self.lists_filter_input = QLineEdit(self.lists_tab)
         from PyQt6.QtWidgets import QTableWidget, QTreeWidget
@@ -1240,8 +1242,7 @@ class _Viewer(QWidget):
         self._focus_find = rd.ResultDialog._focus_find.__get__(self)
         self.clicked, self.sizes = [], []
         for name in ("btn_res_next", "btn_res_prev", "btn_res_next_ms", "btn_res_prev_ms",
-                     "btn_pg_next", "btn_pg_prev", "btn_compact_pg_next", "btn_compact_pg_prev",
-                     "btn_view_transcription"):
+                     "btn_pg_next", "btn_pg_prev", "btn_view_transcription"):
             button = QPushButton(name, self)
             button.clicked.connect(lambda _c=False, n=name: self.clicked.append(n))
             setattr(self, name, button)
@@ -1284,7 +1285,6 @@ def test_the_viewer_keys_press_their_buttons_and_mirror_in_hebrew(monkeypatch, h
             keys[k].activated.emit()
             assert v.clicked == [name], k
             assert getattr(v, name).toolTip().endswith(f"({key_label(k, hebrew)})")
-        assert v.btn_compact_pg_next.toolTip().endswith(f"({key_label('Ctrl+PgDown', hebrew)})")
         assert v.btn_res_next_ms.toolTip() == f"next ms ({key_label(f'Ctrl+Shift+{nxt}', hebrew)})"
         if hebrew:                                                 # the Hebrew key name
             assert "חץ שמאלה" in v.btn_res_next.toolTip()
@@ -1349,7 +1349,7 @@ def test_a_genizah_result_after_a_one_page_local_one_has_working_image_keys():
     list enables them again."""
     from PyQt6.QtWidgets import QPushButton
     import desktop.result_dialog as rd
-    names = ("btn_pg_next", "btn_pg_prev", "btn_compact_pg_next", "btn_compact_pg_prev")
+    names = ("btn_pg_next", "btn_pg_prev")
     v = type("V", (), {})()
     for name in names:
         button = QPushButton()
@@ -1361,7 +1361,7 @@ def test_a_genizah_result_after_a_one_page_local_one_has_working_image_keys():
     v.current_internal_idx, v.current_p_num, v.current_volume_ie = 0, 1, None
     v.searcher = type("S", (), {"get_browse_page": lambda *_a, **_k: None})()
     rd.ResultDialog.load_page(v, offset=1)
-    assert [getattr(v, n).isEnabled() for n in names] == [True] * 4
+    assert [getattr(v, n).isEnabled() for n in names] == [True] * 2
 
 
 def test_the_viewer_installs_its_keys_once_its_buttons_exist():

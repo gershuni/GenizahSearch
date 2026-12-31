@@ -671,9 +671,10 @@ class ResultsView(QWidget):
         self.bar.setVisible(on)
 
     def show_count(self, shown: int, found: int, note: str = "") -> None:
-        """How many are shown; *found*: before the filters."""
-        some = f"{shown:,}" if shown == found else tr("{n} of {total}").format(n=f"{shown:,}", total=f"{found:,}")
-        self.count.setText(tr("1 fragment") if shown == found == 1 else tr("{n} fragments").format(n=some))
+        """How many are shown; *found*: before the filters. A search finds pages: one manuscript may be
+        among them twice."""
+        total = tr("1 result") if found == 1 else tr("{count} results").format(count=f"{found:,}")
+        self.count.setText(total if shown == found else tr("{n} of {total}").format(n=f"{shown:,}", total=total))
         self.note.setText(note)
         self.note.setVisible(bool(note))
 

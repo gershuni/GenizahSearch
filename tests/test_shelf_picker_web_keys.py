@@ -81,7 +81,7 @@ def _tiles(n):
 _SCRIPT = r"""
 const { chromium } = require('playwright');
 (async () => {
-  const pages = JSON.parse(process.argv[2]);
+  const pages = JSON.parse(require('fs').readFileSync(0, 'utf8'));
   const browser = await chromium.launch();
   const out = {};
   for (const [dir, html] of Object.entries(pages)) {
@@ -133,6 +133,8 @@ const { chromium } = require('playwright');
 """
 
 
+# The page goes to the script on its standard input: with the picker's whole script in it, it is too long for
+# a command line on Windows.
 def _node_with_playwright():
     node = shutil.which('node')
     if node is None:
@@ -152,7 +154,7 @@ def test_the_keyboard_in_a_browser(tmp_path):
                             .replace('KEYS', _KEYS_JS))
     script = tmp_path / 'keys.js'
     script.write_text(_SCRIPT, encoding='utf-8')
-    run = subprocess.run([node, str(script), json.dumps(pages)], capture_output=True, text=True, timeout=180)
+    run = subprocess.run([node, str(script)], input=json.dumps(pages), capture_output=True, encoding='utf-8', timeout=180)
     assert run.returncode == 0, run.stderr
     out = json.loads(run.stdout)
     for direction in ('ltr', 'rtl'):
@@ -188,7 +190,7 @@ const { chromium } = require('playwright');
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage();
-  await page.setContent(JSON.parse(process.argv[2]));
+  await page.setContent(JSON.parse(require('fs').readFileSync(0, 'utf8')));
   await page.waitForTimeout(60);
   await page.focus('[data-node="a1"]');
   await page.keyboard.press('ArrowRight');
@@ -198,7 +200,7 @@ const { chromium } = require('playwright');
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });
 """, encoding='utf-8')
-    run = subprocess.run([node, str(script), json.dumps(html)], capture_output=True, text=True, timeout=120)
+    run = subprocess.run([node, str(script)], input=json.dumps(html), capture_output=True, encoding='utf-8', timeout=120)
     assert run.returncode == 0, run.stderr
     out = json.loads(run.stdout)
     assert out['log'] == ['open a1']
@@ -249,7 +251,7 @@ const { chromium } = require('playwright');
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage();
-  await page.setContent(JSON.parse(process.argv[2]));
+  await page.setContent(JSON.parse(require('fs').readFileSync(0, 'utf8')));
   await page.waitForTimeout(60);
   const at = async () => page.evaluate(() => {
     const a = document.activeElement;
@@ -266,7 +268,7 @@ const { chromium } = require('playwright');
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });
 """, encoding='utf-8')
-    run = subprocess.run([node, str(script), json.dumps(html)], capture_output=True, text=True, timeout=120)
+    run = subprocess.run([node, str(script)], input=json.dumps(html), capture_output=True, encoding='utf-8', timeout=120)
     assert run.returncode == 0, run.stderr
     out = json.loads(run.stdout)
     # medium now: ] is large, [ is small (the page does not change its class here: medium each time),
@@ -288,7 +290,7 @@ const { chromium } = require('playwright');
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage();
-  await page.setContent(JSON.parse(process.argv[2]));
+  await page.setContent(JSON.parse(require('fs').readFileSync(0, 'utf8')));
   await page.waitForTimeout(60);
   const at = async () => page.evaluate(() => {
     const a = document.activeElement;
@@ -309,7 +311,7 @@ const { chromium } = require('playwright');
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });
 """, encoding='utf-8')
-    run = subprocess.run([node, str(script), json.dumps(html)], capture_output=True, text=True, timeout=120)
+    run = subprocess.run([node, str(script)], input=json.dumps(html), capture_output=True, encoding='utf-8', timeout=120)
     assert run.returncode == 0, run.stderr
     assert json.loads(run.stdout) == ['shelf-details-toggle', 'a0.0', 'back', 'a0.0', 'shelf-details-toggle', 'f1']
 
@@ -359,7 +361,7 @@ const { chromium } = require('playwright');
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage();
-  await page.setContent(JSON.parse(process.argv[2]));
+  await page.setContent(JSON.parse(require('fs').readFileSync(0, 'utf8')));
   await page.waitForTimeout(100);
   const at = async () => page.evaluate(() => {
     const a = document.activeElement;
@@ -383,7 +385,7 @@ const { chromium } = require('playwright');
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });
 """, encoding='utf-8')
-    run = subprocess.run([node, str(script), json.dumps(html)], capture_output=True, text=True, timeout=120)
+    run = subprocess.run([node, str(script)], input=json.dumps(html), capture_output=True, encoding='utf-8', timeout=120)
     assert run.returncode == 0, run.stderr
     out = json.loads(run.stdout)
     assert out['opened'] == 'a0'               # no row open in the column: it is the next choice
@@ -417,7 +419,7 @@ def test_s_rotate_and_w_in_a_browser(tmp_path):
     script.write_text(r"""
 const { chromium } = require('playwright');
 (async () => {
-  const [picker, w] = JSON.parse(process.argv[2]);
+  const [picker, w] = JSON.parse(require('fs').readFileSync(0, 'utf8'));
   const browser = await chromium.launch();
   const page = await browser.newPage();
   await page.setContent(picker);
@@ -442,7 +444,7 @@ const { chromium } = require('playwright');
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });
 """, encoding='utf-8')
-    run = subprocess.run([node, str(script), json.dumps([picker_page, page_with_w])], capture_output=True, text=True,
+    run = subprocess.run([node, str(script)], input=json.dumps([picker_page, page_with_w]), capture_output=True, encoding='utf-8',
                          timeout=120)
     assert run.returncode == 0, run.stderr
     out = json.loads(run.stdout)
@@ -467,7 +469,7 @@ const { chromium } = require('playwright');
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage();
-  await page.setContent(JSON.parse(process.argv[2]));
+  await page.setContent(JSON.parse(require('fs').readFileSync(0, 'utf8')));
   await page.waitForTimeout(60);
   await page.focus('[data-node="a0"]');
   await page.keyboard.press('ArrowDown');
@@ -476,7 +478,7 @@ const { chromium } = require('playwright');
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });
 """, encoding='utf-8')
-    run = subprocess.run([node, str(script), json.dumps(html)], capture_output=True, text=True, timeout=120)
+    run = subprocess.run([node, str(script)], input=json.dumps(html), capture_output=True, encoding='utf-8', timeout=120)
     assert run.returncode == 0, run.stderr
     assert json.loads(run.stdout) == 'a1'
 
@@ -525,7 +527,7 @@ def test_the_quick_look_asks_for_the_window_s_width_and_its_keys_press_its_butto
     script.write_text(r"""
 const { chromium } = require('playwright');
 (async () => {
-  const [pages, picker] = JSON.parse(process.argv[2]);
+  const [pages, picker] = JSON.parse(require('fs').readFileSync(0, 'utf8'));
   const browser = await chromium.launch();
   const out = {};
   for (const [dir, html] of Object.entries(pages)) {
@@ -564,7 +566,7 @@ const { chromium } = require('playwright');
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });
 """, encoding='utf-8')
-    run = subprocess.run([node, str(script), json.dumps([pages, picker])], capture_output=True, text=True,
+    run = subprocess.run([node, str(script)], input=json.dumps([pages, picker]), capture_output=True, encoding='utf-8',
                          timeout=180)
     assert run.returncode == 0, run.stderr
     out = json.loads(run.stdout)
@@ -606,7 +608,7 @@ def test_the_quick_look_waits_with_a_spinner_and_never_shows_a_broken_picture(tm
     script.write_text(r"""
 const { chromium } = require('playwright');
 (async () => {
-  const [html] = JSON.parse(process.argv[2]);
+  const [html] = JSON.parse(require('fs').readFileSync(0, 'utf8'));
   const browser = await chromium.launch();
   const page = await browser.newPage({viewport: {width: 1000, height: 760}});
   let release;
@@ -641,7 +643,7 @@ const { chromium } = require('playwright');
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });
 """, encoding='utf-8')
-    run = subprocess.run([node, str(script), json.dumps([html])], capture_output=True, text=True, timeout=120)
+    run = subprocess.run([node, str(script)], input=json.dumps([html]), capture_output=True, encoding='utf-8', timeout=120)
     assert run.returncode == 0, run.stderr
     out = json.loads(run.stdout)
     assert out['opening'] == {'wait': True, 'src': None, 'hidden': True}

@@ -13,7 +13,8 @@ dialog's "View All Fragments" calls.
 """
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, MagicMock, patch
+import sys
+from unittest.mock import MagicMock, patch
 
 from nicegui import ui
 
@@ -106,7 +107,6 @@ def _run(tmp_path, driver, lang='en', saved=None, orders=None):
             patch.object(browse, 'persist_browse_snapshot', persist), \
             patch.object(browse, 'get_service', return_value=_service()), \
             patch('shared.nli_crossref_service.get_nli_crossref_service', return_value=crossref), \
-            patch.object(browse, 'load_connected_fragments_into', AsyncMock()), \
             patch.object(browse.GlobalAuthState, 'is_logged_in', return_value=False):
         _run_home_smoke(run, lang=lang)
 
@@ -245,6 +245,66 @@ def test_by_fragment_brings_back_one_text_per_fragment_and_returns(tmp_path):
 
     saved = []
     _run(tmp_path, driver, saved=saved)
+
+
+def test_a_page_of_a_later_volume_is_beside_its_own_image(tmp_path):
+    # Each volume's pages are numbered from 1: the first image of either had the first volume's page beside it.
+    from shared import browse_map_utils
+    pages = []
+    for volume, n in ((1, 1), (1, 2), (2, 1)):
+        page = _page(SID_A, n)
+        page.full_header, page.text = f'{SID_A}_IE{volume}_P00000{n}_FL{volume}{n}', f'automatic volume {volume} p{n}'
+        pages.append(page)
+    service = _service()
+    service.get_full_manuscript.side_effect = lambda sys_id: pages if sys_id == SID_A else [_page(sys_id, 1)]
+
+    async def driver(user, enter):
+        enter(FRAGMENTS, DOC)
+        await _wait_until(lambda: _of(user, ui.toggle, 'rd-document-view'))
+        _set(user, _view_toggle(user), dd.VIEW_FRAGMENTS)
+        await _wait_until(lambda: 'automatic volume 1 p1' in _labels(user))
+        _click(user, _thumbs(user)[2])
+        await _wait_until(lambda: 'automatic volume 2 p1' in _labels(user))
+        assert [t for t in _labels(user) if t.startswith('automatic ')] == ['automatic volume 2 p1']
+        assert f'{SID_A}?page=0&amp;suffix=2' in _large_images(user)[0]
+        _click(user, _thumbs(user)[0])
+        await _wait_until(lambda: 'automatic volume 1 p1' in _labels(user))
+        assert [t for t in _labels(user) if t.startswith('automatic ')] == ['automatic volume 1 p1']
+
+    volumes = {SID_A: {'volumes': [{'ie_id': 'IE1', 'suffix': 1}, {'ie_id': 'IE2', 'suffix': 2}]}}
+    with patch.object(sys.modules[__name__], '_service', lambda: service), \
+            patch.object(browse_map_utils._load_ie_volume_map, '_cache', volumes, create=True):
+        _run(tmp_path, driver)
+
+
+def test_the_automatic_text_chosen_again_is_each_pages_own_in_every_volume(tmp_path):
+    from shared import browse_map_utils
+    pages = []
+    for volume, n in ((1, 1), (1, 2), (2, 1), (2, 2)):
+        page = _page(SID_A, n)
+        page.full_header, page.text = f'{SID_A}_IE{volume}_P00000{n}_FL{volume}{n}', f'automatic volume {volume} p{n}'
+        pages.append(page)
+    service = _service()
+    service.get_full_manuscript.side_effect = lambda sys_id: pages if sys_id == SID_A else [_page(sys_id, 1)]
+    own = [page.text for page in pages]
+
+    async def driver(user, enter):
+        def shown():
+            return [t for t in _labels(user) if t.startswith('automatic volume')]
+        enter(FRAGMENTS, None)
+        await _wait_until(lambda: len(_fragment_selects(user)) == 2)
+        chooser = _fragment_selects(user)[0]
+        edition = next(k for k, label in chooser.options.items() if label.startswith('PGP Edition'))
+        _set(user, chooser, edition)
+        await _wait_until(lambda: not shown())
+        _set(user, chooser, 'v08')
+        await _wait_until(shown)
+        assert shown() == own
+
+    volumes = {SID_A: {'volumes': [{'ie_id': 'IE1', 'suffix': 1}, {'ie_id': 'IE2', 'suffix': 2}]}}
+    with patch.object(sys.modules[__name__], '_service', lambda: service), \
+            patch.object(browse_map_utils._load_ie_volume_map, '_cache', volumes, create=True):
+        _run(tmp_path, driver)
 
 
 def test_removing_a_fragment_keeps_the_documents_text_and_says_so(tmp_path):
@@ -722,7 +782,6 @@ def _reopen_saved_desk(tmp_path, address):
                          side_effect=lambda key, *a: saved if key == 'reading_desk_state' else real_get(key, *a)), \
             patch.object(browse, 'get_service', return_value=_service()), \
             patch('shared.nli_crossref_service.get_nli_crossref_service', return_value=crossref), \
-            patch.object(browse, 'load_connected_fragments_into', AsyncMock()), \
             patch.object(browse.GlobalAuthState, 'is_logged_in', return_value=False), \
             patch.object(browse.logger, 'error') as errors:
         _run_home_smoke(driver, lang='en')

@@ -20,7 +20,7 @@ from typing import Callable, Iterable, Optional
 from nicegui import background_tasks, ui
 
 from shared.community import first_change
-from shared.community_words import corrected_images, joined
+from shared.community_words import corrected_images, deletion_note, joined
 from web import community_feed as feed
 from web import community_notices as notices
 from web.auth_state import GlobalAuthState
@@ -299,8 +299,7 @@ class _Front:
     def _remove_correction(self, manuscript: CorrectedManuscript) -> None:
         confirm(tr('Delete this correction?'), tr('Delete'),
                 lambda: self._removed([delete_correction(version) for version in manuscript.versions]),
-                note=tr('The corrected pages of this manuscript by this reader: {n}. This cannot be undone.').format(
-                    n=len(manuscript.pages)))
+                note=deletion_note(manuscript, tr))
 
     def _remove_joined(self, item) -> None:
         if isinstance(item, Puzzle):

@@ -38,6 +38,7 @@ from nicegui import ui
 
 from shared.passage_policy import STAGED_LENGTHS
 from shared.passage_witness_source import WITNESS_SEED_ID
+from shared.same_manuscript import both_records
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 from web.pages import parallels_cues
 from web.translations import tr
@@ -281,7 +282,7 @@ def _shown(p_state, stages: dict, post_filter):
     and one with pages in both buckets shown once, among the main ones."""
     main, filtered = post_filter(list(stages['main']), list(stages['filtered']))
     main, filtered = parallels_cues.keep(p_state, main), parallels_cues.keep(p_state, filtered)
-    excluded = p_state.excluded_manuscript_ids
+    excluded = both_records(p_state.excluded_manuscript_ids)
     main_groups: dict = {}
     _group(main, main_groups)
     filtered_groups: dict = {}
@@ -384,7 +385,7 @@ def _publish(p_state, run: StageRun, stages: dict, main_groups: dict, filtered_g
     marked words leaves them (`_fill` draws the passages through it too).
     Best effort: the screen is right either way."""
     listed = {_row_sys_id(row) for row in list(p_state.results or [])
-              + list(p_state.filtered_results or [])} - set(p_state.excluded_manuscript_ids)
+              + list(p_state.filtered_results or [])} - both_records(p_state.excluded_manuscript_ids)
     evidence = [row for sys_id, rows in stages['evidence'].items() if sys_id in listed
                 for row in parallels_cues.keep(p_state, rows)]
     partial = stages['status'] == 'partial' or bool(run.failed) or run.stopped

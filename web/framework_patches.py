@@ -916,6 +916,12 @@ def _patch_page_keep() -> None:
                  _page_keep_seconds, _page_keep_max, _NV)
 
 
+def _patch_json() -> None:
+    """Python's own JSON in place of orjson, which has two open security faults (web/nicegui_json.py)."""
+    from web.nicegui_json import install
+    install()
+
+
 def apply_all_patches() -> None:
     """Apply all NiceGUI monkey-patches. Call once before ui.run().
 
@@ -923,6 +929,7 @@ def apply_all_patches() -> None:
     supported versions are logged at WARNING level so they surface in logs.
     """
     for name, fn in [
+        ('JSON', _patch_json),
         ('Static asset sessions', _patch_static_asset_session_middleware),
         ('ESM is_file', _patch_nicegui_esm_handler),
         ('HTML lang', _patch_html_lang_attribute),

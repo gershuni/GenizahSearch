@@ -243,7 +243,7 @@ def test_the_two_sides_are_halves_and_a_card_shows_all_its_links(monkeypatch, la
     window.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
     window.show()
     links = [{"label": label, "url": f"https://h.invalid/{n}"} for n, label in enumerate(("Ktiv", "Cambridge Digital Library", "PGP"))]
-    for width, lines in ((1280, 1), (720, 2)):
+    for width, one_line in ((1280, True), (720, False)):   # how many at 720 is the font's to say
         window.resize(width, 800)
         for side, count in ((window.anchor, 3), (window.found, 1)):
             side._details_came(side.pages.sys_id, side.pages.page, {"links": links[:count]})
@@ -251,7 +251,7 @@ def test_the_two_sides_are_halves_and_a_card_shows_all_its_links(monkeypatch, la
             QApplication.processEvents()
         assert abs(window.anchor.width() - window.found.width()) <= 1, width
         assert window.anchor.card.y() == window.found.card.y() == 0, width
-        assert len({button.y() for button in window.anchor._link_buttons}) == lines, width
+        assert (len({button.y() for button in window.anchor._link_buttons}) == 1) == one_line, width
         for side in (window.anchor, window.found):
             for button in side._link_buttons:
                 assert side.card.rect().contains(button.rect().translated(button.mapTo(side.card, button.rect().topLeft()))), width

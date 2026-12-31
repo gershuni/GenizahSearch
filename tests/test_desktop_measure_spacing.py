@@ -56,8 +56,9 @@ def lab(monkeypatch, world):
 
 
 def tool_of(lab):
+    from desktop.measure_spacing import MeasureSpacing
     side = t.host(lab._panel.pages)
-    side.tool = side.scale.tools[1]
+    [side.tool] = [tool for tool in side.scale.tools if isinstance(tool, MeasureSpacing)]
     return side
 
 
@@ -216,7 +217,8 @@ def test_a_press_on_a_line_measures_nothing_here(lab, world):
 
 
 def test_switched_off_there_is_no_tool(monkeypatch, world):
+    from desktop.gap_tool import GapTool
     monkeypatch.setenv("IMAGE_SCALE_ENABLED", "0")
     lab = t.lab_with(monkeypatch, t.SCRAP)
-    assert lab.measure_tool is None and lab._panel.pages.image_scale is None
+    assert lab.measure_tool is None and [type(tool) for tool in lab._panel.pages.image_scale.tools] == [GapTool]
     lab.close()

@@ -196,9 +196,9 @@ def version_html(sys_id: str, version, *, text_cap: int, on_page: bool, several_
             + '</article>')
 
 
-def automatic_html(text: str, *, text_cap: int, element_id: str = AUTOMATIC_ID) -> str:
-    """The automatic transcription of one page, with MiDRASH's credit."""
-    return ('<article>' + _heading(manuscript_record.automatic_transcription_credit())
+def automatic_html(text: str, *, text_cap: int, element_id: str = AUTOMATIC_ID, uid=None) -> str:
+    """The automatic transcription of the page *uid*, with MiDRASH's credit."""
+    return ('<article>' + _heading(manuscript_record.automatic_transcription_credit(uid))
             + _text_block(element_id, text, text_cap) + '</article>')
 
 
@@ -288,7 +288,7 @@ def render_page(sys_id: str, shelfmark: str, page, pages_part, versions, unread,
              for v in versions]
     if automatic:
         texts.append((AUTOMATIC_ID, manuscript_record.automatic_transcription_credit().heading,
-                      automatic_html(automatic, text_cap=text_cap)))
+                      automatic_html(automatic, text_cap=text_cap, uid=uid)))
     total = len(texts)
     if paid is not None:
         texts = texts[:max(0, paid)]
@@ -342,7 +342,7 @@ def _unread(sys_id: str, shelfmark: str) -> HTMLResponse:
 def pages_reader(sys_id: str):
     """The call that reads the manuscript's page list (``manuscript_record.read_pages``)."""
     searcher = state.searcher
-    load = getattr(searcher, '_load_browse_map', None) if searcher is not None else None
+    load = getattr(searcher, 'base_browse_map', None) or getattr(searcher, '_load_browse_map', None)
     return functools.partial(manuscript_record.read_pages, sys_id, load)
 
 
@@ -385,8 +385,10 @@ async def _page_answer(sys_id: str, uid: str, caller: str, pool: rp.RecordPool):
                 raise
             return _unread(sys_id, shelfmark), 'timeout', None
     # The page that came back must be the one asked for: the engine answers by image id, and
-    # for a page it does not have, the nearest one.
-    if found is None or getattr(found, 'uid', None) != uid or getattr(found, 'sys_id', None) != sys_id:
+    # for a page it does not have, the nearest one. Nor is a page here that the readings alone
+    # have (shared/new_pages.py): these pages give MiDRASH's texts and its credit.
+    if (found is None or getattr(found, 'uid', None) != uid or getattr(found, 'sys_id', None) != sys_id
+            or (getattr(found, 'reading', None) or {}).get('only')):
         return _no_such_page(sys_id, shelfmark, uid, await _read_pages(sys_id, pool)), 'no_such_page', None
     calls = {'pages': pages_reader(sys_id)}
     for provider in page_texts.PROVIDERS:

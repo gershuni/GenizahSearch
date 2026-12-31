@@ -60,7 +60,8 @@ def app(monkeypatch):
     monkeypatch.setattr(genizah_app, "CURRENT_LANG", "en")
     monkeypatch.setattr(genizah_app, "ReadingDeskWorker", _FakeWorker)
     _FakeWorker.made.clear()
-    return genizah_app
+    yield genizah_app
+    _FakeWorker.end_all()
 
 
 def _settle(dialog, pred=None, timeout=8.0):

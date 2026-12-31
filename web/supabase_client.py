@@ -28,6 +28,8 @@ from shared import community_store
 from shared.community_store import (  # noqa: F401 -- the pages take them from here
     ANSWER_COLUMNS as DISCOVERY_RESPONSE_COLUMNS, ANSWER_MAX_CHARS as DISCOVERY_RESPONSE_MAX_CHARS,
     POST_EDITABLE as DISCOVERY_EDITABLE)
+from shared.same_manuscript import of_manuscript
+from shared.shown_shelfmark import items_as_shown, joins_as_shown
 from shared.supabase_provider import get_url, get_anon_key
 
 logger = logging.getLogger(__name__)
@@ -1393,7 +1395,7 @@ def get_list_items(list_id: int, *, client=None) -> List[Dict]:
         _t = time.perf_counter()
         response = client.table('list_items').select('*').eq('list_id', list_id).order('added_at', desc=True).execute()
         _inst_record_query((time.perf_counter() - _t) * 1000.0)
-        return response.data or []
+        return items_as_shown(response.data)
     except Exception as e:
         logger.error(f"Error getting list items: {e}")
         return []
@@ -1421,7 +1423,7 @@ def get_items_for_lists(list_ids, *, client, page_size: int = 1000) -> Dict[int,
                     .order('added_at', desc=True).order('id', desc=True)
                     .range(start, start + page_size - 1).execute())
         _inst_record_query((time.perf_counter() - _t) * 1000.0)
-        rows = response.data or []
+        rows = items_as_shown(response.data)
         for row in rows:
             found.setdefault(int(row['list_id']), []).append(row)
         if len(rows) < page_size:
@@ -1533,7 +1535,7 @@ def get_recent_items(user_id: str, limit: int = 50, *, client=None) -> List[Dict
         _t = time.perf_counter()
         response = client.table('recent_items').select('*').eq('user_id', user_id).order('viewed_at', desc=True).limit(limit).execute()
         _inst_record_query((time.perf_counter() - _t) * 1000.0)
-        return response.data or []
+        return items_as_shown(response.data)
     except Exception as e:
         logger.error(f"Error getting recent items: {e}")
         return []
@@ -1694,7 +1696,7 @@ def get_corrections(sys_id: str = None, author_id: str = None, status: str = Non
         query = client.table('corrections').select('*')
 
         if sys_id:
-            query = query.eq('sys_id', sys_id)
+            query = of_manuscript(query, sys_id)
         if author_id:
             query = query.eq('author_id', author_id)
         if status:
@@ -1851,7 +1853,7 @@ def get_comments(sys_id: str = None, author_id: str = None, is_public: bool = Tr
         query = client.table('comments').select('*')
 
         if sys_id:
-            query = query.eq('sys_id', sys_id)
+            query = of_manuscript(query, sys_id)
         if author_id:
             query = query.eq('author_id', author_id)
         if is_public is not None:
@@ -1877,7 +1879,7 @@ def get_comments(sys_id: str = None, author_id: str = None, is_public: bool = Tr
                 client = get_user_client()
                 query = client.table('comments').select('*')
                 if sys_id:
-                    query = query.eq('sys_id', sys_id)
+                    query = of_manuscript(query, sys_id)
                 if author_id:
                     query = query.eq('author_id', author_id)
                 if is_public is not None:
@@ -1985,7 +1987,7 @@ def get_fragment_joins(user_id: str = None, fragment_sys_id: str = None,
                 pass  # Render/display failed; continue
         for row in rows:
             row['created_by_username'] = profiles_map.get(row.get('user_id'), '')
-        return rows
+        return joins_as_shown(rows)
     except Exception as e:
         # No JWT-expiry retry: the read client carries no user token.
         logger.error(f"Error getting joins: {e}")

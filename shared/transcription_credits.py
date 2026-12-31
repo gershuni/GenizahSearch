@@ -50,6 +50,7 @@ import datetime as _dt
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
+from shared import text_corrections
 from shared.export_utils import (
     GENIZAHSEARCH_URL,
     MIDRASH_CREDIT_LINES,
@@ -57,7 +58,11 @@ from shared.export_utils import (
     site_name,
 )
 from shared.fgp_service import FGP_ATTRIBUTION
-from shared.new_readings import SOURCE as READING_SOURCE, month_name, named_months, open_readings
+from shared.new_pages import NAME as DICTA_SOURCE, month_of
+from shared.new_readings import SOURCE as READING_SOURCE
+from shared.new_readings import SOURCES as READING_SOURCES
+from shared.new_readings import month_name, named_months, open_readings
+from shared.word_positions_service import KRAKEN_BY
 
 
 # ---------------------------------------------------------------------------
@@ -88,7 +93,10 @@ HTR_SOURCES = (None, '', 'original', 'V0.7', 'V0.8')
 
 #: What readers see for the automatic transcriptions. The stored values stay 'V0.8' / 'V0.7'.
 MIDRASH_V08_NAME = 'MiDRASH-v0.8'
-_SOURCE_NAMES = {'V0.8': MIDRASH_V08_NAME, 'original': MIDRASH_V08_NAME, 'V0.7': 'MiDRASH-v0.7'}
+#: A corrected page's text as MiDRASH published it (shared/text_corrections.py), in the version choosers.
+PUBLISHED_SOURCE = 'published'
+_SOURCE_NAMES = {'V0.8': MIDRASH_V08_NAME, 'original': MIDRASH_V08_NAME, 'V0.7': 'MiDRASH-v0.7',
+                 PUBLISHED_SOURCE: MIDRASH_V08_NAME}
 
 
 def shown_source_name(source: Optional[str]) -> str:
@@ -97,7 +105,8 @@ def shown_source_name(source: Optional[str]) -> str:
 
 
 KIND_HTR = 'htr'
-# MiDRASH-Dicta (shared/new_readings.py): MiDRASH's transcriptions, revised by Dicta.
+# READING_SOURCES (shared/new_readings.py): MiDRASH-Dicta, MiDRASH's transcriptions revised by Dicta; and Dicta's
+# own, of pages MiDRASH has no transcription of (shared/new_pages.py).
 KIND_READING = 'reading'
 KIND_FGP = 'fgp'
 KIND_PGP = 'pgp'
@@ -120,11 +129,19 @@ KIND_NONE = 'none'
 # Hebrew wants "תרגום לעברית". Each language owns its own word order.
 _LABELS_EN: Dict[str, str] = {
     'htr_heading': "Transcription: automatic (MiDRASH)",
-    'reading_heading': "Transcription: automatic (%s, {month})" % READING_SOURCE,
+    'reading_heading': "Transcription: automatic ({name}, {month})",
     'reading_basis': ("Based on MiDRASH Automatic Transcriptions (CC BY 4.0), revised by Dicta against "
                       "the manuscript images using Gemini 3.8 Flash"),
     'reading_inline': ("the automatic transcription %s ({month}), revised by Dicta against the manuscript "
                        "images using Gemini 3.8 Flash, based on MiDRASH's transcriptions (CC BY 4.0)," % READING_SOURCE),
+    'dicta_basis': ("Made by Dicta from the manuscript images using Gemini 3.8 Flash, with an automatic reading "
+                    "by Kraken as an aid"),
+    'dicta_inline': ("the automatic transcription %s ({month}), made by Dicta from the manuscript images using "
+                     "Gemini 3.8 Flash, with an automatic reading by Kraken as an aid (PP-OCRv6 model, "
+                     "B. Kiessling; lines found with isaacmg's Cairo Genizah segmenter)" % DICTA_SOURCE),
+    'corrected_note': ("Corrected by Dicta: where […] stands, a passage that does not belong to the page "
+                       "is left out"),
+    'corrected_inline': "MiDRASH's automatic transcription (CC BY 4.0), corrected by Dicta,",
     'fgp_heading': "Transcription: Friedberg Genizah Project",
     'pgp_heading': "Transcription: Princeton Geniza Project",
     'translation_heading': "Translation",
@@ -163,11 +180,18 @@ _LABELS_EN: Dict[str, str] = {
 
 _LABELS_HE: Dict[str, str] = {
     'htr_heading': "תעתיק אוטומטי (MiDRASH)",
-    'reading_heading': "תעתיק אוטומטי (%s, {month})" % READING_SOURCE,
+    'reading_heading': "תעתיק אוטומטי ({name}, {month})",
     'reading_basis': ("מבוסס על התעתיקים האוטומטיים של MiDRASH ‏(CC BY 4.0), בעיבוד דיקטה מול צילומי "
                       "כתבי היד באמצעות Gemini 3.8 Flash"),
     'reading_inline': ("התעתיק האוטומטי %s ({month}), בעיבוד דיקטה מול צילומי כתבי היד באמצעות "
                        "Gemini 3.8 Flash, שמקורו בתעתיקי MiDRASH ‏(CC BY 4.0)," % READING_SOURCE),
+    'dicta_basis': ("תעתיק של דיקטה מצילומי כתבי היד באמצעות Gemini 3.8 Flash, בעזרת תעתיק אוטומטי של "
+                    "Kraken"),
+    'dicta_inline': ("התעתיק האוטומטי %s ({month}), שהכינה דיקטה מצילומי כתבי היד באמצעות Gemini 3.8 Flash, "
+                     "בעזרת תעתיק אוטומטי של Kraken (מודל PP-OCRv6, ‏B. Kiessling; השורות אותרו במודל של "
+                     "isaacmg לזיהוי שורות בכתבי הגניזה הקהירית)" % DICTA_SOURCE),
+    'corrected_note': "בתיקון דיקטה: במקום הסימן […] הושמט קטע שאינו שייך לדף",
+    'corrected_inline': "התעתיק האוטומטי של MiDRASH ‏(CC BY 4.0), בתיקון דיקטה,",
     'fgp_heading': "תעתיק: פרויקט הגניזה של פרידברג",
     'pgp_heading': "תעתיק: פרויקט הגניזה של פרינסטון",
     'translation_heading': "תרגום",
@@ -294,14 +318,15 @@ def resolve_transcription_credit(
     labels = _labels(lang)
 
     # --- MiDRASH-Dicta: made from MiDRASH's transcriptions, so MiDRASH is cited, and the
-    # change to its text stated (CC BY 4.0 asks for both). ---------
-    if source == READING_SOURCE:
+    # change to its text stated (CC BY 4.0 asks for both). Dicta's own: nothing of MiDRASH's is in it. ---------
+    if source in READING_SOURCES:
+        own = source == DICTA_SOURCE
         return TranscriptionCredit(
             kind=KIND_READING,
-            heading=labels['reading_heading'].format(month=month_name(info['added'], lang)),
-            citation_lines=[labels['reading_basis'], *MIDRASH_CREDIT_LINES],
+            heading=labels['reading_heading'].format(name=source, month=month_name(info['added'], lang)),
+            citation_lines=_dicta_lines(lang) if own else [labels['reading_basis'], *MIDRASH_CREDIT_LINES],
             site_lines=_site_lines(lang),
-            credits_midrash=True,
+            credits_midrash=not own,
         )
 
     if source not in HTR_SOURCES and source not in (
@@ -309,12 +334,13 @@ def resolve_transcription_credit(
     ):
         source = None  # unknown → treat as the plain HTR text (see docstring)
 
-    # --- The automatic transcription as MiDRASH published it. ---------
+    # --- The automatic transcription, as MiDRASH published it or corrected (``shown_info``: the
+    # change to the text is stated, as above). ---------
     if source in HTR_SOURCES:
         return TranscriptionCredit(
             kind=KIND_HTR,
             heading=labels['htr_heading'],
-            citation_lines=list(MIDRASH_CREDIT_LINES),
+            citation_lines=([labels['corrected_note']] if info.get('corrected') else []) + list(MIDRASH_CREDIT_LINES),
             site_lines=_site_lines(lang),
             credits_midrash=True,
         )
@@ -412,33 +438,70 @@ def resolve_transcription_credit(
             heading = labels['community_correction'].format(author=author)
         else:
             heading = labels['community_correction_anon']
+        base = info.get('of')       # the page has no text of MiDRASH's: it is Dicta's that was corrected (``shown_info``)
         return TranscriptionCredit(
             kind=source,
             heading=heading,
-            citation_lines=[labels['based_on']] + list(MIDRASH_CREDIT_LINES),
+            citation_lines=[labels['based_on']] + (_reading_lines({base['source']: [base['added']]}, lang) if base
+                                                   else list(MIDRASH_CREDIT_LINES)),
             site_lines=_site_lines(lang),
-            credits_midrash=True,
+            credits_midrash=not base,
         )
 
     raise AssertionError('unreachable: source %r escaped every branch' % (source,))
 
 
+def shown_info(version_info: Optional[Dict[str, Any]], uid: Optional[str]) -> Optional[Dict[str, Any]]:
+    """*version_info* of the text shown of the page *uid*: ``corrected`` too where that is MiDRASH's text with a
+    correction of ours (shared/text_corrections.py), not the text as published (``published``). A page that has no
+    text of MiDRASH's (shared/new_pages.py): its automatic text is Dicta's, and a reader's correction is ``of`` that."""
+    info = version_info or {}
+    source, month = info.get('source'), month_of(uid)
+    if month and source in (*HTR_SOURCES, KIND_USER, KIND_PENDING):
+        own = {'source': DICTA_SOURCE, 'added': month}
+        return own if source in HTR_SOURCES else {**info, 'of': own}
+    if source not in HTR_SOURCES or source == 'V0.7' or info.get('published') or not text_corrections.is_corrected(uid):
+        return version_info
+    return {**info, 'corrected': True}
+
+
+def corrected_note(uid: Optional[str], lang: str = 'en') -> str:
+    """What is said of the page *uid*, shown among others under one credit; '' where its text is as published."""
+    return _labels(lang)['corrected_note'] if text_corrections.is_corrected(uid) else ''
+
+
 def reading_credit_lines(rows, *, lang: str = 'en') -> List[str]:
-    """What an export of many results adds to MiDRASH's citation when some of *rows* are from
-    MiDRASH-Dicta: its name, when it was added, and what Dicta changed. [] when none is."""
-    return _reading_lines(named_months(rows), lang)
+    """What an export of many results adds to MiDRASH's citation when some of *rows* are from a
+    newer reading: its name, when it was added, and what Dicta did. And that a page of theirs is
+    corrected (``shown_info``). [] when none is."""
+    rows = list(rows or ())
+    corrected = [f"{MIDRASH_V08_NAME}: {_labels(lang)['corrected_note']}"] if text_corrections.any_corrected(rows) else []
+    return _reading_lines(named_months(rows), lang) + corrected
 
 
 def served_reading_lines(lang: str = 'en') -> List[str]:
     """The same line for the site's own pages (Home, About, Help), naming every batch served;
     [] while none is."""
     readings = open_readings()
-    return _reading_lines(sorted(b['added'] for b in readings.batches.values()), lang) if readings else []
+    return _reading_lines(readings.served(), lang) if readings else []
 
 
-def _reading_lines(added: List[str], lang: str) -> List[str]:
-    months = list(dict.fromkeys(month_name(a, lang) for a in added))
-    return ['%s (%s): %s' % (READING_SOURCE, ', '.join(months), _labels(lang)['reading_basis'])] if months else []
+def _reading_lines(added: Dict[str, List[str]], lang: str) -> List[str]:
+    """A line for each of the readings' names in *added*: the months, and whose work it is."""
+    out = []
+    for name, some in added.items():
+        months = list(dict.fromkeys(month_name(a, lang) for a in some))
+        first, *more = _dicta_lines(lang) if name == DICTA_SOURCE else [_labels(lang)['reading_basis']]
+        if months:
+            out.append('%s (%s): %s' % (name, ', '.join(months), ' '.join([first + '.', *more]) if more else first))
+    return out
+
+
+def _dicta_lines(lang: str) -> List[str]:
+    """How Dicta's own readings were made, and whose the Kraken reading that aided them is."""
+    from shared.genizah_translations import TRANSLATIONS  # noqa: PLC0415
+    hebrew = str(lang).startswith('he')
+    return [_labels(lang)['dicta_basis'], *(TRANSLATIONS[line] if hebrew else line for line in KRAKEN_BY)]
 
 
 # ---------------------------------------------------------------------------
@@ -556,11 +619,14 @@ def _source_clause(version_info, lang: str) -> str:
     info = version_info or {}
 
     if credit.kind == KIND_HTR:
-        return MIDRASH_INLINE_CITATION
+        return ('%s %s' % (labels['corrected_inline'], MIDRASH_INLINE_CITATION) if info.get('corrected')
+                else MIDRASH_INLINE_CITATION)
 
     if credit.kind == KIND_READING:
-        lead = labels['reading_inline'].format(month=month_name(info['added'], lang))
-        return '%s %s' % (lead, MIDRASH_INLINE_CITATION)
+        month = month_name(info['added'], lang)
+        if info['source'] == DICTA_SOURCE:
+            return labels['dicta_inline'].format(month=month)
+        return '%s %s' % (labels['reading_inline'].format(month=month), MIDRASH_INLINE_CITATION)
 
     if credit.kind in (KIND_USER, KIND_PENDING):
         # A correction is an edit OF the automatic transcription, so the clause
@@ -573,7 +639,7 @@ def _source_clause(version_info, lang: str) -> str:
             lead = labels['community_correction_of'].format(author=author)
         else:
             lead = labels['anon_correction_of']
-        return '%s %s' % (lead, MIDRASH_INLINE_CITATION)
+        return '%s %s' % (lead, _source_clause(info['of'], lang) if info.get('of') else MIDRASH_INLINE_CITATION)
 
     # FGP / PGP / a translation: the project or kind in SENTENCE form, then its
     # own credit. Not `credit.heading` -- that is the print sheet's standalone

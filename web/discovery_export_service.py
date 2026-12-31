@@ -62,6 +62,7 @@ from shared.export_utils import (
     build_rich_snippet_cell,
     sanitize_text_for_excel,
 )
+from shared.shown_shelfmark import shown_now
 from web.components import discovery_links
 from web.components.findings_rows import (
     coverage_clause,
@@ -588,7 +589,7 @@ def _row_values(item: Mapping[str, Any], lang: str,
         # helper that owns what a locus looks like.
         locus_text = ds.locus_subline(locus.strip(), lang, cue=False)
     values = {
-        "shelfmark": _text(item.get("shelfmark_display")),
+        "shelfmark": _text(shown_now(sys_id, item.get("shelfmark_display"))),
         "library": _text(item.get("library_code")),
         "sys_id": _text(sys_id),
         "work": _text(_work_title(item, lang)),

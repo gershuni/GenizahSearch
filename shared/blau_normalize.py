@@ -48,6 +48,8 @@ import unicodedata
 from dataclasses import dataclass
 from functools import lru_cache
 
+from shared.text_normalize import spell_alef_lamed
+
 NORMALIZER_VERSION = 1
 ANALYSIS_VERSION = 2
 SPELLING_DDL = ("CREATE TABLE IF NOT EXISTS spelling_keys (folded TEXT NOT NULL, literal TEXT NOT NULL, "
@@ -206,7 +208,7 @@ def ja_words(text: str) -> list[str]:
     # Category M first, then the site's own ranges (which add three punctuation marks, paseq,
     # sof pasuq and nun hafukha, that would otherwise split a word), then the quote family and
     # the brackets (an optional letter, חיט(ה̈), or a reading mark, ]הנתשנ, never a word break).
-    cleaned = SITE_DIACRITIC_RE.sub("", strip_marks(text))
+    cleaned = SITE_DIACRITIC_RE.sub("", strip_marks(spell_alef_lamed(text)))
     cleaned = "".join(ch for ch in cleaned if ch not in QUOTE_MARKS and ch not in BRACKETS)
     return _HEB_WORD_RE.findall(fold_finals(cleaned))
 

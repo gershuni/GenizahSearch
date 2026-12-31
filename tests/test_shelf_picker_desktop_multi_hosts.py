@@ -125,6 +125,11 @@ def test_the_several_buttons_open_the_host_s_multiple_choice_and_hide_without_th
 
 # -- the Reading Desk -----------------------------------------------------------------------------
 
+def _placed():
+    """A fragment on the Puzzle's canvas, as far as its count and its scale read one (never measured)."""
+    return SimpleNamespace(measured=None)
+
+
 class _FakeWorker(QObject):
     """ReadingDeskWorker without a thread: its results are emitted by the test."""
 
@@ -151,6 +156,14 @@ class _FakeWorker(QObject):
     def end(self):
         self.done = True
         self.finished.emit()
+
+    @classmethod
+    def end_all(cls):
+        """At a test's end: one the desk gave up is held until it ends (``_ORPHANED_WORKERS``), so one left
+        running would be there for every test after it in the same process."""
+        for worker in cls.made:
+            worker.end()
+        cls.made.clear()
 
 
 class _Desk(QWidget):
@@ -213,7 +226,8 @@ def app(monkeypatch):
     monkeypatch.setattr(genizah_app, "CURRENT_LANG", "en")
     monkeypatch.setattr(genizah_app, "ReadingDeskWorker", _FakeWorker)
     _FakeWorker.made.clear()
-    return genizah_app
+    yield genizah_app
+    _FakeWorker.end_all()
 
 
 def test_no_manuscript_and_no_desk_opens_no_picker(app, svc, monkeypatch):
@@ -539,7 +553,7 @@ def test_the_picker_does_not_reopen_while_fragments_it_sent_are_loading(puzzle, 
     win._add_several_from_shelf(svc)
     assert len(opened) == 1 and opened[0]["purpose"] == "puzzle"
     assert (opened[0]["limit"].max_items, opened[0]["limit"].max_pages) == (30, None)   # the Puzzle's 30
-    win._fragment_items[(sids[0], "1r")] = win._fragment_items[(sids[0], "1v")] = None   # two folios of one
+    win._fragment_items[(sids[0], "1r")] = win._fragment_items[(sids[0], "1v")] = _placed()   # two folios of one
     assert opened[0]["limit"].totals(())[0] == 2                               # are two fragments
     win._fragment_items.clear()
     opened[0]["on_confirm"](_entries(svc, sids), "x")                          # the call site
@@ -712,7 +726,7 @@ def test_the_puzzle_checks_room_again_before_placing_one_from_the_shelf(puzzle, 
     win._shelf_chosen_again(frozenset())
     loads = puzzle.pwh.take_started()
     for i in range(30):                                                    # filled by hand meanwhile
-        win._fragment_items[("99x%d" % i, "1r")] = None
+        win._fragment_items[("99x%d" % i, "1r")] = _placed()
     loads[0].deliver()
     puzzle.pwh.pump()
     assert (sids[0], "1r") not in win._fragment_items and not any(k[0] == sids[0] for k in win._fragment_items)
@@ -749,7 +763,7 @@ def test_an_untick_always_passes_on_a_full_puzzle(puzzle, svc):
     sids = _many(svc, 2)
     win = puzzle.win
     for i in range(30):                                                    # a full canvas
-        win._fragment_items[("99y%d" % i, "1r")] = None
+        win._fragment_items[("99y%d" % i, "1r")] = _placed()
     try:
         store = _store_with(svc, "puzzle", sids)
         chosen, note = _untick_in_dialog(svc, store, "puzzle", win._shelf_limit(), sids)

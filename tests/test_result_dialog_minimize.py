@@ -426,7 +426,7 @@ def test_every_on_view_result_source_dialog_runs_modally():
     that only works while these dialogs are shown with exec()."""
     src = _source(APP_PY)
     sites = [m.end() for m in re.finditer(
-        r'on_view_result=lambda s: self\._open_document_result_dialog\(shelfmark=s\)', src)]
+        r'on_view_result=lambda s: self\._open_document_result_dialog\(shelfmark=s, sys_id=doc_id\)', src)]
     assert len(sites) >= 2, len(sites)          # the corrections, from Browse and from a result
     for end in sites:
         assert 'dialog.exec()' in src[end:end + 200], src[end:end + 200]

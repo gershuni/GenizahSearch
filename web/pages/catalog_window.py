@@ -148,7 +148,7 @@ class WindowHost:
     def draw_head(self, *, close: Callable, card: ui.element) -> None:
         self._close, self._card = close, card
         ui.label(self._title).classes('cat-win-title').mark('catalog-window-title').props['title'] = self._title
-        with ui.element('label').classes('cat-win-tick'):
+        with ui.element('label').classes('cat-win-tick') as self._tick_box:
             self._tick = ui.html('', sanitize=False).mark('catalog-window-tick')
             self._tick.on('change', self._ticked, js_handler=TICK_JS)
             ui.label(tr('Select this one')).classes('cat-win-words')
@@ -200,8 +200,13 @@ class WindowHost:
         self._at = idx
         row = self.rows[idx]
         self._tick.set_content(tick_html(row, row['sys_id'] in self._listed.chosen))
+        self._tick_box.set_visibility(True)
         self.say_chosen()
         self._now_in_strip()
+
+    def left(self) -> None:
+        """The window shows a manuscript of the shelf beside the list's (quick_view_shelf.py): it has no box."""
+        self._tick_box.set_visibility(False)
 
     def _now_in_strip(self) -> None:
         """The strip has the manuscript shown in its middle, marked."""

@@ -19,6 +19,7 @@ The **Community** tab lists what readers of the Genizah have shared: **Findings*
 - **Joins** are fragments that readers joined, and the puzzles they published.
 - **Notes** are comments on manuscript pages that their writers left open to all.
 [[desktop]]
+- Beside an item is the manuscript it is about. **Text**, **Info** and **Image**, over it, choose what you see of it: the text of the page, what is known about the manuscript, or its image. Your choice stays for the next items.
 - **Open in Browse** goes to the manuscript, at the image the item is about. **Copy link** copies the item's address on the website, and **How to cite** gives a citation of a question or a finding.
 [[/desktop]]
 
@@ -37,6 +38,7 @@ A question or a finding about a manuscript, and a published puzzle that has it, 
 - **צירופים** הם קטעים שקוראים צירפו, ופאזלים שפרסמו.
 - **הערות** הן מה שכתבו קוראים על עמודים של כתבי יד והשאירו פתוח לכולם.
 [[desktop]]
+- ליד הפריט מופיע כתב היד שהוא עוסק בו. **טקסט**, **מידע** ו**תמונה**, שמעליו, קובעים מה רואים ממנו: את הטקסט של העמוד, את מה שידוע על כתב היד או את תמונתו. הבחירה נשמרת גם לפריטים הבאים.
 - **פתיחה בעיון** עוברת אל כתב היד, בתמונה שהפריט עוסק בה. **העתקת קישור** מעתיקה את כתובת הפריט באתר, ו**כיצד לצטט** נותן הפניה לשאלה או לתגלית.
 [[/desktop]]
 

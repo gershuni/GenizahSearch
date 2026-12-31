@@ -1630,6 +1630,8 @@ class ExportService:
         """
         if not browse_data:
             raise ValueError("No browse data to export")
+        from shared.new_readings import page_note
+        from shared.transcription_credits import reading_credit_lines
 
         doc = Document()
 
@@ -1661,7 +1663,7 @@ class ExportService:
         if browse_data.get('view_all') and browse_data.get('pages'):
             doc.add_heading('Full Manuscript', 2)
             for page_data in browse_data['pages']:
-                doc.add_heading(f"Page {page_data.get('p_num', '?')}", 3)
+                doc.add_heading(f"Page {page_data.get('p_num', '?')}{page_note(page_data)}", 3)
                 if page_data.get('text'):
                     add_hebrew_paragraph(doc, page_data['text'])
         elif browse_data.get('text'):
@@ -1702,6 +1704,9 @@ class ExportService:
             page_url=browse_data.get('page_url'),
             retrieved_on=browse_data.get('retrieved_on'),
         )
+        if browse_data.get('view_all'):
+            for line in reading_credit_lines(browse_data.get('pages') or [], lang=browse_data.get('lang') or 'en'):
+                doc.add_paragraph(line)
 
         # Filename: use shelfmark
         filename = make_safe_filename(shelfmark, default="manuscript") + ".docx"

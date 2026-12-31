@@ -60,7 +60,7 @@ def test_every_word_of_the_row_is_in_both_languages():
     texts = re.findall(r' data-[a-z]+="([^"]*[ {][^"]*)"', hebrew) + [re.sub('<i class="material-icons.*?</i>|<[^>]*>', ' ', hebrew)]
     assert len(texts) == 9
     for text in texts:
-        said = re.sub(r'\{\w+\}|Kraken|PP-OCRv6', '', unescape(text))
+        said = re.sub(r'\{\w+\}|Kraken|PP-OCRv6|B\. Kiessling|isaacmg', '', unescape(text))
         assert not re.search('[A-Za-z]', said), said
 
     def names(html):

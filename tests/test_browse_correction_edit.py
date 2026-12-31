@@ -10,7 +10,7 @@ import asyncio
 from types import SimpleNamespace
 
 from web.pages.browse_correction_edit import (EditedPage, HeldEdit, done_keeping, edits_to_keep, end_edit_for,
-                                              held_edit, keep_draft, reopen_kept, restore_unkept,
+                                              held_edit, keep_all, keep_draft, reopen_kept, restore_unkept,
                                               submission_landed, write_correction)
 
 
@@ -215,3 +215,83 @@ def test_before_start_over_every_edit_not_yet_written_is_listed():
     # a page loading: an editor with no page yet is not bound to it
     loading = _state(is_loading=True, current_page=_page(3))
     assert edits_to_keep(loading) == [] and loading.edit_page is None
+
+
+def test_leaving_browse_waits_for_a_write_under_way_and_keeps_what_it_failed_to_write():
+    """The page was turned, its edit is still being written, and the reader leaves: once that write has failed
+    its text is one more to keep, not one that is lost."""
+    left = HeldEdit(EditedPage.bind(_state(), _page(1)), None, 'typed on page 1', '')
+    calls, create, update = _recorder()
+
+    async def go():
+        state = _state(edit_mode=False, is_loading=False, current_page=_page(2), unkept={}, correction_lock=asyncio.Lock())
+
+        async def page_turn():
+            async with state.correction_lock:
+                await asyncio.sleep(0.05)
+                state.unkept['k'] = left
+        turning = asyncio.create_task(page_turn())
+        await asyncio.sleep(0)
+        out = await keep_all(state, io_bound=_io_bound, author_id='u', client=None, create=create, update=update)
+        await turning
+        return out
+    assert asyncio.run(go()) == (True, None)
+    assert [(kw['page_number'], kw['corrected_text']) for _create, kw in calls] == [(1, 'typed on page 1')]
+
+
+def _leave(state, during):
+    """`keep_all` on `state`, with `during` run while its first draft is on its way to the server."""
+    calls, create, update = _recorder()
+
+    async def io_bound(fn, *a, **k):
+        if not calls:
+            during(state)
+        await asyncio.sleep(0)
+        return fn(*a, **k)
+
+    async def go():
+        state.correction_lock = asyncio.Lock()
+        return await asyncio.wait_for(
+            keep_all(state, io_bound=io_bound, author_id='u', client=None, create=create, update=update), 5)
+    return asyncio.run(go()), calls
+
+
+def test_text_typed_while_the_draft_is_being_saved_is_saved_too_before_leaving():
+    def types_on(state):
+        state.edit_text, state.edit_notes = 'שלום עולם ומלואו', 'a note'
+    state = _state(is_loading=False, current_page=_page(2))
+    out, calls = _leave(state, types_on)
+    assert out == (True, None) and edits_to_keep(state) == []
+    assert [c[0] for c in calls] == ['create', 'update'] and calls[0][1]['corrected_text'] == 'שלום עולם'
+    assert calls[1][1:] == (99, {'corrected_text': 'שלום עולם ומלואו', 'notes': 'a note', 'status': 'draft'})
+
+
+def test_a_page_turned_while_the_draft_is_being_saved_has_its_own_edit_saved_before_leaving():
+    """The page turn's own saving has only been asked for when the first draft is done: it is waited for."""
+    calls, create, update = _recorder()
+
+    async def go():
+        state = _state(is_loading=False, current_page=_page(1), correction_lock=asyncio.Lock())
+
+        async def io_bound(fn, *a, **k):
+            result = fn(*a, **k)
+            if len(calls) == 1:
+                state.edit_text = 'typed before the turn'
+                kept = end_edit_for(state, _page(2))
+                asyncio.get_running_loop().create_task(keep_draft(
+                    kept, lock=state.correction_lock, io_bound=io_bound, author_id='u', client=None,
+                    create=create, update=update))
+            return result
+        assert await keep_all(state, io_bound=io_bound, author_id='u', client=None, create=create,
+                              update=update) == (True, None)
+        return [c[0] for c in calls]
+    assert asyncio.run(go()) == ['create', 'update']
+    assert calls[1][2]['corrected_text'] == 'typed before the turn'
+
+
+def test_an_editor_showing_what_was_submitted_has_nothing_to_keep_and_the_reader_leaves():
+    state = _state(is_loading=False, current_page=_page(1))
+    end_edit_for(state, _page(1))
+    state.edit_page.note_submitted((state.edit_text, state.edit_notes))
+    out, calls = _leave(state, lambda _state: None)
+    assert (out, calls) == ((True, None), [])

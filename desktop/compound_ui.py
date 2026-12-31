@@ -26,7 +26,6 @@ from genizah_core import CURRENT_LANG, tr
 from shared import compound_query as cq
 from desktop.ui_widgets import ElidingLabel
 from desktop.widgets.icons import set_icon
-from shared.passage_normalize import norm_stream_fast
 
 REQUIREMENT_LABELS = (
     (cq.REQ_MUST, "Must appear"),
@@ -155,7 +154,7 @@ class ConditionDialog(QDialog):
 
     def _refresh(self):
         versions = self.versions()
-        letters = [len(norm_stream_fast(v)) for v in versions]
+        letters = [cq.letter_count(v) for v in versions]
         problems = []
         for i, n in enumerate(letters, start=1):
             if n < self._floor:

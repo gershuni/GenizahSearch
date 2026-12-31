@@ -288,6 +288,40 @@ def test_no_tour_is_offered_that_would_not_visit_what_the_line_names(site, monke
     assert [stop.key for stop in news.fresh] == ['gated'] and news.sign.line and news.tour_href() == ''
 
 
+def _line(news, lang='he'):
+    from web.components.whats_new_sign import _line_text
+    return re.sub('</?bdi>', '', _line_text(news, lang))
+
+
+def test_the_line_names_the_first_stops_by_their_titles(site, monkeypatch):
+    monkeypatch.setattr('web.components.whats_new_sign.tr', whats_new_stops_translation)
+    assert _line(_open()) == 'חדש באתר: כותרת one, כותרת two ועוד אחד.'
+
+
+def test_the_line_says_a_release_in_its_own_words(site, monkeypatch):
+    monkeypatch.setattr('web.components.whats_new_sign.tr', whats_new_stops_translation)
+    said = {'two': ('the second', 'השני'), 'three': ('the third', 'השלישי')}
+    named = tuple(replace(stop, line=said.get(stop.key)) for stop in STOPS)
+    monkeypatch.setattr(whats_new_stops, 'WEB', named)
+    news = _open()
+    assert _line(news) == 'חדש באתר: השני, השלישי ועוד.' and news.tour_href()
+    # nothing more than what it names; one stop alone; a newer release that says nothing of its own
+    for keep, line in (({'two', 'three'}, 'חדש באתר: השני, השלישי.'), ({'two'}, 'חדש באתר: כותרת two.')):
+        monkeypatch.setattr(whats_new_stops, 'WEB', tuple(stop for stop in named if stop.key in keep))
+        assert _line(_open()) == line
+    monkeypatch.setattr(whats_new_stops, 'WEB', (_stop('newer', '12.8.0'), _stop('newest', '12.8.0'), *named))
+    monkeypatch.setattr(whats_new, 'current_version', lambda: '12.8.0')
+    assert _line(_open()) == 'חדש באתר: כותרת newer, כותרת newest ועוד 3.'
+
+
+def test_the_coming_releases_line_names_what_its_tour_shows():
+    news = rules.stops('web', '12.7.0', '13.0.0')
+    fresh = rules.newer_than(news, '12.7.0')
+    named = rules.line_stops(fresh, whats_new.NAMED)
+    assert [stop.key for stop in named] == ['improved-transcriptions', 'word-places', 'measure']
+    assert set(named) <= set(fresh[:rules.TOUR_STOPS])
+
+
 def test_every_gate_the_stops_use_is_answered_here():
     assert {stop.needs for stop in whats_new_stops.WEB} - {''} <= set(whats_new.GATES)
     versions = [release['version'] for release in rules.releases('web')]
@@ -369,10 +403,58 @@ def test_show_me_is_the_tour_of_all_that_is_new_from_its_stop(site, monkeypatch)
     assert all(step['href'].endswith('&tour_all=1') for step in data['steps']) and data['steps'][0]['count'] == '1 of 5'
 
 
+# --- the main item's examples ------------------------------------------------------------------
+
+@pytest.fixture
+def examples(site, monkeypatch):
+    """The first stop is a release's main item, with a page, a search and the stop's own place."""
+    looks = (rules.Look('own', ('Own', 'שלו'), ('', ''), sys_id='1'),
+             rules.Look('page', ('A page', 'עמוד'), ('What is on it.', 'מה יש בו.'), sys_id='2', page=3, volume='IE7'),
+             rules.Look('words', ('Search: abc', 'חיפוש: abc'), ('What it finds.', 'מה הוא מוצא.'), words='abc'))
+    main = rules.MainItem(*[None] * 6, gains=(rules.Gain('one', ('{count} pages', '{count} עמודים'), ('T.', 'ט.'), looks),))
+    monkeypatch.setattr(whats_new_stops, 'WEB', (replace(STOPS[1], main=main), *STOPS[2:]))
+    monkeypatch.setattr(whats_new.whats_new_gains, 'COUNTS', {'one': lambda: 5})
+    monkeypatch.setattr(tour_head, 'localized_href', lambda path: path)
+    monkeypatch.setattr(tour_head, 'tr', lambda text: text)
+    monkeypatch.setattr(tour_head, 'get_language', lambda: 'en')
+    return looks
+
+
+def test_the_tour_offers_the_examples_at_their_own_step_only(examples):
+    data = tour_head.tour_data(_open('/browse?sys_id=1&tour=two&since=12.6.0'))
+    step, later = data['steps']
+    assert 'looks' not in later and step['text'] == 'two text' and 'ring' not in step
+    assert [look['label'] for look in step['looks']] == ['Own', 'A page', 'Search: abc']
+    assert [look['href'] for look in step['looks']] == [        # where the page is the stop's own, that one is open
+        '', '/browse?sys_id=2&volume_ie=IE7&page=3&tour=two&tour_look=page&since=12.6.0',
+        '/search?q=abc&mode=exact&tour=two&tour_look=words&since=12.6.0']
+    assert 'looks' not in tour_head.tour_data(_open('/browse?sys_id=1&tour=three&since=12.6.0'))['steps'][0]
+
+
+@pytest.mark.parametrize('key, said, ring', [('page', 'What is on it.', 'two'), ('words', 'What it finds.', 'new-results')])
+def test_at_an_example_the_step_is_of_that_page(examples, key, said, ring):
+    look = next(look for look in examples if look.key == key)
+    href = whats_new.stop_href(STOPS[1], '12.6.0', whole=True, look=look)
+    news = _open(href)
+    assert news.tour.look is look and [stop.key for stop in news.tour.stops][news.tour.index] == 'two'
+    data = tour_head.tour_data(news)
+    step = data['steps'][data['index']]
+    assert step['text'] == said and step['ring'] == ring and step['href'] == href and not step['missing']
+    assert href.startswith(step['page']) and 'tour' not in step['page']      # so the next stop is on another page
+    assert [bool(look['href']) for look in step['looks']] == [look.key != key for look in examples]
+
+
+def test_an_example_that_is_not_there_is_the_stops_own_place(examples, monkeypatch):
+    assert _open('/browse?sys_id=1&tour=two&tour_look=nothing').tour.look is None
+    monkeypatch.setattr(whats_new.whats_new_gains, 'COUNTS', {'one': lambda: 0})        # its data was taken away
+    tour = _open('/browse?sys_id=2&tour=two&tour_look=page').tour
+    assert tour.look is None and tour.looks == ()
+
+
 def test_a_tours_parameters_are_no_pages_own():
     """``all=1`` of the list by identification is its whole list, with no start page."""
     from web.pages.catalog_browse import _PAGE_PARAMS
-    mine = (whats_new.TOUR_PARAM, whats_new.SINCE_PARAM, whats_new.ALL_PARAM)
+    mine = (whats_new.TOUR_PARAM, whats_new.SINCE_PARAM, whats_new.ALL_PARAM, whats_new.LOOK_PARAM)
     assert set(mine) <= _PAGE_PARAMS and not {'all', 'page', 'q', 'sys_id'} & set(mine)
     # The script takes the same ones out of the address, and puts them back when the language is changed.
     script = tour_head._JS_PATH.read_text(encoding='utf-8')
@@ -444,7 +526,7 @@ def test_every_word_of_the_news_has_its_hebrew():
     words = {eval(found) for found in re.findall(r"\btr\(((?:'[^']*'|\"[^\"]*\"))\)", source)}  # noqa: S307
     words |= set(tour_head.MISSING.values()) | {
         'New on the site: {a}.', 'New on the site: {a}, {b}.', 'New on the site: {a}, {b} and one more.',
-        'New on the site: {a}, {b} and {n} more.'} | {rules.area_label(area, 'web') for area in rules.AREAS}
+        'New on the site: {a}, {b} and {n} more.', 'New on the site: {names}, and more.'} | {rules.area_label(area, 'web') for area in rules.AREAS}
     assert len(words) > 30
     assert [word for word in words if TRANSLATIONS.get(word, word) == word] == []
 

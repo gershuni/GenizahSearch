@@ -69,7 +69,7 @@ const plain = value => JSON.parse(JSON.stringify(value));
 function root(...children) { pane = el('div', ...children); pane.pane = pane; return pane; }
 function picked(node, offset) { return api.wordAt(pane, node, offset); }
 let checks = 0;
-for (const spelling of ['וסלאמת[ך', 'סלמא[תך', 'סלאמ[תך]', '[סלאמתך]', ']הנתשנ', 'חיט(ה̈)', 'ג̇דّ']) {
+for (const spelling of ['וסלאמת[ך', 'סלמא[תך', 'סלאמ[תך]', '[סלאמתך]', ']הנתשנ', 'חיט(ה̈)', 'ג̇דّ', '\uFB4Fכתאב', '\uFB4F']) {
   root('לפני ', spelling, ' אחרי');
   const node = pane.childNodes[1];
   for (let offset = 0; offset <= spelling.length; offset++) {

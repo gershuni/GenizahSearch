@@ -39,7 +39,7 @@ def test_the_script():
 def test_nothing_on_the_page_while_it_is_off(monkeypatch):
     assert '/static/js/image_scale.js?v=' in image_scale.head_html()
     assert image_scale.image_attr(PAGE) == 'data-scale-page="990000000010205171/IE&quot;1/3"'
-    monkeypatch.delenv('IMAGE_SCALE_ENABLED')
+    monkeypatch.setenv('IMAGE_SCALE_ENABLED', '0')
     assert (image_scale.head_html(), image_scale.image_attr(PAGE)) == ('', '')
     image_scale.row()          # neither draws: there is no page here to draw on
     image_scale.credit()

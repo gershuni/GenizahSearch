@@ -117,8 +117,8 @@ def _fjms(tmp_path, *rows, table=True) -> FjmsService:
             db.execute('CREATE TABLE computed_measurements (AlmaId TEXT, Num_Lines INTEGER, Written_Height_cm REAL, '
                        'Avg_Line_Height_Text_mm REAL, Flag_DPI_High INTEGER, Flag_DPI_Low INTEGER, Flag_Negative_Margin INTEGER, '
                        'Written_Width_cm REAL, Left_Margin_cm REAL, Right_Margin_cm REAL, Top_Margin_cm REAL, Bottom_Margin_cm REAL, '
-                       'Flag_BifolioLoc_Error INTEGER)')
-            db.executemany('INSERT INTO computed_measurements VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)', rows)
+                       'Flag_BifolioLoc_Error INTEGER, FGP TEXT, DisplayDPI INTEGER)')
+            db.executemany('INSERT INTO computed_measurements VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL)', rows)
     db.close()
     return FjmsService(db_path=str(path))
 
@@ -318,7 +318,7 @@ def test_the_table_has_a_column_only_with_it(lab):
 def test_the_enrichment_gets_them_only_while_it_is_on(tmp_path, monkeypatch):
     service = _fjms(tmp_path, *[('7', 20, 15.5, 3.0, 0, 0, 0)] * 2)
     enrichment = {'7': {'material': 'Paper'}}
-    monkeypatch.delenv('IMAGE_SCALE_ENABLED', raising=False)
+    monkeypatch.setenv('IMAGE_SCALE_ENABLED', '0')
     line_spacing.add_line_spacings(enrichment, ['7', '8'], service)
     assert enrichment == {'7': {'material': 'Paper'}}
     monkeypatch.setenv('IMAGE_SCALE_ENABLED', '1')
@@ -356,7 +356,7 @@ def test_where_fgp_has_none_they_are_computed_the_fragments_own_first(tmp_path, 
 
 
 def test_off_there_is_nothing_of_it(monkeypatch):
-    monkeypatch.delenv('IMAGE_SCALE_ENABLED', raising=False)
+    monkeypatch.setenv('IMAGE_SCALE_ENABLED', '0')
     off = line_spacing.LineSpacings({OWN: {'line_spacings': [8.0]}}, lambda: OWN)
     assert (off.of, off.draw, off.no_filter(), off.missing) == (None, None, {}, False)
     assert off.notices({'hide_spacing': True}, ready=True, failed=True, count=len) == []
@@ -384,7 +384,7 @@ def test_a_link_carries_the_sort_and_the_filter_only_while_it_is_on(monkeypatch)
     assert clean_share_state({'f': {'own_spacing': [OWN, 7.904]}})['f']['own_spacing'] == [OWN, 7.9]
     for broken in (None, 7.9, [OWN], ['x', 7.9], [OWN, 700], [OWN, '7.9'], [OWN, True]):
         assert 'own_spacing' not in clean_share_state({'f': {'own_spacing': broken}})['f']
-    monkeypatch.delenv('IMAGE_SCALE_ENABLED')
+    monkeypatch.setenv('IMAGE_SCALE_ENABLED', '0')
     kept = clean_share_state(sent)['f']
     assert kept['order'] == 'rank' and 'hide_spacing' not in kept
     assert clean_share_state({'f': {'order': 'book'}})['f']['order'] == 'rank'

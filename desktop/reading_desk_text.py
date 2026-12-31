@@ -27,6 +27,7 @@ from PyQt6.QtWidgets import QApplication, QMenu
 
 from desktop import theme
 from genizah_core import CURRENT_LANG
+from shared.new_readings import page_note
 from shared.transcription_credits import MIDRASH_V08_NAME
 from shared.reading_desk_document import (
     VIEW_FRAGMENTS, VIEW_TRANSLATION, chosen_source, document_view, source_labels, text_direction,
@@ -355,6 +356,7 @@ def desk_text_html(state, *, shown: Optional[Dict[str, Any]], document: Dict[str
     whose theme the pane is drawn in (``theme_colours``). ``texts``: a list that gets what each of
     those texts is, (its fragment's entry, None for the document's; the page of an automatic
     transcription; the source)."""
+    from shared.browse_map_utils import _extract_ie_from_header
     from shared.reading_desk_views import text_page_for_image
     c = theme_colours(theme_of)
     view = desk_view(state, document)
@@ -380,7 +382,12 @@ def desk_text_html(state, *, shown: Optional[Dict[str, Any]], document: Dict[str
         text_pages = [p for p in entry.pages if p.get('text')] if (not display_text and entry.pages) else []
         # One image on show: its page alone (none, when that image has no text page),
         # never every page of the fragment together.
-        shown_page = text_page_for_image(shown, text_pages) if (shown is not None and text_pages) else None
+        beside = shown
+        if shown is not None and shown.get('in_volume'):        # its volume's pages, each volume's numbered from 1
+            ie, place = shown['in_volume']
+            text_pages = [p for p in text_pages if _extract_ie_from_header(p.get('full_header') or '') == ie]
+            beside = {**shown, 'index': place}
+        shown_page = text_page_for_image(beside, text_pages) if (shown is not None and text_pages) else None
         if shown is not None and text_pages:
             text_pages = [text_pages[shown_page]] if shown_page is not None else []
 
@@ -400,8 +407,8 @@ def desk_text_html(state, *, shown: Optional[Dict[str, Any]], document: Dict[str
             texts.append((entry, None, next((src for position, src in enumerate(entry.sources or [])
                                              if source_key(src, position) == key), None)))
         for number, page in enumerate(text_pages):
-            if number > 0:      # where the gutter restarts
-                html_parts.append(_note_html(c, f"{tr('Page')} {number + 1}", above=12))
+            if number > 0 or page_note(page):      # where the gutter restarts; a text that is not MiDRASH-v0.8's
+                html_parts.append(_note_html(c, f"{tr('Page')} {number + 1}{page_note(page, tr)}", above=12 if number else 6))
             html_parts.append(_text_div(page.get('text', ''), 'rtl'))
             raw_text_parts.append(page.get('text', ''))
             texts.append((entry, page, None))

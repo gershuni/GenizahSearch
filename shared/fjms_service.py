@@ -32,6 +32,8 @@ from pathlib import Path
 from typing import Optional
 
 from shared import domain_hierarchy as _domain_hierarchy
+from shared import manchester_scale
+from shared.bibliography_names import whole
 from shared.catalog_numbers import span_label
 from shared.catalog_criteria import (
     NOT_RECORDED, CriteriaUnavailable, clean_criteria, criteria_token, criterion_values,
@@ -3537,7 +3539,7 @@ class FjmsService:
     # Sentinel CopyDate values that should be treated as None
     _SENTINEL_DATES = frozenset(('0', '-99', '-1', '0.0', '-99.0', '-1.0', ''))
 
-    def get_catalog_records(self, sys_id: str, *, strict: bool = False) -> list[dict]:
+    def get_catalog_records(self, sys_id: str, *, strict: bool = False, told=frozenset()) -> list[dict]:
         """Get all non-empty catalog records for a manuscript.
 
         Returns list of dicts. Filters out completely empty records and
@@ -3547,6 +3549,9 @@ class FjmsService:
         *strict*: raise when the query fails instead of answering empty (a caller that must
         tell "none" from "could not read": the plain record page). A sidecar that is not
         open still answers empty; the caller asks is_available() for that.
+
+        *told*: the numbers of the records that another table says something of (a running title,
+        a script). One of these is a record of its catalogue also where its own columns are empty.
         """
         if self._conn is None:
             return []
@@ -3555,7 +3560,7 @@ class FjmsService:
                 "SELECT * FROM catalog WHERE AlmaId = ?",
                 (sys_id,),
             )
-            results = []
+            results = []          # (record, whether its own columns say anything)
             seen = set()
             col_names = None
 
@@ -3610,7 +3615,11 @@ class FjmsService:
                     record["num_column"], record["num_row"],
                     record["genizah_title_org"], record["genizah_title_eng"],
                 )
-                if not any(v and str(v).strip() for v in content_fields):
+                filled = any(v and str(v).strip() for v in content_fields)
+                if not filled:
+                    if (record["unit_catalog_rec_id"] in told and source_name
+                            and source_name not in self._GENERIC_SOURCE_NAMES):
+                        results.append((record, False))
                     continue
 
                 # Deduplicate by key tuple (include source + UCRID for multi-team records)
@@ -3625,9 +3634,16 @@ class FjmsService:
                     continue
                 seen.add(key)
 
-                results.append(record)
+                results.append((record, True))
 
-            return results
+            # An empty row counts once, and only where no other row of its number says anything.
+            shown = {record["unit_catalog_rec_id"] for record, filled in results if filled}
+            records = []
+            for record, filled in results:
+                if filled or record["unit_catalog_rec_id"] not in shown:
+                    shown.add(record["unit_catalog_rec_id"])
+                    records.append(record)
+            return records
         except Exception as e:
             if strict:
                 raise
@@ -3677,9 +3693,9 @@ class FjmsService:
             results = []
             for row in cursor:
                 entry = {
-                    "running_title": row["RunningTitle"],
+                    "running_title": whole(row["RunningTitle"]),
                     "title_year": row["TitleYear"],
-                    "title_acronym": row["TitleAcronym"],
+                    "title_acronym": whole(row["TitleAcronym"]),
                     "mention_page": row["MentionPage"],
                     "from_page": row["FromPage"],
                     "to_page": row["ToPage"],
@@ -3687,8 +3703,8 @@ class FjmsService:
                     "mention_type": row["MentionType"],
                     "transcription_type": row["TranscriptionType"],
                     "translation_type": row["TranslationType"],
-                    "article_name": row["ArticleName"],
-                    "article_author_eng": row["ArticleAuthorEng"],
+                    "article_name": whole(row["ArticleName"]),
+                    "article_author_eng": whole(row["ArticleAuthorEng"]),
                     "article_author_heb": row["ArticleAuthorHeb"],
                     "catalog_acronym": row["CatalogAcronym"],
                 }
@@ -3857,7 +3873,8 @@ class FjmsService:
 
         Returns:
             Dict with keys:
-                - records: list of catalog record dicts (from get_catalog_records)
+                - records: list of catalog record dicts (from get_catalog_records), with those of
+                    which only the parts below say something
                 - running_titles: dict mapping UnitCatalogRecId -> list of
                     {"running_title": str, "comment": str}
                 - sizes: dict mapping UnitCatalogRecId -> list of
@@ -3891,10 +3908,7 @@ class FjmsService:
         if self._conn is None:
             return empty
 
-        # 1. Catalog records
-        records = self.get_catalog_records(sys_id, strict=strict)
-
-        # 2. Running titles
+        # 1. Running titles
         running_titles = {}
         try:
             cursor = self._conn.execute(
@@ -3915,7 +3929,7 @@ class FjmsService:
                 raise
             logger.debug(f"FjmsService.get_catalog_detail running_titles error for {sys_id}: {e}")
 
-        # 3. Sizes (v1.0.0 schema: SizeX_cm/SizeY_cm; dict keys preserved for backward compat)
+        # 2. Sizes (v1.0.0 schema: SizeX_cm/SizeY_cm; dict keys preserved for backward compat)
         sizes = {}
         try:
             cursor = self._conn.execute(
@@ -3938,7 +3952,7 @@ class FjmsService:
                 raise
             logger.debug(f"FjmsService.get_catalog_detail sizes error for {sys_id}: {e}")
 
-        # 4. Fields (grouped by UnitCatalogRecId then FieldCategory)
+        # 3. Fields (grouped by UnitCatalogRecId then FieldCategory)
         fields = {}
         try:
             cursor = self._conn.execute(
@@ -3962,7 +3976,7 @@ class FjmsService:
                 raise
             logger.debug(f"FjmsService.get_catalog_detail fields error for {sys_id}: {e}")
 
-        # 5. Free descriptions (deduplicated by source_name + text)
+        # 4. Free descriptions (deduplicated by source_name + text)
         free_descriptions = []
         seen_descs: set[tuple] = set()
         try:
@@ -4012,7 +4026,7 @@ class FjmsService:
                     raise
                 logger.debug(f"FjmsService.get_catalog_detail free_desc error for {sys_id}: {e}")
 
-        # 6. Full texts (v4.0.0+, may not exist in older sidecars)
+        # 5. Full texts (v4.0.0+, may not exist in older sidecars)
         full_texts = []
         try:
             cursor = self._conn.execute(
@@ -4033,7 +4047,7 @@ class FjmsService:
                 raise
             logger.debug(f"FjmsService.get_catalog_detail full_texts error for {sys_id}: {e}")
 
-        # 7. Detailed textual frames (v4.0.0+, may not exist in older sidecars)
+        # 6. Detailed textual frames (v4.0.0+, may not exist in older sidecars)
         textual_frames = {}
         try:
             cursor = self._conn.execute(
@@ -4054,7 +4068,7 @@ class FjmsService:
                 raise
             logger.debug(f"FjmsService.get_catalog_detail textual_frames error for {sys_id}: {e}")
 
-        # 8. Mentions (v4.0.0+, may not exist in older sidecars)
+        # 7. Mentions (v4.0.0+, may not exist in older sidecars)
         mentions = {}
         try:
             cursor = self._conn.execute(
@@ -4075,6 +4089,13 @@ class FjmsService:
             if strict and not _schema_gap(e):
                 raise
             logger.debug(f"FjmsService.get_catalog_detail mentions error for {sys_id}: {e}")
+
+        # 8. Catalog records, also those that have only a title, a script or the like above
+        told = {rec_id for part, keys in ((running_titles, ("running_title", "comment")),
+                                          (textual_frames, ("heb", "eng")), (mentions, ("mention", "mention_desc")))
+                for rec_id, rows in part.items()
+                if any(row[key] and str(row[key]).strip() for row in rows for key in keys)}
+        records = self.get_catalog_records(sys_id, strict=strict, told=told | set(sizes) | set(fields))
 
         return {
             "records": records,
@@ -4128,17 +4149,20 @@ class FjmsService:
         # Computed measurements (exclude all 4 flags)
         try:
             cursor = self._conn.execute(
-                "SELECT FGP, Image_Side, Component_Num, Bifolio_Side, "
-                "Page_Width_cm, Page_Height_cm, Num_Lines, "
-                "Left_Margin_cm, Right_Margin_cm, Top_Margin_cm, Bottom_Margin_cm, "
-                "Written_Width_cm, Written_Height_cm, "
-                "Avg_Line_Height_Text_mm, Text_Density_per10cm, DpiGrid "
-                "FROM computed_measurements WHERE AlmaId = ? "
+                "SELECT * FROM computed_measurements WHERE AlmaId = ? "
                 "AND Flag_DPI_High = 0 AND Flag_DPI_Low = 0 "
                 "AND Flag_Negative_Margin = 0 AND Flag_BifolioLoc_Error = 0",
                 (sys_id,),
             )
-            result["computed"] = [dict(r) for r in cursor]
+            names = ("FGP", "Image_Side", "Component_Num", "Bifolio_Side", "Page_Width_cm", "Page_Height_cm",
+                     "Num_Lines", "Left_Margin_cm", "Right_Margin_cm", "Top_Margin_cm", "Bottom_Margin_cm",
+                     "Written_Width_cm", "Written_Height_cm", "Avg_Line_Height_Text_mm", "Text_Density_per10cm",
+                     "DpiGrid")
+            for row in map(dict, cursor):
+                page = {name: row.get(name) for name in names}
+                page = manchester_scale.right_lengths(page, page["FGP"], row.get("DisplayDPI"))
+                if not page.get("flagged"):        # by the ruler in the photograph, or not at all
+                    result["computed"].append(page)
         except Exception:
             pass  # Measurement query failed; try next source
 
@@ -4198,11 +4222,11 @@ class FjmsService:
         try:
             rows = self._conn.execute(
                 "SELECT Num_Lines, Avg_Line_Height_Text_mm, Written_Width_cm, Written_Height_cm, "
-                "COALESCE(Flag_Negative_Margin, 0) OR COALESCE(Flag_BifolioLoc_Error, 0) "
+                "COALESCE(Flag_Negative_Margin, 0) OR COALESCE(Flag_BifolioLoc_Error, 0), DisplayDPI "
                 "FROM computed_measurements WHERE FGP = ? ORDER BY Component_Num, Bifolio_Side = 'Left'",
                 (fgp,)).fetchall()
             names = ("lines", "letters_mm", "width_cm", "height_cm", "flagged")
-            return [dict(zip(names, tuple(row))) for row in rows]
+            return [manchester_scale.right_lengths(dict(zip(names, tuple(row))), fgp, row[5]) for row in rows]
         except Exception as e:
             logger.error(f"FjmsService.get_photo_writing error for {fgp}: {e}")
             return []
@@ -4221,13 +4245,13 @@ class FjmsService:
                 for row in self._conn.execute(
                         "SELECT AlmaId, Num_Lines, Written_Height_cm, Avg_Line_Height_Text_mm, Written_Width_cm, "
                         "min(Left_Margin_cm, Right_Margin_cm, Top_Margin_cm, Bottom_Margin_cm), "
-                        "Flag_DPI_High OR Flag_DPI_Low OR Flag_Negative_Margin OR Flag_BifolioLoc_Error "
+                        "Flag_DPI_High OR Flag_DPI_Low OR Flag_Negative_Margin OR Flag_BifolioLoc_Error, FGP, DisplayDPI "
                         "FROM computed_measurements "
                         f"WHERE AlmaId IN ({','.join('?' * len(chunk))})", chunk):
-                    sys_id, lines, written, letters, width, margin, flagged = tuple(row)
-                    out.setdefault(str(sys_id), []).append(
+                    sys_id, lines, written, letters, width, margin, flagged, fgp, given = tuple(row)
+                    out.setdefault(str(sys_id), []).append(manchester_scale.right_lengths(
                         {"lines": lines, "written_height_cm": written, "letter_height_mm": letters,
-                         "written_width_cm": width, "least_margin_cm": margin, "flagged": bool(flagged)})
+                         "written_width_cm": width, "least_margin_cm": margin, "flagged": bool(flagged)}, fgp, given))
         except Exception as e:
             logger.error(f"FjmsService.get_line_pages_batch error: {e}")
             return None

@@ -48,7 +48,12 @@ def clipboard_write_js(text: str) -> str:
     return _WRITE_JS % _js_string_literal(text)
 
 
-def _say_copied(ok, success_message: str | None) -> None:
+#: ``window.gsCopyText(text)``: a Promise of true or false, for a script that copies text it holds itself.
+COPY_TEXT_HEAD_HTML = '<script>window.gsCopyText = (text) => ' + _WRITE_JS % 'text' + ';</script>'
+
+
+def say_copied(ok, success_message: str | None = None) -> None:
+    """The toast for the browser's answer to a copy."""
     if ok is True:
         ui.notify(success_message or tr('Text copied to clipboard'), type='positive')
     else:
@@ -65,7 +70,7 @@ def copy_on_click(element, text: str, *, success_message: str | None = None):
     if not text:
         element.on('click', lambda: ui.notify(tr('No text to copy'), type='warning'))
         return element
-    element.on('click', lambda e: _say_copied(e.args, success_message),
+    element.on('click', lambda e: say_copied(e.args, success_message),
                js_handler=f'async () => emit(await {clipboard_write_js(text)})')
     return element
 
@@ -75,7 +80,7 @@ def copy_address_on_click(element, *, drop_params: tuple = (), success_message: 
     ``element``. The address is read in the browser, at the click (the page rewrites it as the reader
     moves on), and written there, as ``copy_on_click``; the toast follows the browser's answer."""
     drop = json.dumps(list(drop_params))
-    element.on('click', lambda e: _say_copied(e.args, success_message), js_handler=(
+    element.on('click', lambda e: say_copied(e.args, success_message), js_handler=(
         '(async () => { try { const u = new URL(location.href); '
         f'{drop}.forEach((p) => u.searchParams.delete(p)); '
         'await navigator.clipboard.writeText(u.href); emit(true); } catch (e) { emit(false); } })'))

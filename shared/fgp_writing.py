@@ -8,7 +8,8 @@ are, the lines are the better count: on 1,445 pages the two agree on the spacing
 
 Given only for a photograph whose resolution is one to rely on (``shared/image_scale.py::measured_dpi``). The
 lengths are as FGP has them, AIU's too: the resolution given for those is that of the smaller copy that was
-measured, so it is to be corrected for the whole photograph, and the centimetres are not.
+measured, so it is to be corrected for the whole photograph, and the centimetres are not. Where Manchester's
+resolution is wrong the lengths are wrong with it, and ``FjmsService`` corrects them (``shared/manchester_scale.py``).
 """
 from __future__ import annotations
 
@@ -39,7 +40,7 @@ def photo_writing(fgp_image_number: str, *, nli: Any = None, fjms: Any = None) -
         fjms = get_fjms_service(thread_safe=True)
     named = nli.get_photo(fgp_image_number)
     photo = fjms.get_photo_measurements(f"C{fgp_image_number}") if named else None
-    if not photo or measured_dpi(named["library"], photo) is None:
+    if not photo or measured_dpi(named["library"], photo, fgp_image_number) is None:
         return []
     out = []
     for row in fjms.get_photo_writing(f"C{fgp_image_number}"):

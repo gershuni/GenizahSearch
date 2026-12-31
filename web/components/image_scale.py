@@ -217,7 +217,7 @@ def row_html(*, named: bool = False) -> str:
         ('unknown', 'The scale of this photograph is not known.'), ('ask', 'Set the scale by hand'),
         ('close', 'Close'))) if named else ''
     lines = (say('lines', 'Drag straight down across ten lines or fewer, and type the number of gaps between them.')
-             + f'<label data-in="lines">{escape(tr("Number of gaps"))}<input type="text" inputmode="numeric" autocomplete="off" dir="ltr" maxlength="2"></label>'
+             + f'<label data-in="lines">{escape(tr("Number of gaps"))}<input type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" dir="ltr" maxlength="2"></label>'
              + button('lines', 'lines', 'OK')) if named else ''
     return (
         f'<div class="image-scale-row browse-frame print-hide" hidden data-state="wait" role="group" '
@@ -229,7 +229,7 @@ def row_html(*, named: bool = False) -> str:
         + say('hand', 'The scale was set by hand, for this photograph only.')
         + '<output aria-live="polite" dir="auto"></output>'
         + button('none', 'mark', 'Set the scale by hand')
-        + f'<label data-in="mark">{length}<input type="text" inputmode="decimal" autocomplete="off" dir="ltr" maxlength="6"></label>'
+        + f'<label data-in="mark">{length}<input type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" dir="ltr" maxlength="6"></label>'
         + button('mark', 'set', 'OK') + lines + button('mark', 'cancel', 'Cancel') + button('hand', 'forget', 'Remove')
         + button('fgp hand none lines', 'number', image_tag.SHOW) + image_tag.close_html('data-scale-do="hide"', tr(image_tag.HIDE))
         + f'<button type="button" class="image-scale-close" data-scale-do="close" aria-label="{escape(tr("Close"), quote=True)}">'

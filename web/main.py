@@ -785,7 +785,7 @@ from web.language_address import (  # noqa: E402
 )
 from web.citation_chip import render_citation_chip
 from web.browse_head import (  # what a /browse address may put in the page
-    alternate_link, breadcrumb_data, json_ld_script, manuscript_data, noscript_block, plain_page_path,
+    alternate_link, breadcrumb_data, head_shelfmark, json_ld_script, manuscript_data, noscript_block, plain_page_path,
     record_may_exist, row_record, tag_sys_id,
 )
 from web.site_head import (  # one language per page, the plain block, the home page's structured data
@@ -798,6 +798,7 @@ from web import hebrew_keyboard  # the on-screen keys in the header's box (and t
 from web.components.shelf_pick import browse_url_for_pick, shelf_pick_button  # the header's shelf button
 from web.reading_desk_handoff import choice_limit as desk_choice_limit, open_in_reading_desk  # ... and its several
 from web.feature_flags import WEB_PUZZLE_ENABLED
+from web.puzzle_add_link import hand_over_example
 from web.atlas_assets import (
     load_atlas_state,
     atlas_preview_available,
@@ -1560,7 +1561,7 @@ def _render_password_recovery_handler():
                 with ui.row().classes('w-full justify-end gap-2 mt-2'):
                     ui.button(tr('Cancel'), on_click=_cancel_set_password).props('flat')
                     ui.button(tr('Set Password'), on_click=handle_set_password).props('color=primary')
-                confirm_pw.on('keydown.enter', handle_set_password)
+                confirm_pw.on('keydown.enter', handle_set_password).props('enterkeyhint=go')
 
             error_dialog = ui.dialog()
             with error_dialog, ui.card().classes('w-96 p-6').style('background: var(--bg-card); color: var(--text-primary);'):
@@ -1882,7 +1883,7 @@ def create_layout():
                 header_box = ui.input(
                     placeholder=tr('Search text or go to a shelfmark...')
                 ).props(
-                    f'dark dense outlined rounded data-tour=goto-box aria-label="{tr("Search")}"'
+                    f'dark dense outlined rounded enterkeyhint=search data-tour=goto-box aria-label="{tr("Search")}"'
                 ).classes('header-search-input').on('keydown.enter', _go).on(
                     'keydown.esc', js_handler=_HEADER_SEARCH_CLOSE_JS
                 ).mark('header-search')
@@ -2881,12 +2882,7 @@ def browse_page_route(sys_id: str = None, highlight: str = None, fl_id: str = No
         except Exception:
             _row = None  # Catalogue lookup failed; the tags name the system number
         _record = row_record(_tag_sys_id, _row)
-        # A record whose shelfmark has no number by its own number, whatever the address says, as
-        # Browse's heading names it (shared/heading_shelfmark.py); else the address's shelfmark (unless
-        # it is the system number itself), else the catalogue's, else the system number
-        _address_name = shelfmark if (shelfmark or '').strip() != _tag_sys_id else ''
-        _shelfmark_display = (((_row or {}).get('heading_shelfmark') or '') or _address_name
-                              or (_row.get('shelfmark') if _row else '') or _tag_sys_id)
+        _shelfmark_display = head_shelfmark(_tag_sys_id, _row, shelfmark)
         # The holding library: in English for the structured data, as the plain record names it (without
         # lang= it followed the language the desktop app last saved on this machine,
         # genizah_core.CURRENT_LANG, not the page), and in the page's language for its title
@@ -3082,7 +3078,7 @@ def lists_page_route():
         create_lists_page()
 
 @ui.page('/puzzle', title='Fragment Puzzle | Dicta Genizah Search')
-def puzzle_page_route(add: str = None, doc: str = None):
+def puzzle_page_route(add: str = None, doc: str = None, example: str = None):
     safe_user_set('current_page', '/puzzle')
     ui.add_head_html(page_meta(
         '/puzzle',
@@ -3120,7 +3116,9 @@ def puzzle_page_route(add: str = None, doc: str = None):
                             on_click=lambda: ui.navigate.to('/'),
                         ).props('flat')
             return
-        from web.pages.puzzle import create_puzzle_page
+        from web.pages.puzzle import create_puzzle_page, drop_query_param_js
+        if example and not add and not doc and hand_over_example():
+            ui.add_body_html(f"<script>{drop_query_param_js('example')}</script>")     # a reload keeps the canvas
         create_puzzle_page(initial_add=add, initial_doc=doc)
 
 @ui.page('/atlas', title='The Visual Genizah Atlas | אטלס הגניזה החזותי — Dicta Genizah Search')
@@ -3786,7 +3784,7 @@ async def initialize_engine():
             # The scholarly editions beside it, when EDITIONS_SEARCH_ENABLED is not off and a
             # coherent generation is installed (web/editions_assets.py).
             from web.editions_assets import attach_at_startup
-            attach_at_startup(state.searcher)
+            editions = attach_at_startup(state.searcher)
             print("[init] 5/6 Indexer...", flush=True)
             state.indexer = Indexer(state.meta_mgr)
 
@@ -3795,12 +3793,12 @@ async def initialize_engine():
 
             # Only heavy entry points leave this process. Browsing, metadata,
             # and result formatting retain their existing engine interfaces.
-            from web.research_jobs import IsolatedEngine, get_queue
+            from web.research_jobs import IsolatedEngine, start_workers
             state.searcher = IsolatedEngine(state.searcher, 'search')
             state.lab_engine = IsolatedEngine(state.lab_engine, 'lab')
             # Start the worker slots now: each starts its first worker, which
             # loads the catalogue before the first search arrives.
-            get_queue()
+            start_workers(editions=editions)
 
             print("[init] Engine initialization complete (searcher ready).", flush=True)
 

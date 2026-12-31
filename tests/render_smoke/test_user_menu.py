@@ -7,6 +7,7 @@ from dataclasses import replace
 
 import pytest
 from nicegui import ui
+from nicegui.testing.user_interaction import UserInteraction
 
 from tests.render_smoke.test_community_share_form import _go
 from tests.render_smoke.test_shelf_pick_discovery_comment_hosts import _all, _open, _until, served  # noqa: F401
@@ -84,6 +85,25 @@ def test_the_number_shows_what_is_new_and_goes_when_the_menu_opens(reader):
         assert _notices(user).count('<a class="cn-row') == 1, 'the newest one stays'
         assert '/discoveries?show=mine' in {e.props.get('href') for e in _all(user) if isinstance(e, ui.link)}
         assert 'Updates' in {e.text for e in _all(user) if 'acc-head' in e.classes}
+    _go(steps)
+
+
+def test_logout_in_the_menu_keeps_what_the_page_holds_and_signs_out(reader, monkeypatch):
+    from web import sign_out
+    done = []
+
+    async def keep():
+        done.append('kept')
+        return True
+    monkeypatch.setattr(sign_out, 'do_logout', lambda: done.append('signed out'))
+
+    async def steps(user):
+        await _open(user, '/_test/menu')
+        sign_out.keep_before_sign_out(MENUS[-1].box.client, keep)
+        [row] = [e for e in _all(user) if isinstance(e, ui.item)
+                 and 'Logout' in {getattr(inner, 'text', '') for inner in e.descendants()}]
+        UserInteraction(user, {row}, None).click()
+        assert await _until(lambda: 'signed out' in done) and done == ['kept', 'signed out']
     _go(steps)
 
 

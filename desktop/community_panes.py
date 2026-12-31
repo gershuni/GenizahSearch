@@ -16,8 +16,9 @@ from PyQt6.QtWidgets import QCheckBox, QGridLayout, QHBoxLayout, QPlainTextEdit,
 
 from desktop import community_actions as actions
 from desktop.browse_bars import Group, QuietLabel, line
+from desktop.community_manuscript import Manuscript
 from desktop.community_parts import (
-    KindLabel, ManuscriptPicture, PictureView, Title, Words, at_start, author_name, bold, button, byline, column, emptied, lang,
+    KindLabel, ManuscriptPicture, PictureView, Title, Words, at_start, author_name, bold, button, byline, column, emptied, isolated, lang,
     main_button, marked_line, scrolled, shelfmark_of, text_html, tones, whole_side)
 from desktop.community_pictures import PANE, Pictures
 from desktop.community_refresh import account_of
@@ -47,6 +48,7 @@ def _pane(*parts: Any) -> QWidget:
 
 
 def _beside(text: QWidget, picture: Optional[QWidget], sizes: tuple = TEXT_AND_PICTURE) -> QWidget:
+    """What the reader wrote, under what it is called, and the manuscript beside them from the pane's top."""
     if picture is None:
         return text
     split = QSplitter(Qt.Orientation.Horizontal)
@@ -72,7 +74,7 @@ def _by(tab: Any, item: Any, *more: str, anonymous: bool = False) -> str:
     author = item.author
     if _mine(tab, item) and not author.name:
         author = replace(author, name=tab.account.name)     # the reader's own waiting rows are read without names
-    return byline(author_name(author, anonymous), author.affiliation if not anonymous else '',
+    return byline(author_name(author, anonymous), isolated(author.affiliation) if author.affiliation and not anonymous else '',
                   words.day(item.created_at, lang(), long=True), *more)
 
 
@@ -133,11 +135,11 @@ class PostPane(QWidget):
         inner = column(_written(tab, post.text), gap=12, margins=(0, 0, 8, 0))
         inner.layout().addLayout(self.answers)
         inner.layout().addStretch(1)
-        picture = ManuscriptPicture(tab.window_, tab.pictures, post.places, tab.open_place) if post.places else None
+        picture = Manuscript(tab, post.places) if post.places else None
         self.picture = picture
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(_pane(head, self.cite, (_beside(_text_side((scrolled(inner), 1), self._box()), picture), 1)))
+        layout.addWidget(_pane((_beside(_text_side(head, self.cite, (scrolled(inner), 1), self._box()), picture), 1)))
         self.load()
 
     # - what is done to it -
@@ -341,10 +343,10 @@ class CorrectionPane(QWidget):
         shown = QWidget()
         shown.setLayout(self.holder)
         self.holder.setContentsMargins(0, 0, 0, 0)
-        self.picture = ManuscriptPicture(tab.window_, tab.pictures, (self.page.place,), tab.open_place)
+        self.picture = Manuscript(tab, (self.page.place,))
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(_pane(head, reason, (_beside(_text_side(bar, (shown, 1)), self.picture, (500, 330)), 1)))
+        layout.addWidget(_pane((_beside(_text_side(head, reason, bar, (shown, 1)), self.picture, (500, 330)), 1)))
         self.show_page(self.page)
 
     @staticmethod
@@ -409,8 +411,7 @@ class CorrectionPane(QWidget):
     def _delete(self) -> None:
         manuscript = self.manuscript
         if actions.ask(self.tab, tr('Delete this correction?'), tr('Delete'),
-                       tr('The corrected pages of this manuscript by this reader: {n}. This cannot be undone.').format(
-                           n=len(manuscript.pages))):
+                       words.deletion_note(manuscript, tr)):
             _delete_all(self.tab, 'corrections', manuscript.versions)
 
 
@@ -485,8 +486,8 @@ def note_pane(tab: Any, note: Note) -> QWidget:
     name = shelfmark_of(tab.window_, note.place)
     head = _head(tr('Note'), _by(tab, note, '' if note.public else tr('only you see it')), name, acts)
     text = scrolled(column(_written(tab, note.text), (QWidget(), 1), margins=(0, 0, 8, 0)))
-    picture = ManuscriptPicture(tab.window_, tab.pictures, (note.place,), tab.open_place) if note.place.sys_id else None
-    return _pane(head, (_beside(_text_side((text, 1)), picture), 1))
+    picture = Manuscript(tab, (note.place,)) if note.place.sys_id else None
+    return _pane((_beside(_text_side(head, (text, 1)), picture), 1))
 
 
 def pane_for(tab: Any, item: Any) -> QWidget:

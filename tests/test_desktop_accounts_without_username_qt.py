@@ -245,10 +245,11 @@ class _RDWithSources(_RD):
         super().__init__(client)
         from PyQt6.QtWidgets import QTextBrowser
         self.text_ms = QTextBrowser()
+        self.info_pane = SimpleNamespace(add=lambda *a, **k: None)
         self._app._populate_pgp_combo = _rebuild_with_an_edition
         self._app._auto_select_pgp_edition = lambda combo, **kw: None
 
-    def _update_rd_pgp_button(self, doc):
+    def _rd_take_pgp_address(self, doc):
         pass
 
     def _rd_show_edition_notice(self, target):
@@ -264,17 +265,11 @@ class _BrowseWithSources(_Browse):
 
     def __init__(self, client):
         super().__init__(client)
-        from PyQt6.QtWidgets import QPushButton, QTextBrowser
-        self.txt_b_extended_info = QTextBrowser()
-        self.btn_b_ext_info = QPushButton()
-        self._browse_enriched_html = ""
+        self.browse_info = SimpleNamespace(pane=SimpleNamespace(add=lambda *a, **k: None))
         self.browse_original_page_text = ""
 
     def _update_browse_pgp_button(self, doc):
         pass
-
-    def _build_pgp_extended_info_html(self, doc, **kw):
-        return ""
 
     def _update_joins_dropdown(self):
         pass

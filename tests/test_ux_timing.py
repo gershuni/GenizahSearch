@@ -347,11 +347,23 @@ def test_a_browse_load_and_a_page_turn_report_after_phase_a(measuring, monkeypat
         return [m[2]['code'] for m in client.outbox.messages
                 if m[1] == 'run_javascript' and 'gsUx.done(' in m[2].get('code', '')]
 
+    def settles(client):
+        return sum(1 for m in client.outbox.messages
+                   if m[1] == 'run_javascript' and 'gsUx.settled(' in m[2].get('code', ''))
+
+    async def until(settled, client):
+        """The page is drawn again after its enrichment, which a busy computer does late. A page that is turned before
+        that never settles, so the next step waits for it."""
+        for _ in range(200):
+            if settles(client) >= settled:
+                return
+            await asyncio.sleep(0.05)
+
     async def _run():
         core.loop = asyncio.get_running_loop()
         with Client(ui.page(f'/_ux_timing_browse_{next(_paths)}')) as client:
             browse.create_browse_page(initial_sys_id='990000000000017')
-        await asyncio.sleep(1.0)
+        await until(1, client)
         seen['bootstrap'] = dones(client)
         nexts = [e for e in client.elements.values() if isinstance(e, ui.button)
                  and str(e._props.get('data-action', '')).strip('"') == 'next']
@@ -359,10 +371,9 @@ def test_a_browse_load_and_a_page_turn_report_after_phase_a(measuring, monkeypat
         for listener in nexts[0]._event_listeners.values():
             if listener.type == 'click':
                 listener.handler(None)
-        await asyncio.sleep(1.0)
+        await until(2, client)
         seen['after_click'] = dones(client)[len(seen['bootstrap']):]
-        seen['settled'] = sum(1 for m in client.outbox.messages
-                              if m[1] == 'run_javascript' and 'gsUx.settled(' in m[2].get('code', ''))
+        seen['settled'] = settles(client)
 
     asyncio.run(_run())
     assert len(seen['bootstrap']) == 1 and seen['bootstrap'][0].startswith(

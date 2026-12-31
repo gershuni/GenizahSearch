@@ -696,8 +696,9 @@ def _published(artifacts, sequence=5, key=(KEY_ID, KEY)):
 
 
 def test_the_first_run_set_is_the_index_and_every_database_but_visual_similarity(ctb):
+    """One that the list may gain later (``follows``) is not asked of every list."""
     assert {s.name for s in dc.SPECS if ctb.recommended(s)} == \
-        {s.name for s in dc.SPECS if s.kind != dc.FILE} - {'visual_similarity.db', 'readings.db', 'word_positions.db'}
+        {s.name for s in dc.SPECS if s.kind != dc.FILE and not s.follows} - {'visual_similarity.db'}
 
 
 OFFLINE_PACK = ['GenizahSearch-data-5-index-1of2.zip', 'GenizahSearch-data-5-index-2of2.zip',

@@ -32,6 +32,9 @@ def _line(cursor):
 
 
 class LineEnds(QObject):
+    # What a filter has left once Python's collector has emptied it: the pane's last events still come here.
+    _pane, _sending = None, False
+
     def __init__(self, pane):
         super().__init__(pane)
         self._pane, self._sending = pane, False
@@ -44,7 +47,7 @@ class LineEnds(QObject):
         self.deleteLater()
 
     def eventFilter(self, watched, event):  # noqa: N802 - Qt API
-        if self._sending:
+        if self._sending or self._pane is None:
             return False
         if event.type() in _MOUSE and watched is self._pane.viewport():
             return self._point_at_the_end(event)

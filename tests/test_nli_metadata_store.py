@@ -47,7 +47,7 @@ MANIFEST_BODY = {
     ]}],
 }
 MARC_PARSED = {
-    'bibliography': ['Goitein, Med. Soc. II, 12'], 'notes': [], 'english_title': '',
+    'bibliography': ['Goitein, Med. Soc. II, 12'], 'notes': [], 'contents': [], 'english_title': '',
     'dimensions': '2 leaves | 18 x 12 cm', 'people': [], 'current_owner': '', 'shelfmark_alt': 'T-S 1.1',
     'date': '', 'subjects': [], 'physical_medium': '', 'attribution': '',
     'online_link': None, 'external_iiif_link': None,
@@ -193,6 +193,20 @@ class TestFetchMarcData:
         assert store.metadata_store_get('marc', SYS, 1).payload == first
         second = mm.fetch_marc_data(SYS)
         assert second == first and len(session.calls) == 1
+
+    def test_a_row_from_before_the_contents_were_read_answers_unless_they_are_what_is_wanted(self, mm, monkeypatch):
+        before = {key: value for key, value in MARC_PARSED.items() if key != 'contents'}
+        store.metadata_store_put('marc', SYS, 1, before)
+        session = _serve(mm, monkeypatch, _Session(raises=requests.exceptions.Timeout('slow')))
+        assert mm.fetch_marc_data(SYS) == before and session.calls == []
+        result = mm.fetch_marc_data(SYS, contents=True)
+        assert len(session.calls) == 1 and result['stale'] is True and result['bibliography'] == before['bibliography']
+        MetadataManager._marc_fail_cache.clear()
+        listed = MARC_BODY.replace('</marc:record>', '<marc:datafield tag="505"><marc:subfield code="a">1) A work'
+                                   '</marc:subfield></marc:datafield></marc:record>')
+        _serve(mm, monkeypatch, _Session(answer=_Resp(200, listed)))
+        assert mm.fetch_marc_data(SYS, contents=True)['contents'] == ['1) A work'] == mm.fetch_marc_data(SYS)['contents']
+        assert store.metadata_store_get('marc', SYS, 1).payload['contents'] == ['1) A work']
 
     def test_a_stale_row_is_served_when_the_fetch_times_out(self, mm, monkeypatch):
         store.metadata_store_put('marc', SYS, 1, MARC_PARSED, now=time.time() - 40 * DAY)

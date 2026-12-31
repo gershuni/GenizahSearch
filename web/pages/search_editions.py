@@ -156,11 +156,11 @@ def matched_source_names(result: Dict[str, Any]) -> List[str]:
 def shown_text_name(result: Dict[str, Any]) -> str:
     """The text a result's own card and copy are from: "FGP edition (credit)", "MiDRASH-Dicta";
     '' for a catalogue row."""
-    from shared.transcription_credits import READING_SOURCE, shown_source_name
+    from shared.transcription_credits import READING_SOURCES, shown_source_name
     if result.get('edition'):
         return member_label(result)
     source = (result.get('display') or {}).get('source')
-    return shown_source_name(source) if source in ('V0.7', 'V0.8', READING_SOURCE) else ''
+    return shown_source_name(source) if source in ('V0.7', 'V0.8', *READING_SOURCES) else ''
 
 
 def matched_in(result: Dict[str, Any]) -> Optional[str]:
@@ -209,14 +209,16 @@ def edition_text(row: Dict[str, Any]) -> Optional[str]:
     return row.get('full_text') or row.get('full_text_excerpt') or None
 
 
-def browse_url(row: Dict[str, Any], meta_mgr) -> Optional[str]:
+def browse_url(row: Dict[str, Any], meta_mgr, result: Optional[Dict[str, Any]] = None) -> Optional[str]:
     """The /browse address of a scholarly transcription's hit (a result led by one, or a
     member): its page when it was identified (sys_id, fl_id, volume_ie, page), else the
     manuscript, never page zero; ``version`` (that edition, chosen before any page or coverage
     filter) and ``span`` (the match in the edition's search text, which the browse page maps
     onto the edition's own characters -- never a phrase guessed again). None without a
-    manuscript."""
+    manuscript. A member of *result* from the manuscript's other record (shared/same_manuscript.py: it has no
+    pages, so the hit has none) opens on the result's page, where the automatic text has the words too."""
     from urllib.parse import urlencode
+    from shared.same_manuscript import listed
     edition = row.get('edition') or {}
     sys_id = (row.get('display') or {}).get('id') or edition.get('sys_id')
     if not sys_id:
@@ -232,6 +234,14 @@ def browse_url(row: Dict[str, Any], meta_mgr) -> Optional[str]:
                     parsed = {}
                 if parsed.get('p_num'):
                     break
+    found_on = (result or {}).get('display') or {}
+    if (meta_mgr is not None and found_on.get('id') and listed().get(str(sys_id)) == str(found_on['id'])
+            and not result.get('edition') and result.get('raw_header')):
+        params['sys_id'] = found_on['id']
+        try:
+            parsed = meta_mgr.parse_full_id_components(result['raw_header']) or {}
+        except Exception:
+            parsed = {}
     if parsed.get('fl_id'):
         params['fl_id'] = parsed['fl_id']
     if parsed.get('ie_id'):

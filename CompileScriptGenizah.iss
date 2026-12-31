@@ -8,10 +8,15 @@
 ; place and hardcoded paths (e.g. C:\Program Files\Genizah Search Pro\_internal)
 ; keep resolving. Do NOT fold "Dicta" into this — it would orphan legacy paths.
 #define MyAppDirName "Genizah Search Pro"
-#define MyAppVersion "12.7.0"
+#define MyAppVersion "13.0.0"
 #define MyAppPublisher "Hillel Gershuni / Dicta"
 #define MyAppURL "https://www.GenizahSearch.com/"
 #define MyAppExeName "GenizahSearchPro.exe"
+; What Windows knows the program by on the taskbar: a pinned icon belongs to this name. It never
+; changes, and the number in it is not the version: up to 12.7.0 every version had a name of its own,
+; so each upgrade lost the pin, and 12.7.0's name keeps the pins made in it. genizah_app.py gives the
+; running program the same one (tests/test_taskbar_identity.py).
+#define MyAppUserModelID "genizah.search.pro.12.7.0"
 
 [Setup]
 ; NOTE: The value of AppId uniquely identifies this application. Do not use the same AppId value in installers for other applications.
@@ -39,7 +44,7 @@ DisableDirPage=no
 ; Uncomment the following line to run in non administrative install mode (install for current user only).
 ;PrivilegesRequired=lowest
 OutputDir={#AddBackslash(SourcePath)}dist
-OutputBaseFilename=GenizahSearchPro_V12.7.0_Setup
+OutputBaseFilename=GenizahSearchPro_V13.0.0_Setup
 SetupIconFile={#AddBackslash(SourcePath)}icon.ico
 SolidCompression=yes
 WizardStyle=modern dynamic
@@ -124,8 +129,8 @@ Type: filesandordirs; Name: "{app}\data-packs"
 Type: files; Name: "{app}\setup.ini"
 
 [Icons]
-Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; AppUserModelID: "{#MyAppUserModelID}"
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; AppUserModelID: "{#MyAppUserModelID}"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall
@@ -203,6 +208,10 @@ begin
   AddDownloaded(DataDir + 'fgp_data\fgp_transcriptions.db.tmp');
   AddDownloaded(DataDir + 'readings_data\readings.db');
   AddDownloaded(DataDir + 'readings_data\readings.db.tmp');
+  AddDownloaded(DataDir + 'readings_data\new_pages.db');
+  AddDownloaded(DataDir + 'readings_data\new_pages.db.tmp');
+  AddDownloaded(DataDir + 'text_corrections_data\text_corrections.db');
+  AddDownloaded(DataDir + 'text_corrections_data\text_corrections.db.tmp');
   AddDownloaded(DataDir + 'word_positions_data\word_positions.db');
   AddDownloaded(DataDir + 'word_positions_data\word_positions.db.tmp');
   AddDownloaded(DataDir + 'catalog_data\catalog_text.db');
@@ -248,6 +257,7 @@ begin
   AddFolder(DataDir + 'nli_data');
   AddFolder(DataDir + 'fgp_data');
   AddFolder(DataDir + 'readings_data');
+  AddFolder(DataDir + 'text_corrections_data');
   AddFolder(DataDir + 'word_positions_data');
   AddFolder(DataDir + 'catalog_data');
   AddFolder(DataDir + 'shelfmark_tree_data');

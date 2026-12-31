@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from nicegui import ui
@@ -92,7 +92,6 @@ def _run(driver, dictionary, friedman, lang='en', lane=None):
             patch.object(browse, 'get_arabic_service', return_value=lane or _lane(available=False)), \
             patch.object(browse, 'get_friedman_service', return_value=friedman), \
             patch('shared.nli_crossref_service.get_nli_crossref_service', return_value=crossref), \
-            patch.object(browse, 'load_connected_fragments_into', AsyncMock()), \
             patch.object(browse.GlobalAuthState, 'is_logged_in', return_value=False):
         _run_home_smoke(driver, lang=lang)
 

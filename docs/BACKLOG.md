@@ -1,6 +1,6 @@
 # GenizahSearch - Backlog
 
-> **Last Updated:** 2026-12-24 (added GS-339 (an email about answers and reviews, an idea)). 122 items.
+> **Last Updated:** 2026-12-29 (added GS-360 (Kraken's reading in the search, put off)). 123 items.
 
 What is not an open defect: deferred defects, code debt, test gaps, ideas and extensions,
 and server or owner tasks. Same row form and the same ID space as
@@ -13,7 +13,7 @@ move one to the tracker by moving its row and changing its section to a priority
 
 | Area | Deferred defects | Code debt | Test gaps | Ideas and extensions | Server and owner tasks | Total |
 |------|------|------|------|------|------|------|
-| Search | 0 | 5 | 0 | 9 | 0 | 14 |
+| Search | 0 | 5 | 0 | 10 | 0 | 15 |
 | Browse and viewer | 0 | 0 | 0 | 2 | 2 | 4 |
 | Desktop app | 2 | 10 | 1 | 9 | 0 | 22 |
 | Website | 0 | 7 | 0 | 3 | 2 | 12 |
@@ -22,7 +22,7 @@ move one to the tracker by moving its row and changing its section to a priority
 | Data and sidecars | 2 | 0 | 0 | 0 | 4 | 6 |
 | Build, CI and tests | 0 | 6 | 24 | 0 | 0 | 30 |
 | Server and operations | 0 | 0 | 0 | 0 | 4 | 4 |
-| **Total** | **7** | **38** | **28** | **32** | **17** | **122** |
+| **Total** | **7** | **38** | **28** | **33** | **17** | **123** |
 
 ## Deferred defects
 
@@ -169,6 +169,7 @@ move one to the tracker by moving its row and changing its section to a priority
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
+| [GS-360](ISSUE_DETAILS.md#gs-360) | Kraken's reading in the text search, both apps: a word only Kraken has is marked on Browse and not found by a search | `shared/new_readings.py::merge`; `shared/reading_differences.py`; `shared/word_positions_service.py::readings` | 2026-12-29 | ❌ Open |
 | [GS-337](ISSUE_DETAILS.md#gs-337) | Website: fold Title mode into Catalog | `shared/search_mode_signs.py::MODE_SIGNS`, `web/search_bootstrap.py`, `shared/option_help.py`, `shared/search_mode_examples.py` | 2026-12-13 | ❌ Open |
 | [GS-333](ISSUE_DETAILS.md#gs-333) | Parallels Search: 'Hide canonical works by the catalogue' is kept but nothing turns it on -- bring it back or remove it | `shared/canonical_works.py`; `hide_canonical` and `canonical_hidden` in `shared/parallels_service.py` | 2026-12-10 | ❌ Open |
 | [GS-283](ISSUE_DETAILS.md#gs-283) | Catalogue criteria: FJMS's "Additional conditions" (has image / identifications / bibliography count / transcription / translation / catalog scans) — dropped from the criteria plan, to look into later | `docs/plans/CATALOGUE_CRITERIA_PLAN.md` §4 (FJMS #15), §9 D12 | 2026-11-01 | ❌ Open |

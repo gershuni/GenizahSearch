@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """How a word's place is shown on the image (``desktop/word_places.py`` says which place): a light band
-along its line, a thin border, and the word itself enlarged, where it stands or in a corner of the
-pane. The reader chooses (``Options``); the choice is kept for every window. The website draws the
+along its line, the word in the yellow it has in the text, and the word itself enlarged, where it stands
+or in a corner of the pane. The reader chooses (``Options``); the choice is kept for every window. The website draws the
 same (``web/static/js/word_positions.js``), by the rules in ``shared/word_positions.py``.
 """
 from __future__ import annotations
@@ -23,8 +23,9 @@ from shared.word_positions import (ENLARGE_CORNER, ENLARGE_NO, ENLARGE_WORD, WOR
 SETTING = "word_places_look"
 # As on the website. The band is a colour dodge: the paper turns lighter and the ink stays dark.
 BAND = QColor("#464646")
-EDGE, EDGE_WIDTH = QColor("#e58abf"), 1.0
-ALONE, ALONE_WIDTH = QColor("#c4007a"), 1.75        # round a word that is not enlarged in its place
+# The yellow a word has in the text; paler, its line where only that is known. The ink stays dark on it.
+LIT, LIT_LINE = QColor("#ffd84d"), QColor("#ffefb0")
+EDGE = QColor("#9ca3af")             # round what is enlarged
 _SHADOW = 7                         # how far the enlarged word's shadow reaches, in pixels
 _MARGIN = 0.12                      # of the word's height, left round it when it is enlarged
 
@@ -52,12 +53,17 @@ def rounded(points: list[QPointF]) -> QPainterPath:
     return path
 
 
-def _edge(alone: bool = False, word: bool = True) -> QPen:
-    pen = QPen(ALONE, ALONE_WIDTH) if alone else QPen(EDGE, EDGE_WIDTH)
-    if not word:                    # only the word's line is known
-        pen.setStyle(Qt.PenStyle.DashLine)
+def _edge() -> QPen:
+    pen = QPen(EDGE, 1.0)
     pen.setCosmetic(True)           # the same line at every zoom
     return pen
+
+
+def _light(painter: Any, path: QPainterPath, word: bool) -> None:
+    """*path*, a word's place or its line's, in its yellow over the image."""
+    painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Multiply)
+    painter.fillPath(path, LIT if word else LIT_LINE)
+    painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
 
 
 def _scale(transform: Any) -> float:
@@ -67,9 +73,10 @@ def _scale(transform: Any) -> float:
 
 class Place(QGraphicsItem):
     """*mark* on the image of *view* (a ``ZoomableScrollArea``). *line*: the marks of its line of text,
-    in order, itself among them. A part of the image's own item, which turns and zooms with it."""
+    in order, itself among them. *across*: which part of the place, from the left, is looked for there; None: its
+    middle. A part of the image's own item, which turns and zooms with it."""
 
-    def __init__(self, view: Any, mark: Mark, line: Sequence[Mark], chosen: Look) -> None:
+    def __init__(self, view: Any, mark: Mark, line: Sequence[Mark], chosen: Look, across: Optional[float] = None) -> None:
         super().__init__(view._pixmap_item)
         self._image = view._pixmap_item
         width, height = view._pixmap.width(), view._pixmap.height()
@@ -79,6 +86,7 @@ class Place(QGraphicsItem):
         self._all = QRectF(0, 0, width, height)
         self.path = rounded(points(mark.polygon))
         self.word = self.path.boundingRect()
+        self.across = 0.5 if across is None else across
         self.look = chosen
         self.is_word = mark.level == WORD
         self.band: Optional[QPainterPath] = self.path if chosen.line else None
@@ -91,8 +99,11 @@ class Place(QGraphicsItem):
     def boundingRect(self) -> QRectF:  # noqa: N802 - Qt API
         return self._all            # the image: what is drawn beyond it would not be shown
 
+    def centre(self) -> QPointF:
+        return QPointF(self.word.left() + self.across * self.word.width(), self.word.center().y())
+
     def middle(self) -> QPointF:
-        return self.mapToScene(self.word.center())
+        return self.mapToScene(self.centre())
 
     def grown(self, scale: float) -> Optional[tuple[QRectF, float]]:
         """Where the enlarged word is drawn, inside the image, and how many times larger; None where it
@@ -119,7 +130,7 @@ class Place(QGraphicsItem):
         scale = _scale(painter.worldTransform())
         grown = self.grown(scale)
         if grown is None:
-            painter.strokePath(self.path, _edge(alone=True, word=self.is_word))
+            _light(painter, self.path, self.is_word)
             return
         there, times = grown
         corner = 5 / scale
@@ -179,13 +190,13 @@ class Corner(QWidget):
         painter.fillRect(self.rect(), self._view.backgroundBrush())
         turned = self._place.sceneTransform() * self._view.transform()
         zoom = self._place.look.zoom
-        middle = turned.map(self._place.word.center())
+        middle = turned.map(self._place.centre())
         painter.translate(frame.center())
         painter.scale(zoom, zoom)
         painter.translate(-middle)
         painter.setTransform(turned, True)
         painter.drawPixmap(0, 0, self._place._image.pixmap())
-        painter.strokePath(self._place.path, _edge(alone=True, word=self._place.is_word))
+        _light(painter, self._place.path, self._place.is_word)
         painter.restore()
         painter.setPen(_edge())
         painter.drawPath(shape)
@@ -198,8 +209,8 @@ class Shown:
         self.places: list[Place] = []
         self._corner: Optional[Corner] = None
 
-    def add(self, view: Any, mark: Mark, line: Sequence[Mark], chosen: Look) -> None:
-        place = Place(view, mark, line, chosen)
+    def add(self, view: Any, mark: Mark, line: Sequence[Mark], chosen: Look, across: Optional[float] = None) -> None:
+        place = Place(view, mark, line, chosen, across)
         self.places.append(place)
         if chosen.enlarge == ENLARGE_CORNER and self._corner is None:
             self._corner = Corner(view, place)

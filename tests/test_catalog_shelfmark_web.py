@@ -243,9 +243,12 @@ def test_reading_desk_add_opens_the_picker_and_adds_the_chosen_one(server):  # n
                 single, 'Moss. VIII,402.1', a._client.layout, lambda s, sm: added.append((s, sm)))
             shown['none'] = await add_to_reading_desk_by_shelfmark(
                 empty, 'nothing 999', a._client.layout, lambda s, sm: added.append((s, sm)))
+        said.extend(a.notify.messages)
 
+    said = []
     run(driver)
     assert shown == {'two': True, 'one': True, 'none': False}
+    assert said == ['Shelfmark not found: \u2068nothing 999\u2069']
     assert added == [(TWO, 'Moss. VIII,402.2'), (ONE, 'Moss. VIII,402.1')]
 
 

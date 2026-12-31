@@ -173,6 +173,18 @@ def record_may_exist(meta_mgr: object, sys_id: str) -> bool:
         return True
 
 
+def head_shelfmark(sys_id: str, row, address_shelfmark) -> str:
+    """The shelfmark the head names a manuscript by: a record whose shelfmark has no number by its own number,
+    whatever the address says, as Browse's heading names it (shared/heading_shelfmark.py), and one whose shelfmark
+    changed by the present one (an address may have the former, shared/shown_shelfmark.py); else the address's
+    shelfmark (unless it is the system number itself), else the catalogue's, else the system number."""
+    row = row or {}
+    if row.get('heading_shelfmark'):
+        return row['heading_shelfmark']
+    address = '' if row.get('former_shelfmark') or (address_shelfmark or '').strip() == sys_id else address_shelfmark
+    return address or row.get('shelfmark') or sys_id
+
+
 def row_record(sys_id: str, row: object) -> Optional[ManuscriptRecord]:
     """The core facts of the manuscript's ``libraries.csv`` row, as the record page reads
     them; None when there is no row (the catalogue may still be loading)."""

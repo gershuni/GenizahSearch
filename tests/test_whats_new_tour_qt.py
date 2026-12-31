@@ -8,12 +8,14 @@ GUI lane: run with `python scripts/run_gui_tests.py` (one file per process).
 from __future__ import annotations
 
 import os
+import re
+from dataclasses import replace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest  # noqa: E402
 from PyQt6 import sip  # noqa: E402
-from PyQt6.QtCore import Qt  # noqa: E402
+from PyQt6.QtCore import QEvent, Qt  # noqa: E402
 from PyQt6.QtTest import QTest  # noqa: E402
 from PyQt6.QtWidgets import (  # noqa: E402
     QApplication, QLineEdit, QMainWindow, QPushButton, QTabWidget, QVBoxLayout, QWidget)
@@ -24,6 +26,7 @@ from desktop.notice_order import OneAtATime  # noqa: E402
 from desktop.show_me import NOT_IN_SIGHT, NOT_NOW, OPEN_FIRST  # noqa: E402
 from desktop.whats_new_tour import WhatsNew, bar_text  # noqa: E402
 from shared import whats_new_tour as rules  # noqa: E402
+from shared.whats_new_stops import DESKTOP  # noqa: E402
 
 pytestmark = pytest.mark.gui
 
@@ -288,6 +291,68 @@ def test_hebrew_keeps_a_title_and_a_version_apart(window, monkeypatch):
     assert strip.lbl_msg.text().startswith("\u200f") and "\u2068כותרת a\u2069" in strip.lbl_msg.text()
 
 
+# -- the main item's examples -----------------------------------------------------------------------
+
+MAIN = next(stop.main for stop in DESKTOP if stop.main)
+LOOKS = [rules.Look('own', ('Own', 'שלו'), ('', '')), rules.Look('page', ('T-S 1', 'T-S 1'), ('What is on it.', 'מה יש בו.'), sys_id='99'),
+         rules.Look('words', ('Search: abc', 'חיפוש: abc'), ('What it finds.', 'מה הוא מוצא.'), words='abc')]
+
+
+@pytest.fixture
+def examples(window, monkeypatch):
+    """The first stop has examples; where each opens is kept, as there is no data here."""
+    monkeypatch.setattr(whats_new_tour.whats_new_gains, 'looks', lambda main: LOOKS if main else [])
+    monkeypatch.setattr(whats_new, 'stops', lambda app, now, preview=None: [replace(STOPS[0], main=MAIN), *STOPS[1:]])
+    window.query_input = window.first       # where a search that has no results yet is written
+    monkeypatch.setattr(whats_new_tour, 'OF_LOOK', {'page': 'browse:second', 'results': 'search:first'})
+    brought = []
+    monkeypatch.setattr(window.whats_new.examples, 'bring', lambda place, look=None: brought.append((place.name, place.state, look)))
+    return brought
+
+
+def _links(strip):
+    return re.findall('<a href="([a-z]+)"[^>]*>([^<]*)</a>', strip.lbl_msg.text())
+
+
+def test_the_strip_offers_the_examples_at_their_own_step_only(window, examples):
+    strip = _tour(window)
+    assert _links(strip) == [('page', '\u2068T-S\u00a01\u2069'), ('words', '\u2068Search:\u00a0abc\u2069')]
+    assert '<br>Examples: <b>\u2068Own\u2069</b>' in strip.lbl_msg.text() and 'Text a.' in strip.lbl_msg.text()
+    assert strip.lbl_msg.textInteractionFlags() & Qt.TextInteractionFlag.LinksAccessibleByKeyboard
+    assert strip.lbl_msg.height() >= strip.lbl_msg.heightForWidth(strip.lbl_msg.width())
+    _forward(window)
+    assert not _links(strip) and 'Examples' not in strip.lbl_msg.text()
+    assert strip.lbl_msg.textInteractionFlags() == Qt.TextInteractionFlag.NoTextInteraction
+
+
+def test_a_press_on_an_example_opens_it_and_stays_at_the_step(window, examples):
+    strip = _tour(window)
+    for key, said, place in (('page', 'What is on it.', ('second', 'page')), ('words', 'What it finds.', ('first', 'results'))):
+        strip.lbl_msg.linkActivated.emit(key)
+        QTest.qWait(show_me.FOLLOW_MS + 40)
+        look = next(look for look in LOOKS if look.key == key)
+        assert examples[-1] == (*place, look)
+        text = strip.lbl_msg.text()
+        assert '1 of 4' in text and said in text and 'Text a.' not in text and '<b>\u2068%s\u2069</b>' % look.label[0].replace(' ', '\u00a0') in text
+        assert [link for link, _label in _links(strip)] == [other.key for other in LOOKS if other is not look]
+        assert QApplication.focusWidget() is strip.btn_next and said in strip.btn_next.accessibleDescription()
+    assert window.sent[-1] == {'feature_name': 'whats_new', 'action': 'example'}
+    strip.lbl_msg.linkActivated.emit('nothing')
+    assert len(examples) == 3
+    _forward(window)                                    # on to the next stop, and back to this one's own place
+    strip.btn_previous.click()
+    assert examples[-1] == ('first', '', None) and 'Text a.' in strip.lbl_msg.text()
+
+
+def test_the_links_are_in_the_bars_colour_in_the_dark_too(window, examples, monkeypatch):
+    strip = _tour(window)
+    for dark in (True, False):
+        monkeypatch.setattr(whats_new_tour.theme, 'dark_now', lambda dark=dark: dark)
+        QApplication.sendEvent(strip, QEvent(QEvent.Type.PaletteChange))
+        colour = whats_new_tour.theme.bar_tones(strip.kind, dark).text
+        assert strip.lbl_msg.text().count(f'style="color: {colour}"') == 2
+
+
 # -- the window -----------------------------------------------------------------------------------
 
 def _answers(monkeypatch, answer):
@@ -336,6 +401,16 @@ def test_show_me_opens_the_tour_at_its_place_with_the_way_back(window, monkeypat
     strip.btn_news.click()
     assert counted == ['11.5.0']                                # as it was left
     assert window.tabs.currentWidget() is window.browse_tab     # they went no further: where they asked to be
+
+
+def test_an_example_pressed_in_the_window_opens_the_tour_at_it(window, examples, monkeypatch):
+    def answer(dialog):
+        dialog._leave(dialog._found, dialog._found[0], LOOKS[2])
+    _answers(monkeypatch, answer)
+    window.whats_new.open_window()
+    QTest.qWait(show_me.FOLLOW_MS + 40)
+    text = window.whats_new.strip.lbl_msg.text()
+    assert '1 of 4' in text and 'What it finds.' in text and examples == [('first', 'results', LOOKS[2])]
 
 
 def test_a_tour_that_show_me_began_ends_where_the_user_was(window, monkeypatch):

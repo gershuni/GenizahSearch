@@ -5,7 +5,7 @@ known.
 
   * search results table -- the green "PGP" badge becomes an underlined,
     clickable cell carrying its url; a PGP row with no url keeps the plain badge
-  * ResultDialog        -- btn_rd_pgp / btn_compact_pgp, hidden until a url arrives
+  * ResultDialog        -- in the "Open in" menu, once a url arrives
   * Browse tab          -- btn_b_pgp, hidden until a url arrives
 
 pgp_url is nullable TEXT in the sidecar (scripts/export_pgp_sidecar.py), so
@@ -462,23 +462,28 @@ def test_browse_click_opens_the_url_and_is_inert_when_hidden(browse):
 
 
 # ---------------------------------------------------------------------------
-# 5. The ResultDialog buttons (normal + compact)
+# 5. The ResultDialog's Open in menu
 # ---------------------------------------------------------------------------
 
 class _RDHarness:
     def __init__(self):
+        from desktop.library_links import LibraryLinks
         from desktop.result_dialog import ResultDialog
 
-        self.btn_rd_pgp = QPushButton()
-        self.btn_rd_pgp.setVisible(False)
-        self.btn_compact_pgp = QPushButton()
-        self.btn_compact_pgp.setVisible(False)
         self._rd_pgp_url = None
         self.current_sys_id = "sysA"
         self.opened = []
-        for name in ("_update_rd_pgp_button", "open_pgp_link",
+        self.rd_library_links = LibraryLinks()
+        self._rd_open_on_web = self.open_catalog = self.open_viewer = lambda: None
+        for name in ("_rd_take_pgp_address", "open_pgp_link",
                      "_on_rd_pgp_error"):
             setattr(self, name, MethodType(getattr(ResultDialog, name), self))
+
+    def offers_pgp(self):
+        """Whether the viewer's Open in menu leads to the Princeton Geniza Project."""
+        from desktop.viewer_bars import websites
+        from genizah_core import tr
+        return tr("Princeton Geniza Project") in [entry[0] for entry in websites(self) if entry]
 
 
 @pytest.fixture
@@ -491,30 +496,20 @@ def rd(monkeypatch):
     return h
 
 
-def test_rd_both_buttons_follow_the_url(rd):
-    rd._update_rd_pgp_button({"pgp_url": PGP_URL})
-    assert rd.btn_rd_pgp.isVisible() is True
-    assert rd.btn_compact_pgp.isVisible() is True, (
-        "compact mode must not lose the link"
-    )
-    rd._update_rd_pgp_button({"pgp_url": ""})
-    assert rd.btn_rd_pgp.isVisible() is False
-    assert rd.btn_compact_pgp.isVisible() is False
+def test_rd_menu_follows_the_url(rd):
+    assert not rd.offers_pgp()
+    rd._rd_take_pgp_address({"pgp_url": PGP_URL})
+    assert rd.offers_pgp()
+    rd._rd_take_pgp_address({"pgp_url": ""})
+    assert not rd.offers_pgp()
 
 
 def test_rd_click_opens_the_url_and_is_inert_when_hidden(rd):
-    rd._update_rd_pgp_button({"pgp_url": PGP_URL})
+    rd._rd_take_pgp_address({"pgp_url": PGP_URL})
     rd.open_pgp_link()
-    rd._update_rd_pgp_button(None)
+    rd._rd_take_pgp_address(None)
     rd.open_pgp_link()
     assert rd.opened == [PGP_URL]
-
-
-def test_rd_update_survives_a_missing_compact_button(rd):
-    """The compact bar is built after info_row; a partly-built dialog must not raise."""
-    del rd.btn_compact_pgp
-    rd._update_rd_pgp_button({"pgp_url": PGP_URL})
-    assert rd.btn_rd_pgp.isVisible() is True
 
 
 # ---------------------------------------------------------------------------
@@ -551,14 +546,6 @@ def test_browse_pgp_button_is_in_the_manuscripts_card():
     assert "win.btn_b_pgp, win.btn_b_open_web" in _read("desktop/browse_bars.py")
 
 
-def test_result_dialog_adds_both_pgp_buttons_to_their_rows():
-    src = _read("desktop/result_dialog.py")
-    # The info row wraps (FlowWidget) and the compact twins share an overflow row
-    # since the high-zoom layout work.
-    assert "self.btn_rd_pgp, self.lbl_info" in src and "self.info_flow.add_widget(_w)" in src
-    assert "self.compact_actions.add(self.btn_compact_pgp" in src
-
-
 def test_the_new_tooltip_string_is_translated():
     from shared import genizah_translations as t
 
@@ -585,16 +572,16 @@ def test_browse_error_for_the_current_manuscript_hides_the_button(browse):
 
 def test_rd_error_from_an_abandoned_worker_leaves_the_button_alone(rd):
     rd.current_sys_id = "sysB"
-    rd._update_rd_pgp_button({"pgp_url": PGP_URL})
+    rd._rd_take_pgp_address({"pgp_url": PGP_URL})
     rd._on_rd_pgp_error("sysA", "boom")
-    assert rd.btn_rd_pgp.isVisible() is True
+    assert rd.offers_pgp()
 
 
 def test_rd_error_for_the_current_result_hides_the_button(rd):
     rd.current_sys_id = "sysB"
-    rd._update_rd_pgp_button({"pgp_url": PGP_URL})
+    rd._rd_take_pgp_address({"pgp_url": PGP_URL})
     rd._on_rd_pgp_error("sysB", "boom")
-    assert rd.btn_rd_pgp.isVisible() is False
+    assert not rd.offers_pgp()
 
 
 # ---------------------------------------------------------------------------
@@ -643,7 +630,7 @@ def test_in_part_folio_navigation_refreshes_pgp():
 
 def test_result_dialog_local_page_drops_the_stale_link():
     """load_page returns into load_local_page BEFORE its own reset block runs."""
-    assert "_update_rd_pgp_button" in _self_calls_in(
+    assert "_rd_take_pgp_address" in _self_calls_in(
         "desktop/result_dialog.py", "load_local_page"
     )
 

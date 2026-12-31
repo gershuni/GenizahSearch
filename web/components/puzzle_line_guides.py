@@ -20,7 +20,7 @@ from nicegui import ui
 
 from shared.image_scale import image_scale_enabled
 from shared.puzzle_line_guides import lines_of
-from shared.word_positions_service import get_word_positions_service, word_positions_enabled
+from shared.word_positions_service import get_word_positions_service, kraken_credit, word_positions_enabled
 from web.components import word_positions
 from web.translations import tr
 
@@ -84,7 +84,7 @@ def draw_switch() -> None:
     switch = ui.switch(tr('Extend the lines'), value=False).props('dense dark size=sm data-new=puzzle-lines') \
         .classes('puzzle-same-scale puzzle-lines-part')
     switch.tooltip(tr("Each line of writing goes on, as a thin line, past the fragment's edges.")
-                   + '\n' + tr('Word places: Kraken, with the PP-OCRv6 model')).style('white-space: pre-line')
+                   + '\n' + kraken_credit(tr, 'Word places: {who}')).style('white-space: pre-line; max-width: 340px')
     ui.html(note_html(), sanitize=False).classes('puzzle-lines-part')
     switch.on('update:model-value', lambda: ui.run_javascript(
         'window.puzzleCanvas && window.puzzleCanvas.lineGuides && '

@@ -12,6 +12,8 @@ gives back, and which page's versions the "Version" chooser holds.
 - The chooser holds the shown page's versions only. Browse fetches a page's corrections when a
   manuscript opens, not on a page turn, so what was fetched for a page is kept for its return
   (``page_drawn``). After a save they are fetched again, and the page's editions stay (``refreshed``).
+- Logging out takes away the corrections that only that account may read, and the page's own text is
+  drawn in place of one on screen (``signed_out``); logging in offers them again (``signed_in``).
 """
 from __future__ import annotations
 
@@ -25,12 +27,16 @@ from desktop.widgets.line_ends import LineEnds
 from desktop.widgets.line_number_text_edit import apply_line_numbered_text
 from genizah_core import tr
 from desktop import readings_view
-from shared.new_readings import SOURCE as READING_SOURCE
+from shared.local_sys_id import is_local_sys_id
+from shared.new_readings import SOURCES as READING_SOURCES
+from shared.transcription_credits import PUBLISHED_SOURCE
 
 V08 = {"source": "original"}
 #: Not a correction or a reader's version: rebuilt for each page from its sources.
 _NOT_OWN = ("original", "header", "pgp_edition", "pgp_translation", "fgp_edition", "fgp_translation",
-            READING_SOURCE, None)
+            *READING_SOURCES, PUBLISHED_SOURCE, None)
+#: A correction in one of these is its author's and the reviewers' alone.
+NOT_EVERYONES = ("rejected", "draft", "pending")
 
 
 # ── Edit mode ────────────────────────────────────────────────────────────────────────────────────
@@ -147,10 +153,16 @@ def leave_viewer(dlg):
     return True
 
 
-def leave_windows(win):
-    """Before the program quits: ``leave_browse``, and ``leave_viewer`` for the open Viewer."""
+def _open_viewer(win):
     viewer = getattr(win, "_result_dialog", None)
-    return leave_browse(win) and (viewer is None or sip.isdeleted(viewer) or leave_viewer(viewer))
+    return None if viewer is None or sip.isdeleted(viewer) else viewer
+
+
+def leave_windows(win):
+    """Before the program quits or the reader logs out: ``leave_browse``, and ``leave_viewer`` for the
+    open Viewer."""
+    viewer = _open_viewer(win)
+    return leave_browse(win) and (viewer is None or leave_viewer(viewer))
 
 
 def put_back(control, setter, value):
@@ -201,6 +213,30 @@ def add_own(combo, versions, rule=True):
         combo.addItem(icon, label, data)
         describe_version(combo, combo.count() - 1)
     combo.blockSignals(was)
+
+
+def everyones(versions):
+    """*versions* (``own_versions``) without the corrections that only their account may read."""
+    return [row for row in versions if not _private(row[2])]
+
+
+def _private(data):
+    return (data or {}).get("status") in NOT_EVERYONES
+
+
+def drop_private(combo):
+    """Take the corrections that only their account may read out of *combo*, and the rule over them
+    when none is left under it. The one it named, V0.8 being named instead, else None."""
+    named, was = combo.currentData(), combo.blockSignals(True)
+    for at in reversed(range(combo.count())):
+        if _private(combo.itemData(at)):
+            combo.removeItem(at)
+    last = combo.count() - 1
+    if combo.itemData(last, Qt.ItemDataRole.AccessibleDescriptionRole) == "separator":
+        combo.removeItem(last)
+    combo.blockSignals(was)
+    choose(combo, named)
+    return named if _private(named) else None
 
 
 def refreshed(combo, fetch):
@@ -274,13 +310,129 @@ def versions_fetched_for(win, sys_id, page_num):
     return None
 
 
-def correction_kept(win, correction_id):
-    """Browse, after a save or a submit: the page's corrections are fetched again, its editions and
-    its catalogue record stay, and the chooser names the correction whose text is on screen."""
-    text = win.browse_text.toPlainText()
-    record = win._browse_pgp_sources, win._browse_pgp_doc, win._browse_enriched_html
-    refreshed(win.browse_version_combo, win._check_document_community_status)
-    win._browse_pgp_sources, win._browse_pgp_doc, win._browse_enriched_html = record
+def text_stays(win):
+    """Whether Browse's text is to stay on screen while its page's versions are fetched again."""
+    return getattr(win, "_browse_text_stays", False)
+
+
+def _fetched_again(win, draw=True):
+    """The corrections of Browse's page are fetched again; its editions and catalogue record stay.
+    Without *draw* the text on screen stays too: the page's default version is offered, not drawn."""
+    record = win._browse_pgp_sources, win._browse_pgp_doc
+    win._browse_text_stays = not draw
+    try:
+        refreshed(win.browse_version_combo, win._check_document_community_status)
+    finally:
+        win._browse_text_stays = False
+    win._browse_pgp_sources, win._browse_pgp_doc = record
     win._update_browse_pgp_button(win._browse_pgp_doc)
+
+
+def correction_kept(win, correction_id):
+    """Browse, after a save or a submit: the page's corrections are fetched again, and the chooser
+    names the correction whose text is on screen."""
+    text = win.browse_text.toPlainText()
+    _fetched_again(win)
     if win.browse_text.toPlainText() == text:
         choose(win.browse_version_combo, correction_id=correction_id)
+
+
+# ── Logging out and in ───────────────────────────────────────────────────────────────────────────
+
+def _own_text(app, combo, draw, **page):
+    """*draw* the text the page opens on without a reader's correction: V0.8, or the version that
+    leads over it."""
+    choose(combo)
+    draw(V08)
+    was = combo.blockSignals(True)
+    data = app._auto_select_pgp_edition(combo, **page)
+    combo.blockSignals(was)
+    if data:
+        draw(data)
+
+
+def _uncorrected(cache):
+    return {key: text for key, text in cache.items() if not key.startswith("correction_")}
+
+
+def signed_out(win):
+    """The account is logged out. An edit still open with something not saved stays as it was typed,
+    and Exit Edit gives back the page's own text where Edit was pressed on a draft."""
+    _browse_signed_out(win)
+    viewer = _open_viewer(win)
+    if viewer is not None:
+        _viewer_signed_out(viewer)
+
+
+def _browse_signed_out(win):
+    kept = win.__dict__.get("_browse_own_versions", {})
+    kept.update({page: everyones(versions) for page, versions in kept.items()})
+    combo, pane = getattr(win, "browse_version_combo", None), getattr(win, "browse_text", None)
+    if combo is None or getattr(win, "browse_reading_desk_active", False):       # the desk's chooser
+        return
+    if win.browse_edit_mode and pane.toPlainText() == win.browse_original_edit_text:
+        win._browse_cancel_edit()
+    if win.browse_edit_mode and _private(pane.edited_version):
+        saved(pane, V08)
+        win.browse_original_edit_text, win._browse_draft_correction_id = win.browse_original_page_text or "", None
+    taken = drop_private(combo)
+    combo.setEnabled(combo.count() > 1)
+    win._browse_versions_cache = _uncorrected(getattr(win, "_browse_versions_cache", {}))
+    if taken and not win.browse_edit_mode:
+        from desktop.browse_hit import hit_text
+        _own_text(win, combo, win._browse_load_version, sources=win._browse_pgp_sources,
+                  htr_text=win.browse_original_page_text or "", sys_id=win.current_browse_sid,
+                  must_contain=hit_text(win))
+        combo.taken = taken["correction_id"], combo.currentData()
+
+
+def _viewer_signed_out(dlg):
+    combo, pane = dlg.rd_version_combo, dlg.text_ms
+    if getattr(dlg, "_rd_edit_mode", False) and pane.toPlainText() == dlg._rd_original_edit_text:
+        dlg._rd_cancel_edit()
+    editing = getattr(dlg, "_rd_edit_mode", False)
+    own = getattr(dlg, "_rd_original_text", None) or ""
+    if editing and _private(pane.edited_version):
+        saved(pane, V08)
+        dlg._rd_original_edit_text, dlg._rd_draft_correction_id = own, None
+    dlg._rd_cached_corrections = everyones(getattr(dlg, "_rd_cached_corrections", []))
+    taken = drop_private(combo)
+    combo.setEnabled(combo.count() > 1)
+    dlg._rd_versions_cache = _uncorrected(getattr(dlg, "_rd_versions_cache", {}))
+    if taken and not editing:
+        _own_text(dlg._app, combo, dlg._rd_load_version_content, sources=dlg._rd_pgp_sources,
+                  htr_text=own, sys_id=dlg.current_sys_id,
+                  must_contain=getattr(dlg, "_rd_search_match_text", None))
+        combo.taken = taken["correction_id"], combo.currentData()
+
+
+def signed_in(win):
+    """The account is logged in: the corrections it may read are offered again on the page shown (a My
+    Library file has none)."""
+    if _is_manuscript(win.current_browse_sid) and not getattr(win, "browse_reading_desk_active", False):
+        _offered_again(win.browse_version_combo, lambda: _fetched_again(win, draw=False), win._browse_load_version,
+                       win.browse_edit_mode)
+    viewer = _open_viewer(win)
+    if viewer is not None and _is_manuscript(viewer.current_sys_id):
+        combo = viewer.rd_version_combo
+        _offered_again(combo, lambda: refreshed(combo, viewer._rd_refresh_versions),
+                       viewer._rd_load_version_content, getattr(viewer, "_rd_edit_mode", False))
+
+
+def _is_manuscript(sys_id):
+    return bool(sys_id) and not is_local_sys_id(sys_id)
+
+
+def _offered_again(combo, fetch, draw, editing):
+    """*fetch* fills *combo* again, which goes on naming the version on screen. The correction that
+    logging out took off the screen is drawn again, unless the reader chose another version since or
+    is editing, or All pages is open (which turns the chooser off)."""
+    shown, (taken, instead) = combo.currentData(), getattr(combo, "taken", None) or (None, None)
+    combo.taken = None
+    fetch()
+    if taken and shown == instead and combo.isEnabled() and not editing:
+        choose(combo, correction_id=taken)
+        if (combo.currentData() or {}).get("correction_id") == taken:
+            draw(combo.currentData())
+            return
+    choose(combo, shown)

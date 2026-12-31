@@ -29,20 +29,20 @@ from typing import Any, Awaitable, Callable, Optional
 
 from nicegui import ui
 
-from shared.shelfmark_tree_view import CRUMB_SEP
+from shared.shelfmark_tree_view import CRUMB_SEP, is_number_in, number_at
 from web.clipboard import copy_on_click
 from web.components.plain_record_link import plain_record_link
 from web.pages.browse_image_tools import ADJUST_TOGGLE_JS
 from web.pages.browse_start import start_over_button
 from web.tool_icons import tool_icon
-from web.translations import tr
+from web.translations import is_rtl, tr
 
 
 def card_goto(go: Callable[[str], Awaitable[None]], pick: Optional[Callable[[], Any]],
               recent: Optional[Callable[[], Any]] = None, start_over: Optional[Callable] = None) -> None:
     """The green card's go-to box and Pick from the shelf (``pick``; None without the shelf's file),
-    then Recently Viewed (``recent`` draws its clock) and Start over (``start_over``), at the end of
-    the shelfmark's line on a wider screen (``browse-wide-only``). While it is drawn the
+    then Recently Viewed (``recent`` draws its clock) and Start over (``start_over``): one control, over
+    the manuscript's own actions, on a wider screen (``browse-wide-only``). While it is drawn the
     lookup's own card above is hidden (``.browse-root:has(.browse-card-goto)``); with no manuscript
     shown, an error among them, that card is back, its box holding what was typed here (``go``)."""
     with ui.element('div').classes('browse-card-goto browse-wide-only print-hide'):
@@ -57,18 +57,18 @@ def card_goto(go: Callable[[str], Awaitable[None]], pick: Optional[Callable[[], 
                 if query:
                     await go(query)
 
-            box.on('keydown.enter', _go)
+            box.on('keydown.enter', _go).props('enterkeyhint=go')
             ui.button(icon='search', on_click=_go).props(
                 f'flat round dense size=sm aria-label="{tr("Go")}"').classes('browse-card-goto-go').tooltip(tr('Go'))
         if pick is not None:
             ui.button(tr('Pick from the shelf'), icon=tool_icon('shelf'), on_click=pick).props(
                 f'flat dense no-caps aria-label="{tr("Pick from the shelf")}" data-testid="browse-card-shelf" data-tour=shelf-picker'
-            ).classes('browse-masthead-button browse-card-shelf').tooltip(tr('Pick from the shelf'))
+            ).classes('browse-card-shelf').tooltip(tr('Pick from the shelf'))
         if recent is not None:
             recent()
         if start_over is not None:
             start_over_button(start_over, props='flat dense no-caps',
-                              classes='browse-masthead-button browse-card-start-over')
+                              classes='browse-card-start-over')
 
 
 def card_actions(star_icon: str, add_to_list: Callable, shelfmark: str) -> None:
@@ -104,40 +104,66 @@ def card_actions(star_icon: str, add_to_list: Callable, shelfmark: str) -> None:
 
 
 def card_foot(on_shelf: Optional[dict], record_sys_id: Optional[str], open_at: Callable[[Any], Any],
-              start_over: Optional[Callable] = None) -> None:
-    """The card's last line, a wider screen's: the place on the shelf (``on_shelf``: its crumbs,
-    each opening the shelf there, and the position), then the plain record of ``record_sys_id``. The
+              start_over: Optional[Callable] = None, *, heading: str = '', library_code: str = '') -> None:
+    """The card's first line, over the shelfmark: the place on the shelf (``on_shelf``: its crumbs, each opening
+    the shelf there, and the shelfmark as it stands there), then the plain record of ``record_sys_id``. The
     path begins with the page's own name, which starts over (``start_over``: the start page). A
-    phone has both in the card's ⋮ menu."""
-    with ui.element('div').classes(
-            'w-full flex flex-wrap items-center justify-center gap-1 text-sm mt-1 browse-card-foot browse-wide-only'):
+    phone has both in the card's ⋮ menu. What the card's ``heading`` and ``library_code`` say and the path repeats is
+    marked: the heading leaves out the library, a narrow card's path the shelfmark. At a former owner's place it is not a repetition, and stays."""
+    repeats = ''
+    if on_shelf and library_code and library_code in on_shelf.get('codes', ()):
+        repeats += ' repeats-library'
+    if on_shelf and is_number_in(number_at(on_shelf.get('leaf')), heading):
+        repeats += ' repeats-number'
+    with ui.element('div').classes('browse-card-foot browse-wide-only'):
         if on_shelf:
             with ui.element('nav').props(
                     f'aria-label="{tr("Place on the shelf")}" data-testid="shelf-place"').classes(
-                    'inline-flex flex-wrap items-center justify-center gap-1 browse-shelf-place'):
+                    'browse-shelf-place' + repeats):
                 if start_over is not None:
                     ui.link(tr('Browse by Shelfmark')).on('click', start_over).on(
                         'keydown.enter', start_over).on('keydown.space.prevent', start_over).props(
                         f'tabindex="0" role="button" data-testid="shelf-place-start" '
-                        f'aria-label="{tr("Start over")}"').style(
-                        'text-decoration: underline; cursor: pointer;').tooltip(tr('Start over'))
-                    ui.label(CRUMB_SEP).classes('browse-on-masthead-soft')
+                        f'aria-label="{tr("Start over")}"').style('cursor: pointer;').tooltip(tr('Start over'))
+                    ui.label(CRUMB_SEP).classes('browse-card-sep browse-on-masthead-soft')
                 for i, (nid, name) in enumerate(on_shelf['crumbs']):
                     if i:
-                        ui.label(CRUMB_SEP).classes('browse-on-masthead-soft')
+                        ui.label(CRUMB_SEP).classes('browse-card-sep browse-on-masthead-soft')
                     open_here = (lambda _e=None, n=nid: open_at(n))
                     ui.link(name).on('click', open_here).on('keydown.enter', open_here).on(
                         'keydown.space.prevent', open_here).props(
-                        f'data-node="{nid}" tabindex="0" role="button"').style(
-                        'text-decoration: underline; cursor: pointer;')
-                position = on_shelf['position']
-                if position is not None:
-                    ui.label('· ' + tr('{index} of {total}').format(
-                        index=f'{position.index:,}', total=f'{position.total:,}')).classes('browse-on-masthead-soft')
+                        f'data-node="{nid}" tabindex="0" role="button"' + ('' if i else ' data-testid="shelf-place-library"')).style('cursor: pointer;')
+                number = number_at(on_shelf.get('leaf'))
+                if number:
+                    ui.label(CRUMB_SEP).classes('browse-card-sep browse-on-masthead-soft')
+                    ui.label(number).classes('browse-on-masthead-soft').props('dir="auto" aria-current="true" data-testid="shelf-place-number"')
         if record_sys_id:
             if on_shelf:
-                ui.label('·').classes('browse-on-masthead-soft')
+                ui.label('·').classes('browse-on-masthead-soft browse-card-foot-dot')
             plain_record_link(record_sys_id)
+
+
+def card_pager(on_shelf: Optional[dict], navigate: Callable[[int], Any]) -> None:
+    """Previous and next in shelf order (``navigate(-1)``, ``navigate(1)``), beside the shelfmark, the
+    manuscript's place among those of its shelf ("300 of 4,084") between them. A phone has the two at the
+    ends of the title's line, and the place in the card's ⋮ menu. Without the shelf's file (``on_shelf``
+    None) they follow the older order, and are named without a shelfmark."""
+    prev_tip, next_tip = tr('Previous manuscript'), tr('Next manuscript')
+    if on_shelf is not None:
+        prev_tip = (tr('Previous on the shelf: {shelfmark}').format(shelfmark=on_shelf['prev'].shelfmark)
+                    if on_shelf['prev'] else tr('At the start of the shelf'))
+        next_tip = (tr('Next on the shelf: {shelfmark}').format(shelfmark=on_shelf['next'].shelfmark)
+                    if on_shelf['next'] else tr('At the end of the shelf'))
+    back, on = ('skip_next', 'skip_previous') if is_rtl() else ('skip_previous', 'skip_next')
+    with ui.element('div').classes('browse-card-pager'):
+        ui.button(icon=back, on_click=lambda: navigate(-1)).props(
+            'flat round aria-label="Previous manuscript" data-action="prev-manuscript" data-ux="browse_page"').tooltip(prev_tip)
+        position = on_shelf['position'] if on_shelf else None
+        if position is not None:
+            ui.label(tr('{index} of {total}').format(index=f'{position.index:,}', total=f'{position.total:,}')).classes(
+                'browse-card-position browse-wide-only').props('data-testid="shelf-place-position"')
+        ui.button(icon=on, on_click=lambda: navigate(1)).props(
+            'flat round aria-label="Next manuscript" data-action="next-manuscript" data-ux="browse_page"').tooltip(next_tip)
 
 
 def view_switch(view_all: bool, toggle_view_all: Callable, reading: Any,
@@ -146,7 +172,7 @@ def view_switch(view_all: bool, toggle_view_all: Callable, reading: Any,
     (``aria-pressed``). The Reading Desk adds this manuscript to the desk and opens it (``add_to_desk``;
     None: not offered). A phone has the reading mode on the green card (``reading.toggle_button``) and
     the desk in the card's ⋮."""
-    with ui.element('div').classes('browse-view-switch').props('role="group" data-tour=browse-views'):
+    with ui.element('div').classes('browse-view-switch').props('role="group"'):
         for label, all_pages, tip in ((tr('One page'), False, tr('Hide Full Manuscript')),
                                       (tr('All pages'), True, tr('Show Full Manuscript'))):
             on = view_all == all_pages
@@ -211,13 +237,13 @@ def _phone_image_menu(on_frame: str, measure: bool = False, words_on_image: Any 
 
 
 def image_tools(*, zoom: str, zoom_js: tuple, rotate: tuple, reset: Callable, adjust: Callable,
-                fullscreen: Callable, hide: Callable, measure: Optional[str] = None, words_on_image: Any = None,
+                fullscreen: Callable, hide: str, measure: Optional[str] = None, words_on_image: Any = None,
                 gap: Optional[str] = None) -> None:
     """The image's tools in three groups, each wrapping whole when the pane is narrow (never a lone
     icon on a line): zoom (``zoom`` the level shown; ``zoom_js`` out, in, reset, run in the browser);
     the view (rotate, reset, the image adjustments' sliders, ``adjust``); the screen (full screen,
-    hide: the text then has the page's width, Show image at the start of the text's head brings it
-    back, the page's bar's for a page without one). On a phone the view and Hide image are in sight
+    ``hide``, run in the browser: the text then has the page's width, and Show image at the start of the
+    text's head, or Image on the page's bar, brings it back). On a phone the view and Hide image are in sight
     where they fit the head's one line (full screen, one source, a wider phone), and otherwise in a ⋮
     beside full screen (``_phone_image_menu``), so the head, the sources first, is one line. ``measure``:
     the measuring tool's switch, run in the browser (``web/components/image_scale.py``); ``gap``: the gap
@@ -253,7 +279,7 @@ def image_tools(*, zoom: str, zoom_js: tuple, rotate: tuple, reset: Callable, ad
         ui.button(icon='fullscreen', on_click=fullscreen).props(
             f'{on_frame} aria-label="{tr("Fullscreen Image")}" data-action="fullscreen"').tooltip(tr('Fullscreen Image'))
         # a phone's in the ⋮ beside it
-        ui.button(icon='hide_image', on_click=hide).props(
+        ui.button(icon='hide_image').on('click', js_handler=hide).props(
             f'{on_frame} aria-label="{tr("Hide image")}" data-tool="image" data-action="hide-image"'
         ).classes('browse-image-hide browse-wide-only').tooltip(tr('Hide image'))
         _phone_image_menu(on_frame, bool(measure), words_on_image, bool(gap))
@@ -399,7 +425,7 @@ def desk_bar(*, name: str, count: int, add: Callable[..., Awaitable[None]],
                             pass  # the bar was drawn again meanwhile
                     await add(box.value, on_added=_clear)
 
-                box.on('keydown.enter', _add)
+                box.on('keydown.enter', _add).props('enterkeyhint=done')
                 ui.button(icon='add', on_click=_add).props(
                     f'unelevated dense color=primary aria-label="{tr("Add")}" data-testid="rd-add"'
                 ).classes('rd-add-go').tooltip(tr('Add'))

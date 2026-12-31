@@ -13,7 +13,11 @@ from __future__ import annotations
 import re
 from contextlib import contextmanager
 
+from desktop.search_results_line import tell
 from desktop.widgets import scroll_to_first_match
+from genizah_core import tr
+from shared.best_text import first_volume, page_of_image
+from shared.image_note import shown_instead
 from shared.snippet_hit import snippet_hit_span
 
 
@@ -47,6 +51,8 @@ def arm(window) -> None:
     window._browse_keep_search = True
     window._browse_hit_folio = True if (window.browse_highlight_pattern
                                         or window._browse_edition_target) else None
+    if window._browse_hit_folio:
+        window.browse_info.show_text()
 
 
 def take_keep_search(window) -> bool:
@@ -70,6 +76,55 @@ def opening_at(window, image):
 def image_to_open(window):
     """The image ``browse_load`` starts on, or None. An open Reading Desk takes a manuscript, not an image."""
     return None if window.browse_reading_desk_active else getattr(window, '_browse_open_image', None)
+
+
+def volume_to_open(window, sys_id):
+    """The volume the image to open is counted in (the first, where there are several), as a page names it;
+    None when no image is named."""
+    return {'volume_ie': first_volume(sys_id)} if image_to_open(window) else None
+
+
+def tell_shown_instead(window, sys_id, image) -> None:
+    """Browse was opened at an *image* named elsewhere: say in the status bar when that image has no
+    transcription and Browse shows another. Nothing where Browse did not go there (a reader who stays
+    with an edit), nor on an open Reading Desk, which took the whole manuscript."""
+    if (getattr(window, 'browse_edit_mode', False) or getattr(window, 'browse_reading_desk_active', False)
+            or getattr(window, 'current_browse_sid', None) != sys_id):
+        return
+    note = shown_instead(image, window.current_browse_p, tr)
+    if note:
+        tell(window, note)
+
+
+def open_shelf_pick(window, sys_id, selection) -> str:
+    """The shelf picker's pick opens in Browse (``_browse_open_field``), at the image chosen in it."""
+    image = selection.get('image')
+    window._browse_shelf_want = (sys_id, selection.get('placement_id'))
+    with opening_at(window, image):
+        kind = window._browse_open_field('sys_id', sys_id)
+    if image:
+        tell_shown_instead(window, sys_id, image)
+    return kind
+
+
+def list_entries(window, sys_ids, entries) -> list:
+    """What the list menu is given of the picker's *entries* that fit (*sys_ids*): each manuscript; the image
+    chosen as Browse's own Add to List names a page, where it has one."""
+    images, found = {e['sys_id']: e.get('image') for e in entries}, []
+    for sys_id in sys_ids:
+        page = page_of_image(getattr(window, 'searcher', None), sys_id, images[sys_id]) if images.get(sys_id) else None
+        header = window.meta_mgr.parse_full_id_components(page['full_header']) if page else {}
+        found.append({'sys_id': sys_id, **({'fl_id': window._normalize_fl_id(header.get('fl_id')),
+                                            'img': images[sys_id]} if page else {})})
+    return found
+
+
+def tell_viewer_shown_instead(viewer, image, shown) -> None:
+    """The same of a list entry's *image* in the Manuscript *viewer* (None: it was not opened), in the line
+    that names the page's system number and file, which every page writes anew."""
+    note = shown_instead(image, shown, tr)
+    if note and viewer is not None:
+        viewer.lbl_info.setText(f'{viewer.lbl_info.text()} | {note}')
 
 
 def spans_on_page(highlight_data, uid) -> list:

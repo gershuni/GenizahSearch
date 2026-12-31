@@ -422,6 +422,7 @@ def _catalogue_html(part) -> str:
         items.append(('Passages', esc('; '.join(f for f in frames if f))))
         titles = [t.get('running_title') for t in unit['running_titles']]
         items.append(('Running titles', esc('; '.join(t for t in titles if t))))
+        items.append(('Mentions', esc('; '.join(m['mention'] for m in unit['mentions'] if m.get('mention')))))
         out.append(f'<h3>{esc(heading)}</h3>' + (_dl(items) or '<p>No details in this record.</p>'))
     out.append('</section>')
     descriptions = detail.get('free_descriptions') or []
@@ -894,7 +895,8 @@ async def _record_answer(sys_id: str, caller: str, pool: RecordPool, user_agent:
     if row is None:
         return unknown_manuscript(sys_id), 'unknown_sys_id', None
     searcher = state.searcher
-    load_browse_map = getattr(searcher, '_load_browse_map', None) if searcher is not None else None
+    # The index's own pages: these pages are written from its texts alone, not the readings' (shared/new_pages.py).
+    load_browse_map = getattr(searcher, 'base_browse_map', None) or getattr(searcher, '_load_browse_map', None)
     deadline = time.monotonic() + RECORD_DEADLINE_SECONDS
     parts = await read_parts(manuscript_record.readers(sys_id, load_browse_map, state.meta_mgr), pool, deadline)
     record = manuscript_record.record_from_row(sys_id, row, parts)

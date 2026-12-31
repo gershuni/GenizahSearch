@@ -8,7 +8,8 @@
   per page under the page's own V0.8 uid. Its points are folded away, and ``xbreakx`` stands where
   the text is broken (a lacuna, another column), so that no phrase is found across it;
 * ``readings.db``: ``readings(uid, batch, text)``, the text a reader sees, its marks untouched;
-* ``readings.json``: ``{"name": ..., "batches": {"1": {"added": "2026-11"}, ...}}``.
+* ``readings.json``: ``{"name": ..., "batches": {"1": {"added": "2026-11"}, ...}}``;
+* where MiDRASH has no transcription of some pages read since, ``new_pages.db`` (shared/new_pages.py).
 
 V0.8 is never replaced: both are searched, a page is one result, and the reading leads it where
 both matched. A result is NEW when neither V0.8 nor a scholarly edition (FGP, PGP) of the page has
@@ -27,8 +28,10 @@ import threading
 from bisect import bisect_left
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
 
+from shared import new_pages, text_corrections
 from shared.dictionary_switch import OFF, ON, read_switch
 from shared.misbound_volumes import misbound_header
+from shared.text_normalize import ALEF_LAMED, ALEF_LAMED_LETTERS, spell_alef_lamed
 from shared.thread_local_db import sqlite_file_uri
 
 LOGGER = logging.getLogger("genizah." + __name__)
@@ -43,13 +46,14 @@ META_FILENAME = "readings.json"
 
 #: ``version_info['source']`` and a result's ``display['source']`` for a reading.
 SOURCE = "MiDRASH-Dicta"
+#: The names a reading can have (``name_of``): one of a page MiDRASH has no transcription of is Dicta's own.
+SOURCES = (SOURCE, new_pages.NAME)
 #: The word that stands for a break in the search text. Never shown.
 BREAK_WORD = "xbreakx"
 #: The result filter's values: every new result, or those added since a month
 #: (``new:2026-11``: that month's batches and every later one).
 FILTER_NEW = "new"
 
-RRF_K = 60
 #: Modes that read no transcription text.
 _NO_TEXT_MODES = frozenset({"Title", "Shelfmark", "Catalog"})
 _BREAK_RE = re.compile(r"[ \t]*\b%s\b[ \t]*" % BREAK_WORD)
@@ -63,7 +67,8 @@ _IN_WORD_CHARS = "\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7?|^%{}"
 _IN_WORD = f"[{_IN_WORD_CHARS}]*"
 _IN_WORD_RE, _SPACE_AND_IN_WORD_RE = re.compile(_IN_WORD), re.compile(rf"[\s{_IN_WORD_CHARS}]*")
 _LETTER_RE, _NOT_LETTERS_RE = re.compile(r"\w"), re.compile(r"\W*")
-_POINTED_RE = re.compile("[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7]")
+#: What a shown text has and the searched one does not: a point, or alef and lamed written as one sign.
+_POINTED_RE = re.compile(f"[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7{ALEF_LAMED}]")
 _BETWEEN_WORDS = r"(?:[\s\u05be/?|^%{}])+"
 
 _MONTHS = {
@@ -85,8 +90,9 @@ def readings_dir() -> str:
 class Readings:
     """The open generation: its batches, and a page's reading by uid."""
 
-    def __init__(self, folder: str, texts: Optional[str] = None):
-        """*texts*: the readings' file, where it is not in *folder* (shared/readings_data.py)."""
+    def __init__(self, folder: str, texts: Optional[str] = None, pages: Optional[str] = None):
+        """*texts*, *pages*: the readings' file and the new pages', where they are not in *folder*
+        (shared/readings_data.py)."""
         self.folder = folder
         with open(os.path.join(folder, META_FILENAME), encoding="utf-8") as f:
             meta = json.load(f)
@@ -94,18 +100,26 @@ class Readings:
         for batch in self.batches.values():
             _month(batch["added"])      # a batch without a date cannot be offered as "added in"
         self._db = texts or os.path.join(folder, TEXTS_FILENAME)
+        #: The pages that have no other text (shared/new_pages.py), or None.
+        self.new_pages = new_pages.open_pages(pages or (None if texts else os.path.join(folder, new_pages.ARTIFACT)),
+                                              meta.get("new_pages"))
         for path in (self._db, os.path.join(folder, DB_DIRNAME)):
             if not os.path.exists(path):
                 raise FileNotFoundError(path)
+        #: How many readings there are, the new pages' apart. A generation that says so was checked as it was made
+        #: (readings_data.count_dated); reading the file through here, gigabytes, would delay each search on the website.
+        self.count = meta.get("pages")
         con = self._connect()
         try:
-            used = {str(b) for (b,) in con.execute("SELECT DISTINCT batch FROM readings")}
-            con.execute("SELECT uid, text FROM readings LIMIT 1").fetchone()
+            if self.count is None:
+                used = {str(b): n for b, n in con.execute("SELECT batch, count(*) FROM readings GROUP BY batch")}
+                if not used.keys() <= self.batches.keys():
+                    raise ValueError(f"batches without a date: {sorted(used.keys() - self.batches.keys())}")
+                self.count = sum(used.values())
+            con.execute("SELECT uid, batch, text FROM readings LIMIT 1").fetchone()
             self._has_header = any(row[1] == "header" for row in con.execute("PRAGMA table_info(readings)"))
         finally:
             con.close()
-        if not used <= set(self.batches):
-            raise ValueError(f"batches without a date: {sorted(used - set(self.batches))}")
         import tantivy  # noqa: PLC0415
         if not tantivy.Index.open(os.path.join(folder, DB_DIRNAME)).searcher().num_docs:
             raise ValueError("the search index is empty")
@@ -114,13 +128,16 @@ class Readings:
             index = f.read()        # the index's own list of its segments: another build, another list
         #: Which generation a saved result came from (``restorable``).
         self.stamp = hashlib.sha1(json.dumps(
-            [self.batches, stat.st_size, stat.st_mtime_ns, index], sort_keys=True).encode()).hexdigest()[:16]
+            [self.batches, stat.st_size, stat.st_mtime_ns, index] + ([self.new_pages.build_id] if self.new_pages else []),
+            sort_keys=True).encode()).hexdigest()[:16]
 
     def _connect(self):
         return sqlite3.connect(sqlite_file_uri(self._db), uri=True)
 
     def get_many(self, uids: Iterable[str]) -> Dict[str, Dict[str, Any]]:
-        """``{uid: {'text', 'batch', 'added'}}`` for those of *uids* that have a reading."""
+        """``{uid: {'text', 'batch', 'added'}}`` for those of *uids* that have a reading; one of shared/new_pages.py
+        has its ``'source'`` too, and ``'only': True`` where the page has no other text of the index. A reading
+        of a batch without a date is left out: it cannot be offered as "added in"."""
         wanted = [u for u in dict.fromkeys(uids) if u]
         out: Dict[str, Dict[str, Any]] = {}
         con = self._connect()
@@ -130,16 +147,23 @@ class Readings:
                 header = "header" if self._has_header else "NULL"
                 for uid, batch, text, source in con.execute(
                         f"SELECT uid, batch, text, {header} FROM readings WHERE uid IN (%s)" % ",".join("?" * len(part)), part):
-                    if misbound_header(source):
-                        continue
                     batch = str(batch)
+                    if batch not in self.batches or misbound_header(source):
+                        continue
                     out[uid] = {"text": text, "batch": batch, "added": self.batches[batch]["added"]}
         finally:
             con.close()
+        if self.new_pages is not None:
+            out.update(self.new_pages.get_many(u for u in wanted if u not in out))
         return out
 
     def get(self, uid: Optional[str]) -> Optional[Dict[str, Any]]:
         return self.get_many([uid]).get(uid) if uid else None
+
+    def served(self) -> Dict[str, List[str]]:
+        """The names of the readings there are, each with the months they were added in."""
+        own = {SOURCE: sorted({b["added"] for b in self.batches.values()}, key=_month)}
+        return {**own, new_pages.NAME: self.new_pages.months} if self.new_pages and self.new_pages.months else own
 
 
 _open: Dict[str, Optional[Readings]] = {}
@@ -235,7 +259,7 @@ def search_beside(meta_mgr, var_mgr, method: str, arguments: Dict[str, Any], val
     args["exclude_words"] = clean_words(args.get("exclude_words"))
     query = arguments["query_str"]
     if arguments["mode"] != "Regex":
-        query = strip_format_chars(query)
+        query = spell_alef_lamed(strip_format_chars(query))
     grouped = method == "execute_search_leg"
     try:
         rows = _joined(engine, readings, value["rows"] if grouped else value, query, arguments["mode"],
@@ -305,25 +329,29 @@ _FIRST_ROW_KEYS = ("responsa_warning", "responsa_expanded_count", "responsa_patt
 
 def merge(main: Sequence[Dict[str, Any]], found: Sequence[Dict[str, Any]], readings: Readings, *,
           capped: bool = False, ids_only: bool = False, order: Optional[Callable] = None) -> List[Dict[str, Any]]:
-    """One result per page from the V0.8 rows and the readings' rows, each in rank order; ranked
-    by reciprocal rank fusion, as the editions are (V0.8's order first on a tie), then by *order*,
+    """One result per page from the V0.8 rows and the readings' rows, each in rank order. A page
+    stands where the text that puts it higher has it (V0.8's page first on a tie); then by *order*,
     where the search has an order of its own (a query of starred words only: the most matches first).
+
+    The two ranks are not added up, as the editions' are: about half the pages have no reading, and
+    every page found in both texts would then come before a page that has only one to be found in.
 
     A row of a page with a reading gets ``reading``: ``{'batch', 'added', 'in': 'both' | 'new' |
     'v08'}``, by which text matched. ``both`` and ``new`` rows show the reading. Where the V0.8
-    search was *capped*, a match in the reading alone is ``unknown``: not called new. A row of a page
-    V0.8 does not have is left out: the site has no page to open for it."""
+    search was *capped*, a match in the reading alone is ``unknown``: not called new. That of a page with no
+    V0.8 text is new all the same, and ``'only': True`` says why. A row of a page the page map does not have
+    is left out: there is no page to open for it."""
     texts = readings.get_many([r.get("uid") for r in found] + [r.get("uid") for r in main])
     first = {k: main[0][k] for k in _FIRST_ROW_KEYS if main and k in main[0]}
     by_uid: Dict[str, Dict[str, Any]] = {}
-    score: Dict[str, float] = {}
+    best: Dict[str, int] = {}
     pages: List[str] = []
     for rank, row in enumerate(main, start=1):
         uid = row.get("uid") or f"#{rank}"
         if uid not in by_uid:
             pages.append(uid)
         by_uid[uid] = row
-        score[uid] = score.get(uid, 0.0) + 1.0 / (RRF_K + rank)
+        best.setdefault(uid, rank)
     in_v08 = set(by_uid)
     older = {uid: (row.get("display") or {}).get("source") for uid, row in by_uid.items()}
     in_reading = set()
@@ -334,15 +362,20 @@ def merge(main: Sequence[Dict[str, Any]], found: Sequence[Dict[str, Any]], readi
         if uid not in by_uid:
             pages.append(uid)
         in_reading.add(uid)
-        score[uid] = score.get(uid, 0.0) + 1.0 / (RRF_K + rank)
-        by_uid[uid] = row if ids_only else _reading_row(row, texts[uid]["text"])
+        best[uid] = min(rank, best.get(uid, rank))
+        by_uid[uid] = row if ids_only else _reading_row(row, texts[uid])
     out = []
-    for uid in sorted(pages, key=lambda u: -score[u]):
+    for uid in sorted(pages, key=best.__getitem__):
         row = by_uid[uid]
         if uid in texts and not ids_only:
+            only = texts[uid].get("only") and uid not in in_v08
             where = ("v08" if uid not in in_reading else "both" if uid in in_v08
-                     else "unknown" if capped else "new")
+                     else "unknown" if capped and not only else "new")
             row = {**row, "reading": {"batch": texts[uid]["batch"], "added": texts[uid]["added"], "in": where}}
+            if texts[uid].get("source"):
+                row["reading"]["source"] = texts[uid]["source"]
+            if only:
+                row["reading"]["only"] = True
             if older.get(uid) not in (None, "V0.8"):
                 row["reading"]["older"] = older[uid]        # the V0.7 text matched, not V0.8's
         out.append({k: v for k, v in row.items() if k not in _FIRST_ROW_KEYS})
@@ -353,15 +386,16 @@ def merge(main: Sequence[Dict[str, Any]], found: Sequence[Dict[str, Any]], readi
     return out
 
 
-def _reading_row(row: Dict[str, Any], text: str) -> Dict[str, Any]:
-    display = dict(row.get("display") or {})
-    display["source"] = SOURCE
+def _reading_row(row: Dict[str, Any], reading: Dict[str, Any]) -> Dict[str, Any]:
+    display, text = dict(row.get("display") or {}), reading["text"]
+    display["source"] = name_of(reading)
     snippet = shown(row.get("snippet"))
     return {**row, "display": display, "full_text": text, "snippet": snippet,
             "snippet_shown": as_written(snippet, text), "raw_file_hl": shown(row.get("raw_file_hl"))}
 
 
 def has_points(text: Optional[str]) -> bool:
+    """Has *text* points, or another sign that the search looked past (``_POINTED_RE``)?"""
     return bool(_POINTED_RE.search(text or ""))
 
 
@@ -371,10 +405,12 @@ def as_written(snippet: str, text: str) -> str:
     or has no points."""
     if "*" not in snippet or not has_points(text):
         return snippet
-    parts = snippet.split("\u2026")         # a break: what the search left out there, a restoration too
+    parts = spell_alef_lamed(snippet).split("\u2026")         # a break: what the search left out there, a restoration too
     pieces = [_NOT_LETTERS_RE.sub("", part) for part in parts]
-    places = [m.start() for m in _LETTER_RE.finditer(text)]
-    found = _letters_of(pieces, _NOT_LETTERS_RE.sub("", text), places)
+    letters = [(m.start(), letter) for m in _LETTER_RE.finditer(text)
+               for letter in spell_alef_lamed(m[0])]
+    places = [at for at, _letter in letters]
+    found = _letters_of(pieces, "".join(letter for _at, letter in letters), places)
     if found is None:
         return snippet
     first, starts = found
@@ -464,15 +500,32 @@ def result_text(row: Dict[str, Any]) -> Optional[str]:
     none); '' when the reading cannot be read now, so that no other text is given under its name;
     None for a result found in another text. Blocking."""
     source = (row.get("display") or {}).get("source") or row.get("source")
-    return (reading_for(row.get("uid")) or {}).get("text") or "" if source == SOURCE else None
+    return (reading_for(row.get("uid")) or {}).get("text") or "" if source in SOURCES else None
 
 
 # --- what is shown --------------------------------------------------------------------------
+
+def name_of(reading: Optional[Dict[str, Any]]) -> str:
+    """What a *reading* (``reading_for``, a row's ``reading``) is called."""
+    return (reading or {}).get("source") or SOURCE
+
 
 def row_reading(row: Dict[str, Any]) -> Dict[str, Any]:
     """A result's ``reading`` (``merge``), its automatic member's where the result is grouped with
     the scholarly editions (editions_search.group_results); {} without one."""
     return next((r["reading"] for r in (row, *(row.get("members") or ())) if r.get("reading")), {})
+
+
+def page_note(page: Any, tr: Callable[[str], str] = str) -> str:
+    """" · MiDRASH-Dicta" after the number of a page whose text is its reading (get_full_manuscript), " ·
+    MiDRASH-v0.8 (Corrected)" of one whose text was corrected (shared/text_corrections.py); '' of any other."""
+    get = page.get if isinstance(page, dict) else lambda name: getattr(page, name, None)
+    if get("reading"):
+        return f" \u00b7 {name_of(get('reading'))}"
+    if not text_corrections.touches(get("full_header") or get("uid")):
+        return ""
+    from shared.transcription_credits import MIDRASH_V08_NAME  # noqa: PLC0415 (it imports this module)
+    return f" \u00b7 {MIDRASH_V08_NAME} ({tr('Corrected')})"
 
 
 def is_new(row: Dict[str, Any], since: Optional[str] = None) -> bool:
@@ -488,11 +541,13 @@ def is_new(row: Dict[str, Any], since: Optional[str] = None) -> bool:
 
 
 def not_known_new(rows: Iterable[Dict[str, Any]]) -> None:
-    """The editions were asked for and not searched to the end: no result is called new."""
+    """The editions were asked for and not searched to the end: no result is called new, but of a page that has
+    no other text of the index (shared/new_pages.py)."""
     for row in rows:
         for r in (row, *(row.get("members") or ())):
-            if (r.get("reading") or {}).get("in") == "new":
-                r["reading"] = {**r["reading"], "in": "unknown"}
+            reading = r.get("reading") or {}
+            if reading.get("in") == "new" and not reading.get("only"):
+                r["reading"] = {**reading, "in": "unknown"}
 
 
 def matched_texts(row: Dict[str, Any]) -> List[str]:
@@ -502,7 +557,7 @@ def matched_texts(row: Dict[str, Any]) -> List[str]:
     where = reading.get("in", "v08")
     older = reading.get("older") or (row.get("display") or {}).get("source") or row.get("source")
     older = shown_source_name(older if older in ("V0.7", "V0.8") else "V0.8")
-    return ([SOURCE] if where != "v08" else []) + ([older] if where in ("v08", "both") else [])
+    return ([name_of(reading)] if where != "v08" else []) + ([older] if where in ("v08", "both") else [])
 
 
 def exported_name(row: Dict[str, Any]) -> str:
@@ -514,12 +569,14 @@ def exported_name(row: Dict[str, Any]) -> str:
     return ", ".join(matched_texts(row)) if row.get("reading") or source in ("V0.7", "V0.8") else ""
 
 
-def named_months(rows: Iterable[Dict[str, Any]]) -> List[str]:
-    """When the readings that *rows* name as matched were added, the earliest first; [] when they
-    name none. What an export's credits go by."""
-    return sorted({m["reading"]["added"] for r in rows if isinstance(r, dict)
-                   for m in (r, *(r.get("members") or ()))
-                   if (m.get("reading") or {}).get("in", "v08") != "v08"}, key=_month)
+def named_months(rows: Iterable[Dict[str, Any]]) -> Dict[str, List[str]]:
+    """The names of the readings that *rows* name as matched, each with the months they were added in, the
+    earliest first; {} when they name none. What an export's credits go by."""
+    found = {(name_of(m["reading"]), m["reading"]["added"]) for r in rows if isinstance(r, dict)
+             for m in (r, *(r.get("members") or ()))
+             if (m.get("reading") or {}).get("in", "v08") != "v08"}
+    months = {name: sorted((added for n, added in found if n == name), key=_month) for name in SOURCES}
+    return {name: some for name, some in months.items() if some}
 
 
 def _month(added: str):
@@ -544,7 +601,7 @@ def filter_values(more: Iterable[str] = ()) -> tuple:
     """The result filter's values: every new result, then those since each month a batch was added
     in, the latest first. *more*: months known without the generation (a restored search's rows)."""
     readings = open_readings()
-    added = {b["added"] for b in readings.batches.values()} if readings is not None else set()
+    added = {month for some in readings.served().values() for month in some} if readings is not None else set()
     months = sorted({_month(a) for a in added | set(more)}, reverse=True)
     if not months:
         return ()
@@ -563,7 +620,9 @@ def phrase_pattern(phrase: Optional[str], whole: bool = False) -> Optional[re.Pa
     words = (phrase or "").replace("‖", " ").split()
     if not words:
         return None
-    source = _BETWEEN_WORDS.join(_IN_WORD.join(re.escape(c) for c in w) + _IN_WORD for w in words)
+    source = _BETWEEN_WORDS.join(_IN_WORD.join(re.escape(c) for c in spell_alef_lamed(w)) + _IN_WORD for w in words)
+    two = _IN_WORD.join(ALEF_LAMED_LETTERS)
+    source = source.replace(two, f"(?:{two}|{ALEF_LAMED})")
     if whole:
         source = rf"(?<![\w{_IN_WORD_CHARS}]){source}(?![\w{_IN_WORD_CHARS}])"
     return re.compile(source)
@@ -651,4 +710,4 @@ def found_in(reading: Optional[Dict[str, Any]], row: Dict[str, Any]) -> Optional
 
 def version_info(reading: Dict[str, Any], default: bool = False) -> Dict[str, Any]:
     """The version chooser's description of a reading (its ``on_version_change``)."""
-    return {"source": SOURCE, "added": reading["added"], **({"is_default": True} if default else {})}
+    return {"source": name_of(reading), "added": reading["added"], **({"is_default": True} if default else {})}

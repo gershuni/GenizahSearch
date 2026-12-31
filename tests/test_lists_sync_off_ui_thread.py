@@ -1325,6 +1325,8 @@ def test_sign_out_says_what_did_not_upload(gui, monkeypatch, lang, cell):
 # Long enough to show that something waited on it; short enough that code which does
 # wait (the code before this change) still finishes the run.
 HANG_S = 3
+# Nothing that took less waited on the network; a busy computer alone passed one second.
+NO_WAIT_S = HANG_S - 1
 
 
 class _Auth:
@@ -1411,13 +1413,13 @@ def test_an_ordinary_sign_out_never_waits_for_the_network(gui, account, sync):
     t0 = time.monotonic()
     host._do_logout()
     returned_after = time.monotonic() - t0
-    assert returned_after < 1.0, f"sign-out held the UI thread for {returned_after:.1f}s"
+    assert returned_after < NO_WAIT_S, f"sign-out held the UI thread for {returned_after:.1f}s"
     if sync == "sync-on":
         assert host._logout_pending
         pump(1.0)                                       # the budget timer ends it
         assert len(timings) == 2
 
-    assert max(timings) < 1.0, f"the sign-out's second half took {max(timings):.1f}s"
+    assert max(timings) < NO_WAIT_S, f"the sign-out's second half took {max(timings):.1f}s"
     assert not host._logout_pending
     assert account.network == [], f"the sign-out made requests on the UI thread: {account.network}"
     assert [c[0] for c in account.old.auth.calls if c[2] is threading.main_thread()] == [], \
@@ -2221,7 +2223,12 @@ def test_closing_during_a_sync_exits_promptly(tmp_path):
     import subprocess
     script = tmp_path / "stuck_close.py"
     script.write_text(_STUCK_CLOSE, encoding="utf-8")
-    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", PYTHONUTF8="1")
+    # A process of its own is out of conftest's reach: without a profile of its own, the window it closes writes its
+    # size into the settings, and its lines into the log, of whoever runs the tests.
+    profile = tmp_path / "profile"
+    profile.mkdir()
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", PYTHONUTF8="1",
+               **{name: str(profile) for name in ("USERPROFILE", "HOME", "LOCALAPPDATA", "APPDATA")})
     env.pop("PYTEST_CURRENT_TEST", None)
     proc = subprocess.Popen([sys.executable, str(script), str(ROOT)], cwd=str(tmp_path), env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -2246,6 +2253,7 @@ def test_closing_during_a_sync_exits_promptly(tmp_path):
         rest = proc.stdout.read()
         assert proc.returncode == 0, f"exit code {proc.returncode}:\n{rest}"
         assert took < 5, f"the process took {took:.1f}s to end after its window closed"
+        assert list(profile.rglob("config.pkl")), "the window's size went into a profile that is not this test's"
     finally:
         if proc.poll() is None:
             proc.kill()

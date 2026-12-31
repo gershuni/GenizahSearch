@@ -834,6 +834,30 @@ def test_get_catalog_source_counts_unavailable():
 # ── Catalog detail tests ─────────────────────────────────────────
 
 
+def test_a_record_that_only_another_table_says_something_of_is_a_record_of_its_catalogue(test_db):
+    """A title alone, or a script alone, is what tens of thousands of records have."""
+    conn = sqlite3.connect(str(test_db))
+    conn.executemany("INSERT INTO catalog (AlmaId, UnitCatalogRecId, Title, SourceName, SourceNameHeb) VALUES (?,?,?,?,?)", [
+        ("990777", 900, None, "Brody", "ברודי"), ("990777", 901, None, "Goitein", None), ("990777", 902, None, "Nothing Said", None),
+        ("990777", 903, None, "Inventory", None), ("990777", 904, None, None, None), ("990777", 905, None, "Blank Title", None),
+        ("990777", 906, None, "Two Rows", None), ("990777", 906, "Its own title", "Two Rows", None), ("990777", 900, None, "Brody", "ברודי")])
+    conn.executemany("INSERT INTO catalog (AlmaId, UnitCatalogRecId, CopyPlace, SourceName) VALUES ('990777', 907, ?, 'Place Alone')",
+                     [(None,), ("Fustat",)])
+    conn.executemany("INSERT INTO catalog_running_titles VALUES ('990777', ?, ?, NULL)", [
+        (900, "Letter to a judge"), (903, "Box 7"), (904, "Whose?"), (905, "  "), (906, "Its own title"), (907, "A deed")])
+    conn.execute("INSERT INTO catalog_fields VALUES ('990777', 901, 'TypeOfScript', 'Hebrew', 'עברית')")
+    conn.commit()
+    conn.close()
+    fjms = FjmsService(str(test_db))
+    records = fjms.get_catalog_detail("990777")["records"]
+    assert [(one["unit_catalog_rec_id"], one["source_name"], one["title"]) for one in records] == [
+        (900, "Brody", None), (901, "Goitein", None), (906, "Two Rows", "Its own title"), (907, "Place Alone", None)]
+    assert records[-1]["copy_place"] == "Fustat"          # the row that says something, though the empty one is first
+    assert records[0]["source_name_heb"] == "ברודי" and set(records[0]) == set(records[2])
+    assert [one["unit_catalog_rec_id"] for one in fjms.get_catalog_records("990777")] == [906, 907]     # by its own columns
+    fjms.close()
+
+
 def test_get_catalog_detail(service):
     """get_catalog_detail returns structured dict with all child table data."""
     detail = service.get_catalog_detail("990001")

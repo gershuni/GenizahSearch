@@ -26,7 +26,7 @@ from shared.genizah_translations import TRANSLATIONS  # noqa: E402
 TARGET = ROOT / 'Help.html'
 EXTRAS = ['fenced-code-blocks', 'tables', 'cuddled-lists']
 #: Switches the desktop reads while it runs: their parts are kept, between marks. Every other one is on there.
-MARKED = ('image_scale', 'gap_tool')
+MARKED = ('image_scale', 'gap_tool', 'reading_differences')
 #: The most a picture takes of the window, in points of the screen.
 WIDEST = 720
 #: What the desktop has no part of.

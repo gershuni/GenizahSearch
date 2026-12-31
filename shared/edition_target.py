@@ -94,9 +94,10 @@ def keep_target(all_sources: List[Dict[str, Any]], filtered: Optional[List[Dict[
     if not version:
         return filtered
     kept = list(filtered or [])
-    if any(source_version(s) == version for s in kept):
-        return kept
     wanted = [s for s in all_sources or [] if source_version(s) == version]
+    if any(source_version(s) == version for s in kept):
+        # Whole, not cut to the page (fgp_service._page_parts): the hit is counted in the whole text.
+        return [wanted[0] if s.get('page_part') and wanted and source_version(s) == version else s for s in kept]
     return (kept + wanted[:1]) or filtered
 
 

@@ -181,13 +181,15 @@ def test_fgp_editions_excludes_translations():
 )
 def test_editions_union_matches_scholarly_transcriptions_stat():
     """The full editions union (PGP %Edition% ∪ FGP Digital Edition) must equal the
-    hardcoded scholarly_transcriptions stat (the two are the same definition)."""
+    hardcoded scholarly_transcriptions stat (the two are the same definition). The filters
+    name both records of a manuscript that has two; the stat counts manuscripts."""
     from shared.document_service import get_sys_ids_with_editions
     from shared.fgp_service import get_sys_ids_with_fgp_editions
+    from shared.same_manuscript import with_pages
     from web.stats_service import CORPUS_STATS
 
     union = get_sys_ids_with_editions(None) | get_sys_ids_with_fgp_editions(None)
-    assert len(union) == CORPUS_STATS["scholarly_transcriptions"]
+    assert len({with_pages(sys_id) for sys_id in union}) == CORPUS_STATS["scholarly_transcriptions"]
 
 
 # ── Page persistence guard ────────────────────────────

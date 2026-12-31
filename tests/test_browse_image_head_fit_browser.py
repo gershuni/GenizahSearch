@@ -119,8 +119,18 @@ def _page(browser, *, width: int, sources: int = 2, card_width: int, bodleian: b
         document.querySelectorAll('[data-image-entry]').forEach(item =>
             item.addEventListener('click', eval(entries[item.dataset.imageEntry])));
     }""", {action: _press_js(action) for _w, _i, action in PHONE_IMAGE_MENU})
-    page.wait_for_timeout(150)   # the observers' first pass
+    _settle(page)                # the observers' first pass
     return page
+
+
+def _settle(page):
+    """Until the page's observers have run: a few drawn frames, however slow the computer is."""
+    page.wait_for_timeout(150)
+    page.evaluate('''() => new Promise((done) => {
+        let left = 4;
+        const frame = () => (--left ? requestAnimationFrame(frame) : setTimeout(done, 0));
+        requestAnimationFrame(frame);
+    })''')
 
 
 def _shown(page) -> dict:
@@ -137,7 +147,7 @@ def _shown(page) -> dict:
 
 def _set_full_screen(page, on: bool):
     page.evaluate(f"() => document.getElementById('card').classList.toggle('fullscreen-mode', {json.dumps(on)})")
-    page.wait_for_timeout(150)
+    _settle(page)
 
 
 def test_a_phone_with_two_sources_keeps_the_view_in_its_menu_and_full_screen_shows_it(browser):

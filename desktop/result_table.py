@@ -24,7 +24,7 @@ from __future__ import annotations
 import html
 import re
 
-from PyQt6.QtCore import QEvent
+from PyQt6.QtCore import QEvent, Qt
 from PyQt6.QtGui import QColor, QPalette
 from PyQt6.QtWidgets import QApplication, QStyledItemDelegate
 
@@ -93,6 +93,7 @@ class ResultSnippet(MatchCentredSnippet):
         tones = theme.shades(self._dark)
         super().__init__(snippet_html(self._marked, tones), parent,
                          mark_background=tones.hit_bg, elide=True, ends=ends)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)      # they are the row's (desktop/row_icons.py)
 
     def changeEvent(self, event):  # noqa: N802 - Qt API
         super().changeEvent(event)

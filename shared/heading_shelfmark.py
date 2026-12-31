@@ -1,18 +1,23 @@
 # -*- coding: utf-8 -*-
 """The shelfmark a website page about a record is headed with, where its shelfmark has no number (2026-12-14).
 
-``libraries.csv`` gives each record several call numbers, and both apps show the shortest as the
+``libraries.csv`` gives each record several call numbers, and both apps showed the shortest as the
 record's shelfmark (``MetadataManager._load_csv_bank``). For 652 records the shortest has no number:
 it names a collection, not the record. 539 Manchester records were all ``Gaster, Moses Collection``
 (each is ``Gaster Printed series <n>``); others ``Ms. Kaufmann GEN``, ``XXI``. Their pages on the
 website had the same title, heading and description, and Google took them for copies of one another
 ("Duplicate, Google chose different canonical than user", reported 2026-12-14).
 
+Since 2026-12-30 the shelfmark itself is the holding library's own number where the catalogue writes it
+out under the library's name (``shared/shown_shelfmark.py``), in both apps. That covers all 563 records
+below, with the same number, so today's catalogue gets no heading from here; this stays for a record
+whose own number the catalogue does not write out so.
+
 ``headings`` gives such a record a heading: its one numbered call number, when it has exactly one and
 no other record of its library holds it (563 records, measured 2026-12-14: Manchester 539, HAS 19,
 Mosseri 4, NLI 1). Only the website's pages about the record name it so: Browse's heading, title,
 description and structured data, and the plain record page (``heading_for``). The shelfmark itself
-stays the shortest: lookup, the Shelfmark search, joins, lists, exclusions, the CUDL identity, the
+is not changed here: lookup, the Shelfmark search, joins, lists, exclusions, the CUDL identity, the
 desktop app, results and exports keep it, and the record page lists it among the other call numbers.
 
 What the rule keeps:
@@ -84,8 +89,8 @@ def plain(variant: str) -> bool:
 def headings(bank: Mapping[str, dict]) -> dict[str, str]:
     """``{sys_id: heading}`` for the records of ``bank`` that get one; the rest left out.
 
-    ``bank`` has ``MetadataManager.csv_bank``'s shape: per sys_id ``shelfmark`` (the shortest call
-    number), ``library_code`` and ``call_numbers_raw`` (every call number, stripped, or None). Only
+    ``bank`` has ``MetadataManager.csv_bank``'s shape: per sys_id ``shelfmark`` (the one
+    shown), ``library_code`` and ``call_numbers_raw`` (every call number, stripped, or None). Only
     the libraries with a candidate are read for who else holds its number.
     """
     candidates: dict[str, tuple[str, str, str]] = {}

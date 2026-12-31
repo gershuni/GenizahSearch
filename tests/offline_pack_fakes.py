@@ -40,7 +40,8 @@ def db_bytes(version: str, rows: int = 40, tag: str = '', reader: str = '') -> b
 
 
 def _readable(name: str, conn) -> None:
-    """The tables and keys this build's reader asks of ``name`` (catalogue text, shelf tree)."""
+    """The tables and keys this build's reader asks of ``name`` (catalogue text, shelf tree, the
+    new transcriptions, word places)."""
     if name == 'catalog_text.db':
         from shared.catalog_text_normalize import NORMALIZER_VERSION
         from shared.catalog_text_service import SCHEMA_VERSION
@@ -58,6 +59,19 @@ def _readable(name: str, conn) -> None:
             conn.execute(f"CREATE TABLE {table} (id INTEGER)")
         conn.execute("CREATE TABLE leaf (id INTEGER)")
         conn.executemany("INSERT INTO leaf VALUES (?)", [(1,), (2,)])
+    elif name == 'readings.db':
+        from shared.readings_data import SCHEMA_VERSION
+        conn.executemany("INSERT INTO meta VALUES (?, ?)", [('schema_version', SCHEMA_VERSION), ('build_id', 'b1')])
+        conn.execute("CREATE TABLE batches (id TEXT, added TEXT)")
+        conn.execute("INSERT INTO batches VALUES ('1', '2026-12')")
+        conn.execute("CREATE TABLE readings (uid TEXT, header TEXT, batch TEXT, text TEXT, search_text TEXT)")
+        conn.execute("INSERT INTO readings VALUES ('u1', 'h1', '1', 'text', 'text')")
+    elif name == 'word_positions.db':
+        from shared.word_positions_service import _TABLES, SCHEMA_VERSION
+        conn.execute("INSERT INTO meta VALUES ('schema_version', ?)", (SCHEMA_VERSION,))
+        for table, columns in _TABLES.items():
+            conn.execute(f"CREATE TABLE {table} ({', '.join(sorted(columns))})")
+            conn.execute(f"INSERT INTO {table} VALUES ({', '.join('1' for _ in columns)})")
 
 
 def artifact_bytes(name: str, version: str, tag: str = '') -> bytes:

@@ -32,6 +32,7 @@ from urllib.parse import quote
 from nicegui import ui
 from web.tool_icons import tool_icon
 
+from shared.best_text import first_volume
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 from web.client_guard import client_gone
 from web.components.shelfmark_tree_picker import open_shelf_picker
@@ -52,20 +53,27 @@ def is_placement_id(text: Optional[str]) -> bool:
 
 
 def corpus_selection(selection: Any) -> Optional[dict]:
-    """The picker's output when it names a corpus manuscript, else None."""
+    """The picker's output when it names a corpus manuscript, else None. ``image`` (from 1) only when one of
+    its images was chosen."""
     if not isinstance(selection, dict):
         return None
     sys_id = str(selection.get('sys_id') or '').strip()
     if not CORPUS_SYS_ID_RE.fullmatch(sys_id):
         return None
+    image = selection.get('image')
     return {'sys_id': sys_id, 'shelfmark': selection.get('shelfmark') or sys_id,
-            'placement_id': selection.get('placement_id') or None}
+            'placement_id': selection.get('placement_id') or None,
+            **({'image': image} if isinstance(image, int) and image > 0 else {})}
 
 
 def browse_url_for_pick(selection: dict) -> str:
-    """The Browse address of a pick: the manuscript, and the place it was picked at (``place``),
-    which Browse keeps for its place on the shelf and previous / next."""
+    """The Browse address of a pick: the manuscript, the image chosen (``page``), and the place it was
+    picked at (``place``), which Browse keeps for its place on the shelf and previous / next."""
     url = f"/browse?sys_id={quote(selection['sys_id'], safe='')}"
+    if selection.get('image'):
+        url += f"&page={int(selection['image'])}"
+        volume = first_volume(selection['sys_id'])
+        url += f'&volume_ie={volume}' if volume else ''
     placement = selection.get('placement_id')
     if is_placement_id(placement):
         url += f"&place={quote(placement, safe='')}"

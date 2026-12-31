@@ -124,20 +124,23 @@ def test_the_box_opens_the_shelfmark_typed(lab, monkeypatch):
         assert lab._anchor_sid == sid(there), typed
     lab.coldstart_input.setText("no such")
     lab.btn_open.click()
-    assert said == ["No manuscript found for 'no such'"] and lab._anchor_sid == sid(91)
+    assert said == ["Shelfmark not found: no such"] and lab._anchor_sid == sid(91)
 
 
-def test_an_empty_box_goes_back_to_the_start_page(lab):
+@pytest.mark.parametrize("typed", ["", "  "])
+def test_an_empty_box_opens_nothing_and_closes_nothing(lab, typed):
     lab.show()
     lab.set_anchor(opened(1))
+    show(lab.pane, [candidate(2), candidate(3)])
+    lab.mark(sid(2), "yes")
     lab.pane.find.choose("text")
     lab.pane.find.search_form.simple.box.setText("אבג")
-    lab.pane.filter_in.setText("T-S")
-    lab.coldstart_input.clear()
-    lab.btn_open.click()
-    assert lab.stack.currentWidget() is lab._start and lab._anchor_sid is None
-    assert lab.pane.find.search_form.is_empty() and lab.pane.filter_in.text() == ""
-    assert lab.made["PageReader"][-1].cancelled
+    for press in (lambda: QTest.keyClick(lab.coldstart_input, Qt.Key.Key_Return), lab.btn_open.click):
+        lab.coldstart_input.setText(typed)
+        press()
+        assert lab.stack.currentWidget() is lab.split and lab._anchor_sid == sid(1)
+        assert lab.triage == {sid(2): "yes"} and not lab.pane.find.search_form.is_empty()
+        assert not lab.made["PageReader"][-1].cancelled
 
 
 def test_a_back_with_no_transcription_is_still_the_other_side(lab):
@@ -285,7 +288,7 @@ def test_the_known_joins_come_with_their_pictures(lab, monkeypatch):
     known.puzzle.click()
     assert [call.args[0] for call in lab._app.open_anchor_in_puzzle.call_args_list] == [sid(1), sid(5)]    # itself first, once
     known.rows[1].buttons["browse"].click()
-    assert said == ["No manuscript found for 'ENA 3'"]
+    assert said == ["Shelfmark not found: ENA 3"]
     known.rows[0].buttons["work"].click()
     assert lab._anchor_sid == sid(5) and lab._known_join_rows == []
 

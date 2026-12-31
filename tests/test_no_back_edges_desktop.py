@@ -63,6 +63,7 @@ DESKTOP_MODULES = [
     "desktop/update_ui.py",   # pre-registered; skip-until-exists guard
     "desktop/index_rebuild_bar.py",   # Index rebuild beside the live one: the main-window line
     "desktop/viewers.py",
+    "desktop/viewer_shelf.py",           # the viewer's previous / next shelfmark on the shelf
     # Registered (repo-structure): these five had no guard before the
     # registry-completeness test below existed.
     "desktop/passage_lifecycle.py",
@@ -112,10 +113,18 @@ DESKTOP_MODULES = [
     "desktop/help_window.py",            # Help.html beside the program: contents, Find, A-/A+
     "desktop/startup_tips.py",           # one tip at each start
     "desktop/marks_legend.py",           # the Genuzot marks legend "?" (GS-274)
+    "desktop/catalog_in_info.py",  # a Catalog search's result: its words in the info pane, and the box
+    "desktop/info_html.py",      # the info pane's pages
+    "desktop/info_pane.py",      # what is known about a manuscript, in one pane
+    "desktop/library_links.py",  # a manuscript's pages on its library's website
+    "desktop/back_to_viewer.py",  # Browse's way back to the Manuscript Viewer it was opened from
+    "desktop/row_icons.py",      # a list's icons, on the row under the pointer
+    "desktop/viewer_bars.py",    # the Manuscript Viewer's bars and its three panes
     "desktop/visual_similarity_button.py",  # "Visual Similarity (N)" in Browse and the viewer
     "desktop/word_place_mark.py",  # how a marked word is drawn on the image, and the reader's choices of it
     "desktop/word_places.py",  # Browse and the Manuscript Viewer: a word's place on the image, and the word at a place
     "desktop/word_places_views.py",  # the same on the Reading Desk and in All pages
+    "desktop/reading_differences.py",  # Browse: where the page's automatic readings differ
     "desktop/image_scale.py",  # the scale bar on an image, and what the tools that measure on it ask
     "desktop/over_image.py",     # what lies on an image with buttons of its own, and can be closed
     "desktop/image_measure.py",  # Measure: a drag, and a press on a line of writing
@@ -150,6 +159,7 @@ DESKTOP_MODULES = [
     "desktop/community_refresh.py",
     "desktop/community_pictures.py",
     "desktop/community_actions.py",
+    "desktop/community_manuscript.py",
     "desktop/community_parts.py",
     "desktop/community_panes.py",
     "desktop/community_tab.py",
@@ -184,6 +194,8 @@ DESKTOP_MODULES = [
     # Browse's volume list and its record line's note at every text size, kept out of
     # genizah_app.py (tests/test_size_ratchet.py).
     "desktop/browse_toolbar.py",
+    "desktop/bar_lines.py",            # a bar whose buttons give up their words before it wraps
+    "desktop/shelfmark_lookup.py",      # a typed shelfmark, looked up while the window goes on
     "desktop/browse_bars.py",           # Browse's card, page bar and text head
     "desktop/catalog_browse.py",        # Browse by Identification: its card, column, results line, table
     "desktop/catalog_list.py",          # the manuscripts it lists, in three views, and the ones ticked
@@ -206,6 +218,7 @@ DESKTOP_MODULES = [
     "desktop/search_idle.py",            # what stands in the table's place while it has no rows
     "desktop/start_page.py",             # that page, and Browse's with nothing open
     "desktop/browse_idle.py",
+    "desktop/browse_info.py",
     "desktop/search_hints.py",           # what the search did by itself: a shelfmark, near spellings
     # the research-data update: verified downloads, progress, Cancel and a summary.
     "desktop/data_update.py",

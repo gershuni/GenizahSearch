@@ -29,7 +29,7 @@ from shared.data_manifest import Offer, Part  # noqa: E402
 
 MB = 1024 * 1024
 URL = "https://github.com/gershuni/GenizahSearch/releases/download/data-latest/"
-DATABASES = [s.name for s in dc.recommended_specs(kind=dc.SQLITE)]
+DATABASES = [s.name for s in dc.SPECS if s.kind == dc.SQLITE and s.with_the_databases]
 
 
 @pytest.fixture(autouse=True)
@@ -116,8 +116,6 @@ def every_offer(letter=False):
     if letter:
         offers[dc.LETTER_LEVEL_NAME] = offer(dc.LETTER_LEVEL_NAME, 60 * MB, 120 * MB)
     offers.update({n: offer(n, 10 * MB, 20 * MB) for n in DATABASES})
-    offers['readings.db'] = offer('readings.db', 40 * MB, 60 * MB)
-    offers['word_positions.db'] = offer('word_positions.db', 40 * MB, 60 * MB)
     offers['visual_similarity.db'] = offer('visual_similarity.db', 50 * MB, 60 * MB)
     offers[dc.CORPUS_NAME] = offer(dc.CORPUS_NAME, 30 * MB, 90 * MB)
     return offers
@@ -203,6 +201,40 @@ def test_a_missing_database_shows_the_box_until_do_not_ask_again(disk):
     assert fr.offer_setup(win, run_box=boxes.append) is None and len(boxes) == 1
 
 
+@pytest.mark.parametrize('answer', [{}, {fr.DECLINED_NAMES_KEY: ['catalog_text.db', 'pgp.db']}])
+def test_a_database_added_by_a_later_version_is_offered_after_do_not_ask_again(disk, answer):
+    """The answer was about the databases offered then: up to 12.7.0 it was kept without their names."""
+    disk.put_index()
+    disk.put(*[n for n in DATABASES if n not in ('pgp.db', 'readings.db', 'word_positions.db')])
+    genizah_core.save_app_config({fr.DECLINED_KEY: True, **answer})
+    boxes = []
+
+    def tick_and_later(box):
+        boxes.append(box)
+        box.dont_ask.setChecked(True)
+        box.btn_later.click()
+    assert fr.offer_setup(Window(), run_box=tick_and_later) == fr.LATER
+    assert set(boxes[0].absent) == {'pgp.db', 'readings.db', 'word_positions.db'}
+    assert fr.offer_setup(Window(), run_box=boxes.append) is None and len(boxes) == 1     # now about these too
+    assert {'pgp.db', 'readings.db', 'word_positions.db'} <= fr.declined_names(genizah_core.load_app_config())
+
+
+def test_do_not_ask_again_holds_for_the_databases_it_was_about(disk):
+    disk.put_index()
+    disk.put(*[n for n in DATABASES if n != 'pgp.db'])
+    genizah_core.save_app_config({fr.DECLINED_KEY: True})
+    assert fr.offer_setup(Window(), run_box=lambda box: pytest.fail('asked again')) is None
+    genizah_core.save_app_config({fr.DECLINED_KEY: False})       # Settings, Ask again
+    boxes, run = recorder()
+    assert fr.offer_setup(Window(), run_box=run) == fr.LATER and len(boxes) == 1
+
+
+def test_two_missing_databases_go_by_their_names():
+    assert fr.part_label(fr.DATABASES, ['readings.db', 'word_positions.db']) == \
+        'New automatic readings (MiDRASH-Dicta), Word places on the images'
+    assert fr.part_label(fr.DATABASES, ['pgp.db', 'readings.db', 'word_positions.db']) == 'Research databases (3)'
+
+
 def test_do_not_ask_again_does_not_hide_a_missing_index(disk):
     genizah_core.save_app_config({fr.DECLINED_KEY: True})
     boxes, run = recorder()
@@ -219,6 +251,56 @@ def test_constructing_the_box_starts_nothing_and_the_modal_path_reads_the_list_f
     assert shown_modal == [[False]]                            # the list is being read as the box shows
 
 
+def at_startup(disk, monkeypatch, result, missing=('word_positions.db',), after_ms=1):
+    """``offer_setup`` as the app calls it, with *result* read after *after_ms*: its answer and the windows shown."""
+    from PyQt6.QtCore import QTimer
+    disk.put_index()
+    disk.put(*[n for n in DATABASES if n not in missing])
+    opened = []
+    monkeypatch.setattr(dmg.ListThread, 'start',
+                        lambda self: QTimer.singleShot(after_ms, lambda: self.listed.emit(result)))
+    monkeypatch.setattr(fr.FirstRunDialog, 'exec', lambda self: opened.append(self) or 0)
+    return fr.offer_setup(Window(), volume=plenty), opened
+
+
+def without(*names):
+    return {n: o for n, o in every_offer().items() if n not in names}
+
+
+def test_a_list_that_offers_none_of_the_missing_databases_opens_no_window(disk, monkeypatch):
+    """It offers the transcriptions file and visual similarity, which nobody is asked about."""
+    answer, opened = at_startup(disk, monkeypatch, verified(without('word_positions.db')))
+    assert answer is None and opened == []
+    assert not genizah_core.load_app_config().get(fr.DECLINED_KEY)      # asked again at the next start
+
+
+def test_a_list_that_offers_one_of_the_missing_databases_opens_the_window_already_filled(disk, monkeypatch):
+    answer, (box,) = at_startup(disk, monkeypatch, verified(without('word_positions.db')),
+                                missing=('word_positions.db', 'pgp.db'))
+    assert answer == fr.LATER and box.selected() == ['pgp.db'] and 'word_positions.db' in box.not_offered
+
+
+def test_a_list_that_could_not_be_read_opens_the_window_which_says_why(disk, monkeypatch):
+    answer, (box,) = at_startup(disk, monkeypatch, dmg.ListResult(data_manifest.FAILED, detail='offline'))
+    assert answer == fr.LATER and shown(box.btn_retry) and shown(box.status)
+
+
+def test_a_slow_list_does_not_hold_the_start(disk, monkeypatch):
+    monkeypatch.setattr(fr, 'LIST_WAIT_MS', 30)
+    answer, (box,) = at_startup(disk, monkeypatch, verified(), after_ms=60_000)
+    assert answer == fr.LATER and box.list_result is None
+
+
+def test_asked_for_from_the_bar_the_window_opens_and_says_that_nothing_is_offered(disk, monkeypatch):
+    disk.put_index()
+    disk.put(*[n for n in DATABASES if n != 'word_positions.db'])
+    box = []
+    assert fr.reopen_setup(Window(), run_box=box.append) == fr.LATER
+    box[0]._on_listed(verified({dc.CORPUS_NAME: offer(dc.CORPUS_NAME, 30 * MB, 90 * MB)}))
+    assert box[0].items == [] and not shown(box[0].items_box)           # no "0.0 MB to download"
+    assert box[0].status.text() == "The update list offers none of the missing data now."
+
+
 # ── The verified list ───────────────────────────────────────────────
 
 
@@ -227,7 +309,7 @@ def test_the_box_lists_every_missing_item_with_the_recommended_ones_ticked(disk)
     # All missing, all offered but the letter-level index, which this list does not carry yet.
     assert [it.name for it in b.items] == [s.name for s in dc.SPECS if s.kind != dc.PASSAGE]
     ticked = {n for n, c in b.checks.items() if c.isChecked()}
-    assert ticked == {s.name for s in dc.recommended_specs()} - {dc.LETTER_LEVEL_NAME}
+    assert ticked == {'main-index', *DATABASES}
     assert not b.checks['visual_similarity.db'].isChecked()
     # The transcriptions sit with the indexes, unticked: not needed while the index is downloaded.
     assert not b.checks[dc.CORPUS_NAME].isChecked() and b.checks[dc.CORPUS_NAME].text() == "MiDRASH transcriptions file"
@@ -348,7 +430,7 @@ def test_only_missing_items_are_listed_and_one_not_offered_is_named(disk):
     offers = every_offer()
     del offers['fgp_transcriptions.db']                       # not published, or not for this version
     b = box_for(disk, verified(offers), index_absent=False)
-    assert [it.name for it in b.items] == ['pgp.db', 'visual_similarity.db', 'readings.db', 'word_positions.db', dc.CORPUS_NAME]
+    assert [it.name for it in b.items] == ['pgp.db', 'visual_similarity.db']     # no index to build: no transcriptions
     assert shown(b.not_offered_label)
     assert b.not_offered_label.text() == ("The update list does not offer these now: Letter-level index, "
                                           "FGP transcriptions.")

@@ -44,6 +44,22 @@ def test_the_word_places_are_told_of_only_while_they_are_there(app, lang):
 
 
 @pytest.mark.parametrize('app, lang', BOTH)
+def test_the_marks_between_readings_are_told_of_only_while_they_are_there(app, lang):
+    text = shown(app, lang, 'differences')
+    assert lost(text, ("Where the readings differ",), lang) == [] and 'Kraken' in text
+    assert not shown(app, lang, 'differences', off=('reading_differences',))
+
+
+@pytest.mark.parametrize('app, lang', BOTH)
+def test_the_models_that_found_the_places_are_credited_beside_the_citation(app, lang):
+    text = shown(app, lang, 'cite')
+    for credit in ('https://kraken.re', '10.5281/zenodo.21788410', 'isaacmg/kraken-genizah-segmenter', '10.5281/zenodo.22879549',
+                   'Apache 2.0', '101132163', '101071829', 'Kiessling'):
+        assert credit in text, credit
+    assert 'kraken.re' not in shown(app, lang, 'cite', off=('word_places',))
+
+
+@pytest.mark.parametrize('app, lang', BOTH)
 def test_the_measuring_tools_are_told_of_only_while_they_are_there(app, lang):
     assert lost(shown(app, lang, *IMAGE), MEASURE + GAP, lang) == []
     assert lost(shown(app, lang, *IMAGE, off=('image_scale',)), MEASURE + GAP, lang) == list(MEASURE)
@@ -58,7 +74,7 @@ def test_the_measuring_tools_are_told_of_only_while_they_are_there(app, lang):
 @pytest.mark.parametrize('lang', ['en', 'he'])
 def test_the_program_leaves_out_what_waits_for_a_switch_that_is_off(lang):
     """Help.html holds these parts between marks, which the window cuts (desktop/help_window.py)."""
-    from desktop.help_window import _GAP_PARTS, _SCALE_PARTS
+    from desktop.help_window import _DIFFERENCES_PARTS, _GAP_PARTS, _SCALE_PARTS
     html = (ROOT / 'Help.html').read_text(encoding='utf-8')
     block = html[html.index(f'<!-- START_LANG_{lang.upper()} -->'):html.index(f'<!-- END_LANG_{lang.upper()} -->')]
 
@@ -69,3 +85,5 @@ def test_the_program_leaves_out_what_waits_for_a_switch_that_is_off(lang):
     assert missing(block, MEASURE + GAP + PUZZLE + LINES) == []
     assert missing(_SCALE_PARTS.sub('', block), MEASURE + GAP + PUZZLE + LINES) == list(MEASURE + PUZZLE + LINES)
     assert missing(_GAP_PARTS.sub('', block), MEASURE + GAP) == list(GAP)
+    marks = ("Where the readings differ",)
+    assert missing(block, marks) == [] and missing(_DIFFERENCES_PARTS.sub('', block), marks + MEASURE + GAP) == list(marks)

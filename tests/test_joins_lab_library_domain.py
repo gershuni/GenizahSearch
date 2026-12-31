@@ -272,9 +272,10 @@ def test_table_keeps_a_grouped_order():
     assert [r["sys_id"] for r in rows] == ["99a", "99b", "99c", "99d"]
 
 
-def test_enrichment_adds_each_fragments_first_domain():
+def test_enrichment_adds_each_fragments_first_domain(monkeypatch):
     """Domains ride in the same batch as the measurements, also for a fragment
     that has no measurements."""
+    monkeypatch.setenv('IMAGE_SCALE_ENABLED', '0')        # the line spacings, its own tests have
     from web.pages import joins_lab
     svc = MagicMock()
     svc.is_available.return_value = True

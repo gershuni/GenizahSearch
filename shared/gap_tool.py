@@ -55,7 +55,8 @@ WORDS = {
 
 
 def gap_tool_enabled() -> bool:
-    return os.environ.get(ENV_ENABLED, '').strip().lower() in ('1', 'true', 'yes', 'on')
+    """On unless it is turned off."""
+    return os.environ.get(ENV_ENABLED, '1').strip().lower() not in ('0', 'false', 'no', 'off')
 
 
 # ---- the hand of a page ----

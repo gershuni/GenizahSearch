@@ -624,7 +624,7 @@ def _render_box(word: str, on_search: Callable[[str], Any], focus: bool, stems: 
         if query:
             on_search(query)
 
-    box.on('keydown.enter', look_up)
+    box.on('keydown.enter', look_up).props('enterkeyhint=search')
     if stems:
         def choose(e: Any) -> None:
             chosen['stem'] = e.value or None

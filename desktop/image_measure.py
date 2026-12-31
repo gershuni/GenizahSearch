@@ -28,7 +28,7 @@ from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen, QPolygonF
 from PyQt6.QtWidgets import QLineEdit, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
-from desktop.browse_bars import Group, QuietLabel, flat
+from desktop.browse_bars import Group, QuietLabel, QuietText, flat
 from desktop.image_scale import FGP, HAND, ImageScale, Photo, suffix_of
 from desktop.image_tag import SHOW
 from desktop.image_tool import ImageTool, grey_of
@@ -40,7 +40,8 @@ from shared.image_tag import Box, box_of
 from shared.line_press import (Figures, PressLine, as_words, band_of, fgp_figures, figures_of, letters_of, line_at, line_text,
                                page_figures, pieces_of, press_lines, reach_of, reading_width, step_to, turned_round)
 from shared.word_positions import aspect_agrees, standing
-from shared.word_positions_service import PageLines, file_is_here, get_word_positions_service, word_positions_enabled
+from shared.word_positions_service import (PageLines, file_is_here, get_word_positions_service, kraken_credit,
+                                           word_positions_enabled)
 
 STILL = 4                   # pixels a press may move and still be a press
 REACH = 12                  # how near an end of the line takes hold of it
@@ -164,7 +165,7 @@ class Row(QWidget):
         first.flow.addWidget(self.hint, 1)
         self.buttons = Group(self.mark, self.length, self.forget, self.number, self.close_button, gap=4)
         first.add_widget(self.buttons)
-        self.figures, self.source = FlowText(), QuietLabel(whole=True)
+        self.figures, self.source = FlowText(), QuietText()
         self.second = FlowWidget(margin=0, h_spacing=10, v_spacing=0)
         self.second.add_widget(self.figures)
         self.second.add_widget(self.source)
@@ -297,9 +298,9 @@ class Measure(ImageTool):
         if written is None:
             return [], ""
         if self.lines.lines:
-            return figures_of(self.lines.of, self.lines.letters, self.scale.mm), "Lines: Kraken, with the PP-OCRv6 model"
+            return figures_of(self.lines.of, self.lines.letters, self.scale.mm), kraken_credit(tr, "Lines: {who}")
         if written.fgp and self.scale.by == FGP:
-            return list(written.fgp), "Measured by the Friedberg Genizah Project"
+            return list(written.fgp), tr("Measured by the Friedberg Genizah Project")
         return [], ""
 
     def _draw(self) -> None:
@@ -317,7 +318,7 @@ class Measure(ImageTool):
         blocks, whose = self._figures()
         result, hint = self.outcome(), " ".join(map(tr, self._hints()))
         texts = {row.result: result, row.hint: "" if result else hint, row.more: hint if result else "",
-                 row.figures: "   ".join(page_figures(blocks, tr)), row.source: tr(whose) if whose else ""}
+                 row.figures: "   ".join(page_figures(blocks, tr)), row.source: whose}
         shown = {**{part: bool(texts[part]) for part in (row.result, row.hint, row.more)}, row.mark: scale.sure and not scale.mm and not self.marking,
                  row.length: self.marking, row.forget: scale.by == HAND, row.number: self.tag.quiet and not self.marking,
                  row.second: bool(blocks)}

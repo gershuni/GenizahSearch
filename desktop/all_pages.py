@@ -28,13 +28,14 @@ from PyQt6.QtWidgets import QApplication, QHBoxLayout, QLabel, QScrollArea, QVBo
 
 from desktop import edit_mode, theme, word_places_views
 from desktop.browse_bars import QuietLabel, credit_line
-from desktop.gui_threads import _retire_worker
+from desktop.gui_threads import VolumeManifestThread, _retire_worker
 from desktop.image_loader import ImageLoaderThread
 from desktop.reading_desk_images import bounded_image, full_image_url, image_tools
 from desktop.viewers import ZoomableScrollArea, default_source, detect_external_provider, with_oxford_folio
-from desktop.widgets import _get_folio_image_index, _get_folio_number_from_shelfmark, text_lines_to_html
+from desktop.widgets import folio_of_page, text_lines_to_html
 from desktop.word_places import page_index
-from genizah_core import CURRENT_LANG, Config, get_logger, resolve_volume_suffix, tr
+from genizah_core import CURRENT_LANG, Config, get_logger, get_volumes_for_sys_id, resolve_volume_suffix, tr
+from shared.new_readings import page_note
 
 logger = get_logger(__name__)
 
@@ -64,16 +65,17 @@ def gather(win):
         shelf = win.meta_mgr.get_meta_for_id(sid)[0]
         shelf = shelf if shelf and shelf != "Unknown" else sid
         labels = (win.meta_mgr.nli_cache.get(sid) or {}).get("canvas_map") or {}
-        # A leaf's two scans, its recto first: its odd pages have the one, its even pages the other.
-        folio = _get_folio_number_from_shelfmark(shelf)
-        sides = [scan for scan in scans if folio is not None and scan.get("folio_num") == folio]
         for page in win.searcher.get_full_manuscript(sid) or []:
+            ie = _extract_ie_from_header(page.get("full_header") or "")
+            # A leaf's two scans, its recto first: its odd pages have the one, its even pages the other.
+            folio = folio_of_page(sid, shelf, ie) if scans else None
+            sides = [scan for scan in scans if folio is not None and scan.get("folio_num") == folio]
             # By its number: a page without text is missing here, and would move the ones after it.
             image = sides[min((int(page["p_num"]) - 1) % 2, len(sides) - 1)] if sides else None
             digits = re.sub(r"\D", "", str(page.get("fl_id") or ""))
             pages.append({
-                "sid": sid, "p_num": page["p_num"], "text": page.get("text") or "", "fl_id": digits,
-                "ie": _extract_ie_from_header(page.get("full_header") or ""), "shelf": shelf, "image": image,
+                "sid": sid, "p_num": page["p_num"], "text": page.get("text") or "", "fl_id": digits, "note": page_note(page, tr),
+                "ie": ie, "shelf": shelf, "image": image,
                 "label": ((image or {}).get("label") or "") if folios else labels.get(digits, "")})
     return pages
 
@@ -81,7 +83,7 @@ def gather(win):
 def page_name(page):
     """"Page 3 · 2r"."""
     label = f" \u00b7 \u2066{page['label']}\u2069" if page["label"] else ""
-    return f"{tr('Page')} {page['p_num']}{label}"
+    return f"{tr('Page')} {page['p_num']}{label}{page.get('note', '')}"
 
 
 def text_html(pages, part=False):
@@ -121,7 +123,9 @@ def chosen_image(win, page):
     None where it is not known to be this page's."""
     meta = win.meta_mgr.nli_cache.get(page["sid"]) or {}
     fl_id, at = page["fl_id"], max(0, int(page["p_num"] or 1) - 1)
-    listed = meta.get("images_nli") or []
+    # Of the page's own volume: its place in another's list is another page's image. "listed": the list just asked
+    # for (``_fetch_lists``), which is not kept in memory where NLI did not answer and an old copy did.
+    listed = win.meta_mgr.nli_images_of(page["sid"], resolve_volume_suffix(page["sid"], page["ie"])) or page.get("listed") or []
     known = next((image for image in listed if fl_id and image.get("fl_id") == fl_id), None)
     if page["image"] and page["image"].get("full_url"):
         from shared.metadata_manager import OXFORD_IMAGE_CREDIT_EN
@@ -133,30 +137,22 @@ def chosen_image(win, page):
         if shown:
             return full_image_url(shown.get("url")), library_credit(meta), "katz"
     elif meta:
-        shown, index, folio = win._browse_image_choice(page["sid"], meta, page["shelf"], page["p_num"], page["ie"])
-        ext, index = with_oxford_folio(shown, list(shown.get("images_ext") or []), folio, index)
+        shown, index, folio = win._browse_image_choice(page["sid"], {**meta, "images_nli": listed}, page["shelf"], page["p_num"], page["ie"])
+        ext, index = with_oxford_folio(shown, list(shown.get("images_ext") or []), folio, index, side=at % 2)
         nli, provider = shown.get("images_nli") or [], detect_external_provider(shown)
         if default_source(shown, ext, nli, provider) == "ext":
-            if folio is not None and provider != "cambridge":       # the choice above is the folio's recto
-                index = _get_folio_image_index({"images_ext": ext}, folio, side_offset=at % 2)
-            if 0 <= index < len(ext):
+            if index is not None and 0 <= index < len(ext):
                 own = not ext[index].get("is_nli_fallback")
                 whose = provider if page_index(page["sid"], at + 1, ext, provider) == index else None
                 # A later volume's pages are counted from the first volume's images there.
                 whose = whose if resolve_volume_suffix(page["sid"], page["ie"]) <= 1 else None
                 return (full_image_url(ext[index].get("url")),
                         library_credit(shown) if own else nli_credit(meta), whose)
-        elif known is None and _volume_on_screen(win, page) and at < len(nli):
+        elif known is None and at < len(nli):
             known = nli[at]
-    in_place = known is not None and at < len(listed) and listed[at] is known and _volume_on_screen(win, page)
+    in_place = known is not None and at < len(listed) and listed[at] is known
     url = full_image_url(known.get("url")) if known else nli_url(fl_id)
     return url, nli_credit(meta) if url else "", "nli" if in_place else None
-
-
-def _volume_on_screen(win, page):
-    """NLI's list is of the volume Browse has open: a page's place in it says nothing of another's."""
-    volume = getattr(win, "current_browse_volume_ie", None)
-    return page["sid"] == win.current_browse_sid and (not volume or not page["ie"] or volume == page["ie"])
 
 
 def library_credit(meta, provider=""):
@@ -370,6 +366,7 @@ class AllPages(QObject):
         super().__init__(win)
         self.win, self.pages, self.pane = win, [], None
         self._headings, self._moving = [], False
+        self._lists, self._lister = set(), None         # the volumes whose image lists were asked for here
 
     def open(self, pages, at=0):
         """The images of *pages* beside their text, which the text pane has already; page *at* on top."""
@@ -393,10 +390,41 @@ class AllPages(QObject):
         word_places_views.show_all_pages(win, self)
         self.go(at)
         QTimer.singleShot(0, lambda: self.pane is pane and self.go(at))     # once the panes are laid out
+        self._fetch_lists()
+
+    def _fetch_lists(self):
+        """NLI's lists of the volumes on show that are not known yet, one at a time: the record brings the
+        list of the one volume Browse was on."""
+        manager = self.win.meta_mgr
+        for sid, ie in dict.fromkeys((page["sid"], page["ie"]) for page in self.pages if not page["image"]):
+            if self._lister is not None or (sid, ie) in self._lists or "marc" not in (manager.nli_cache.get(sid) or {}):
+                continue
+            suffix = resolve_volume_suffix(sid, ie)
+            if len(get_volumes_for_sys_id(sid)) < 2 or manager.nli_images_of(sid, suffix):
+                continue
+            self._lists.add((sid, ie))
+            self._lister = lister = VolumeManifestThread(manager, sid, ie, suffix)
+            lister.finished_signal.connect(lambda sid, ie, answer: self._list_came(lister, sid, ie, answer))
+            lister.start()
+
+    def _list_came(self, lister, sid, ie, answer):
+        if lister is self._lister:
+            self._let_lister_go()
+            for page in self.pages:
+                if (page["sid"], page["ie"]) == (sid, ie):
+                    page["listed"] = (answer or {}).get("images_nli")
+            self.refresh()
+
+    def _let_lister_go(self):
+        if self._lister is not None:
+            _retire_worker(self._lister, "finished_signal")
+            self._lister = None
 
     def close(self):
         """Browse's own image back in its place. Nothing when the view is not open."""
         pane, self.pane, self.pages, self._headings = self.pane, None, [], []
+        self._lists = set()
+        self._let_lister_go()
         if pane is None:
             return
         win = self.win
@@ -420,6 +448,7 @@ class AllPages(QObject):
         if self.pane is not None:
             self.pane.refresh()
             self.pane.images_changed.emit()     # and whose each image is
+            self._fetch_lists()
 
     def show_images(self, shown):
         """The image toggle. Shown again, the images are at the page the text is on."""

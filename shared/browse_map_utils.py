@@ -639,3 +639,18 @@ def dedupe_browse_map(browse_map):
         cleaned[sid] = all_pages
 
     return cleaned, changed
+
+
+def page_places(pages):
+    """``[(number, volume)]`` of *pages* in their order, for a list of the pages there are; None where the numbers
+    are 1, 2, 3 ... as they mostly are, and a page's number is its place."""
+    if all(page['p_num'] == place for place, page in enumerate(pages, 1)):
+        return None
+    return [(page['p_num'], page.get('ie_id')) for page in pages]
+
+
+def last_number(page) -> int:
+    """How far the pages' numbers go in the manuscript of *page* (``get_browse_page``): what a box that takes a
+    page's number says it is of. With gaps in the numbers there are fewer pages than that."""
+    places = page.get('places')
+    return max(number for number, _volume in places) if places else page.get('total_pages') or 0

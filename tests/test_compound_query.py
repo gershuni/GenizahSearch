@@ -12,11 +12,13 @@ What it covers:
 
 from __future__ import annotations
 
+import random
 from dataclasses import replace
 
 import pytest
 
 from shared import compound_query as cq
+from shared import passage_parallels as pp
 from shared.compound_query import (
     CAT_DROPPED, CAT_MAIN, CAT_REMOVED, CAT_UNRESOLVED, Condition, PageKey,
     VersionSearch, judge, parse_page_key, route, search_scope,
@@ -25,8 +27,8 @@ from shared.passage_builder import build_index
 from shared.passage_index import open_index
 from shared.passage_pages import PageIndex, StaleIndexError, clear_cache
 from shared.passage_parallels import ConditionSearch, PassageSearcher, _RegexSysIdParser
-from shared.passage_policy import get_preset
-from shared.passage_search import search_passage
+from shared.passage_policy import compose, get_preset
+from shared.passage_search import PassageHit, search_passage
 
 ALEF = 0x05D0
 S1 = '990000000000000001'
@@ -215,6 +217,134 @@ def test_budgeted_search_misses_the_target_but_the_masked_search_finds_it(counte
     assert found.as_version_search().cut == cq.CUT_NONE
 
 
+# The 300-letter page a long condition text quotes whole. (An 80-letter noisy
+# copy would be refused for the unrelated text around it, split or not.)
+QUOTED_PAGE = rid(f'99{5003:016d}', 5003, 1)
+
+
+def _long_text(total, at):
+    """`total` letters of unrelated text quoting QUOTED_PAGE at each offset of `at`."""
+    rng, quoted = random.Random(5), RECORD_TEXT[QUOTED_PAGE]
+    # Not _aperiodic: over 100,000 letters it repeats stretches of the pages.
+    text = ''.join(chr(ALEF + rng.randrange(22)) for _ in range(total))
+    for a in at:
+        text = text[:a] + quoted + text[a + len(quoted):]
+    assert len(text) == total
+    return text
+
+
+def test_condition_pieces_cover_the_text_and_overlap():
+    size, overlap = pp.CONDITION_PIECE_LETTERS, pp.CONDITION_PIECE_OVERLAP
+    assert overlap >= 1_000                                # a page's match is whole in one
+    assert pp._condition_pieces(size) == [(0, size)]
+    for n in (size + 1, 2 * size - overlap, 2 * size - overlap + 1, cq.MAX_VERSION_LETTERS):
+        pieces = pp._condition_pieces(n)
+        assert pieces[0][0] == 0 and pieces[-1][1] == n
+        assert all(b - a <= size for a, b in pieces)
+        assert all(prev[1] - nxt[0] == overlap for prev, nxt in zip(pieces, pieces[1:]))
+        assert pieces[-1][1] - pieces[-1][0] > overlap
+
+
+@pytest.mark.parametrize('at', [
+    100,                                                   # the first piece
+    pp.CONDITION_PIECE_LETTERS - 150,                      # over a piece's end
+    cq.MAX_VERSION_LETTERS - 300,                          # the very end
+])
+def test_a_long_condition_text_is_searched_to_its_end(counter_index, at):
+    sys_id = QUOTED_PAGE.split('_')[0]
+    text = _long_text(cq.MAX_VERSION_LETTERS, [at])
+    found = _searcher(counter_index).search_condition(text, sys_ids=[sys_id, S1])
+    assert found.hit_record_ids == (QUOTED_PAGE,)
+    assert found.as_version_search().cut == cq.CUT_NONE
+    assert found.report['query_letters'] == cq.MAX_VERSION_LETTERS
+    # Places are the whole text's, not the piece's; the passage is one span.
+    ((_rid, spans),) = found.hit_spans
+    ((q0, q1, *_rest),) = spans
+    assert q0 <= at and q1 >= at + 300 and q1 - q0 < 400
+    assert min(w[0] for w in found.hit_windows[QUOTED_PAGE]) == 0
+    assert max(w[1] for w in found.hit_windows[QUOTED_PAGE]) == 300
+
+
+def _one_page(tmp_path, page):
+    d = str(tmp_path / 'one')
+    build_index([(rid(S1, 1, 1), page)], d, partitions=1, apply_hygiene=False)
+    clear_cache()
+    return open_index(d)
+
+
+@pytest.mark.parametrize('query, page, found', [
+    # 1,000 letters over a piece's end, the middle half unlike: either end
+    # alone is refused, the whole is accepted.
+    (lambda x: 'ת' * 9_250 + x + 'ת' * 750,
+     lambda x: 'ש' * 30 + x[:260] + 'ש' * 480 + x[740:] + 'ש' * 30, True),
+    # 40 letters ending at a piece's end: accepted only if the unlike text
+    # after them is not looked at.
+    (lambda x: 'ת' * 9_960 + x[:40] + 'ת' * 1_000,
+     lambda x: 'ש' * 50 + x[:18] + 'ש' * 4 + x[22:40] + 'ש' * 50, False),
+])
+def test_a_piece_boundary_changes_no_verdict(tmp_path, query, page, found):
+    x, wide = _aperiodic(1_000), compose('widest-40')
+    idx = _one_page(tmp_path, page(x))
+    whole, _report = search_passage(idx, query(x), wide,
+                                    record_mask=[True] * idx.n_records)
+    pieces = _searcher(idx, wide).search_condition(query(x), sys_ids=[S1])
+    assert bool(whole) is found
+    assert bool(pieces.hit_record_ids) is found
+
+
+def test_a_record_joined_from_pieces_keeps_its_places_and_passages():
+    def hit(record, q0, q1, **kw):
+        return PassageHit(record, f'r{record}', q1 - q0, 0.2, 1, [(q0, q1, 5, 5 + q1 - q0, 0.2)],
+                          float(q1 - q0), **kw)
+    a = hit(1, 100, 200, windows=((5, 105),), cores=((100, 200, 5, 105),), rule_spans=(1, 2))
+    b = hit(1, 150, 300, windows=((5, 155), (5, 105)), rule_spans=(1, 1))
+    c = hit(1, 900, 950)
+    alone = hit(2, 0, 400)
+    first, joined = pp._join_piece_hits([[a, alone], [b], [c]])
+    assert first is alone                                  # best first
+    assert [s[:2] for s in joined.spans] == [(100, 300), (900, 950)]
+    assert (joined.matched_letters, joined.score, joined.n_spans) == (250, 250.0, 2)
+    assert joined.windows == ((5, 105), (5, 155)) and joined.cores == ((100, 200, 5, 105),)
+    assert joined.rule_spans == (1, 2)
+
+
+def test_a_passage_found_by_two_pieces_is_one_hit_with_both_places(counter_index):
+    found = _searcher(counter_index).search_condition(
+        _long_text(25_000, [100, 20_000]), sys_ids=[QUOTED_PAGE.split('_')[0]])
+    assert found.hit_record_ids == (QUOTED_PAGE,)
+    ((_rid, spans),) = found.hit_spans
+    assert [round(q0, -2) for q0, *_ in spans] == [100, 20_000]
+
+
+def test_a_cut_or_a_stop_in_one_piece_is_the_whole_texts(counter_index, monkeypatch):
+    sys_ids = [QUOTED_PAGE.split('_')[0]]
+    text = _long_text(25_000, [100])        # found in the first piece
+    asked = []
+
+    def should_stop():
+        asked.append(1)
+        return len(asked) > 3                              # before the second
+    found = _searcher(counter_index).search_condition(text, sys_ids=sys_ids,
+                                                      should_stop=should_stop)
+    assert found.stopped and found.as_version_search().cut == cq.CUT_STOPPED
+    assert found.hit_record_ids == (QUOTED_PAGE,)
+    monkeypatch.setattr(pp, 'CONDITION_VERIFY_CAP', 1)
+    other = RECORD_TEXT[rid(S1, 1, 1)]      # a second candidate in the same piece
+    # In the last piece only: the first has nothing to verify.
+    text = _long_text(25_000, [])[:-1_300] + other + RECORD_TEXT[QUOTED_PAGE] + 'א' * 850
+    found = _searcher(counter_index).search_condition(text, sys_ids=[*sys_ids, S1])
+    assert found.as_version_search().cut == cq.CUT_VERIFY
+
+
+def test_evidence_of_a_long_condition_text_shows_the_passage(counter_index):
+    searcher = PassageSearcher(index=counter_index, text_fetcher=_Texts(),
+                               policy=get_preset('standard-40'), render_cap=0)
+    found = searcher.search_condition(_long_text(25_000, [20_000]), render_limit=3,
+                                      sys_ids=[QUOTED_PAGE.split('_')[0]])
+    (row,) = found.rows
+    assert RECORD_TEXT[QUOTED_PAGE][50:250] in row['source_ctx'].replace('*', '')
+
+
 def test_condition_search_never_leaves_its_mask(counter_index):
     idx = counter_index
     one = rid('99' + f'{10:016d}', 1, 1)
@@ -389,7 +519,9 @@ def test_validate_limits():
     assert {p.code for p in cq.validate(five, 1, 40)} == {'too_many_conditions'}
     short = [Condition(cq.REQ_MUST, cq.WHERE_SAME_IMAGE, ('א' * 39,))]
     assert [p.code for p in cq.validate(short, 1, 40)] == ['version_too_short']
-    huge = [Condition(cq.REQ_MUST, cq.WHERE_SAME_IMAGE, ('א' * 10_001,))]
+    longest = [Condition(cq.REQ_MUST, cq.WHERE_SAME_IMAGE, ('א' * 100_000,))]
+    assert cq.validate(longest, 1, 40) == []
+    huge = [Condition(cq.REQ_MUST, cq.WHERE_SAME_IMAGE, ('א' * (cq.MAX_VERSION_LETTERS + 1),))]
     assert [p.code for p in cq.validate(huge, 1, 40)] == ['version_too_long']
     many = [Condition(cq.REQ_MUST, cq.WHERE_SAME_IMAGE, (long_ok,) * 10)] * 3
     assert 'too_many_searches' in {p.code for p in cq.validate(many, 1, 40)}

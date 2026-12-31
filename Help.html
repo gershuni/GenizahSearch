@@ -144,6 +144,13 @@
 
 <p><strong>Cite this page</strong>, on the Browse by Shelfmark toolbar, gives a citation of the page you are reading, with its text's source. <strong>Copy Citation</strong>, at the foot of the main window, gives one of the program.</p>
 
+<p>The places of the words and lines on the images are the Friedberg Genizah Project's or were found with <a href="https://kraken.re">Kraken</a>, by Benjamin Kiessling, and two models, all under the Apache 2.0 licence:</p>
+
+<ul>
+<li><a href="https://doi.org/10.5281/zenodo.21788410">PP-OCRv6 medium</a>, by Benjamin Kiessling, read the words. Its training was funded by the European Union under grants 101132163 (ATRIUM) and 101071829 (MiDRASH).</li>
+<li><a href="https://huggingface.co/isaacmg/kraken-genizah-segmenter">The Cairo Genizah segmenter</a> of isaacmg found the lines. It was trained on pages from Ktiv, the National Library of Israel, starting from <a href="https://doi.org/10.5281/zenodo.22879549">Kiessling's general model</a>, whose training was funded under the first of these grants.</li>
+</ul>
+
 <p>The manuscripts in this Help's pictures are in the Katz Center; the University of Pennsylvania Libraries provided the photographs.</p>
 
 <h2 id="search">Search</h2>
@@ -237,7 +244,7 @@
 
 <p><strong>Title</strong> has a <strong>Fuzzy search</strong> box: with it, each word may stand anywhere in the title, in any order, in plene or defective spelling.</p>
 
-<p><strong>Catalog</strong> reads the FJMS catalogue, the PGP descriptions and the library titles, with their automatic translations unless you clear <strong>Automatic translations</strong>. <strong>Fuzzy search</strong> adds plene and defective spellings, and close spellings in Latin letters. Each result shows the catalogue text that matched and its source, and the manuscript opens with those catalogue records.</p>
+<p><strong>Catalog</strong> reads the FJMS catalogue, the PGP descriptions and the library titles, with their automatic translations unless you clear <strong>Automatic translations</strong>. <strong>Fuzzy search</strong> adds plene and defective spellings, and close spellings in Latin letters. Each result shows the catalogue text that matched and its source, and the manuscript opens with <a href="#browse"><strong>Info</strong></a> at those records, your words marked in red. Records that Info does not have are in the box <strong>Found in the catalogue records</strong>.</p>
 
 <p>In <a href="#search-settings">the search settings</a> you choose the mode the program opens with.</p>
 <h3 id="results">The results</h3>
@@ -246,7 +253,7 @@
 <p class="picture"><a href="shared/help/pictures/desktop-result-en.jpg"><img src="shared/help/pictures/desktop-result-en.jpg" alt="Results of a search, with the names of their buttons" width="720" height="310"></a></p>
 
 <ul>
-<li><strong>To read a result,</strong> double-click it or press the eye beside it: it opens in the Manuscript Viewer. The open book opens it in <a href="#browse">Browse by Shelfmark</a>.</li>
+<li><strong>To read a result,</strong> double-click it or press the eye beside it: it opens in the Manuscript Viewer. The open book opens it in <a href="#browse">Browse by Shelfmark</a>. In the viewer, the two arrows beside the shelfmark go along the shelf instead, to the previous and next shelfmark, whether or not the search found it; a button over the text then leads back to the result.</li>
 <li><strong>To filter by a column,</strong> press the funnel in its header. In <strong>Library</strong>, <strong>Shelfmark</strong>, <strong>Title</strong>, <strong>Snippet</strong> and <strong>Domain</strong> you type what to look for. <strong>Exact phrase</strong> looks for it just as you typed it; with <strong>All words</strong> or <strong>Any of the words</strong>, put spaces between words, or commas between terms of several words, such as T-S 12, ENA 2. In <strong>Printed</strong>, each press goes on to the next choice: without prints, only prints, everything.</li>
 <li><strong>Filter:</strong>, above the results, has <strong>Domains</strong> and <strong>Measurements</strong>, and also <strong>Filter Local</strong> when documents of your own are among the results.</li>
 <li>A right click on the header chooses which columns are shown.</li>
@@ -301,6 +308,10 @@
 </ul>
 <h3 id="automatic-transcriptions">The automatic transcriptions</h3>
 <p>The automatic transcription of the MiDRASH project is named <strong>MiDRASH-v0.8</strong>. <strong>MiDRASH-Dicta</strong> is a newer one: MiDRASH's, as improved by Dicta with Gemini 3.8 Flash. It is added in batches, so not every page has it yet. Both are machine readings and may contain errors: check them against the image.</p>
+
+<p>Pages that had no automatic transcription are being added gradually. They were read from the photographs by AI (Gemini 3.8 Flash), with the help of Kraken's automatic reading. Their transcription is named Dicta. Some of these transcriptions were later corrected against the photographs by other methods.</p>
+
+<p>In MiDRASH-Dicta, [..] or [....] marks letters or words that were not read: check them against the image. In MiDRASH-v0.8, […] marks a passage that was taken out because it belongs to another manuscript.</p>
 
 <ul>
 <li><strong>Getting it:</strong> in Settings, under <strong>Manage data...</strong>, install <strong>New automatic readings (MiDRASH-Dicta)</strong>. The program prepares it for searching in the background; until then, searches read MiDRASH-v0.8.</li>
@@ -495,7 +506,8 @@
 
 <ul>
 <li><strong>Pages:</strong> the arrows over the page, or the list between them.</li>
-<li><strong>Manuscripts:</strong> the arrows on both sides of the shelfmark go along the shelf.</li>
+<li><strong>Manuscripts:</strong> the arrows beside the shelfmark go along the shelf.</li>
+<li><strong>Back to the viewer:</strong> when you came from the Manuscript Viewer, this button at the top opens it again, at the same result.</li>
 <li><strong>Volumes:</strong> a manuscript with several sets of images has a list of volumes, each with its own images and text.</li>
 </ul>
 
@@ -514,7 +526,19 @@
 
 <h4>What is known about it</h4>
 
-<p><strong>Info</strong> opens the manuscript's description. The bar over the page has its catalogue records, bibliography, measurements, joins, and manuscripts that look like it. <strong>Ktiv</strong>, <strong>PGP</strong> and the library's name open it on those sites, and <strong>Website</strong> on genizahsearch.com. <strong>Parallels</strong> looks for <a href="#parallels">other copies of the page's text</a>.</p>
+<p><strong>Info</strong> opens a pane beside the text, and shows what the catalogues, the bibliography and the measurements say of the manuscript:</p>
+
+<ul>
+<li><strong>In brief</strong> has the main points of each. <strong>Catalogues</strong>, <strong>Bibliography</strong> and <strong>Measurements</strong> show all there is.</li>
+<li>For a codex that holds several works, <strong>Table of contents</strong> lists them with their pages. Press a work to see what Ktiv says of it, or <strong>Ktiv</strong> beside it to open its page there.</li>
+<li>In a long list, type a word in the box to find a record or a publication. <strong>Copy</strong> copies the list, or only what you found.</li>
+<li>A click on a domain, an author or a tag finds the other manuscripts that have it.</li>
+<li>The pane stays open from one manuscript to the next, until you press <strong>Info</strong> again. For a result of a <strong>Catalog</strong> search it opens by itself, at the record where your words were found. In a narrow window it takes the place of the image; press <strong>Image</strong> to have the image back.</li>
+</ul>
+
+<p>The Manuscript Viewer has the same pane. In both, the bar over the page has the joins and the manuscripts that look like it.</p>
+
+<p><strong>Ktiv</strong>, <strong>PGP</strong> and the library's name open it on those sites, and <strong>Website</strong> on genizahsearch.com. <strong>Search for parallels</strong> looks for <a href="#parallels">other copies of the page's text</a>.</p>
 
 <h4>Correcting and commenting</h4>
 
@@ -526,11 +550,11 @@
 
 <ol>
 <li>Go from the library to a collection, a volume and a shelfmark. The box over each list filters it. The libraries' box also takes a code, such as <code>CUL</code>, and a collection's box also finds the shelfmarks inside it.</li>
-<li>Click a shelfmark to see its image, the beginning of its text, what is known about it and its joins. <strong>Q</strong> (<strong>Quick look</strong>) shows the image over the whole window.</li>
+<li>Click a shelfmark to see its image, the beginning of its text, what is known about it and its joins. The arrows beside its shelfmark there go to the previous and next shelfmark, and on along the shelf. <strong>Q</strong> (<strong>Quick look</strong>) shows the image over the whole window.</li>
 <li><strong>Open</strong>, or <strong>Enter</strong>, opens it.</li>
 </ol>
 
-<p>The shelfmarks can be a list, a table or thumbnails, and <strong>Details</strong> hides what is beside them. In Browse, a manuscript's place on the shelf is under its title; a click on it opens the shelf there.</p>
+<p>The shelfmarks can be a list, a table or thumbnails. The thumbnails show one image of each manuscript, or, with <strong>All images</strong>, all of them side by side, with their numbers: both sides of a leaf, and every leaf. A long manuscript shows eight images, and a click on the last tile ("+42 more") shows the rest beside them. All images take longer to come. <strong>Details</strong> hides what is beside them. In Browse, a manuscript's place on the shelf is under its title; a click on it opens the shelf there.</p>
 
 <h4>Several at once</h4>
 
@@ -570,7 +594,7 @@
 <p>The tools are over the image.</p>
 
 <!-- START_IMAGE_SCALE --><!-- START_GAP_TOOL --><p class="picture">
-<a href="shared/help/pictures/desktop-tools-en.jpg"><img src="shared/help/pictures/desktop-tools-en.jpg" alt="The buttons over the image, each with its name" width="720" height="619"></a>
+<a href="shared/help/pictures/desktop-tools-en.jpg"><img src="shared/help/pictures/desktop-tools-en.jpg" alt="The buttons over the image, each with its name" width="720" height="624"></a>
 
 </p><!-- END_GAP_TOOL --><!-- END_IMAGE_SCALE -->
 
@@ -579,7 +603,7 @@
 <li><strong>Zoom:</strong> the <strong>+</strong> and <strong>−</strong> buttons, or <strong>Ctrl</strong> and the mouse wheel. Drag to move the image.</li>
 <li><strong>Turning:</strong> two buttons turn it by a quarter. To straighten a tilted fragment, use the slider in <strong>Image adjustments</strong>; the arrow keys move it one degree at a time.</li>
 <li><strong>Faded ink:</strong> in <strong>Image adjustments</strong>, try <strong>Contrast</strong>, <strong>Brightness</strong>, <strong>Gamma</strong> and <strong>Invert Colors</strong>. <strong>Reset Image</strong> undoes them all.</li>
-<li><strong>More room:</strong> <strong>Fullscreen</strong> gives the screen to the image, and <strong>Hide Image</strong> gives the width to the text. A button over the text brings the image back.</li>
+<li><strong>More room:</strong> <strong>Fullscreen</strong> gives the screen to the image. In the bar over the page, <strong>Text</strong>, <strong>Info</strong> and <strong>Image</strong> each show or hide one part, and the others take its room. The Manuscript Viewer has the same three.</li>
 <li><strong>A copy:</strong> right-click the image for <strong>Copy Image</strong> and <strong>Save Image As...</strong></li>
 </ul>
 <h3 id="words">Words on the image</h3>
@@ -594,6 +618,14 @@
 </ul>
 
 <p>The Manuscript Viewer, <strong>All pages</strong> and the Reading Desk have this too. It needs <strong>Word places on the images</strong>, which you download in Settings, under <strong>Manage data...</strong></p>
+<!-- START_READING_DIFFERENCES -->
+<h3 id="differences">Where the readings differ</h3>
+<p>A computer has read most pages more than once: MiDRASH-v0.8, MiDRASH-Dicta and Kraken. <strong>Where the readings differ</strong>, over the text, underlines each word of the transcription on show that none of the others has. A coloured space between two words is a place where all the others have one more word.</p>
+
+<p>Click a marked word to see, in a line under the text, the word on the photograph and in each reading, with the letters that differ in colour. The arrows there go to the previous and the next marked word. From the keyboard, <strong>Tab</strong> into the text and press <strong>Enter</strong>; <strong>Esc</strong> closes the line. The same button, or the crossed-out eye in that line, turns the marks off.</p>
+
+<p>A mark says that the word is worth checking on the image, not that it is wrong. The button is there only over an automatic transcription, on a page that Kraken has read too.</p>
+<!-- END_READING_DIFFERENCES -->
 <!-- START_IMAGE_SCALE -->
 <h3 id="measure">Measuring</h3>
 <p>Where the size of the photograph is known, the image has a scale bar, and <strong>Measure</strong>, among the image's tools, measures on it.</p>
@@ -622,7 +654,7 @@
 <li>Type words under <strong>Do these words fit?</strong> to see them over the gap, as wide as this scribe would write them, and whether they fit.</li>
 </ol>
 
-<p class="picture"><a href="shared/help/pictures/desktop-gap-en.jpg"><img src="shared/help/pictures/desktop-gap-en.jpg" alt="A hole in a page: about how many letters it held, and a word laid over it" width="720" height="619"></a></p>
+<p class="picture"><a href="shared/help/pictures/desktop-gap-en.jpg"><img src="shared/help/pictures/desktop-gap-en.jpg" alt="A hole in a page: about how many letters it held, and a word laid over it" width="720" height="624"></a></p>
 
 <p>The measure is the scribe's own writing on that page. Where its words are not known, you first mark some clear writing and type what it says. <strong>Measure by other writing</strong> does this on any page, for example for a second hand.</p>
 
@@ -672,7 +704,7 @@
 <p>Parallels Search takes a whole text, such as a piyyut, a prayer or a passage of a commentary, and finds the manuscripts that share a part of it: other copies of the work, and works that quote it. For a few words, use <a href="#search">Search</a>.</p>
 
 <ol>
-<li>Paste the text into the box, or press <strong>Load Text File</strong>. While you read a manuscript in Browse, <strong>Parallels</strong> brings its text here.</li>
+<li>Paste the text into the box, or press <strong>Load Text File</strong>. While you read a manuscript in Browse, <strong>Search for parallels</strong> brings its text here.</li>
 <li>Start the search. The settings as they stand suit most texts. <strong>Ctrl+Enter</strong> in the text does the same as <strong>Search</strong>.</li>
 <li>Go down <a href="#parallels-results">the results</a> from the top: the best matches come first. Open one to see your text and the manuscript's side by side.</li>
 </ol>
@@ -814,7 +846,7 @@
 
 <p>What was set aside is not lost: it stands in groups of its own under the main results, such as <strong>Filtered</strong> and <strong>Excluded</strong>.</p>
 
-<p class="picture"><a href="shared/help/pictures/desktop-parallel-en.jpg"><img src="shared/help/pictures/desktop-parallel-en.jpg" alt="A result: your text and the manuscript&#x27;s, with what they share marked" width="695" height="464"></a></p>
+<p class="picture"><a href="shared/help/pictures/desktop-parallel-en.jpg"><img src="shared/help/pictures/desktop-parallel-en.jpg" alt="A result: your text and the manuscript&#x27;s, with what they share marked" width="720" height="425"></a></p>
 
 <p>In letter-level search the score is the number of letters the two texts share, so a longer match stands higher. In chunk search it says how well the chunks matched. Scores of one method cannot be compared with those of the other.</p>
 
@@ -991,6 +1023,7 @@ A right click shows all that can be done with it: open it in Browse, see its cat
 <li><strong>Corrected readings</strong> show what a reader changed in the automatic reading: the words taken out are struck through in red, and the new ones are green. <strong>Side by side</strong> shows the two readings in full. <strong>Mark the changes</strong> takes the marks off and puts them back.</li>
 <li><strong>Joins</strong> are fragments that readers joined, and the puzzles they published.</li>
 <li><strong>Notes</strong> are comments on manuscript pages that their writers left open to all.</li>
+<li>Beside an item is the manuscript it is about. <strong>Text</strong>, <strong>Info</strong> and <strong>Image</strong>, over it, choose what you see of it: the text of the page, what is known about the manuscript, or its image. Your choice stays for the next items.</li>
 <li><strong>Open in Browse</strong> goes to the manuscript, at the image the item is about. <strong>Copy link</strong> copies the item's address on the website, and <strong>How to cite</strong> gives a citation of a question or a finding.</li>
 </ul>
 
@@ -1298,6 +1331,13 @@ A right click shows all that can be done with it: open it in Browse, see its cat
 
 <p><strong>צטט דף זה</strong>, בסרגל הכלים של עיון לפי מספר מדף, נותן הפניה לעמוד שאתם קוראים, עם מקור הטקסט שלו. <strong>העתק ציטוט</strong>, בתחתית החלון הראשי, נותן הפניה לתוכנה.</p>
 
+<p>מקומות המילים והשורות בתמונות הם של פרויקט הגניזה ע״ש פרידברג, או שנמצאו בעזרת <a href="https://kraken.re">Kraken</a> של Benjamin Kiessling ושני מודלים, כולם ברישיון Apache 2.0:</p>
+
+<ul>
+<li><a href="https://doi.org/10.5281/zenodo.21788410">PP-OCRv6 medium</a> של Benjamin Kiessling קרא את המילים. האימון שלו מומן בידי האיחוד האירופי, במענקים 101132163 ‏(ATRIUM) ו-101071829 ‏(MiDRASH).</li>
+<li><a href="https://huggingface.co/isaacmg/kraken-genizah-segmenter">המודל לזיהוי שורות בכתבי הגניזה הקהירית</a> של isaacmg מצא את השורות. הוא אומן על דפים מאתר ״כתיב״ של הספרייה הלאומית, על בסיס <a href="https://doi.org/10.5281/zenodo.22879549">המודל הכללי של Kiessling</a>, שאימונו מומן במענק הראשון.</li>
+</ul>
+
 <p>כתבי היד שבתמונות של העזרה הזאת נמצאים במרכז כ״ץ; התצלומים באדיבות ספריות אוניברסיטת פנסילווניה.</p>
 
 <h2 id="search">חיפוש</h2>
@@ -1361,7 +1401,7 @@ A right click shows all that can be done with it: open it in Browse, see its cat
 
 <p>במצב <strong>כותרת</strong> יש תיבת סימון <strong>חיפוש מקורב</strong>: כשהיא מסומנת, כל מילה יכולה להופיע בכל מקום בכותרת, בכל סדר, בכתיב מלא או חסר.</p>
 
-<p>במצב <strong>קטלוג</strong> מחפשים בקטלוג FJMS, בתיאורי PGP ובכותרות הספריות, וגם בתרגומים האוטומטיים שלהם, אלא אם הסרתם את הסימון מ<strong>תרגומים אוטומטיים</strong>. <strong>חיפוש מקורב</strong> מוסיף כתיב מלא וחסר, וכתיב קרוב באותיות לטיניות. כל תוצאה מציגה את הטקסט מהקטלוג שבו נמצאה ההתאמה ואת מקורו, וכתב היד נפתח עם רשומות הקטלוג האלה.</p>
+<p>במצב <strong>קטלוג</strong> מחפשים בקטלוג FJMS, בתיאורי PGP ובכותרות הספריות, וגם בתרגומים האוטומטיים שלהם, אלא אם הסרתם את הסימון מ<strong>תרגומים אוטומטיים</strong>. <strong>חיפוש מקורב</strong> מוסיף כתיב מלא וחסר, וכתיב קרוב באותיות לטיניות. כל תוצאה מציגה את הטקסט מהקטלוג שבו נמצאה ההתאמה ואת מקורו, וכתב היד נפתח עם החלונית <a href="#browse"><strong>מידע</strong></a>, ברשומות האלה, והמילים מסומנות בהן באדום. רשומות שאינן בחלונית מופיעות בתיבה <strong>נמצא ברשומות הקטלוג</strong>.</p>
 
 <p>ב<a href="#search-settings">הגדרות החיפוש</a> בוחרים באיזה מצב נפתחת התוכנה.</p>
 <h3 id="results">התוצאות</h3>
@@ -1370,7 +1410,7 @@ A right click shows all that can be done with it: open it in Browse, see its cat
 <p class="picture"><a href="shared/help/pictures/desktop-result-he.jpg"><img src="shared/help/pictures/desktop-result-he.jpg" alt="תוצאות של חיפוש, ושמות הכפתורים שלהן" width="720" height="310"></a></p>
 
 <ul>
-<li><strong>כדי לקרוא תוצאה,</strong> לחצו עליה לחיצה כפולה, או לחצו על העין שלידה: היא נפתחת במציג כתבי היד. הספר הפתוח פותח אותה ב<a href="#browse">עיון לפי מספר מדף</a>.</li>
+<li><strong>כדי לקרוא תוצאה,</strong> לחצו עליה לחיצה כפולה, או לחצו על העין שלידה: היא נפתחת במציג כתבי היד. הספר הפתוח פותח אותה ב<a href="#browse">עיון לפי מספר מדף</a>. במציג, שני החצים שליד מספר המדף עוברים על המדף עצמו, אל מספר המדף הקודם והבא, גם אם החיפוש לא מצא אותו; כפתור שמעל הטקסט מחזיר אתכם אל התוצאה.</li>
 <li><strong>כדי לסנן לפי עמודה,</strong> לחצו על המשפך שבכותרת שלה. ב<strong>ספרייה</strong>, ב<strong>מספר מדף</strong>, ב<strong>כותרת</strong>, ב<strong>קטע</strong> וב<strong>תחום</strong> מקלידים מה לחפש. <strong>ביטוי מדויק</strong> מחפש אותו בדיוק כפי שהקלדתם; ב<strong>כל המילים</strong> או ב<strong>אחת המילים</strong> שימו רווח בין מילים, או פסיק בין מונחים של כמה מילים, כמו T-S 12, ENA 2. ב<strong>דפוס</strong> כל לחיצה עוברת לבחירה הבאה: בלי דפוסים, דפוסים בלבד, הכול.</li>
 <li>בשורת <strong>סינון:</strong>, מעל התוצאות, נמצאים <strong>תחומים</strong> ו<strong>מידות</strong>, וגם <strong>סנן מקומי</strong> כשיש בתוצאות מסמכים שלכם.</li>
 <li>לחיצה ימנית על כותרות העמודות בוחרת אילו עמודות מוצגות.</li>
@@ -1425,6 +1465,10 @@ A right click shows all that can be done with it: open it in Browse, see its cat
 </ul>
 <h3 id="automatic-transcriptions">התעתיקים האוטומטיים</h3>
 <p>התעתיק האוטומטי של פרויקט מדרש נקרא <strong>MiDRASH-v0.8</strong>. לצדו יש תעתיק חדש יותר, <strong>MiDRASH-Dicta</strong>: התעתיק של מדרש בשיפורים של דיקטה באמצעות Gemini 3.8 Flash. הוא נוסף במקבצים, ולכן עדיין אינו קיים לכל עמוד. שניהם קריאה של מחשב ועלולות להיות בהם טעויות: בדקו אותם מול התמונה.</p>
+
+<p>עמודים שלא היה להם תעתיק אוטומטי נוספים בהדרגה. הם נקראו מן התצלום על ידי בינה מלאכותית (Gemini 3.8 Flash), בעזרת תעתיק אוטומטי של Kraken. שם התעתיק הוא Dicta. חלק מהתעתיקים האלה תוקנו אחר כך מול התצלומים בשיטות נוספות.</p>
+
+<p>ב־MiDRASH-Dicta, הסימן [..] או [....] מציין אותיות או מילים שלא נקראו, וכדאי לבדוק אותן מול התמונה. ב־MiDRASH-v0.8, הסימן […] מציין קטע טקסט שהוסר כי הוא שייך לכתב יד אחר.</p>
 
 <ul>
 <li><strong>התקנה:</strong> בהגדרות, תחת <strong>ניהול נתונים...</strong>, התקינו את <strong>תעתיקים אוטומטיים חדשים (MiDRASH-Dicta)</strong>. התוכנה מכינה אותם לחיפוש ברקע; עד אז מחפשים ב-MiDRASH-v0.8.</li>
@@ -1586,7 +1630,8 @@ A right click shows all that can be done with it: open it in Browse, see its cat
 
 <ul>
 <li><strong>עמודים:</strong> החצים שמעל העמוד, או הרשימה שביניהם.</li>
-<li><strong>כתבי יד:</strong> החצים משני צידי מספר המדף עוברים לפי סדר המדף.</li>
+<li><strong>כתבי יד:</strong> החצים שליד מספר המדף עוברים לפי סדר המדף.</li>
+<li><strong>חזרה למציג כתבי היד:</strong> אם הגעתם מן המציג, הכפתור הזה שלמעלה פותח אותו שוב, באותה תוצאה.</li>
 <li><strong>כרכים:</strong> לכתב יד שיש לו כמה סדרות של תמונות יש רשימת כרכים, ולכל כרך התמונות והטקסט שלו.</li>
 </ul>
 
@@ -1605,7 +1650,19 @@ A right click shows all that can be done with it: open it in Browse, see its cat
 
 <h4>מה ידוע על כתב היד</h4>
 
-<p><strong>מידע</strong> פותח את התיאור של כתב היד. בסרגל שמעל העמוד נמצאים הרשומות הקטלוגיות, הביבליוגרפיה, המידות, הצירופים וכתבי יד הדומים לו למראה. <strong>כתיב</strong>, <strong>PGP</strong> ושם הספרייה פותחים אותו באתרים האלה, ו<strong>אתר</strong> ב-genizahsearch.com. <strong>מקבילות</strong> מחפש <a href="#parallels">עדים נוספים לטקסט של העמוד</a>.</p>
+<p><strong>מידע</strong> פותח חלונית לצד הטקסט, ובה מה שידוע על כתב היד מן הקטלוגים, מן הביבליוגרפיה ומן המדידות:</p>
+
+<ul>
+<li><strong>בקצרה</strong> מציג את עיקרי הדברים. <strong>קטלוגים</strong>, <strong>ביבליוגרפיה</strong> ו<strong>מידות</strong> מציגים את הכול.</li>
+<li>בקובץ ובו כמה חיבורים, <strong>תוכן העניינים</strong> מונה אותם ואת העמודים של כל אחד. לחיצה על חיבור מציגה מה כתוב עליו בכתיב, והקישור <strong>כתיב</strong> שלידו פותח את הדף שלו שם.</li>
+<li>ברשימה ארוכה, הקלידו מילה בתיבה כדי למצוא רשומה או פרסום. <strong>העתק</strong> מעתיק את הרשימה, או רק את מה שמצאתם.</li>
+<li>לחיצה על תחום, על מחבר או על תגית מוצאת את כתבי היד האחרים שיש להם אותם.</li>
+<li>החלונית נשארת פתוחה במעבר מכתב יד לכתב יד, עד שלוחצים שוב על <strong>מידע</strong>. בתוצאות של חיפוש <strong>קטלוג</strong> היא נפתחת מעצמה, ברשומה שבה נמצאו המילים. בחלון צר היא באה במקום התמונה; לחצו על <strong>תמונה</strong> כדי להחזיר אותה.</li>
+</ul>
+
+<p>אותה חלונית נמצאת גם במציג כתבי היד. בשני המקומות, בסרגל שמעל העמוד נמצאים הצירופים ומספרי מדף דומים לפי אלגוריתם דמיון חזותי.</p>
+
+<p><strong>כתיב</strong>, <strong>PGP</strong> ושם הספרייה פותחים אותו באתרים האלה, ו<strong>אתר</strong> ב-genizahsearch.com. <strong>חפש מקבילות</strong> מחפש <a href="#parallels">עדים נוספים לטקסט של העמוד</a>.</p>
 
 <h4>תיקונים והערות</h4>
 
@@ -1617,11 +1674,11 @@ A right click shows all that can be done with it: open it in Browse, see its cat
 
 <ol>
 <li>עברו מן הספרייה אל אוסף, אל כרך ואל מספר מדף. התיבה שמעל כל רשימה מסננת אותה. התיבה של הספריות מקבלת גם קוד, כמו <code>CUL</code>, והתיבה של אוסף מוצאת גם את מספרי המדף שבתוכו.</li>
-<li>לחצו על מספר מדף כדי לראות את התמונה, את תחילת הטקסט, מה ידוע על כתב היד ואת הצירופים שלו. <strong>Q</strong> (<strong>מבט מהיר</strong>) מציג את התמונה על כל החלון.</li>
+<li>לחצו על מספר מדף כדי לראות את התמונה, את תחילת הטקסט, מה ידוע על כתב היד ואת הצירופים שלו. החצים שליד מספר המדף שם עוברים למספר המדף הקודם והבא, וממשיכים הלאה לאורך המדף. <strong>Q</strong> (<strong>מבט מהיר</strong>) מציג את התמונה על כל החלון.</li>
 <li><strong>פתח</strong>, או <strong>Enter</strong>, פותח אותו.</li>
 </ol>
 
-<p>את מספרי המדף אפשר לראות כרשימה, כטבלה או בתמונות ממוזערות, ו<strong>פרטים</strong> מסתיר את מה שלצידם. בעיון, מקומו של כתב היד על המדף מופיע מתחת לכותרת שלו; לחיצה עליו פותחת את המדף שם.</p>
+<p>את מספרי המדף אפשר לראות כרשימה, כטבלה או בתמונות ממוזערות. התמונות הממוזערות מציגות תמונה אחת מכל כתב יד, או, עם <strong>כל התמונות</strong>, את כולן זו לצד זו עם מספריהן: שני צידי הדף, וכל הדפים. מכתב יד ארוך מוצגות שמונה תמונות, ולחיצה על המשבצת האחרונה ("עוד 42") מציגה לצידן גם את השאר. כל התמונות נטענות לאט יותר. <strong>פרטים</strong> מסתיר את מה שלצידם. בעיון, מקומו של כתב היד על המדף מופיע מתחת לכותרת שלו; לחיצה עליו פותחת את המדף שם.</p>
 
 <h4>כמה בבת אחת</h4>
 
@@ -1655,7 +1712,7 @@ A right click shows all that can be done with it: open it in Browse, see its cat
 <li><strong>הגדלה:</strong> הכפתורים <strong>+</strong> ו-<strong>−</strong>, או <strong>Ctrl</strong> וגלגלת העכבר. גררו כדי להזיז את התמונה.</li>
 <li><strong>סיבוב:</strong> שני כפתורים מסובבים אותה ברבע סיבוב. כדי ליישר קטע נטוי, השתמשו בפס שב<strong>כוונון תמונה</strong>; מקשי החצים מזיזים אותו מעלה אחת בכל פעם.</li>
 <li><strong>דיו דהויה:</strong> ב<strong>כוונון תמונה</strong>, נסו את <strong>ניגודיות</strong>, <strong>בהירות</strong>, <strong>גמא</strong> ו<strong>הפוך צבעים</strong>. <strong>איפוס תמונה</strong> מבטל את כולם.</li>
-<li><strong>עוד מקום:</strong> <strong>מסך מלא</strong> נותן את המסך לתמונה, ו<strong>הסתר תמונה</strong> נותן את הרוחב לטקסט. כפתור מעל הטקסט מחזיר את התמונה.</li>
+<li><strong>עוד מקום:</strong> <strong>מסך מלא</strong> נותן את המסך לתמונה. בסרגל שמעל העמוד, <strong>טקסט</strong>, <strong>מידע</strong> ו<strong>תמונה</strong> מציגים או מסתירים כל אחד חלק אחד, והאחרים מקבלים את מקומו. שלושתם נמצאים גם במציג כתבי היד.</li>
 <li><strong>עותק:</strong> לחיצה ימנית על התמונה מציעה <strong>העתק תמונה</strong> ו<strong>שמור תמונה בשם...</strong></li>
 </ul>
 <h3 id="words">מילים בתמונה</h3>
@@ -1670,6 +1727,14 @@ A right click shows all that can be done with it: open it in Browse, see its cat
 </ul>
 
 <p>כל זה נמצא גם במציג כתבי היד, תחת <strong>כל העמודים</strong> ובשולחן העיון. לשם כך צריך את <strong>מיקומי המילים בתמונות</strong>, שמורידים בהגדרות, תחת <strong>ניהול נתונים...</strong></p>
+<!-- START_READING_DIFFERENCES -->
+<h3 id="differences">הבדלים בין התעתיקים</h3>
+<p>רוב העמודים נקראו במחשב יותר מפעם אחת: MiDRASH-v0.8, ‏MiDRASH-Dicta ו-Kraken. הכפתור <strong>הבדלים בין התעתיקים</strong>, מעל הטקסט, מסמן בקו כל מילה בתעתיק המוצג שאינה באף אחד מן האחרים. רווח צבוע בין שתי מילים הוא מקום שבו בכל האחרים יש מילה נוספת.</p>
+
+<p>לחיצה על מילה מסומנת מציגה, בשורה שמתחת לטקסט, את המילה בתצלום ובכל אחד מן התעתיקים, והאותיות השונות צבועות. החצים שם עוברים אל המילה המסומנת הקודמת ואל הבאה. במקלדת, עברו אל הטקסט ב-<strong>Tab</strong> והקישו <strong>Enter</strong>; ‏<strong>Esc</strong> סוגר את השורה. אותו כפתור, או העין המחוקה שבשורה, מכבה את הסימון.</p>
+
+<p>הסימון אומר שכדאי לבדוק את המילה בתמונה, ולא שהיא שגויה. הכפתור מופיע רק מעל תעתיק אוטומטי, ובעמוד שגם Kraken קרא.</p>
+<!-- END_READING_DIFFERENCES -->
 <!-- START_IMAGE_SCALE -->
 <h3 id="measure">מדידה</h3>
 <p>כשגודל התצלום ידוע, יש על התמונה סרגל קנה מידה, ו<strong>מדידה</strong>, בין כלי התמונה, מודדת לפיו.</p>
@@ -1748,7 +1813,7 @@ A right click shows all that can be done with it: open it in Browse, see its cat
 <p>חיפוש מקבילות מקבל טקסט שלם, כמו פיוט, תפילה או קטע מפירוש, ומוצא את כתבי היד שיש בהם חלק ממנו: עדים נוספים של החיבור, וחיבורים שמצטטים אותו. למילים אחדות השתמשו ב<a href="#search">חיפוש</a>.</p>
 
 <ol>
-<li>הדביקו את הטקסט בתיבה, או לחצו על <strong>טען קובץ טקסט</strong>. כשאתם קוראים כתב יד בעיון, <strong>מקבילות</strong> מביא לכאן את הטקסט שלו.</li>
+<li>הדביקו את הטקסט בתיבה, או לחצו על <strong>טען קובץ טקסט</strong>. כשאתם קוראים כתב יד בעיון, <strong>חפש מקבילות</strong> מביא לכאן את הטקסט שלו.</li>
 <li>הפעילו את החיפוש. ההגדרות כפי שהן מתאימות לרוב הטקסטים. <strong>⁦Ctrl+Enter⁩</strong> בתוך הטקסט פועל כמו <strong>חפש</strong>.</li>
 <li>עברו על <a href="#parallels-results">התוצאות</a> מראש הרשימה: ההתאמות הטובות ביותר מופיעות ראשונות. פתחו תוצאה כדי לראות את הטקסט שלכם ואת כתב היד זה לצד זה.</li>
 </ol>
@@ -1890,7 +1955,7 @@ A right click shows all that can be done with it: open it in Browse, see its cat
 
 <p>מה שיצא מן התוצאות לא אבד: הוא נמצא בקבוצות משלו מתחת לתוצאות הראשיות, כמו <strong>מסוננים</strong> ו<strong>מוחרגים</strong>.</p>
 
-<p class="picture"><a href="shared/help/pictures/desktop-parallel-he.jpg"><img src="shared/help/pictures/desktop-parallel-he.jpg" alt="תוצאה: הטקסט שלכם והטקסט של כתב היד, והמשותף לשניהם מסומן" width="695" height="464"></a></p>
+<p class="picture"><a href="shared/help/pictures/desktop-parallel-he.jpg"><img src="shared/help/pictures/desktop-parallel-he.jpg" alt="תוצאה: הטקסט שלכם והטקסט של כתב היד, והמשותף לשניהם מסומן" width="720" height="425"></a></p>
 
 <p>בחיפוש ברמת האות הציון הוא מספר האותיות המשותפות לשני הטקסטים, ולכן התאמה ארוכה יותר עומדת גבוה יותר. בחיפוש מקטעים הוא אומר עד כמה המקטעים התאימו. אי אפשר להשוות ציונים של שיטה אחת לציונים של האחרת.</p>
 
@@ -2055,6 +2120,7 @@ A right click shows all that can be done with it: open it in Browse, see its cat
 <li><strong>תיקוני קריאה</strong> מראים מה שינה קורא בקריאה האוטומטית: המילים שהוצאו מסומנות באדום עם קו חוצה, והחדשות בירוק. <strong>זה לצד זה</strong> מציג את שתי הקריאות במלואן. <strong>סימון השינויים</strong> מסיר את הסימון ומחזיר אותו.</li>
 <li><strong>צירופים</strong> הם קטעים שקוראים צירפו, ופאזלים שפרסמו.</li>
 <li><strong>הערות</strong> הן מה שכתבו קוראים על עמודים של כתבי יד והשאירו פתוח לכולם.</li>
+<li>ליד הפריט מופיע כתב היד שהוא עוסק בו. <strong>טקסט</strong>, <strong>מידע</strong> ו<strong>תמונה</strong>, שמעליו, קובעים מה רואים ממנו: את הטקסט של העמוד, את מה שידוע על כתב היד או את תמונתו. הבחירה נשמרת גם לפריטים הבאים.</li>
 <li><strong>פתיחה בעיון</strong> עוברת אל כתב היד, בתמונה שהפריט עוסק בה. <strong>העתקת קישור</strong> מעתיקה את כתובת הפריט באתר, ו<strong>כיצד לצטט</strong> נותן הפניה לשאלה או לתגלית.</li>
 </ul>
 

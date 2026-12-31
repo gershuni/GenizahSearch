@@ -53,8 +53,10 @@ from shared.browse_map_utils import (
     LIBRARY_CODES, get_library_display, sanitize_library_codes,
     library_codes_with_manuscripts,
 )
+from shared import text_corrections
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 from shared.results_count import results_text
+from shared.same_manuscript import both_records
 from shared.composition_windows import chunk_notice_message, is_warning as chunk_notice_is_warning
 
 # --- Multi-witness letter-level search ------------------------------------
@@ -518,7 +520,7 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
             return {}
         if raw.get('version') != _PARALLELS_ACTIVE_TAB_VERSION:
             return {}
-        return raw
+        return text_corrections.without_corrected(raw, 'results', 'filtered_results')
 
     def _persist_active_snapshot() -> None:
         tab = _get_tab_storage()
@@ -526,7 +528,7 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
             return
         try:
             tab[_PARALLELS_ACTIVE_TAB_KEY] = {
-                'version': _PARALLELS_ACTIVE_TAB_VERSION,
+                'version': _PARALLELS_ACTIVE_TAB_VERSION, 'corrections': text_corrections.stamp(),
                 'results': _compact_result_rows(p_state.results[:500]),
                 'filtered_results': _compact_result_rows((p_state.filtered_results or [])[:500]),
                 # True pre-truncation sizes (PR #325 review): the [:500] cap
@@ -782,11 +784,13 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
             pass  # Snapshot restore failed; page falls back to empty
     else:
         # safe_user_get guards bootstrap reads.
-        _legacy_results = _safe_get('parallels_results')
+        _fallback = text_corrections.without_corrected(
+            {k: _safe_get('parallels_' + k) for k in ('results', 'filtered', 'corrections')}, 'results', 'filtered')
+        _legacy_results = _fallback['results']
         if _legacy_results is not None:
             try:
                 p_state.results = _legacy_results or []
-                _legacy_filtered = _safe_get('parallels_filtered', []) or []
+                _legacy_filtered = _fallback['filtered'] or []
                 # Fold the legacy parallels_source_text storage key into the
                 # per-session export meta so the API export handlers read source_text from
                 # the canonical export payload.
@@ -2069,7 +2073,7 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
 
                             p_text_filter_input = ui.input(
                                 placeholder=tr('Add term'),
-                            ).classes('flex-grow').props('outlined dense').on(
+                            ).classes('flex-grow').props('outlined dense enterkeyhint=done').on(
                                 'keydown.enter', lambda e: _add_p_text_term()
                             )
                             _filter_refs['text_input'] = p_text_filter_input
@@ -3404,11 +3408,11 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
                         tr('Auto-expand stopped: witness cap reached.'),
                         type='info')
                     break
-                already = {w.get('sys_id') for w in p_state.witnesses
-                           if w.get('sys_id')}
+                already = both_records([w['sys_id'] for w in p_state.witnesses if w.get('sys_id')]
+                                       + list(p_state.excluded_manuscript_ids))
                 candidates = []
                 for sid in _ranked_sys_ids(p_state.results):
-                    if sid in already or sid in p_state.excluded_manuscript_ids:
+                    if sid in already:
                         continue
                     candidates.append(sid)
                     if len(candidates) >= top_k:
@@ -3560,8 +3564,8 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
             rows = _filter_parallels_by_domain(rows)
             filtered = _filter_parallels_by_domain(filtered) if filtered else filtered
         if p_state.excluded_manuscript_ids:
-            rows = [r for r in rows
-                    if _row_sys_id(r) not in p_state.excluded_manuscript_ids]
+            left_out = both_records(p_state.excluded_manuscript_ids)
+            rows = [r for r in rows if _row_sys_id(r) not in left_out]
         return rows, filtered
 
     def _row_sys_id(row: dict):
@@ -4529,7 +4533,7 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
         if index >= len(history):
             return
         entry = history[index]
-        state_snapshot = entry.get('state', {})
+        state_snapshot = text_corrections.without_corrected(entry.get('state') or {}, 'results', 'filtered_results')
         params = entry.get('params', {})
 
         # Restore source text
@@ -5401,8 +5405,8 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
                 # legacy bootstrap folds it into its meta, so the
                 # mixed-pair rule in _same_parallels_search can VERIFY
                 # same-search instead of trusting source_text.
-                safe_user_set('parallels_results_fingerprint',
-                              _search_fingerprint)
+                safe_user_set('parallels_results_fingerprint', _search_fingerprint)
+                safe_user_set('parallels_corrections', text_corrections.stamp())
                 # Mirror the config beside the rows
                 # and identity, so the legacy bootstrap restores controls
                 # too, not only in the tab that searched.
@@ -6009,9 +6013,10 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
         # Separate per-manuscript excluded groups from main results
         excluded_ms_groups = []
         visible_groups = []
+        left_out = both_records(p_state.excluded_manuscript_ids)
         for group_key, group_data in sorted_groups:
             sid = group_data.get('sys_id')
-            if sid and sid in p_state.excluded_manuscript_ids:
+            if sid and sid in left_out:
                 excluded_ms_groups.append((group_key, group_data))
             else:
                 visible_groups.append((group_key, group_data))
@@ -6118,15 +6123,15 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
                             'border-bottom: 1px solid var(--border-light);'
                         ):
                             label_parts = [group_data['shelfmark']]
-                            if sid == p_state.auto_excluded_source_id:
+                            if sid in both_records([p_state.auto_excluded_source_id]):
                                 label_parts.append(f"({tr('Source manuscript')})")
                             ui.label(' '.join(label_parts)).classes('text-sm').style(
                                 'color: var(--text-secondary);'
                             )
                             # Restore button
                             def _restore_manuscript(restore_sid=sid):
-                                p_state.excluded_manuscript_ids.discard(restore_sid)
-                                if restore_sid == p_state.auto_excluded_source_id:
+                                p_state.excluded_manuscript_ids -= both_records([restore_sid])
+                                if p_state.auto_excluded_source_id in both_records([restore_sid]):
                                     p_state.auto_excluded_source_id = None
                                 persist_value('parallels_excluded_manuscript_ids', list(p_state.excluded_manuscript_ids))
                                 _update_p_chip_bar()
@@ -6284,7 +6289,7 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
                             # Re-render results with exclusion applied
                             _rerender_with_exclusions()
 
-                        is_auto_excluded = sys_id == p_state.auto_excluded_source_id
+                        is_auto_excluded = bool(sys_id) and sys_id in both_records([p_state.auto_excluded_source_id])
                         excl_tooltip = tr('Source manuscript') if is_auto_excluded else tr('Exclude this manuscript')
                         ui.button(
                             icon='remove_circle_outline',

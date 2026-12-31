@@ -31,14 +31,16 @@ Now:
   wait their turn for the lock. A page turn while one waits neither drops it nor moves it to the
   editor of another page.
 - A page is the same page only in the same volume: page 1 of one volume is not page 1 of another.
-- Start over leaves Browse altogether, so it waits: every edit not yet written (`edits_to_keep`:
-  the editor's unsaved text, and those in `state.unkept`) is kept first, and a failure keeps the
-  reader where they are.
+- Start over leaves Browse altogether, and signing out loads it again without the account, so both
+  wait (`keep_all`): every edit not yet written (`edits_to_keep`: the editor's unsaved text, and
+  those in `state.unkept`) is kept first, and a failure keeps the reader where they are. The editor
+  stays open meanwhile: what is typed while one is being written is kept too, before they leave.
 
 Nothing here touches the UI: `web/pages/browse.py` wires it in and says what happened.
 """
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 from typing import Any, Callable, Optional, Tuple
 
@@ -134,7 +136,7 @@ def held_edit(state) -> Optional[HeldEdit]:
 
 
 def edits_to_keep(state) -> list:
-    """Before the reader leaves Browse (Start over): every edit not yet written, each as a
+    """Before the reader leaves Browse (`keep_all`): every edit not yet written, each as a
     `HeldEdit` of its own page: those that could not be kept (`state.unkept`), then the editor's,
     when it holds unsaved text. An editor with no page bound yet is bound to the page on screen,
     unless a page is loading."""
@@ -149,8 +151,10 @@ def edits_to_keep(state) -> list:
 
 
 def has_unsaved_edit(state, page: EditedPage) -> bool:
-    """The editor holds text that is neither what editing began with nor what the draft holds."""
-    return (state.edit_text, state.edit_notes) != (page.saved if page.saved is not None else page.start)
+    """The editor holds text that is neither what editing began with, nor what the draft holds, nor what was
+    submitted."""
+    return (state.edit_text, state.edit_notes) not in (page.saved if page.saved is not None else page.start,
+                                                       page.submitted)
 
 
 def _open_on(state, kept: HeldEdit) -> None:
@@ -254,3 +258,24 @@ async def keep_draft(kept: HeldEdit, *, lock, io_bound, author_id, client, creat
             return 'failed', result['error']
         page.note_saved(text, (result.get('correction') or {}).get('id'))
         return 'kept', result
+
+
+async def keep_all(state, *, io_bound, author_id, client, create, update):
+    """Keep every edit not yet written as its page's draft, before the reader leaves Browse. (True, None), or
+    (False, reason) at the first that could not be kept. A write under way ends first: one that fails leaves its
+    edit in `state.unkept`. The reader can type, or turn the page, while a draft is on its way: it looks again
+    after each, until nothing is left, and the caller leaves with no wait in between."""
+    while True:
+        await asyncio.sleep(0)  # a page turned just now: its own keeping starts, and is waited for below
+        async with state.correction_lock:
+            pass
+        left = edits_to_keep(state)
+        if not left:
+            return True, None
+        for kept in left:
+            outcome, detail = await keep_draft(kept, lock=state.correction_lock, io_bound=io_bound,
+                                               author_id=author_id, client=client, create=create, update=update)
+            if outcome == 'failed':
+                return False, detail
+            for key in [k for k, unkept in state.unkept.items() if unkept is kept]:
+                del state.unkept[key]

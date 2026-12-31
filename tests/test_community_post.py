@@ -315,6 +315,47 @@ def test_a_correction_shows_what_changed(site):
     assert tr('Delete') not in _buttons(site)           # an admin's
 
 
+def _saved_twice():
+    pages = [CorrectedPage(id=ids[-1], place=Place('', 'T-S A1.1', n), original='אבג דהו', corrected='אבג דהי',
+                           author=Author('u2', 'Ruth Example'), created_at='2026-11-01', versions=ids)
+             for n, ids in ((2, (5, 8)), (3, (6,)))]
+    return CorrectedManuscript(tuple(pages))
+
+
+#: What is said before two pages saved in three versions are deleted.
+GOES = tr('Pages of this manuscript corrected by this reader: {n}. Saved versions that will be deleted: '
+          '{versions}. This cannot be undone.').format(n=2, versions=3)
+
+
+def test_the_question_on_a_corrections_page_counts_the_versions_that_go(site, monkeypatch):
+    asked, gone = [], []
+    monkeypatch.setattr(community_post, 'confirm', lambda *what, note: asked.append((note, what[2])))
+    monkeypatch.setattr(community_post, 'delete_correction', lambda version: gone.append(version) or {})
+    monkeypatch.setattr(community_post, '_gone', lambda _result: None)
+    site.admin = True
+
+    async def press_delete(_made):
+        button = next(e for e in ui.context.client.elements.values() if isinstance(e, ui.button) and e.text == tr('Delete'))
+        for listener in button._event_listeners.values():
+            if listener.type == 'click':
+                listener.handler(None)
+    site.draw(community_post.create_correction_page, _saved_twice(), then=press_delete)
+    (said, yes), = asked
+    yes()
+    assert said == GOES and gone == [5, 8, 6]
+
+
+def test_the_question_on_the_community_page_counts_them_too(monkeypatch):
+    from web.pages import community
+    asked, gone = [], []
+    monkeypatch.setattr(community, 'confirm', lambda *what, note: asked.append((note, what[2])))
+    monkeypatch.setattr(community, 'delete_correction', lambda version: gone.append(version) or {})
+    community._Front._remove_correction(SimpleNamespace(_removed=lambda _results: None), _saved_twice())
+    (said, yes), = asked
+    yes()
+    assert said == GOES and gone == [5, 8, 6]
+
+
 def test_a_page_of_a_later_volume_says_so_and_shows_that_volumes_image(site, monkeypatch):
     monkeypatch.setattr('genizah_core.get_volumes_for_sys_id', lambda _s: [
         {'ie_id': 'IE10', 'suffix': 1}, {'ie_id': 'IE20', 'suffix': 2}])

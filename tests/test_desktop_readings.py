@@ -5,6 +5,7 @@ desktop/readings_index.py), the main engine's search with it, the version choose
 
 Everything is given its own folder: never the real index, sidecars or profile.
 """
+import json
 import os
 import sqlite3
 import time
@@ -23,7 +24,7 @@ import genizah_core  # noqa: E402
 from desktop import edit_mode, readings_view, result_filters  # noqa: E402
 from desktop.editions_index import EditionsIndex  # noqa: E402
 from desktop.readings_index import ReadingsIndex  # noqa: E402
-from shared import data_catalog, new_readings, readings_data  # noqa: E402
+from shared import data_catalog, new_pages, new_readings, readings_data  # noqa: E402
 from shared.config import Config  # noqa: E402
 from shared.search_engine import SearchEngine  # noqa: E402
 from shared.transcription_credits import MIDRASH_V08_NAME, READING_SOURCE  # noqa: E402
@@ -107,14 +108,15 @@ def test_a_file_this_app_cannot_use_says_why(tmp_path):
     assert write_readings(path) == 2
     con = sqlite3.connect(path)
     assert readings_data._validate(con)[0] == ""
-    con.execute("DELETE FROM batches WHERE id = '2'")
-    assert "without a date" in readings_data._validate(con)[0]
     con.execute("UPDATE meta SET value = '9' WHERE key = 'schema_version'")
     assert "schema" in readings_data._validate(con)[0]
     con.rollback()
     con.close()
     with pytest.raises(ValueError):
         readings_data.write_file(str(path), version="1", batches={"1": "soon"}, rows=[])
+    with pytest.raises(ValueError, match="without a date"):
+        readings_data.write_file(str(path), version="1", batches={"1": "2026-11"},
+                                 rows=[("IE1_P000001_FL1", "h", "7", "a", "a")])
     assert readings_data.file_facts(str(path))["batches"] == {"1": {"added": "2026-11"}, "2": {"added": "2026-12"}}
 
 
@@ -148,6 +150,9 @@ def test_the_index_is_built_opened_and_searched_beside_v08(world):
     first = next(r for r in rows if r["uid"] == P1)
     assert first["display"]["source"] == READING_SOURCE and first["full_text"] == POINTED
     assert not os.path.exists(world.live + ".new") and not os.path.exists(world.live + ".prev")
+    # counted, and its batches checked, once as the index was made: opening it does not read the file through
+    with open(os.path.join(world.live, readings_data.META_FILENAME), encoding="utf-8") as f:
+        assert json.load(f)["pages"] == new_readings.open_readings().count == 2
     # a word only V0.8 has is still found, and named so
     assert found(world.engine, "עמים")[0] == {P2: "v08"}
     # the public API's counted search does not read them
@@ -348,3 +353,71 @@ def test_both_names_stay_whole_in_the_narrowest_chooser(style):
         combo.resize(combo.minimumSizeHint())
         assert combo.shown_text() == combo.currentText()
     combo.deleteLater()
+
+
+# --- pages MiDRASH has no transcription of (shared/new_pages.py) --------------------------------------
+
+P4 = uid(100, 4)
+FOURTH = "דף רביעי שלא תועתק"
+
+
+def write_new_page(path, text=FOURTH):
+    return new_pages.write_file(str(path), made_from=new_pages.MADE_FROM, version="2027.1.1", batches={"1": "2027-01"},
+                                rows=[(P4, f"{MS}_{P4}", "1", text, text)])
+
+
+def test_a_new_page_comes_and_goes_with_its_file(world, tmp_path):
+    life = installed(world)
+    assert world.engine.page_count(MS) == 3 and P4 not in found(world.engine, "רביעי")[0]
+    life.suspend("sidecars")
+    new_pages.close_installed()
+    write_new_page(tmp_path / "new_pages.db")
+    life.resume("sidecars")
+    assert settle(life) == "ready", life.reason
+    assert found(world.engine, "רביעי")[0] == {P4: "new"}
+    assert world.engine.get_browse_page(MS, p_num=4)["text"] == FOURTH and world.engine.page_count(MS) == 4
+    life.suspend("sidecars")                                  # closed, its page goes at once
+    new_pages.close_installed()
+    assert world.engine.page_count(MS) == 3
+    os.remove(tmp_path / "new_pages.db")
+    life.resume("sidecars")
+    assert settle(life) == "ready", life.reason
+    assert found(world.engine, "רביעי")[0] == {} and P2 in found(world.engine, "שלום")[0]
+
+
+@pytest.fixture
+def only(monkeypatch):
+    reading = {"text": FOURTH, "batch": "1", "added": "2027-01", "source": "Dicta", "only": True}
+    monkeypatch.setattr(readings_view, "reading_for", lambda u: reading if u == P4 else None)
+    return {"p_num": 4, "uid": P4, "text": FOURTH, "full_header": f"{MS}_{P4}", "fl_id": "1004", "reading": reading}
+
+
+def test_the_chooser_of_a_new_page_has_its_reading_alone(only):
+    combo = QComboBox()
+    readings_view.set_page(combo, P4)
+    edit_mode.only_v08(combo)
+    assert sources(combo) == ["Dicta"] and combo.itemText(0) == "Dicta" and not combo.isEnabled()
+    assert readings_view.leads(combo, FOURTH)["content"] == FOURTH and readings_view.on_screen(combo)
+    by_dana = readings_view.credited(combo, {"source": "user", "author": "Dana"})
+    assert by_dana == {"source": "user", "author": "Dana", "of": {"source": "Dicta", "added": "2027-01"}}
+    assert readings_view.credited(combo, {"source": "pgp"}) == {"source": "pgp"}
+    combo.clear()
+    combo.addItem(MIDRASH_V08_NAME, {"source": "original"})               # filled before the page was known
+    readings_view.offer(combo)
+    assert sources(combo) == ["Dicta"]
+
+
+def test_the_whole_manuscript_the_desk_and_another_page_name_it(only, monkeypatch):
+    from desktop import all_pages, page_versions, reading_desk_text
+    from shared.reading_desk_model import ReadingDeskEntry, ReadingDeskState
+    own = {"p_num": 1, "uid": P1, "text": MAIN[0][3], "full_header": f"{MS}_{P1}", "fl_id": "1001"}
+    meta = SimpleNamespace(get_meta_for_id=lambda _s: ("X 1", ""), nli_cache={})
+    win = SimpleNamespace(current_browse_sid=MS, meta_mgr=meta,
+                          searcher=SimpleNamespace(get_full_manuscript=lambda _s: [own, only]))
+    assert [all_pages.page_name(p).endswith("\u00b7 Dicta") for p in all_pages.gather(win)] == [False, True]
+    desk = ReadingDeskState(entries=[ReadingDeskEntry(sys_id=MS, shelfmark="X 1", pages=[own, only])])
+    drawn, _raw = reading_desk_text.desk_text_html(desk, shown=None, document={}, tr=str)
+    assert drawn.count("\u00b7 Dicta") == 1
+    for source in ("original", "MiDRASH-Dicta"):
+        assert page_versions.same_version({"source": source, "name": source}, MS, 4, only) == (FOURTH, "Dicta")
+    assert page_versions.same_version({"source": "original"}, MS, 1, own)[1] == MIDRASH_V08_NAME

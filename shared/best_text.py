@@ -13,6 +13,9 @@ page. Its ``engine`` is asked for each time (the desktop's is there only once th
 A source that fails is logged, and the next one's text is shown under its own name. Blocking (SQLite
 and index reads): call it off the UI thread / event loop.
 
+``page_of_image`` and ``BestTexts.of_image`` are one image's: the shelf picker's pane shows the text of the
+image on show, and hands the image chosen on to Browse, the Puzzle or a list.
+
 Pure: no Qt, no NiceGUI.
 """
 from __future__ import annotations
@@ -20,9 +23,9 @@ from __future__ import annotations
 import logging
 from typing import Any, Callable, Dict, Iterable, List, Mapping, NamedTuple, Optional, Sequence
 
-from shared.new_readings import SOURCE as DICTA
-from shared.new_readings import open_readings
-from shared.shelfmark_tree_details import readable
+from shared.new_pages import NAME as DICTA
+from shared.new_readings import SOURCES, name_of, open_readings
+from shared.shelfmark_tree_details import TEXT_BOX_CHARS, as_is, readable
 from shared.transcription_credits import KIND_FGP, KIND_PGP, shown_source_name
 
 logger = logging.getLogger(__name__)
@@ -35,9 +38,9 @@ _EDITIONS = {KIND_PGP: 'PGP edition', KIND_FGP: 'FGP edition'}
 
 class TextCredit(NamedTuple):
     """Whose a text is."""
-    source: str           # KIND_PGP, KIND_FGP, DICTA or V08: the version chooser's names
+    source: str           # KIND_PGP, KIND_FGP, one of SOURCES or V08: the version chooser's names
     who: str = ''         # an edition: its editor, as the source names them
-    added: str = ''       # MiDRASH-Dicta: the month the text was added ('2026-11')
+    added: str = ''       # one of SOURCES: the month the text was added ('2026-11')
 
     @property
     def edition(self) -> bool:
@@ -161,11 +164,31 @@ def _readings(uids: Iterable[str]) -> Dict[str, BestText]:
     if readings is None:
         return {}
     try:
-        return {uid: BestText(one['text'], TextCredit(DICTA, added=one['added']))
+        return {uid: BestText(one['text'], TextCredit(name_of(one), added=one['added']))
                 for uid, one in readings.get_many(uids).items() if (one['text'] or '').strip()}
     except Exception:   # noqa: BLE001 -- MiDRASH-v0.8 is shown, under its own name
-        logger.warning("best text: %s could not be read", DICTA, exc_info=True)
+        logger.warning("best text: the readings could not be read", exc_info=True)
         return {}
+
+
+def first_volume(sys_id: str) -> Optional[str]:
+    """The first volume of a manuscript of several (its ``ie_id``), whose images the shelf picker shows; None:
+    it is in one."""
+    from genizah_core import get_volumes_for_sys_id
+    volumes = get_volumes_for_sys_id(sys_id)
+    return min(volumes, key=lambda v: v.get('suffix') or 1).get('ie_id') if len(volumes) > 1 else None
+
+
+def page_of_image(engine: Any, sys_id: str, image: int) -> Optional[dict]:
+    """The text index's page of the manuscript's image *image* (from 1), as ``get_browse_page`` gives it: as
+    Browse pairs them, page n of the first volume. None: that image has no page of its own (the index answers
+    with a neighbour's), or there is no index."""
+    if engine is None:
+        return None
+    volume = first_volume(sys_id)
+    page = engine.get_browse_page(sys_id, p_num=image, volume_ie=volume) or {}
+    here = page.get('uid') and page.get('p_num') == image and (volume is None or page.get('volume_ie') == volume)
+    return page if here else None
 
 
 class BestTexts:
@@ -177,6 +200,26 @@ class BestTexts:
 
     def manuscript(self, sys_id: str, lang: str, edited: Optional[bool] = None) -> Manuscript:
         return Manuscript(self._engine(), sys_id, lang, include_fgp=self._include_fgp, edited=edited)
+
+    def of_image(self, sys_id: str, image: int, lang: str) -> Optional[List[dict]]:
+        """The text of one image (from 1), for the shelf picker's text box (``read_pages``' ``text``: one page of
+        it, under its number and with its credit); [] when the image has none. None: there is no index yet."""
+        engine = self._engine()
+        if engine is None:
+            return None
+        page, at, text = page_of_image(engine, sys_id, image), image - 1, ''
+        if page is not None:
+            text = page.get('text') or ''
+            places = range(engine.page_count(sys_id))      # its place among every volume's pages
+            at = next((i for i in places if (engine.page_at(sys_id, i) or {}).get('uid') == page['uid']), at)
+        elif engine.page_count(sys_id):
+            return []                                      # other images of it have a page, this one has none
+        found = self.manuscript(sys_id, lang).page(at, text)
+        shown = as_is(found.text) if found is not None else ''
+        if not shown:
+            return []
+        shown = shown if len(shown) <= TEXT_BOX_CHARS else shown[:TEXT_BOX_CHARS].rstrip() + '\u2026'
+        return [{'page': image, 'text': shown, 'credit': found.credit}]
 
     def beginnings(self, read: Mapping[str, Beginning], lang: str) -> Dict[str, BestText]:
         """The best text each manuscript begins with: of the first page that has an edition, else that
@@ -213,9 +256,9 @@ def credit_lines(credits: Iterable[Optional[TextCredit]], lang: str, tr: Callabl
     from shared.export_dossier import credits_lines
     from shared.transcription_credits import _reading_lines, resolve_transcription_credit
     every = [c for c in credits if c is not None]
-    automatic = not every or any(c.source not in _EDITIONS for c in every)
+    automatic = not every or any(c.source not in (*_EDITIONS, DICTA) for c in every)
     out = credits_lines(lang, local_only=not automatic, app_name=app_name)
-    out += _reading_lines(sorted({c.added for c in every if c.source == DICTA}), lang)
+    out += _reading_lines({name: sorted({c.added for c in every if c.source == name}) for name in SOURCES}, lang)
     counts = [(kind, sum(c.source == kind for c in every)) for kind in _EDITIONS]
     named = [f"{resolve_transcription_credit({'source': kind}, lang=lang).heading} ({n:,})" for kind, n in counts if n]
     if named:

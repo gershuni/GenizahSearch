@@ -19,11 +19,15 @@ from version import APP_VERSION
 #: The readiness checks each app answers.
 GATES = {
     'web': {'passage', 'editions', 'shelf', 'catalogue', 'dictionaries', 'discovery', 'word_positions',
-            'readings', 'image_scale', 'puzzle_scale', 'gap_tool', 'ai_chatgpt', 'ai_claude'},
-    'desktop': {'passage', 'shelf', 'catalogue', 'word_positions', 'readings', 'lookalikes', 'image_scale', 'gap_tool'},
+            'readings', 'image_scale', 'puzzle_scale', 'gap_tool', 'ai_chatgpt', 'ai_claude',
+            'reading_differences'},
+    'desktop': {'passage', 'shelf', 'catalogue', 'word_positions', 'readings', 'lookalikes', 'image_scale', 'gap_tool',
+                'reading_differences'},
 }
 SOURCES = {'web': whats_new_stops.WEB, 'desktop': whats_new_stops.DESKTOP}
 DAY = date(2027, 1, 10)
+#: The most characters of a text that says more than where to press: what was added, or what its suggestions rest on.
+LONGER = {'improved-transcriptions': 160, 'visual-similarity': 175}
 
 
 def _stop(key, version, area='search', needs=''):
@@ -50,7 +54,7 @@ def test_the_texts_are_short(app):
             if app == 'web':      # the home page's line names titles one after the other
                 assert ',' not in title and '،' not in title, (stop.key, title)
         for text in (text.replace('{n}', '333,640') for text in stop.text):
-            assert len(text) <= (160 if stop.main else 135) and text.endswith('.'), (stop.key, len(text), text)
+            assert len(text) <= LONGER.get(stop.key, 135) and text.endswith('.'), (stop.key, len(text), text)
             assert '—' not in text, stop.key
 
 
@@ -70,6 +74,12 @@ def test_the_main_item_says_the_same_in_both_languages_and_apps():
             assert [piece for piece, differs in before if not differs] == [piece for piece, differs in after if not differs]
             assert all(a != b for (a, differs), (b, _d) in zip(before, after) if differs)
     assert [stop.main for stop in mains['web']] == [stop.main for stop in mains['desktop']]
+
+
+def test_the_two_apps_show_a_gap_on_one_page():
+    from desktop.tour_examples import OF_CONTROL
+    [web], [desktop] = ([stop for stop in SOURCES[app] if stop.key == 'gap'] for app in ('web', 'desktop'))
+    assert web.show.endswith(OF_CONTROL[desktop.show.partition(':')[2]]) and web.text == desktop.text
 
 
 def test_a_main_item_stands_over_the_others():

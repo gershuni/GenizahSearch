@@ -23,7 +23,7 @@ from shared.genizah_translations import TRANSLATIONS
 from shared.image_scale import PhotoSize
 from shared.line_measure import measure, strips_of
 from shared.word_positions import PlacedLine, PlacedWord, Reading
-from shared.word_positions_service import KRAKEN, PageLines
+from shared.word_positions_service import KRAKEN, KRAKEN_BY, PageLines
 from tests.test_image_scale_browser import NEXT, PAGE, SIZE, _Site, browser, change, drag, middle, shown, site, tell  # noqa: F401 - fixtures
 from web.components import image_scale, line_measure, word_positions
 
@@ -260,7 +260,7 @@ def test_the_page_in_figures(open_page):
     assert float(high.split()[1]) == pytest.approx(LETTERS / 4, abs=0.6)
     assert area == 'Written area 12.0 cm wide, 8.5 cm high'           # five spacings and an outline
     assert got['says'] == ['Press a line of writing: its length, the height of its letters and the distance to the next line.',
-                           'Lines: Kraken, with the PP-OCRv6 model']
+                           'Lines: ' + '\n'.join(KRAKEN_BY)]
 
 
 def test_two_pages_on_one_photograph(open_page):
@@ -563,7 +563,7 @@ def test_the_tag_is_closed_and_asked_for_again(open_page, hebrew):
     tab.wait_for_timeout(100)
     got = seen(tab)
     # the line stays marked, and what it measured is in the row, in sight
-    assert (got['label'], got['said'], got['says'][0] if got['says'] else '') == (None, label, got['says'][0]) and 'cm' not in got['says'][0]
+    assert (got['label'], got['said'], got['says'][0] if got['says'] else '') == (None, label, got['says'][0]) and ' cm' not in got['says'][0]
     assert tag(tab) is None and tab.locator('.line-measure-said').bounding_box()['height'] > 10 and again.is_visible()
     assert tab.evaluate("() => document.querySelector('.line-measure .is-line').getAttribute('d')")
     press(tab, 3)

@@ -14,7 +14,7 @@ from __future__ import annotations
 import asyncio
 import threading
 from dataclasses import replace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 from nicegui import ui
 
@@ -118,7 +118,7 @@ def _assert_afresh(user, sent):
 
 def test_every_new_page_starts_afresh_and_the_same_page_again_keeps_the_view():
     async def driver(user):
-        await _open_browse(user, lambda texts: 'Metadata' in texts)
+        await _open_browse(user, lambda texts: 'Parallels Search' in texts)
         _set_a_view(user)
         # The same page loaded again (as after a correction): the same image, the view kept.
         sent = await _load_and_watch(user, OPEN_PAGE)
@@ -158,7 +158,7 @@ def test_a_load_overtaken_during_its_title_lookup_leaves_the_newer_page_alone():
             pass
 
     async def driver(user):
-        await _open_browse(user, lambda texts: 'Metadata' in texts)
+        await _open_browse(user, lambda texts: 'Parallels Search' in texts)
         try:
             hold['armed'] = True
             browse.get_service().get_browse_page.return_value = NEXT_PAGE
@@ -219,7 +219,6 @@ def test_another_library_starts_afresh_and_the_one_on_screen_draws_nothing():
     with patch.object(browse, 'get_service', return_value=svc), \
             patch('shared.nli_crossref_service.get_nli_crossref_service', return_value=crossref), \
             patch('web.components.image_resolution.resolve_external_images', side_effect=_external_images(SWITCH_PAGE)), \
-            patch.object(browse, 'load_connected_fragments_into', AsyncMock()), \
             patch.object(browse.GlobalAuthState, 'is_logged_in', return_value=True), \
             patch.object(browse.GlobalAuthState, 'get_user_id', return_value=None):
         _run_home_smoke(driver, lang='en')
@@ -227,7 +226,7 @@ def test_another_library_starts_afresh_and_the_one_on_screen_draws_nothing():
 
 def test_the_adjustments_apply_in_the_browser_and_a_rebuild_keeps_them():
     async def driver(user):
-        await _open_browse(user, lambda texts: 'Metadata' in texts)
+        await _open_browse(user, lambda texts: 'Parallels Search' in texts)
         brightness = _slider(user, 'Brightness')
         # (NiceGUI stores the event name camelCase: update:modelValue)
         live = [l.js_handler for l in brightness._event_listeners.values()
@@ -267,7 +266,7 @@ def test_the_adjustments_apply_in_the_browser_and_a_rebuild_keeps_them():
 
 def test_the_tune_row_opens_in_the_browser_and_stays_open_on_the_next_page():
     async def driver(user):
-        await _open_browse(user, lambda texts: 'Metadata' in texts)
+        await _open_browse(user, lambda texts: 'Parallels Search' in texts)
         toggle = _button_with_tooltip(user, 'Image adjustments')
         [listener] = [l for l in toggle._event_listeners.values() if l.type == 'click']
         assert listener.js_handler == ADJUST_TOGGLE_JS
@@ -281,7 +280,7 @@ def test_the_tune_row_opens_in_the_browser_and_stays_open_on_the_next_page():
 
 def test_full_screen_has_its_own_page_buttons():
     async def driver(user):
-        await _open_browse(user, lambda texts: 'Metadata' in texts)
+        await _open_browse(user, lambda texts: 'Parallels Search' in texts)
         [nav] = [e for e in _all_elements(user) if isinstance(e, ui.row) and 'browse-fs-nav' in e.classes]
         prev_, next_ = [c for c in nav.default_slot.children if isinstance(c, ui.button)]
         assert prev_.props.get('aria-label') == 'Previous Page' and next_.props.get('aria-label') == 'Next Page'

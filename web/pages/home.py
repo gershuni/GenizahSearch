@@ -490,7 +490,7 @@ def create_page():
                     'outlined rounded data-gs-primary-search'  # "/" jumps here
                 ).style(
                     'font-size: 1.1rem; min-width: 0;'
-                ).on('keydown.enter', _navigate_search).mark('home-hero-search')
+                ).on('keydown.enter', _navigate_search).props('enterkeyhint=search').mark('home-hero-search')
                 # The button says what the box searches: the manuscripts' text. A first-time
                 # visitor types a title or an author here, which are in the catalogue records and
                 # not in the text; the catalogue search is the quiet button beside this one.

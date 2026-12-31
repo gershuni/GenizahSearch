@@ -10,20 +10,20 @@ so this adds no nameless icon-only buttons; the tracker already lists about
 
 Drives the real ``/browse`` against a stubbed browse service (harness: the
 homepage User context of ``test_home_teaser_render_smoke.py``), plus the
-enrichment chips through ``populate_bib_catalog_buttons`` on a page of its own.
+enrichment chips through ``populate_similarity_button`` on a page of its own.
 """
 from __future__ import annotations
 
 import asyncio
 from dataclasses import replace
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 from nicegui import events, ui
 
 from tests.render_smoke.test_home_teaser_render_smoke import _all_elements, _run_home_smoke
 from web.pages import browse
-from web.pages.browse_enrichment import populate_bib_catalog_buttons
+from web.pages.browse_enrichment import populate_similarity_button
 from web.pages.browse_state import BrowseState
 from web.services import BrowsePage
 from web.translations import using_language
@@ -118,7 +118,6 @@ def _external_images(page):
 
 
 def _run_browse(page, driver, lang='en', *, crossref=None):
-    # The metadata panel's related-fragments loader goes to the network; stub it.
     # The browse enrichment overwrites the stubbed page's image_source_info from
     # nli_crossref.db when that sidecar is present (it is locally, not on CI), so
     # make it absent: the chips must come from the page above, not local data.
@@ -128,7 +127,6 @@ def _run_browse(page, driver, lang='en', *, crossref=None):
     with patch.object(browse, 'get_service', return_value=_service(page)), \
             patch('shared.nli_crossref_service.get_nli_crossref_service', return_value=crossref), \
             patch('web.components.image_resolution.resolve_external_images', side_effect=_external_images(page)), \
-            patch.object(browse, 'load_connected_fragments_into', AsyncMock()), \
             patch.object(browse.GlobalAuthState, 'is_logged_in', return_value=True), \
             patch.object(browse.GlobalAuthState, 'get_user_id', return_value=None):
         _run_home_smoke(driver, lang=lang)
@@ -245,31 +243,8 @@ def test_switching_the_image_source_does_not_load_the_page_again():
 
     crossref = MagicMock()
     crossref.is_available.return_value = False
-    with patch.object(browse, 'get_service', return_value=svc),             patch('shared.nli_crossref_service.get_nli_crossref_service', return_value=crossref),             patch('web.components.image_resolution.resolve_external_images', side_effect=_external_images(SWITCH_PAGE)),             patch.object(browse, 'load_connected_fragments_into', AsyncMock()),             patch.object(browse.GlobalAuthState, 'is_logged_in', return_value=True),             patch.object(browse.GlobalAuthState, 'get_user_id', return_value=None):
+    with patch.object(browse, 'get_service', return_value=svc),             patch('shared.nli_crossref_service.get_nli_crossref_service', return_value=crossref),             patch('web.components.image_resolution.resolve_external_images', side_effect=_external_images(SWITCH_PAGE)),             patch.object(browse.GlobalAuthState, 'is_logged_in', return_value=True),             patch.object(browse.GlobalAuthState, 'get_user_id', return_value=None):
         _run_home_smoke(driver, lang='en')
-
-
-def test_external_links_carry_open_in_new_after_their_text():
-    async def driver(user):
-        await _open_browse(user, lambda texts: 'Metadata' in texts)
-        [show] = _button(user, 'Metadata')            # its name says the action: "Show Metadata"
-        _click(user, show)
-        await _wait_until(lambda: {'NLI Ktiv', 'Cambridge CUDL'} <= _labels(user))
-        links = {}
-        for link in (e for e in _all_elements(user) if isinstance(e, ui.link)):
-            children = link.default_slot.children
-            labels = [c.text for c in children if isinstance(c, ui.label)]
-            icons = [c.props.get('name') for c in children if isinstance(c, ui.icon)]
-            if labels:
-                links[labels[0]] = (icons, link.props.get('href'), link.classes)
-        for text in ('NLI Ktiv', 'Cambridge CUDL'):
-            assert text in links, sorted(links)
-            icons, href, classes = links[text]
-            assert icons == ['open_in_new'], (text, icons)
-            assert 'browse-icon-wide' in classes
-        assert links['Cambridge CUDL'][1] == CUDL_URL
-
-    _run_browse(OPEN_PAGE, driver)
 
 
 def test_both_submit_buttons_carry_send_and_keep_their_text():
@@ -300,23 +275,16 @@ ENRICHMENT_PAGE = '/_render_smoke/browse-enrichment-chips'
 def _enrichment_chips_page():
     state = BrowseState()
     state.fjms_data = {
-        'bibliography': [{'title': 'A study'}, {'title': 'Another study'}],
-        'source_names': ['Catalogue A'],
-        'has_measurements': True,
         'has_visual_suggestions': True,
         'visual_suggestion_count': 7,
     }
     container = ui.element('span')
     with using_language('en'):
-        populate_bib_catalog_buttons(container, state, SimpleNamespace(sys_id=SID, shelfmark='T-S 12.001', p_num=1))
+        populate_similarity_button(container, state, SimpleNamespace(sys_id=SID, shelfmark='T-S 12.001', p_num=1))
 
 
 def test_enrichment_chips_carry_an_icon_and_keep_their_text():
     expected = {
-        'Bib. FJMS (2)': 'menu_book',
-        'Bib. Ktiv (1)': 'menu_book',
-        'Catalog rec. (1)': 'info',
-        'Measurements': 'straighten',
         'Visual Similarity (7)': 'compare',
     }
 
@@ -328,10 +296,7 @@ def test_enrichment_chips_carry_an_icon_and_keep_their_text():
             assert chips[text].props.get('icon') == icon, (text, chips[text].props)
             assert 'browse-icon-wide' in chips[text].classes
 
-    from web.state import state as app_state
-    nli_cache = {SID: {'marc': {'bibliography': ['Ref. 1']}}}
-    with patch.object(app_state, 'meta_mgr', SimpleNamespace(nli_cache=nli_cache)):
-        _run_home_smoke(driver, lang='en')
+    _run_home_smoke(driver, lang='en')
 
 
 def test_the_phone_rules_ship_with_the_page():

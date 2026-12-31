@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from nicegui import ui
@@ -62,7 +62,6 @@ def _run(pages, driver, lang='en', catalogue=None):
             patch.object(plain_record_link, 'state', catalogue or _catalogue(*pages)), \
             patch('shared.nli_crossref_service.get_nli_crossref_service', return_value=crossref), \
             patch('web.components.image_resolution.resolve_external_images', side_effect=_external_images(FIRST)), \
-            patch.object(browse, 'load_connected_fragments_into', AsyncMock()), \
             patch.object(browse.GlobalAuthState, 'is_logged_in', return_value=True), \
             patch.object(browse.GlobalAuthState, 'get_user_id', return_value=None):
         _run_home_smoke(driver, lang=lang)
@@ -133,8 +132,8 @@ def test_the_link_names_the_manuscript_shown_and_follows_it_to_the_next():
 
 
 def test_the_link_ends_the_cards_last_line_after_the_place_on_the_shelf():
-    """Design review 2026-12: the go-to box now ends the shelfmark's line, where the link had the
-    card's corner; the link ends the card's last line, after the place on the shelf."""
+    """Design review 2026-12: the link ends the card's first line, after the place on the shelf; it
+    had the card's corner, where the go-to box is now."""
     seen = {}
 
     async def driver(user):

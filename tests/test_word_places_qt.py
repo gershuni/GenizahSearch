@@ -184,10 +184,10 @@ def test_the_band_lightens_the_paper_and_keeps_the_ink(made, monkeypatch):
     image = QImage(800, 400, QImage.Format.Format_ARGB32_Premultiplied)
     image.fill(QColor("#a58a6c"))
     painter = QPainter(image)
-    painter.fillRect(600, 50, 20, 20, QColor("#1c1510"))            # between the line's two words
+    painter.fillRect(600, 50, 20, 20, QColor("#1c1510"))            # ink of the word; the paper beside it, before the next
     place.paint(painter, None)
     painter.end()
-    ink, paper, outside = (image.pixelColor(x, y).lightness() for x, y in ((610, 60), (570, 60), (610, 200)))
+    ink, paper, outside = (image.pixelColor(x, y).lightness() for x, y in ((610, 60), (520, 60), (610, 200)))
     assert paper > outside + 25
     assert ink < QColor("#1c1510").lightness() + 12
     assert outside == QColor("#a58a6c").lightness()
@@ -219,14 +219,14 @@ def test_an_enlarged_word_at_the_images_edge_stays_on_the_image(made, monkeypatc
 
 
 def test_each_choice_draws_what_it_says(made, monkeypatch):
-    from desktop.word_place_mark import ALONE
+    from desktop.word_place_mark import LIT
     from shared.word_positions import ENLARGE_CORNER, ENLARGE_NO
 
-    def border(image):
-        return sum(image.pixelColor(x, y) == ALONE for x in range(image.width()) for y in range(0, image.height(), 3))
+    def lit(image):
+        return sum(image.pixelColor(x, y) == LIT for x in range(image.width()) for y in range(0, image.height(), 3))
     _look(monkeypatch, enlarge=ENLARGE_NO)
     with_mark, without = _drawn(made, None)
-    assert border(with_mark) > 5 > border(without)
+    assert lit(with_mark) > 200 and not lit(without)        # the white paper takes the yellow as it is
     assert made.places._shown.corner is None and made.places._shown.places[0].grown(0.5) is None
     _look(monkeypatch, enlarge=ENLARGE_CORNER)
     _drawn(made, None)
@@ -629,16 +629,17 @@ def test_browse_asks_for_the_page_without_the_searchs_stars(browse):
 
 
 @pytest.mark.parametrize("lang", ["he", "en"])
-def test_the_button_is_beside_the_line_numbers_switch(monkeypatch, request, lang):
-    """On its inner side: "#" stays at the edge, over the numbers it shows."""
+def test_the_buttons_are_beside_the_line_numbers_switch(monkeypatch, request, lang):
+    """On its inner side: "#" stays at the edge, over the numbers it shows. "Where the readings differ" is between."""
     from desktop import browse_bars
     monkeypatch.setattr(browse_bars, "CURRENT_LANG", lang)
     w, _ = request.getfixturevalue("browse")
-    places, lines = w.browse_word_places, w.btn_b_line_numbers
+    places, differ, lines = w.browse_word_places, w.browse_reading_differences, w.btn_b_line_numbers
     row = lines.parentWidget().layout()
-    assert places.button.isHidden() and places.button.parentWidget() is lines.parentWidget()
+    assert places.button.isHidden() and differ.button.isHidden()
+    assert places.button.parentWidget() is lines.parentWidget() is differ.button.parentWidget()
     last = row.count() - 1
-    assert [row.indexOf(b) for b in (places.button, lines)] == ([1, 0] if lang == "he" else [last - 1, last])
+    assert [row.indexOf(b) for b in (places.button, differ.button, lines)] == ([2, 1, 0] if lang == "he" else [last - 2, last - 1, last])
 
 
 # ---- the Manuscript Viewer ----
@@ -722,8 +723,8 @@ def test_closing_the_viewer_stops_its_worker(dialog):
 
 @pytest.mark.parametrize("lang", ["he", "en"])
 def test_the_viewers_button_is_beside_the_line_numbers_switch(monkeypatch, request, lang):
-    import genizah_core
-    monkeypatch.setattr(genizah_core, "CURRENT_LANG", lang)
+    from desktop import browse_bars
+    monkeypatch.setattr(browse_bars, "CURRENT_LANG", lang)
     dlg = request.getfixturevalue("result_viewer")
     places, lines = dlg.rd_word_places, dlg.btn_rd_line_numbers
     row = next(layout for layout in dlg.findChildren(QHBoxLayout) if layout.indexOf(lines) >= 0)
@@ -733,6 +734,7 @@ def test_the_viewers_button_is_beside_the_line_numbers_switch(monkeypatch, reque
 
 def test_the_viewers_two_switches_show_that_they_are_on(request):
     """In the green the other switches have, and without it when off."""
+    from collections import Counter
     from desktop import theme
     dlg = request.getfixturevalue("result_viewer")
     for button in (dlg.rd_word_places.button, dlg.btn_rd_line_numbers):
@@ -741,6 +743,7 @@ def test_the_viewers_two_switches_show_that_they_are_on(request):
         ground = {}
         for on in (True, False):
             button.setChecked(on)
-            ground[on] = button.grab().toImage().pixelColor(8, 15).name()
+            seen = button.grab().toImage()
+            ground[on] = Counter(seen.pixelColor(x, 15).name() for x in range(seen.width())).most_common(1)[0][0]
         assert ground[True] in {theme.shades(dark).toggle_on_bg.lower() for dark in (False, True)}
         assert ground[True] != ground[False]

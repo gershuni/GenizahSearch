@@ -23,6 +23,7 @@ from desktop.widgets.flow_layout import FlowWidget, flow_group
 from desktop.widgets.icons import IconLabel, set_icon
 from desktop.widgets.list_switch import ListSwitch
 from shared.codicological import bodleian_image_link_items, get_bodleian_links
+from shared.same_manuscript import with_pages
 from shared.synthetic_sys_id import is_synthetic_sys_id
 from shared.url_hosts import (CAMBRIDGE_HOSTS, MANCHESTER_HOSTS, OXFORD_HOSTS, PRINCETON_HOSTS,
                               is_on_host)
@@ -76,6 +77,9 @@ def _generate_oxford_dynamic_url(oxford_part_id, folio_num, side='a'):
 # Viewer classes (ordered by dependency: base -> composite)
 # ---------------------------------------------------------------------------
 
+#: An image list that did not come is asked for again after NLI's failure is forgotten
+#: (``MetadataManager._NLI_FAIL_TTL``, a minute), so many times (the website's OUTAGE_AUTO_RETRIES).
+LIST_RETRY_MS, LIST_RETRIES = 61_000, 5
 _IMAGE_EXTENSIONS = ('.png', '.jpg', '.jpeg', '.bmp')
 
 
@@ -802,19 +806,19 @@ class FullscreenImageWindow(QMainWindow):
         self.setFocus()
 
 
-def with_oxford_folio(meta, images_ext, folio, index):
+def with_oxford_folio(meta, images_ext, folio, index, side=0):
     """``(images_ext, index)`` with *folio* of an Oxford part among the images: when its list lacks the
-    folio, its two sides are added and *index* is the recto. One rule for the viewer and Browse's All
-    pages (desktop/all_pages.py)."""
+    folio, its two sides are added and *index* is the recto, or the verso for *side* 1. One rule for the
+    viewer and Browse's All pages (desktop/all_pages.py)."""
     if folio is None or not images_ext or any(image.get('folio_num') == folio for image in images_ext):
         return images_ext, index
     part, limits = meta.get('oxford_part_id', ''), (meta.get('oxford_part_metadata') or {}).get('folio_range', [])
     if not part or len(limits) < 2 or not limits[0] <= folio <= limits[1]:
         return images_ext, index
-    sides = [(side, _generate_oxford_dynamic_url(part, folio, side)) for side in 'ab']
-    images_ext = images_ext + [{'label': f'{folio}{side}', 'url': url, 'folio_num': folio, '_dynamic': True}
-                               for side, url in sides if url]
-    return images_ext, len(images_ext) - 2
+    sides = [(letter, _generate_oxford_dynamic_url(part, folio, letter)) for letter in 'ab']
+    images_ext = images_ext + [{'label': f'{folio}{letter}', 'url': url, 'folio_num': folio, '_dynamic': True}
+                               for letter, url in sides if url]
+    return images_ext, len(images_ext) - 2 + side
 
 
 def default_source(meta, images_ext, images_nli, external_provider):
@@ -921,6 +925,7 @@ class CreditLine(QLabel):
 class ManuscriptViewerWidget(QWidget):
     """Reusable widget for displaying manuscript images with navigation."""
     _thumbnail_ready = pyqtSignal(QPixmap, int, int)  # pixmap, page_index, load_generation
+    images_wanted = pyqtSignal(str)     # the image list of this manuscript, that did not come, is to be asked for again
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -933,6 +938,18 @@ class ManuscriptViewerWidget(QWidget):
         # reads it on the very first load -- an unset
         # attribute raised AttributeError before any image could appear.
         self.current_source = None
+        # The page of the text beside the image, from 1 (0: the host does not say). NLI's images are
+        # the pages', one for one: a page past its list has no image, not the last one's (set_page).
+        self.text_page = 0
+        # The image list did not come because the library is not answering: asked for again a minute
+        # later (``images_wanted``), as many times as the website does.
+        self._unanswered = False
+        self._list_of = None         # the manuscript whose list is waited for
+        self._list_retries = 0
+        self._list_timer = QTimer(self)
+        self._list_timer.setSingleShot(True)
+        self._list_timer.setInterval(LIST_RETRY_MS)
+        self._list_timer.timeout.connect(self._ask_for_the_list)
         # Last index the reader was on in each source, so switching away and back
         # RETURNS there instead of being re-derived by proportional scaling
         # (NLI index 1 of 2 scaled to image 163 of Oxford's 164).
@@ -960,6 +977,7 @@ class ManuscriptViewerWidget(QWidget):
         self.image_scale = None      # the scale bar and Measure, where the host gives them (desktop/image_scale.py)
         self.external_provider = None
         self._closing = False
+        self._nli_silent = False
         self._nav_debounce_timer = QTimer(self)  # Persistent QTimer for debouncing rapid set_page calls
         self._nav_debounce_timer.setSingleShot(True)
         self._nav_debounce_timer.timeout.connect(self._execute_set_page)
@@ -969,7 +987,13 @@ class ManuscriptViewerWidget(QWidget):
 
     def add_tool(self, button):
         """A button of the host's at the end of the image's bar (Browse's Hide Image)."""
-        self._image_tools.layout().addWidget(button)
+        self._end_tools.layout().addWidget(button)
+
+    def add_measuring_tool(self, button):
+        """Measure and What fits in a gap, between turning the image and adjusting it: a group of their
+        own, so the bar asks for no more room than before (desktop/image_scale.py)."""
+        self._measuring_tools.layout().addWidget(button)
+        self._measuring_tools.show()
 
     def set_adjustments_visible(self, visible):
         """Show or hide the image-adjustment row (the sliders keep their values)."""
@@ -1051,19 +1075,23 @@ class ManuscriptViewerWidget(QWidget):
         self._fullscreen_window = None
 
         # One line over the image, every button in sight: a pane too narrow for it wraps whole
-        # groups. site_links is the host's to hide where it shows the links itself (Browse).
+        # groups, the widest of which is the least width of Browse. site_links is the host's to hide where it shows the links itself (Browse).
         for button in (btn_zoom_out, btn_zoom_in, btn_rot_left, btn_rot_right, btn_rot_reset, btn_fullscreen,
                        self.btn_adjust, self.btn_ktiv, self.btn_external):
             theme.set_role(button, theme.FLAT_ROLE)
         self.site_links = flow_group(self.btn_ktiv, self.btn_external, spacing=2)
         self._image_tools = flow_group(btn_zoom_out, btn_zoom_in, btn_rot_left, btn_rot_right, btn_rot_reset,
-                                       self.btn_adjust, btn_fullscreen, spacing=0)
+                                       spacing=0)
+        self._measuring_tools = flow_group(spacing=0)
+        self._measuring_tools.hide()            # until the host adds one
+        self._end_tools = flow_group(self.btn_adjust, btn_fullscreen, spacing=0)
         self.image_toolbar = FlowWidget(margin=0, h_spacing=6, v_spacing=2)
         self.image_toolbar.setContentsMargins(5, 2, 5, 2)
         self.image_toolbar.add_widget(self.combo_source)
         self.image_toolbar.add_widget(self.site_links)
         self.image_toolbar.flow.addStretch()
-        self.image_toolbar.add_widget(self._image_tools)
+        for tools in (self._image_tools, self._measuring_tools, self._end_tools):
+            self.image_toolbar.add_widget(tools)
         layout.addWidget(self.image_toolbar)
 
         # 260902 (debug/oxford-fgp-image-mismatch.md sub-issue A): visible
@@ -1343,7 +1371,8 @@ class ManuscriptViewerWidget(QWidget):
         self._notice_transient = False
         self.lbl_fallback_notice.setVisible(False)
 
-        self.images_ext, initial_idx = with_oxford_folio(meta, self.images_ext, target_folio, initial_idx)
+        self.images_ext, initial_idx = with_oxford_folio(meta, self.images_ext, target_folio, initial_idx,
+                                                         side=max(0, self.text_page - 1) % 2)
 
         # Determine default source
         self.combo_source.blockSignals(True)
@@ -1395,11 +1424,16 @@ class ManuscriptViewerWidget(QWidget):
         self.combo_source.setVisible(len(self.images_nli) > 0 and len(self.images_ext) > 0)
         self.combo_source.blockSignals(False)
 
-        if not self.active_list:
-            fl_ids = meta.get('fl_ids') if meta else []
+        self._nli_silent = bool(meta.get('nli_images_unanswered'))
+        self._unanswered = self._nli_silent and not self.active_list
+        self._wait_for_the_list((meta.get('sys_id'), meta.get('images_nli_volume')))
+        # NLI has no list: its catalogue names one image of a volume, the first volume's first page's
+        # here (``text_page`` keeps it off the others).
+        if not self.active_list and not self._unanswered and (meta.get('images_nli_volume') or 1) == 1:
+            fl_ids = meta.get('fl_ids') or []
             if isinstance(fl_ids, str):
                 fl_ids = [fl_ids]
-            for fl in fl_ids or []:
+            for fl in fl_ids:
                 if self.set_image_by_fl_id(fl):
                     break
 
@@ -1431,6 +1465,38 @@ class ManuscriptViewerWidget(QWidget):
         self._wanted_page_url = None
         self.set_page(initial_idx)
 
+    def _wait_for_the_list(self, wanted):
+        """The image list wanted now is *wanted*'s (manuscript, volume): the asking for it, where it did not
+        come (``_no_image_reason``), is counted from its first time."""
+        self._list_timer.stop()
+        if wanted != self._list_of or not self._nli_silent:
+            self._list_of, self._list_retries = wanted, 0
+
+    def _ask_again_later(self):
+        if not self._closing and self._list_retries < LIST_RETRIES and not self._list_timer.isActive():
+            self._list_timer.start()
+
+    def _ask_for_the_list(self):
+        self._list_retries += 1
+        self.images_wanted.emit((self._list_of or ("",))[0] or "")
+
+    def _no_image_reason(self, index=0):
+        """Why the page on show has no image; '' when it has one. *index* None: the list on show has
+        none for it (a library that photographed fewer pages), and NLI's list, which may, is waited for."""
+        if self._unanswered or (index is None and self._nli_silent):
+            self._ask_again_later()
+            again = [tr("Trying again within a minute.")] if self._list_timer.isActive() else []
+            return "\n".join([tr("The library's image server is not answering."), *again])
+        if index is None or not self.active_list or (
+                self.current_source == "nli" and self.text_page > len(self.active_list)):
+            return tr("No images available")
+        return ""
+
+    def let_go(self):
+        """No image until the next list is loaded: the one on show is another manuscript's, or volume's."""
+        self.load_images({})
+        self.scroll_area.set_status_message(tr("Loading..."))
+
     def _on_source_changed(self):
         old_list = self.active_list
         old_idx = self.current_idx
@@ -1461,11 +1527,29 @@ class ManuscriptViewerWidget(QWidget):
         # shorter than the old index, e.g. Oxford's 164-page whole-codex
         # list at index ~53 (folio 27b/verso) resetting to NLI index 0
         # (folio 27r/recto) instead of the matching verso image.
+        if self.text_page and self.external_provider == "cambridge":
+            self.set_page(self._place_beside_cambridge())
+            return
+        if old_list and old_idx >= len(old_list):       # the list left had no image of the page: its place in this one
+            place = self.text_page - 1
+            self.set_page(place if place < len(self.active_list) else None)
+            return
         self.current_idx = self._index_for_source_switch(
             old_list, old_idx, self.active_list, self.current_source)
         self._last_switch_landed_at = (self.current_source, self.current_idx)
 
         self.set_page(self.current_idx)
+
+    def _place_beside_cambridge(self):
+        """Where the page of the text is in the list just chosen, NLI's or Cambridge's; None where it is not there.
+        Cambridge's list may lack a side, and a place scaled from one list to the other is then another side's."""
+        place = self.text_page - 1
+        if self.current_source == "ext":
+            from shared.nli_crossref_service import resolve_cambridge_canvas_for_page
+            found = resolve_cambridge_canvas_for_page(self._current_meta.get('sys_id') or '', place, self.active_list) or {}
+            if not found.get('degraded'):
+                place = found.get('canvas_index')
+        return place if place is not None and place < len(self.active_list) else None
 
     def _resolve_url(self, base_url):
         return resolve_full_url(base_url)
@@ -1519,6 +1603,7 @@ class ManuscriptViewerWidget(QWidget):
         """Stop all running image loading threads. Call before destroying widget."""
         self._closing = True
         self._nav_debounce_timer.stop()
+        self._list_timer.stop()
         if self.image_scale is not None:
             self.image_scale.stop()
         # Cancel active threads
@@ -1601,11 +1686,18 @@ class ManuscriptViewerWidget(QWidget):
 
 
     def set_page(self, index):
-        if not self.active_list:
+        """Show the image at *index* of the list on show; None where the page has none in it."""
+        reason = self._no_image_reason(index)
+        if reason:
+            self.current_idx = len(self.active_list)        # none of the list is to be taken for the page's
             self._wanted_page_url = None
+            # An image still on its way is another page's.
+            self._nav_debounce_timer.stop()
+            self._pending_page_idx = None
+            self._load_generation += 1
             self._update_bodleian_links()
             self.scroll_area.set_image(None)
-            self.scroll_area.set_status_message(tr("No images available"))
+            self.scroll_area.set_status_message(reason)
             return
 
         # Bounds check
@@ -1858,7 +1950,7 @@ class ManuscriptViewerWidget(QWidget):
 
         # An Oxford image list may span several leaves and start on either side.
         folio = None
-        if self.active_list and self.current_source == 'ext':
+        if self.current_source == 'ext' and self.current_idx < len(self.active_list):
             image = self.active_list[self.current_idx]
             label = image.get('label') or ''
             folio = label[:-1] if label.endswith(('a', 'b')) else image.get('folio_num')
@@ -1879,7 +1971,7 @@ class ManuscriptViewerWidget(QWidget):
         # KTIV (button is hidden in load_images), but guard the URL builder too.
         if self._ktiv_sys_id and not is_synthetic_sys_id(self._ktiv_sys_id):
             # Use docid query param (not hash fragment) -- hash-based URLs fail on direct navigation
-            docid = f"PNX_MANUSCRIPTS{self._ktiv_sys_id}-1"
+            docid = f"PNX_MANUSCRIPTS{with_pages(self._ktiv_sys_id)}-1"
             # Append FL ID to navigate to the current page
             if self.active_list and self.current_source == "nli" and 0 <= self.current_idx < len(self.active_list):
                 fl_id = self.active_list[self.current_idx].get('fl_id')

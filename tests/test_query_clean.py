@@ -155,7 +155,7 @@ def _sid(n):
     return f"99000000{n:03d}0205171"
 
 
-V08 = [(_sid(1), 4001, 1, "אמר שלום לכם"), (_sid(2), 4002, 1, "ספר תורה")]
+V08 = [(_sid(1), 4001, 1, "אמר שלום לכם"), (_sid(2), 4002, 1, "ספר תורה"), (_sid(3), 4003, 1, "דרש אלמקדס בישראל")]
 
 
 @pytest.fixture(scope="module")
@@ -201,6 +201,30 @@ def test_a_pasted_mark_finds_what_the_plain_word_finds(searcher, mode, shape):
     assert patterns == plain_patterns
     assert all(p is None or not re.search("[​-‏‪-‮⁦-⁩﻿­]", p)
                for p in patterns)
+
+
+@pytest.mark.parametrize("mode", ["literal", "variants", "fuzzy"])
+def test_alef_lamed_copied_as_one_sign_finds_the_two_letters(searcher, mode):
+    plain_patterns, plain_rows = _patterns(searcher, "אלמקדס בישראל", mode)
+    assert plain_rows
+    assert _patterns(searcher, "\ufb4fמקדס בישר\ufb4f", mode) == (plain_patterns, plain_rows)
+    leg = searcher.execute_search_leg("\ufb4fמקדס", mode, 0, "main")["rows"]
+    assert [r["uid"] for r in leg] == plain_rows
+
+
+def test_the_sign_stays_in_a_pattern_and_in_a_search_of_the_readers_own_files():
+    eng = object.__new__(SearchEngine)
+    seen = []
+    eng._execute_search_leg = lambda query_str, mode, gap, **kw: seen.append(query_str) or []
+    eng.execute_search("\ufb4fב", "Regex", 0)
+    eng.execute_search("\ufb4fב", "literal", 0, corpus_scope="local")
+    eng.execute_search("\ufb4fב", "literal", 0)
+    assert seen == ["\ufb4fב", "\ufb4fב", "אלב"]
+
+
+def test_a_composition_reads_the_sign_as_the_two_letters():
+    from shared.composition_windows import composition_tokens
+    assert composition_tokens("דרש \ufb4fמקדס") == (["דרש", "אלמקדס"], [(0, 3), (4, 9)])
 
 
 def test_a_not_word_with_a_mark_still_excludes(searcher):

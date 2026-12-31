@@ -53,7 +53,7 @@ LANGUAGES = ('en', 'he')
 APPS = ('web', 'desktop')
 #: What a part of the text can wait for. Each app says which are on.
 SWITCHES = ('atlas', 'catalog', 'discovery', 'editions', 'gap_tool', 'image_scale', 'passage', 'puzzle',
-            'readings', 'shelf', 'witnesses', 'word_places')
+            'reading_differences', 'readings', 'shelf', 'witnesses', 'word_places')
 #: What an app writes into the text itself.
 SLOTS = ('dictionaries', 'readings_credit')
 #: What the website draws itself (web/pages/help.py).

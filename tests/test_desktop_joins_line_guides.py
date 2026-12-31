@@ -69,6 +69,17 @@ def across(window, y, a, b):
     return b.pages.scroll_area.mapFrom(window, a.pages.scroll_area.mapTo(window, QPointF(0, y))).y()
 
 
+def apart(window):
+    """The scrap is dragged till its lines are half way between the leaf's: where two lie at one height only one is
+    seen, and the heights of the two views hang on the fonts of the machine."""
+    leaf, scrap = window.anchor, window.found
+    own = [across(window, y, leaf, scrap) for y in rows(leaf, t.LEAF_LINES)]
+    by = (own[4] + own[5]) / 2 - rows(scrap, t.SCRAP_LINES)[0]
+    _drag(t.host(scrap.pages), QPointF(300, 60), QPointF(300, 60 + by))
+    t.settle()
+    return window
+
+
 def test_nothing_is_drawn_or_read_until_the_reader_asks(compare, world):  # noqa: F811
     window = compare()
     assert not switch(window).isChecked() and switch(window).text() == "Extend the lines" and not world.asked
@@ -81,7 +92,7 @@ def test_nothing_is_drawn_or_read_until_the_reader_asks(compare, world):  # noqa
 
 
 def test_each_line_goes_on_from_its_writing_and_across_into_the_other_image(compare):  # noqa: F811
-    window = turn_on(compare())
+    window = apart(turn_on(compare()))
     leaf, scrap = window.anchor, window.found
     own = rows(leaf, t.LEAF_LINES)
     writing = leaf.pages.image_scale.to_view((0.12, 0)).x(), leaf.pages.image_scale.to_view((0.8, 0)).x()
@@ -105,7 +116,7 @@ def test_in_a_hebrew_window_the_fragment_is_on_the_right(compare):  # noqa: F811
     window = compare()
     window.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
     t.settle()
-    turn_on(window)
+    apart(turn_on(window))
     leaf, scrap = window.anchor, window.found
     assert leaf.mapTo(window, QPointF(0, 0)).x() > scrap.mapTo(window, QPointF(0, 0)).x()
     far, came = scrap.pages.scroll_area.width() - 5, [across(window, y, leaf, scrap) for y in rows(leaf, t.LEAF_LINES)]
@@ -144,7 +155,7 @@ def test_what_comes_across_follows_the_other_image(compare):  # noqa: F811
     window = turn_on(compare())
     leaf, scrap = window.anchor, window.found
     _drag(t.host(leaf.pages), QPointF(300, 150), QPointF(300, 180))
-    t.settle()
+    apart(window)
     assert near(crossings(scrap, 5, OWN_INK), [across(window, y, leaf, scrap) for y in rows(leaf, t.LEAF_LINES)])
     window.resize(1280, 800)
     t.settle()
@@ -236,7 +247,9 @@ def test_under_the_line_that_measures(compare):  # noqa: F811
     height = t.LEAF_LINES.lines[2].middle[0][1]
     _drag(side, (0.01, height), (0.11, height))
     t.settle()
-    at = side.view.grab().toImage().pixelColor(side.scale.to_view((0.03, height)).toPoint())
+    # Half-way between its two handles. The line is two pixels thick, and may lie half on a third one.
+    middle, image = side.scale.to_view((0.06, height)), side.view.grab().toImage()
+    at = max((image.pixelColor(round(middle.x()), round(middle.y()) + down) for down in (-1, 0, 1)), key=QColor.lightness)
     assert at.lightness() > 230 and at.saturation() < 40
 
 

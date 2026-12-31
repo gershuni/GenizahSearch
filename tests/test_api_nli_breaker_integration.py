@@ -236,10 +236,8 @@ class TestFailureTypingViaApi:
     def test_successful_200_resets_counter(self):
         """A successful 200 IIIF response resets consecutive_failures to 0.
 
-        Note: each fetch_fl_ids_from_nli call may hit BOTH the IIIF manifest
-        and the MARC fallback, so a single failing call typically increments
-        the counter by 2 (IIIF timeout + MARC timeout). We don't assert the
-        exact count after failures — we only assert that 200 resets it to 0.
+        Note: a call whose manifest times out asks nothing more: the MARC fallback
+        is for a manuscript with no manifest, not for an outage.
         """
         from web import api as api_mod
 
@@ -247,10 +245,10 @@ class TestFailureTypingViaApi:
 
         def fake_get(url, *args, **kwargs):
             call_n['n'] += 1
-            # First 2 GET calls fail (1 fetch_fl_ids call = IIIF + MARC fallback)
-            if call_n['n'] <= 2:
+            # The first GET, one fetch_fl_ids call's manifest, fails
+            if call_n['n'] == 1:
                 raise _requests.exceptions.ReadTimeout('initial failure')
-            # 3rd GET returns a valid IIIF manifest with 1 FL id
+            # 2nd GET returns a valid IIIF manifest with 1 FL id
             return _MockResponse(
                 status_code=200,
                 json_data={
@@ -268,10 +266,7 @@ class TestFailureTypingViaApi:
              patch.object(api_mod, 'NLI_FAIL_CACHE_TTL', 0):
             _api_fetch_fl_ids_from_nli('sysid_recovery_1')
             failures_after_first = br._state_snapshot()['consecutive_failures']
-            assert failures_after_first >= 1, (
-                'expected at least 1 failure recorded after timeout call; '
-                f'got {failures_after_first}'
-            )
+            assert (failures_after_first, call_n['n']) == (1, 1)
             # Second call should succeed (IIIF 200) and reset counter to 0.
             result = _api_fetch_fl_ids_from_nli('sysid_recovery_2')
             assert result == ['12345']

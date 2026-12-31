@@ -330,6 +330,10 @@ Run once, or when the data they check changes. Most change nothing unless told t
 - `import_manchester_luna.py` -- imports Manchester LUNA collection ids into the NLI crossref sidecar
 - `import_katz_images.py` -- rebuilds `shared/katz_images.csv` from Penn Digital Collections and the NLI
   crossref
+- `build_current_shelfmarks.py` -- rebuilds `shared/current_shelfmarks.csv` from the FGP dump: of two numbers a
+  library gave a manuscript, the one in use
+- `build_same_manuscript.py` -- rebuilds `shared/same_manuscript.csv`: the records without images whose number the same
+  library gives to exactly one record with images. `--check` compares only.
 - `fist_shelfmarks_export.py` -- exports shelfmarks from FIST for items not in `libraries.csv`
 - `generate_fist_gap_csv.py` -- writes CSV rows for FIST manuscripts missing from `libraries.csv`
 - `generate_synthetic_rows.py` -- generates synthetic `libraries.csv` rows for inventories known to

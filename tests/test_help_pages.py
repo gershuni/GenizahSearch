@@ -21,11 +21,14 @@ _ASKS = {
     'witnesses': 'web.pages.help.passage_multi_witness_available',
     'editions': 'web.pages.help._editions_served', 'readings': 'web.pages.help._readings_served',
     'word_places': 'web.pages.help._word_places_served',
+    'reading_differences': 'web.pages.help._word_places_served',
     'gap_tool': 'shared.gap_tool.gap_tool_enabled', 'image_scale': 'shared.image_scale.image_scale_enabled',
 }
 
 
-def test_each_switch_asks_what_the_tool_itself_asks():
+def test_each_switch_asks_what_the_tool_itself_asks(monkeypatch):
+    monkeypatch.setenv('WORD_POSITIONS_ENABLED', '1')
+    monkeypatch.setenv('READING_DIFFERENCES_ENABLED', '1')          # beside the file it asks for
     assert set(_ASKS) == set(help_source.SWITCHES)
     for name, asked in _ASKS.items():
         for on in (True, False):

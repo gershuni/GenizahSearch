@@ -427,7 +427,10 @@ def test_the_desktop_result_dialog_reenriches_an_entry_cached_before_the_decisio
     mm = _MM()
     # The entry the dialog shows is the one checked -- not a re-read of the cache.
     assert _cached_meta_needs_enrichment(mm, "S", {"marc": {}}) is True                      # before the fix
-    assert _cached_meta_needs_enrichment(mm, "S", {"marc": {}, "cambridge_resolution": current}) is False
+    known = {"marc": {}, "cambridge_resolution": current, "nli_images_unanswered": False}
+    assert _cached_meta_needs_enrichment(mm, "S", known) is False
+    # No image, and saved before it was kept whether the National Library had answered: asked once more.
+    assert _cached_meta_needs_enrichment(mm, "S", {"marc": {}, "cambridge_resolution": current}) is True
     assert _cached_meta_needs_enrichment(mm, "S", {"title": "x", "cambridge_resolution": current}) is True
     assert _cached_meta_needs_enrichment(mm, "S", None) is True
 

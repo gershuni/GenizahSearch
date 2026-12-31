@@ -12,12 +12,18 @@ from types import SimpleNamespace
 import pytest
 
 from shared.word_positions import LINE, WORD, Mark
-from shared.word_positions_service import Overlay
+from shared.word_positions_service import KRAKEN_BY, Overlay
 from web.components import word_positions as wp
 from web.components.image_resolution import preview_url, resolve_image_url
 
 ROOT = Path(__file__).resolve().parents[1]
 BOX = ((0.1, 0.2), (0.3, 0.2), (0.3, 0.25), (0.1, 0.25))
+
+
+@pytest.fixture(autouse=True)
+def _the_websites_default(monkeypatch):
+    """Off when the switch is unset. A desktop window of an earlier test in the same process sets it on."""
+    monkeypatch.setattr('shared.word_positions_service._on_when_unset', False)
 
 
 def overlay(marks, provider='nli', origin='kraken'):
@@ -128,14 +134,13 @@ def test_no_places_send_nothing():
 
 def test_the_credit_names_every_source_used():
     kraken, fgp = overlay([]), overlay([], 'katz', 'fgp')
-    assert wp.credit([kraken]).count('\n') == 0 and 'Kraken' in wp.credit([kraken])
+    first, second = wp.credit([kraken]).split('\n')
+    assert wp.tr(KRAKEN_BY[0]) in first and 'Kiessling' in first and second == wp.tr(KRAKEN_BY[1]) and 'isaacmg' in second
     assert 'Kraken' not in wp.credit([fgp])
-    assert wp.credit([kraken, fgp]).count('\n') == 1
+    assert wp.credit([kraken, fgp]).count('\n') == 2
 
 
 def test_off_adds_nothing_to_the_page(monkeypatch):
-    from shared import word_positions_service
-    monkeypatch.setattr(word_positions_service, '_on_when_unset', False)      # a desktop window sets it
     monkeypatch.delenv('WORD_POSITIONS_ENABLED', raising=False)
     assert wp.head_html() == ''
     monkeypatch.setenv('WORD_POSITIONS_ENABLED', '1')

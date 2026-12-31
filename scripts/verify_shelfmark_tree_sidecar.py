@@ -21,7 +21,8 @@ Plan: docs/plans/SHELFMARK_TREE_PICKER_PLAN.md (private repository), ยง3.1 and ย
    ``library_id`` is its node's library; a FGP leaf carries its inventory row, a matched one none;
    "Other shelfmarks" holds exactly the ``other`` leaves.
 5. Canaries (the real data; ``CANARIES``): the CUL collections in FGP's order, the first
-   shelfmarks of ``T-S AS 39``, and a record a collector's code must not place (O5).
+   shelfmarks of ``T-S AS 39``, a record a collector's code must not place (O5), and one FGP has under
+   its former owner's number alone, which stands first under its own library's.
 6. ``PRAGMA quick_check``.
 """
 from __future__ import annotations
@@ -47,6 +48,7 @@ from scripts.build_shelfmark_tree import (  # noqa: E402  -- the one schema defi
     SCHEMA_VERSION,
     file_sha256,
 )
+from shared.current_shelfmarks import current_shelfmark  # noqa: E402
 from shared.shelfmark_tree_service import ShelfmarkTreeService  # noqa: E402
 
 NODE_COLUMNS = ("id", "parent_id", "kind", "level", "name_en", "name_he", "short", "private", "sort_key",
@@ -81,6 +83,8 @@ CANARIES = {
     "other": ("990001627910205171",),
     # coded Harkavy, its long form the NLI's "Ms. Heb. 1151.3=4": in the NLI, not where the code is
     "in_library": (("990001465150205171", "NLI"),),
+    # FGP has it as "Sassoon 222" alone: its places, the main one first (library, label)
+    "main_place": (("990000905200205171", (("JTS", "MS 9690"), ("Sassoon", "Sassoon 222"))),),
 }
 
 
@@ -272,6 +276,11 @@ def canary_problems(db: str, canaries) -> list[str]:
             got = [getattr(service.node(p.leaf.library_id), "short", None) for p in service.path_of(sys_id)]
             if got != [short]:
                 problems.append(f"canary: {sys_id} is in {got}, not only in {short}")
+        for sys_id, places in canaries.get("main_place", ()):
+            got = tuple((getattr(service.node(p.leaf.library_id), "short", None), p.leaf.label)
+                        for p in service.path_of(sys_id))
+            if got != tuple(places):
+                problems.append(f"canary: {sys_id} stands at {got}, not at {tuple(places)}")
     finally:
         service.close()
     return problems
@@ -308,6 +317,18 @@ def verify(db: str, expect_leaves: int, libraries=DEFAULT_LIBRARIES, canaries=CA
         for key_, have in (("leaves_total", leaves), ("nodes_total", nodes), ("manuscripts_total", manuscripts)):
             if meta.get(key_) != str(have):
                 problems.append(f"meta.{key_} {meta.get(key_)!r} != {have:,}")
+        own = con.execute("SELECT COUNT(*) FROM leaf WHERE id LIKE 'own:%'").fetchone()[0]
+        if meta.get("own_number_places") != str(own):
+            problems.append(f"meta.own_number_places {meta.get('own_number_places')!r} != {own:,}")
+        old = sum(shelfmark != now for sid, shelfmark in con.execute("SELECT DISTINCT sys_id, shelfmark FROM leaf")
+                  if (now := current_shelfmark(sid)))
+        if old:
+            problems.append(f"{old:,} manuscript(s) written by an old number of their library's: rebuild the tree")
+        alone = con.execute("SELECT COUNT(*) FROM leaf o WHERE o.id LIKE 'own:%' AND NOT EXISTS "
+                            "(SELECT 1 FROM leaf p WHERE p.sys_id = o.sys_id AND p.id <> o.id "
+                            "AND p.how <> 'catalogue')").fetchone()[0]
+        if alone:
+            problems.append(f"{alone:,} place(s) by the library's own number without the place they stand beside")
         placed = sum(int(meta.get(f"placed_{h}", "0") or 0) for h in HOW)
         if placed != manuscripts:
             problems.append(f"meta.placed_* add up to {placed:,}, the file holds {manuscripts:,} manuscripts")

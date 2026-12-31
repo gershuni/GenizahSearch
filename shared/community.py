@@ -35,6 +35,7 @@ from functools import lru_cache
 from typing import Any, Callable, Iterable, Optional
 from urllib.parse import parse_qs, urlsplit
 
+from shared.shown_shelfmark import shown_now
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 from shared.text_changes import Comparison, compare
 
@@ -428,8 +429,8 @@ def build(rows: dict, people: dict, *, replies: dict, shelfmark_of: Callable[[st
 
     def place(sys_id: Any, shelfmark: Any, page: Any = None, volume: str = '') -> Place:
         sys_id = str(sys_id or '')
-        return Place(sys_id, str(shelfmark or '').strip() or (shelfmark_of(sys_id) if sys_id else ''), _page(page),
-                     volume)
+        named = shown_now(sys_id, str(shelfmark or '').strip())
+        return Place(sys_id, named or (shelfmark_of(sys_id) if sys_id else ''), _page(page), volume)
 
     def page_of(row: dict) -> Place:
         return place(row.get('sys_id'), row.get('shelfmark'), row.get('page_number'),

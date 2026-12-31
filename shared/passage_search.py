@@ -31,6 +31,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 from rapidfuzz.distance import Levenshtein
 
+from shared import text_corrections
 from shared.passage_index import PassageIndex
 from shared.misbound_volumes import misbound_header
 from shared.passage_normalize import K, gram_codes, norm_stream
@@ -386,6 +387,19 @@ def _merge_spans(spans: list) -> list:
     return out
 
 
+def corrected_letters(idx: PassageIndex, record: int):
+    """The record's letters where its page's text is corrected (shared/text_corrections.py), else None. The
+    index holds the letters as published; a hit's places are among the corrected ones."""
+    corrections = text_corrections.current()
+    return None if corrections is None else corrections.letters(idx.record_id(record), lambda: idx.stream(record))
+
+
+def record_letters(idx: PassageIndex, record: int) -> str:
+    """The record's letters as a hit's places count them."""
+    letters = corrected_letters(idx, record)
+    return idx.stream(record) if letters is None else letters.text
+
+
 def _verify_and_merge(idx: PassageIndex, qstream: str, cand, policy:
                       PassagePolicy, report: QueryReport,
                       checkpoint=None) -> tuple[dict, dict, dict, dict]:
@@ -421,6 +435,7 @@ def _verify_and_merge(idx: PassageIndex, qstream: str, cand, policy:
     fallback = policy.fallback_pair()
     own_spans: dict = {}
     ordinary_spans: dict = {}
+    corrected: dict = {}
     for i in range(len(g_rec)):
         if n_verified >= policy.verify_cap:
             report.verify_truncated = True
@@ -429,7 +444,10 @@ def _verify_and_merge(idx: PassageIndex, qstream: str, cand, policy:
             break
         n_verified += 1
         ri = int(g_rec[i])
-        rstream = idx.stream(ri)
+        if ri not in corrected:
+            corrected[ri] = corrected_letters(idx, ri)
+        letters = corrected[ri]
+        rstream = idx.stream(ri) if letters is None else letters.stream
         mq0, mq1, mr0, mr1 = int(min_q[i]), int(max_q[i]), int(min_r[i]), int(max_r[i])
         # A shorter pair judges only the first short_rule_cap candidates; the
         # rest are judged by the ordinary pair (PassagePolicy.pair_for).
@@ -464,6 +482,10 @@ def _verify_and_merge(idx: PassageIndex, qstream: str, cand, policy:
             else:
                 report.rejected_density += 1
             continue
+        core = (mr0, min(len(rstream), mr1 + K))
+        if letters is not None:
+            span = (*span[:2], *map(letters.place, span[2:4]), span[4])
+            core = tuple(map(letters.place, core))
         by_record.setdefault(ri, []).append(span)
         # The MATCHED CORE, not the margin-extended (r0, r1) above: exactly
         # the record-side span the candidate's own anchors cover, clipped to
@@ -473,12 +495,11 @@ def _verify_and_merge(idx: PassageIndex, qstream: str, cand, policy:
         # OWN_TEXT_MIN mean something looser than 40 matched letters, in
         # both directions (a page with few own letters kept, one with many
         # removed).
-        core_windows.setdefault(ri, []).append(
-            (int(min_r[i]), min(len(rstream), int(max_r[i]) + K)))
+        core_windows.setdefault(ri, []).append(core)
         # The same core with its query side. The ordinary fallback judges the
         # same anchor bounds, so this holds whichever pair accepted it.
         core_pairs.setdefault(ri, []).append(
-            (mq0, min(len(qstream), mq1 + K), mr0, min(len(rstream), mr1 + K)))
+            (mq0, min(len(qstream), mq1 + K), *core))
     report.verified = n_verified
 
     windows_by_record = {ri: tuple(wins) for ri, wins in core_windows.items()}
@@ -502,6 +523,7 @@ def search_passage(idx: PassageIndex, query_text: str,
                    record_allowed=None,
                    checkpoint=None,
                    record_mask=None,
+                   query_range=None,
                    ) -> tuple[list, QueryReport]:
     """The full arrangement-C query. Returns (hits, report).
 
@@ -516,6 +538,11 @@ def search_passage(idx: PassageIndex, query_text: str,
     gram's postings are filtered to the mask before clustering. The candidate
     and verify caps still apply, and say so when they fire. It cannot be
     combined with `record_allowed`.
+
+    `query_range`, when given, is the (start, end) letters of the query whose
+    grams are looked up. Everything else is the whole query's: a candidate is
+    extended and judged with the text really around it, and every place in a
+    hit is a place in the whole query.
 
     `checkpoint`, when given, is called as `checkpoint(done, total)` before
     each candidate is verified -- verification is where a long query spends
@@ -543,10 +570,11 @@ def search_passage(idx: PassageIndex, query_text: str,
         report.seconds = round(time.time() - t0, 4)
         return [], report
 
-    all_codes = gram_codes(qstream)
+    start, end = query_range or (0, len(qstream))
+    all_codes = gram_codes(qstream[start:end])
     # Deduplicate, keeping the FIRST query position per code (spec 10.2).
     codes, first_idx = np.unique(all_codes, return_index=True)
-    qpos = first_idx.astype(np.int64)
+    qpos = first_idx.astype(np.int64) + start
     report.query_grams_distinct = int(codes.size)
 
     if record_mask is not None:

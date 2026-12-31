@@ -74,6 +74,7 @@ from shared.joins_lab import (
     detect_self_match, domain_hebrew_names, merge_candidates, normalize_order,
     primary_domain,
 )
+from shared.shown_shelfmark import former_of
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 from shared.visual_similarity_service import get_vs_service
 from shared.export_utils import GENIZAHSEARCH_URL
@@ -676,6 +677,7 @@ def create_joins_lab_page(
         'sys_id': None, 'fl_id': None, 'volume_ie': None,
         'page': None,   # A1: anchor's resolved folio (set in load_anchor)
         'shelfmark': '', # A1: anchor's resolved shelfmark (set in load_anchor)
+        'of_tour': False,   # a tour's page opened it by itself
     }
     _search_generation: dict = {'value': 0}
     # Bumped on every anchor swap so a slow known-joins fetch for a prior anchor
@@ -832,6 +834,8 @@ def create_joins_lab_page(
         if _refused['value']:
             clear_results_snapshot()
             return
+        if _anchor_state['of_tour'] and not _way['ran']:
+            return      # what looks like the tour's own fragment is not kept in place of the reader's results
         persist_results_snapshot(
             anchor_sys_id=_anchor_state.get('sys_id') or '',
             raw_text_candidates=_raw_text_candidates,
@@ -2496,7 +2500,7 @@ def create_joins_lab_page(
                         with ui.row().classes('items-center gap-2 w-full'):
                             ui.spinner(size='sm').style('color:var(--primary-700);')
                             progress_label = ui.label(
-                                tr('Preparing export…') + ' 0 / ' + str(total) + ' ' + tr('fragments fetched')
+                                tr('Preparing export…') + ' 0 / ' + str(total) + ' ' + tr('results fetched')
                             ).classes('text-sm flex-1')
                             ui.button(
                                 tr('Cancel'),
@@ -2549,7 +2553,7 @@ def create_joins_lab_page(
                         progress_bar.set_value(fetched / total)
                     if progress_label is not None:
                         progress_label.set_text(
-                            tr('Preparing export…') + f' {fetched} / {total} ' + tr('fragments fetched')
+                            tr('Preparing export…') + f' {fetched} / {total} ' + tr('results fetched')
                         )
 
             except RuntimeError:
@@ -2808,7 +2812,7 @@ def create_joins_lab_page(
         if not sys_id:
             return
         # What a tour's page opens by itself is not the reader's, also if they act while it opens.
-        of_tour = is_tours_load()
+        of_tour = _anchor_state['of_tour'] = is_tours_load()
         # An anchor swap supersedes any search in flight for the old
         # anchor (the candidate grid is cleared below; without this a slow prior
         # search could repopulate it under the new anchor).
@@ -3354,6 +3358,7 @@ def create_joins_lab_page(
                         visible = [
                             it for it in items
                             if filter_val in (it.get('shelfmark') or '').lower()
+                               or filter_val in former_of(it.get('sys_id')).lower()
                                or filter_val in (it.get('title') or '').lower()
                         ] if filter_val else items
 
@@ -3630,7 +3635,7 @@ def create_joins_lab_page(
 
     load_btn.on('click', _on_load_btn_click)
     new_search_btn.on('click', _reset_search)
-    anchor_input.on('keydown.enter', _on_load_btn_click)
+    anchor_input.on('keydown.enter', _on_load_btn_click).props('enterkeyhint=go')
     lists_btn.on('click', _on_lists_btn_click)
     stop_btn.on('click', _on_stop_click)
 

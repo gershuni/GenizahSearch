@@ -151,7 +151,11 @@ COVERED = ('build_main_schema', '_add_reversed_words_field', 'build_seam_schema'
 COVERED_METHODS = ('_extract_position_fields', '_search_fields', 'iter_corpus_pages', 'system_page',
                    '_write_documents', '_build_seam_index', '_add_continuous_document',
                    '_add_chunked_continuous_documents')
-PINNED_HASHES = {1: '845749d362e125fc5c4d4302116c0718b375659d02131a6f4c8ddc2d3c33ec4b'}
+#
+# Version 1 kept its number, and only its hash changed, when the builder began to leave out the pages of
+# shared/misbound_volumes.py: the apps leave them out of an index that holds them too, so a prebuilt index of
+# either kind fits either app (tests/test_misbound_volumes.py).
+PINNED_HASHES = {1: 'cffd2bce02cf8b8bd54ff659c670cd0ea7ca6f40427d44b0351862da7f77a0cf'}
 
 
 def builder_source_hash():

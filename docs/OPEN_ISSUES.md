@@ -1,6 +1,6 @@
 # GenizahSearch - Open Issues
 
-> **Last Updated:** 2026-12-27 (archived GS-32, GS-79, GS-145). 172 open: P1 0, P2 29, P3 143.
+> **Last Updated:** 2026-12-31 (archived GS-106). 199 open: P1 0, P2 32, P3 167.
 
 One line per open defect, by priority and area. The full text of every row is in
 [`ISSUE_DETAILS.md`](ISSUE_DETAILS.md) under its ID: **grep `GS-<n>` there, never read it
@@ -22,18 +22,18 @@ the private repository; grep only).
 
 | Area | P1 | P2 | P3 | Total |
 |------|------|------|------|------|
-| Search | 0 | 4 | 21 | 25 |
-| Browse and viewer | 0 | 3 | 7 | 10 |
-| Desktop app | 0 | 4 | 31 | 35 |
-| Website | 0 | 5 | 30 | 35 |
+| Search | 0 | 4 | 23 | 27 |
+| Browse and viewer | 0 | 3 | 9 | 12 |
+| Desktop app | 0 | 4 | 42 | 46 |
+| Website | 0 | 7 | 34 | 41 |
 | API and AI | 0 | 2 | 2 | 4 |
 | Discovery | 0 | 2 | 11 | 13 |
-| Accounts and community | 0 | 6 | 22 | 28 |
-| Data and sidecars | 0 | 2 | 12 | 14 |
-| Build, CI and tests | 0 | 0 | 5 | 5 |
+| Accounts and community | 0 | 6 | 25 | 31 |
+| Data and sidecars | 0 | 2 | 14 | 16 |
+| Build, CI and tests | 0 | 1 | 5 | 6 |
 | Documentation | 0 | 0 | 1 | 1 |
 | Server and operations | 0 | 1 | 1 | 2 |
-| **Total** | **0** | **29** | **143** | **172** |
+| **Total** | **0** | **32** | **167** | **199** |
 
 ## P1 - Critical
 
@@ -71,6 +71,8 @@ _None open._
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
+| [GS-358](ISSUE_DETAILS.md#gs-358) | Stop in Parallels Search promises partial results and leaves none | `web/pages/parallels.py` (the label under Stop, `run_search`), `web/research_jobs.py::IsolatedEngine._wait_for` | 2026-12-27 | ❌ Open |
+| [GS-340](ISSUE_DETAILS.md#gs-340) | An NLI outage reads as a missing image, for good | `web/api.py` (`/api/nli_image/{fl_id}`, `/api/nli_image_by_sysid/{sys_id}`, Cambridge's fallback to NLI), `web/static/manuscript_viewer.js::handleImageError` | 2026-12-21 | ⏳ Needs a check: fixed on the branch `claude/nli-outage-503`; check on the live site after its deploy |
 | [GS-18](ISSUE_DETAILS.md#gs-18) | Visual Similarity / Joins Lab thumbnails of manuscripts nobody opened come up blank, and different ones on each redraw | `web/api.py::fetch_fl_ids_from_nli`, `web/nli_image_store.py` | 2026-10-21 | ❌ Partly fixed |
 | [GS-19](ISSUE_DETAILS.md#gs-19) | /browse page change still rebuilds the whole content area in Phase B to fill its placeholders | `web/pages/browse_enrichment.py::load_enrichment`, `web/pages/browse.py::update_content` | 2026-10-21 | ❌ Partly fixed |
 | [GS-20](ISSUE_DETAILS.md#gs-20) | Website restart can set off reload loops from open pages; backoff shipped 2026-10-21, saturation case and live check remain | `web/static/js/reconnect_backoff.js`, `web/reconnect_backoff.py`, `web/framework_patches.py::_record_handshake`, `_patch_handshake_counter` | 2026-10-21 | ❌ Partly fixed |
@@ -109,6 +111,12 @@ _None open._
 | [GS-276](ISSUE_DETAILS.md#gs-276) | FGP transcriptions that keep their PDF text show boxes or wrong symbols for letters | `fgp_data/inventory/fgp_transcriptions.candidate.db` (rows with `text_source` `pdf_rtl` / `original`); FGP text pipeline, gates 3-4 | 2026-10-27 | ❌ Partly fixed (2026-10-27, 3d62c5ad, 29fd499f) |
 | [GS-268](ISSUE_DETAILS.md#gs-268) | FGP rows that still carry PDF text (no Word/line source, or held at gate 3: ~3,611) lose the text before a gershayim, catchwords and line breaks | `fgp_data/fgp_transcriptions.db` (`text_source='pdf_rtl'`); `scripts/fgp_gate3_text_pipeline.py` (held rows keep today's text) | 2026-10-25 | ❌ Partly fixed |
 
+### Build, CI and tests
+
+| ID | Issue | Where | Opened | Status |
+|----|-------|-------|--------|--------|
+| [GS-363](ISSUE_DETAILS.md#gs-363) | orjson advisories ignored in the dependency audit; the website still runs the affected code | `.github/workflows/dependency-audit.yml` (`--ignore-vuln`), `requirements-lock.txt` (`orjson==3.11.7`) | 2026-12-21 | ❌ Open |
+
 ### Server and operations
 
 | ID | Issue | Where | Opened | Status |
@@ -121,6 +129,8 @@ _None open._
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
+| [GS-364](ISSUE_DETAILS.md#gs-364) | Nine editions write alef-lamed as one sign, and the search does not find those words | `shared/editions_indexer.py::search_fold` | 2026-12-30 | ❌ Open |
+| [GS-354](ISSUE_DETAILS.md#gs-354) | One word at a line's start or end is missed where a mark is attached to it | `shared/indexer.py::_extract_position_fields`, `shared/search_engine.py::_POSITION_FIELDS` | 2026-12-24 | ❌ Open |
 | [GS-311](ISSUE_DETAILS.md#gs-311) | A Fuzzy search of a common word with the scholarly editions shows its first rows only after the whole editions leg | `shared/editions_preview.py::GroupedPrefix` (needs the editions leg's rows, all of them), `shared/search_engine.py::_FuzzyMatcher` | 2026-11-25 | ❌ Open |
 | [GS-39](ISSUE_DETAILS.md#gs-39) | Responsa: a star word holding Hebrew punctuation is not refused | `shared/responsa_match.py::_TOKEN_RE`, `refuse_unsupported_stars` | 2026-10-23 | ❌ Open |
 | [GS-40](ISSUE_DETAILS.md#gs-40) | Responsa: a bracket group holding only a quote between two words blocks the sequence | `shared/responsa_match.py::_separator` | 2026-10-23 | ❌ Open |
@@ -147,6 +157,8 @@ _None open._
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
+| [GS-370](ISSUE_DETAILS.md#gs-370) | An edition with page headings stays whole where its parts match no image | `shared/fgp_page_headings.py::places` | 2026-12-31 | ❌ Open |
+| [GS-362](ISSUE_DETAILS.md#gs-362) | An article in Tarbiz, Zion, Pe'amim or Cathedra is dated by the year its journal began | `web/components/bibliography_dialog.py`, `desktop/dialogs_scholarly.py`, `shared/manuscript_record.py`, `shared/export_dossier.py` | 2026-12-29 | ❌ Open |
 | [GS-322](ISSUE_DETAILS.md#gs-322) | A metadata-only Katz page shows the other side's scan for a moment | `web/components/image_resolution.py` (the `katz_idx = page_idx` fallback) | 2026-11-29 | ❌ Open |
 | [GS-320](ISSUE_DETAILS.md#gs-320) | Browse and the API show the locator's FL id as the page's NLI image id | `web/pages/browse.py` (the details panel's "FL ID"), `shared/search_serializer.py::_build_browse_image` (`sources[].fl_id`) | 2026-11-28 | ❌ Open |
 | [GS-300](ISSUE_DETAILS.md#gs-300) | The Reading Desk's image toolbar turns an image only in quarter turns (no fine-rotation control) | `web/pages/browse_desk_images.py::_toolbar` (`window.rdRotate`, +/-90) | 2026-11-18 | ❌ Partly fixed |
@@ -159,9 +171,21 @@ _None open._
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
+| [GS-367](ISSUE_DETAILS.md#gs-367) | All pages does not ask again for the image list of a manuscript of one volume | `desktop/all_pages.py::_fetch_lists` | 2026-12-30 | ❌ Open |
+| [GS-361](ISSUE_DETAILS.md#gs-361) | Browse forgets a version chosen before the manuscript's details arrive | `genizah_app.py::on_browse_enriched_loaded`, `desktop/edit_mode.py::page_drawn` | 2026-12-29 | ❌ Open |
+| [GS-356](ISSUE_DETAILS.md#gs-356) | An older puzzle published from the website opens with JTS's, Manchester's and Mosseri's fragments too small and out of place | `shared/puzzle_model.py::count_on`, `desktop/puzzle.py::_on_image_loaded`, `web/pages/puzzle.py::addFragment` | 2026-12-27 | ❌ Open |
+| [GS-346](ISSUE_DETAILS.md#gs-346) | In Browse, Edit over View All or on the Reading Desk files the whole text as one page's correction | `genizah_app.py::GenizahGUI._browse_toggle_edit_mode`, `genizah_app.py::GenizahGUI._browse_save_correction` | 2026-12-23 | ❌ Open |
+| [GS-348](ISSUE_DETAILS.md#gs-348) | Enter in the search box starts a search while Search is off | `genizah_app.py::GenizahGUI.toggle_search`, `desktop/index_download.py::mark_no_index` | 2026-12-23 | ❌ Open |
+| [GS-349](ISSUE_DETAILS.md#gs-349) | A Re-index in place that is cancelled or fails turns Search back on with no index open | `genizah_app.py::GenizahGUI.on_index_cancelled`, `genizah_app.py::GenizahGUI.on_index_error`, `genizah_app.py::GenizahGUI._end_index_build` | 2026-12-23 | ❌ Open |
+| [GS-350](ISSUE_DETAILS.md#gs-350) | The rebuild question says searching keeps working when no index is open | `genizah_app.py::GenizahGUI._index_build_question`, `shared/index_swap.py::plan_build` | 2026-12-23 | ❌ Open |
+| [GS-351](ISSUE_DETAILS.md#gs-351) | A first index install stopped between its two steps loses its browse map | `shared/index_swap.py::recover_index_dirs`, `shared/index_swap.py::swap_in_staged_index` | 2026-12-23 | ❌ Open |
+| [GS-352](ISSUE_DETAILS.md#gs-352) | Two Lab rebuilds can run at once, and the first then fails with a file error | `genizah_app.py::LabPanel.run_rebuild`, `shared/lab_engine.py::LabEngine.rebuild_lab_index` | 2026-12-23 | ❌ Open |
+| [GS-353](ISSUE_DETAILS.md#gs-353) | The Lab's letter weights are saved before its rebuild starts, so an interrupted rebuild leaves them out of step with the Lab index | `shared/lab_engine.py::LabEngine.rebuild_lab_index`, `genizah_core.py::calculate_smart_weights` | 2026-12-23 | ❌ Open |
+| [GS-341](ISSUE_DETAILS.md#gs-341) | Turning the page or the volume in Browse fetches none of the new page's corrections or versions | `genizah_app.py::GenizahGUI._browse_refresh_pgp_for_page`, `genizah_app.py::GenizahGUI._check_document_community_status` | 2026-12-22 | ❌ Open |
+| [GS-344](ISSUE_DETAILS.md#gs-344) | My Library's commit retry can record a batch without a writer thread's pages | `shared/local_indexer.py::LocalIndexer._commit_writer_with_retry` | 2026-12-22 | ❌ Open |
+| [GS-345](ISSUE_DETAILS.md#gs-345) | A seam build tried again after a refused commit keeps the bar at 95 % and its time estimate grows | `shared/index_build_progress.py::BuildClock`, `desktop/index_rebuild_bar.py::progress_line`, `shared/indexer.py::Indexer._build_seams_retried` | 2026-12-22 | ❌ Open |
 | [GS-335](ISSUE_DETAILS.md#gs-335) | Clear all in the refinement strip turns off "Only results with all terms" but keeps it hiding rows | `genizah_app.py::_clear_refinement_chain`, `_apply_all_terms_filter_and_rerender`; `desktop/result_view.py::rules_from_window` | 2026-12-10 | ❌ Open |
 | [GS-331](ISSUE_DETAILS.md#gs-331) | An NLI image whose transfer breaks after the headers never opens the NLI breaker | `desktop/image_loader.py::ImageLoaderThread._download_bytes` | 2026-12-06 | ❌ Open |
-| [GS-319](ISSUE_DETAILS.md#gs-319) | The Result dialog's "open in NLI's viewer" link names the page by its locator id | `desktop/result_dialog.py::open_viewer` | 2026-11-28 | ❌ Open |
 | [GS-313](ISSUE_DETAILS.md#gs-313) | The result viewer's previous / next stops at the loaded rows | `genizah_app.py::show_full_text_for_result`, `_collect_sorted_results` | 2026-11-27 | ❌ Open |
 | [GS-314](ISSUE_DETAILS.md#gs-314) | A column sort orders only the loaded rows | `genizah_app.py` results table (`setSortingEnabled(True)`), `load_next_batch` | 2026-11-27 | ❌ Open |
 | [GS-315](ISSUE_DETAILS.md#gs-315) | Export says "Nothing to export" without saying why when only loading rows are ticked | `genizah_app.py::export_results`, `_results_to_export` | 2026-11-27 | ❌ Open |
@@ -189,12 +213,16 @@ _None open._
 | [GS-85](ISSUE_DETAILS.md#gs-85) | Search-tab `excluded_shelfmarks` are never applied | `genizah_app.py` (Search Exclude Manuscripts) | 2026-09-25 | ❌ Open |
 | [GS-86](ISSUE_DETAILS.md#gs-86) | New pressed during the startup restore is undone by the restore | `genizah_app.py::_restore_session` (`processEvents` calls) | 2026-09-25 | ❌ Open |
 | [GS-88](ISSUE_DETAILS.md#gs-88) | Update download: Cancel can wait up to 600 s, closing leaves the download running, and a cancel is reported as a failure | `desktop/gui_threads.py::UpdateDownloaderThread`; `desktop/update_ui.py` (closeEvent, execute_update) | 2026-09-25 | ❌ Open |
-| [GS-90](ISSUE_DETAILS.md#gs-90) | Manuscript Viewer compact mode has no image or text toggle | `desktop/result_dialog.py` (`compact_actions`, `btn_toggle_image`, `btn_toggle_text`) | 2026-09-24 | ❌ Open |
 
 ### Website
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
+| [GS-365](ISSUE_DETAILS.md#gs-365) | Three small images ask by page without the volume | `web/components/candidate_grid.py` (the Joins Lab's candidates), `web/pages/browse.py` (the joined fragments' small image), `shared/export_dossier.py` (the dossier's image links) | 2026-12-30 | ❌ Open |
+| [GS-366](ISSUE_DETAILS.md#gs-366) | A small image that the library did not answer for stays away until the page is loaded again | `web/pages/browse_desk_images.py::_image_html`, `web/pages/search_results.py` (the result cards' image) | 2026-12-30 | ❌ Open |
+| [GS-368](ISSUE_DETAILS.md#gs-368) | Of two joined manuscripts with the same number at two libraries, one is shown | `web/components/joins_panel.py::_fetch_connected_fragments_uncached`, `view_all_entries` | 2026-12-30 | ❌ Open |
+| [GS-357](ISSUE_DETAILS.md#gs-357) | The Puzzle's right-click menu is in English on the Hebrew website | `web/pages/puzzle.py::_showContextMenu` | 2026-12-27 | ❌ Open |
+| [GS-347](ISSUE_DETAILS.md#gs-347) | Browse by Identification takes seconds of the server for each opening, and visitors queue | `web/pages/catalog_browse.py::create_catalog_browse_page` (`refresh_results`, `_resolve_all`) | 2026-12-23 | ❌ Open |
 | [GS-332](ISSUE_DETAILS.md#gs-332) | On the website, shared/ modules log to a logger with no handler, so their info lines are lost (the desktop half is fixed) | `shared/*.py` (`logging.getLogger(__name__)`); the web app's logging setup (`web/main.py`) | 2026-12-07 | ❌ Open |
 | [GS-328](ISSUE_DETAILS.md#gs-328) | A Princeton Geniza Project translation's credit does not name the project in words | `shared/transcription_credits.py::resolve_transcription_credit` (the `KIND_TRANSLATION` branch) | 2026-12-05 | ❌ Open |
 | [GS-297](ISSUE_DETAILS.md#gs-297) | Fragment Puzzle forgets that a mirrored fragment stands in for a missing side | `web/pages/puzzle.py` (`flipAllPuzzle`, `_standIn`, `getState`), `shared/puzzle_model.py::PuzzleFragment` | 2026-11-18 | ❌ Open |
@@ -220,7 +248,6 @@ _None open._
 | [GS-103](ISSUE_DETAILS.md#gs-103) | Website: a completed search-within step is saved without re-checking that its chain is still the page's | `web/pages/search.py::_complete_chain`, _enter_refine_mode | 2026-10-07 | ❌ Open |
 | [GS-104](ISSUE_DETAILS.md#gs-104) | Web small gaps: 700px Sefaria dialog, sidebar saved closed ((a) 0-result 'Ready to search' and stale zero-result flag fixed 2026-12-05) | `web/pages/parallels.py:4141`; `web/main.py::toggle_drawer` | 2026-10-06 | ❌ Partly fixed |
 | [GS-105](ISSUE_DETAILS.md#gs-105) | Web accessibility: icon-only buttons without a name, and an Atlas without keyboard access | `web/` (icon buttons), `web/static/js/atlas_decode.js` | 2026-10-06 | ❌ Open |
-| [GS-106](ISSUE_DETAILS.md#gs-106) | Search workers' free-memory reading counts page cache as used under a cgroup memory limit | `shared/research_limits.py::_cgroup_available_memory`, `web/research_jobs.py` | 2026-10-05 | ❌ Open |
 | [GS-107](ISSUE_DETAILS.md#gs-107) | Puzzle: Manchester fragments often show without background removal | `web/api.py::manchester_image`, `_fetch_provider_image`, `puzzle_ext_image`; `shared/upstream_fetch.py::IMAGE_TIMEOUT` | 2026-09-29 | ❌ Open |
 | [GS-108](ISSUE_DETAILS.md#gs-108) | Web lists: get_list_items is still unpaged (Joins Lab and Puzzle pickers, list Excel export, comment/joins/discoveries pickers), and Add page to list puts 'Page N' in the shelfmark instead of sending page | `web/supabase_client.py::get_list_items`, `add_list_item`; `web/user_lists.py`; `web/pages/joins_lab.py`, `web/pages/puzzle.py`; `web/pages/browse.py` (Add page to list) | 2026-09-27 | ❌ Partly fixed |
 | [GS-109](ISSUE_DETAILS.md#gs-109) | Copy may be refused on Safari/iOS: the clipboard write runs after a server round trip, outside the click's user activation | `web/clipboard.py::copy_text_to_clipboard` and its callers | 2026-09-25 | ⏳ Needs a check |
@@ -253,6 +280,9 @@ _None open._
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
+| [GS-355](ISSUE_DETAILS.md#gs-355) | On the website, Mine leaves out the reader's own items once 500 newer ones have been added | `web/pages/community.py::_Front`, `web/community_feed.py::read` | 2026-12-25 | ❌ Open |
+| [GS-342](ISSUE_DETAILS.md#gs-342) | In a manuscript whose pages repeat a number and are not in the volume map, the pages' corrections cannot be told apart | `genizah_app.py::GenizahGUI._browse_save_correction`, `desktop/result_dialog.py::ResultDialog._rd_save_correction`, `desktop/result_dialog.py::ResultDialog._rd_refresh_versions` | 2026-12-22 | ❌ Open |
+| [GS-343](ISSUE_DETAILS.md#gs-343) | Submit after saving a draft sends the draft as saved, not the text typed since | `genizah_app.py::GenizahGUI._browse_save_correction`, `desktop/result_dialog.py::ResultDialog._rd_save_correction` | 2026-12-22 | ❌ Open |
 | [GS-336](ISSUE_DETAILS.md#gs-336) | List sync scenario seed 17173 loses a removal: the entry stays in the cloud list after a settle | `shared/lists_sync.py`; `tests/list_sync_scenarios.py` (invariant 11, removal-lost) | 2026-12-10 | ❌ Open |
 | [GS-125](ISSUE_DETAILS.md#gs-125) | Hardening: narrow `profiles` column grants | `supabase_setup.sql` (profiles SELECT grants); every profiles select('*') | 2026-10-21 | ❌ Open |
 | [GS-126](ISSUE_DETAILS.md#gs-126) | Closing while an upload request is unanswered can bring a removed or moved entry back later | `desktop/lists_sync_runner.py::shutdown`, `shared/lists_manager.py::abandon_upload` | 2026-09-27 | ❌ Open |
@@ -280,6 +310,8 @@ _None open._
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
+| [GS-369](ISSUE_DETAILS.md#gs-369) | Records without images that may be a manuscript with images are not decided | `scripts/build_same_manuscript.py` | 2026-12-31 | ❌ Open |
+| [GS-359](ISSUE_DETAILS.md#gs-359) | The measurements of some 390 Manchester records are shown at twice or half their size | `shared/manuscript_info.py`, `shared/catalog_criteria.py` (the measured ranges), `manuscript_measurements` | 2026-12-28 | ❌ Open |
 | [GS-329](ISSUE_DETAILS.md#gs-329) | The browse map is a pickle, read by unpickling | `shared/indexer.py::Indexer._build` (writes `browse_map.pkl`), `shared/search_engine.py` and `shared/editions_indexer.py` (read it) | 2026-12-06 | ❌ Open |
 | [GS-330](ISSUE_DETAILS.md#gs-330) | The alias index's built-in collision safety net is empty | `shared/shelfmark_bridge.py::_BUILTIN_COLLISION_KEYS`, `load_collision_keys` | 2026-12-06 | ❌ Open |
 | [GS-325](ISSUE_DETAILS.md#gs-325) | Many scholarly texts cannot be placed on a page because their canvases do not number the fragment's images | `shared/editions_indexer.py::_canvas_numbers`, `fgp_documents` (whole-document rows' `page_num`) | 2026-11-30 | ❌ Open |

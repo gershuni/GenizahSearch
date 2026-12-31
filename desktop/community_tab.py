@@ -28,6 +28,7 @@ from PyQt6.QtWidgets import (
 from desktop import browse_hit, theme
 from desktop import community_actions as actions
 from desktop.browse_bars import Group, Panel, QuietLabel, flat, line
+from desktop.community_manuscript import IMAGE, Manuscript
 from desktop.community_panes import STATUS_WORDS, pane_for
 from desktop.community_parts import (
     CORRECTION, JOIN, LTR, NOTE, PUZZLE, author_name, bold, button, byline, column, emptied, isolated, lang, leading, main_button,
@@ -143,7 +144,7 @@ def count_of(view: str, community: Community) -> int:
 def notice_row(notice: notices.Notice, new: bool, window: Any) -> Row:
     """What is new for the reader: an answer, or a review of a correction."""
     if notice.post is not None:
-        about = byline(notice.post.title, words.who(notice.author, tr), words.day(notice.at, lang()))
+        about = byline(isolated(notice.post.title), isolated(words.who(notice.author, tr)), words.day(notice.at, lang()))
     else:
         images = f' ({", ".join(map(str, notice.pages))})' if notice.pages else ''
         about = byline(f'{LTR}{shelfmark_of(window, notice.place)}{images}\u2069', words.day(notice.at, lang()), notice.reason)
@@ -366,6 +367,7 @@ class CommunityTab(QWidget):
         self.drafts: dict = {}          # (account, post) -> (the answer being written, without a name)
         self.sending: set = set()       # those of them that are on their way to the server
         self.pictures = Pictures(window, self)
+        self.side = IMAGE               # what is shown of an item's manuscript, until the program closes
         self.loader = Loader(window, self.show_community, self)
         self._chosen: dict = {}         # view -> the key of the row chosen in it
         self._want: Optional[tuple] = None
@@ -589,6 +591,8 @@ class CommunityTab(QWidget):
         return self.shown.mine.correction(notice.item) or self.shown.community.correction(notice.item)
 
     def _put(self, pane: QWidget) -> None:
+        for manuscript in self._pane.findChildren(Manuscript) if self._pane and not sip.isdeleted(self._pane) else ():
+            manuscript.stop()
         self._pane = pane
         emptied(self.reader.layout()).addWidget(pane)
 
@@ -753,6 +757,7 @@ def open_in_browse(window: Any, place: Place) -> None:
             image = place.page
     with browse_hit.opening_at(window, image):
         window.open_result_in_browse(result)
+    browse_hit.tell_shown_instead(window, place.sys_id, place.page)
 
 
 def build(window: Any) -> CommunityTab:

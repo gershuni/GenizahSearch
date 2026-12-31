@@ -46,6 +46,32 @@ def _row(u, **more):
     return {"uid": u, "display": {"id": MS, "source": "V0.8"}, "snippet": "a", "full_text": "t", **more}
 
 
+def test_opening_the_readings_does_not_read_them_through(served, monkeypatch):
+    """Each search on the website opens the file anew, and it is gigabytes: reading it all took many seconds."""
+    path = f"{served.folder}/{nr.META_FILENAME}"
+    with open(path, encoding="utf-8") as f:
+        meta = json.load(f)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({**meta, "pages": 3}, f)          # as every generation made now says
+    asked = []
+
+    def traced(*args, _connect=sqlite3.connect, **kwargs):
+        con = _connect(*args, **kwargs)
+        con.set_trace_callback(asked.append)
+        return con
+    monkeypatch.setattr(nr.sqlite3, "connect", traced)
+    opened = nr.Readings(served.folder)
+    of_texts = [sql for sql in asked if "FROM readings" in sql]
+    assert of_texts and all(sql.endswith("LIMIT 1") for sql in of_texts), of_texts
+    assert opened.count == served.count == 3         # said by the one, counted for the other
+
+
+def test_a_reading_of_a_batch_without_a_date_is_left_out(served, monkeypatch):
+    monkeypatch.delitem(served.batches, "2")
+    assert set(served.get_many([P1, P2, P3])) == {P1}
+    assert [r["uid"] for r in nr.merge([_row(P1)], [_row(P2)], served)] == [P1]
+
+
 def test_only_what_v08_did_not_find_is_new(served):
     rows = nr.merge([_row(P1), _row(P3)], [_row(P2, snippet="א xbreakx *ב*"), _row(P1), _row(ELSEWHERE)], served)
     got = {r["uid"]: r["reading"]["in"] for r in rows}
@@ -54,7 +80,17 @@ def test_only_what_v08_did_not_find_is_new(served):
     assert by[P1]["full_text"].startswith("שָׁלוֹם") and by[P1]["display"]["source"] == nr.SOURCE
     assert by[P3]["display"]["source"] == "V0.8" and by[P3]["full_text"] == "t"
     assert by[P2]["snippet"] == "א … *ב*"
-    assert rows[0]["uid"] == P1       # found by both: ranked first
+    assert rows[0]["uid"] == P1       # first in V0.8's list, and the tie is V0.8's
+
+
+def test_a_page_stands_where_the_better_of_its_texts_puts_it(served):
+    """A page with no reading is not pushed below every page that was found in both texts."""
+    none = [uid(12, n) for n in range(1, 4)]                      # pages with no reading
+    rows = nr.merge([_row(u) for u in (none[0], none[1], P1, none[2], P3)], [_row(u) for u in (P2, P3, P1)], served)
+    assert [r["uid"] for r in rows] == [none[0], P2, none[1], P3, P1, none[2]]
+    # Alone, each text's results keep their order.
+    assert [r["uid"] for r in nr.merge([_row(P3), _row(none[0]), _row(P1)], [], served)] == [P3, none[0], P1]
+    assert [r["uid"] for r in nr.merge([], [_row(P3), _row(P1)], served)] == [P3, P1]
 
 
 @pytest.mark.parametrize("cut, clean", [("akx ה *ב*", "ה *ב*"), ("x ה *ב*", "ה *ב*"), ("*ב* ה xbre", "*ב* ה"),
@@ -70,7 +106,7 @@ def test_a_capped_search_calls_nothing_new(served):
 
 
 def test_the_searchs_note_stays_on_the_first_row(served):
-    rows = nr.merge([_row(P3, responsa_warning="w"), _row(P1)], [_row(P1)], served)
+    rows = nr.merge([_row(P3, responsa_warning="w"), _row(P1)], [_row(P1)], served, order=lambda out: out[::-1])
     assert rows[0]["uid"] == P1 and rows[0]["responsa_warning"] == "w"
     assert "responsa_warning" not in rows[1]
 
@@ -295,6 +331,21 @@ def test_the_card_shows_the_snippet_as_the_page_has_it(served):
     assert nr.as_written("*אחר* לגמרי", "שלום") == "*אחר* לגמרי"       # not there: as it was found
     kept = _compact_search_result_row(row)
     assert (kept[0] if isinstance(kept, tuple) else kept)["snippet"] == row["snippet_shown"]
+
+
+def test_a_hit_is_marked_where_the_page_has_alef_lamed_as_one_sign():
+    from shared.snippet_hit import snippet_hit_span
+    from web.hit_marks import phrase_marked_html
+    page = "קאל \ufb4fשיך\nבני ישר?\ufb4f? אמרו"                     # searched as: קאל אלשיך / בני ישראל אמרו
+    for snippet, hit in (("קאל *אלשיך* ‖ בני ישראל", "\ufb4fשיך"), ("אלשיך ‖ בני *ישראל* אמרו", "ישר?\ufb4f?"),
+                         ("קאל *אלשיך ‖ בני* ישראל", "\ufb4fשיך\nבני")):
+        start, end = snippet_hit_span(page, nr.as_written(snippet, page))
+        assert page[start:end] == hit
+    assert nr.as_written("\ufb4fשיך ‖ *בני* ישראל", page) == "\ufb4fשיך ‖ *בני* ישר?\ufb4f?"
+    assert [page[a:b] for a, b in nr.pointed_spans(page, ["ישראל"])] == ["ישר?\ufb4f?"]
+    assert [page[a:b] for a, b in nr.with_pointed(page + " אלשיך", [(20, 25)], ["אלשיך"])][0] == "\ufb4fשיך"
+    assert nr.contains(page, "\ufb4fשיך", whole=True) and nr.contains("אלשיך", "\ufb4fשיך") and not nr.contains(page, "אשיך")
+    assert "highlight-term" in phrase_marked_html(page, "אלשיך")
 
 
 def test_a_snippet_with_many_breaks_is_answered_at_once():

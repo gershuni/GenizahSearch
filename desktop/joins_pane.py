@@ -38,6 +38,7 @@ from shared.joins_lab import (
     normalize_candidate, order_candidates, path_passes,
 )
 from shared.lab_measures import MEASURED_ORDERS, LabMeasures
+from shared.shown_shelfmark import former_of
 
 logger = get_logger(__name__)
 
@@ -476,6 +477,8 @@ class JoinCandidatePane(QWidget):
             self._refresh_facet_filters()
         place, self._in_place = self.view.place() if self._in_place else None, False
         self.apply_filters(place)
+        if place is None:                       # another list, not where the last one was scrolled to
+            self.view.to_top()
         self._tell_compare()
 
     def _domain_of(self, c: Any) -> str:
@@ -531,7 +534,7 @@ class JoinCandidatePane(QWidget):
             return path_passes(self._path_of(c), spec["domains"], spec["domains_mode"])
 
         def rest_ok(c: Any) -> bool:
-            if words and not any(words in (part or "").lower() for part in (c.shelfmark, c.full_text, c.title)):
+            if words and not any(words in (part or "").lower() for part in (c.shelfmark, former_of(c.sys_id), c.full_text, c.title)):
                 return False
             # Per manuscript: every candidate page of a manuscript they keep stays
             if kept is not None and c.sys_id not in kept:

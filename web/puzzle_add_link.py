@@ -13,6 +13,18 @@ from __future__ import annotations
 
 from typing import Optional
 
+from web.joins_lab_storage import stage_fragments_for_puzzle
+
+#: ``/puzzle?example=1``: the two parts of one sheet, torn from corner to corner (T-S NS 224.13 and 224.14), both
+#: measured. What's New shows the Puzzle with them.
+EXAMPLE = ('990051593790205171', '990051593800205171')
+
+
+def hand_over_example() -> bool:
+    """The Puzzle page that is being built opens with ``EXAMPLE``, as with a join handed to it: a puzzle that is on
+    the canvas and not saved is asked about, and a saved one stays as it was."""
+    return bool(stage_fragments_for_puzzle(EXAMPLE))
+
 
 def puzzle_add_param(sys_id: str, p_num: Optional[int], volume_suffix: Optional[int] = 1) -> str:
     """``sys_id,page:<p_num - 1>``, with ``:<suffix>`` in a later volume, for a known page; the

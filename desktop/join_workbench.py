@@ -21,7 +21,7 @@ from PyQt6.QtWidgets import (
     QMessageBox, QPushButton, QSplitter, QStackedWidget, QVBoxLayout, QWidget,
 )
 
-from desktop import browse_bars, browse_hit
+from desktop import browse_bars, browse_hit, shelfmark_lookup
 from desktop.browse_bars import Group, Panel, line, menu_button
 from desktop.gui_threads import _keep_until_finished, _retire_worker
 from desktop.help_button import help_button, help_key
@@ -1036,6 +1036,7 @@ class JoinWorkbenchWindow(QDialog):
             header = ""
         with browse_hit.opening_at(self._app, None if header else page):
             self._app.open_result_in_browse_from_table({**res, "raw_header": header, "full_header": header})
+        browse_hit.tell_shown_instead(self._app, sys_id, page)
 
     def open_result_in_puzzle(self, c: Any) -> None:
         """With the fragment itself."""
@@ -1121,7 +1122,7 @@ class JoinWorkbenchWindow(QDialog):
         """A button of a fragment that is known to join."""
         sid, shelf = member.get("other_sid") or "", member.get("other_shelf") or ""
         if not sid:
-            QMessageBox.warning(self, tr("Joins Lab"), tr("No manuscript found for '{}'").format(shelf))
+            QMessageBox.warning(self, tr("Joins Lab"), tr("Shelfmark not found: {}").format(shelf))
         elif key == "work":
             self.set_anchor(self._anchor_from(sid, shelf))
         elif key == "browse":
@@ -1254,14 +1255,12 @@ class JoinWorkbenchWindow(QDialog):
         self._open_sid(selection["sys_id"], selection.get("shelfmark") or "")
 
     def _cold_start_open(self) -> None:
-        """The shelfmark typed: the one manuscript that has it, or of several the one chosen. With the box empty,
-        the start page."""
+        """The shelfmark typed: the one manuscript that has it, or of several the one chosen. An empty box asks for
+        nothing: the fragment at work stays, with its marks ("Start over" closes it)."""
         typed = self.coldstart_input.text().strip()
-        if not typed:
-            if self._anchor_sid:
-                self.close_fragment()
+        if not typed or shelfmark_lookup.ask(self, self.coldstart_input, self._cold_start_open):
             return
-        found = self.meta_mgr.resolve_system_by_shelfmark(typed) or {}
+        found = shelfmark_lookup.answer(self, typed)
         options = found.get("options") or []
         sid = found.get("sys_id")
         if not sid and len(options) == 1:
@@ -1273,7 +1272,7 @@ class JoinWorkbenchWindow(QDialog):
                 return
             sid = (options[items.index(choice)] or {}).get("sys_id")
         if not sid:
-            QMessageBox.warning(self, tr("Joins Lab"), tr("No manuscript found for '{}'").format(typed))
+            QMessageBox.warning(self, tr("Joins Lab"), tr("Shelfmark not found: {}").format(typed))
             return
         self._open_sid(sid, typed)
 

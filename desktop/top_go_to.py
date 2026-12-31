@@ -15,7 +15,7 @@ from __future__ import annotations
 from PyQt6.QtCore import QEvent, QObject, Qt
 from PyQt6.QtWidgets import QLineEdit, QPushButton
 
-from desktop import browse_bars, edit_mode, theme
+from desktop import browse_bars, edit_mode, shelfmark_lookup, theme
 from desktop.go_to_dialog import own_completer
 from desktop.widgets.icons import icon, set_icon
 from desktop.widgets.shelf_pick_button import EMOJI, ICON, ShelfPickButton, tree_state
@@ -75,6 +75,7 @@ class TopGoTo(QObject):
         row.add(self.shelf, 1)
         self.shelf.refresh()
         box.hide()
+        win.corner_go_to_box = self.glass
         row.installEventFilter(self)
         tree_state().changed.connect(self._again)
 
@@ -95,6 +96,7 @@ class TopGoTo(QObject):
         for widget, shown in ((self.field, bool(width)), (self.glass, not width)):
             if widget.isHidden() is shown:
                 widget.setVisible(shown)
+        self._win.corner_go_to_box = self.field if width else self.glass     # what What's New points at
         return shelf + gap + (width or self.glass.width())
 
     def _again(self):
@@ -122,6 +124,8 @@ class TopGoTo(QObject):
         searched = target[0] == "search"
         # The catalogue, read in the first seconds, has the shelfmarks, and tells some of them from words.
         if (target[0] == "shelfmark" or searched and typed.isascii() and any(map(str.isdigit, typed))) and self._wait(typed):
+            return
+        if target[0] == "shelfmark" and shelfmark_lookup.ask(win, self.field, self.go, target[1]):
             return
         # The question about an unsaved edit comes first: "Keep editing" leaves the page as it is.
         if not searched and (not win.searcher or not edit_mode.leave_browse(win)):

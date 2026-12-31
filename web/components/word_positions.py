@@ -20,7 +20,7 @@ from nicegui import background_tasks, run, ui
 from web.translations import tr
 from shared.word_positions import (ENLARGE_CORNER, ENLARGE_NO, ENLARGE_WORD, WORD, ZOOM_LEAST, ZOOM_MOST, ZOOM_STEP,
                                    Look, utf16_columns)
-from shared.word_positions_service import (FGP, Overlay, get_word_positions_service,
+from shared.word_positions_service import (FGP, Overlay, get_word_positions_service, kraken_credit,
                                            word_positions_enabled)
 from web.safe_storage import safe_user_get, safe_user_set
 
@@ -43,17 +43,17 @@ _STYLE = '''<style>
        and the ink stays dark. */
     .word-places-band { mix-blend-mode: color-dodge; }
     .word-places-band path { fill: #464646; }
-    .word-places-edge path {
-        fill: none; stroke: #c4007a; stroke-width: calc(1.75 * var(--word-places-pixel, 1px)); vector-effect: non-scaling-stroke;
-    }
-    .word-places-edge .is-line { stroke-dasharray: 5 4; }
+    /* The word: the yellow it has in the text, the ink dark on it. Its line, where only that is known: paler. */
+    .word-places-edge { mix-blend-mode: multiply; }
+    .word-places-edge path { fill: #ffd84d; }
+    .word-places-edge .is-line { fill: #ffefb0; }
     .word-places-lens { position: absolute; pointer-events: none; max-width: none; }
     .word-places-lens.is-word {
         border-radius: calc(5 * var(--word-places-pixel, 1px));
-        box-shadow: 0 0 0 var(--word-places-pixel, 1px) #e58abf,
+        box-shadow: 0 0 0 var(--word-places-pixel, 1px) #9ca3af,
                     0 var(--word-places-pixel, 1px) calc(9 * var(--word-places-pixel, 1px)) rgba(0, 0, 0, 0.6);
     }
-    .word-places-lens.is-corner { border-radius: 6px; box-shadow: 0 0 0 1px #e58abf, 0 2px 12px rgba(0, 0, 0, 0.5); }
+    .word-places-lens.is-corner { border-radius: 6px; box-shadow: 0 0 0 1px #9ca3af, 0 2px 12px rgba(0, 0, 0, 0.5); }
     html:not([data-word-places]) .word-places-switch { display: none !important; }
     .word-places-switch.q-btn.is-off .q-icon { opacity: 0.5; }
     ::highlight(word-place) { background-color: #ffd84d; color: #111827; }
@@ -116,7 +116,7 @@ def credit(overlays: list[Overlay]) -> str:
     """Whose work the places are."""
     fgp, kraken = (any((o.origin == FGP) is own for o in overlays) for own in (True, False))
     return '\n'.join([tr('Word places: Friedberg Genizah Project')] * fgp
-                     + [tr('Word places: Kraken, with the PP-OCRv6 model')] * kraken)
+                     + [kraken_credit(tr, 'Word places: {who}')] * kraken)
 
 
 class Choices:
@@ -140,7 +140,7 @@ class Choices:
             f'{props} aria-label="{name}" aria-haspopup=true data-testid="{testid}" data-new=word-places').classes('word-places-switch')
         self._buttons.append(button)
         with button:
-            self._tips.append(ui.tooltip(name).style('white-space: pre-line'))
+            self._tips.append(ui.tooltip(name).style('white-space: pre-line; max-width: 340px'))
             self._menu(menu_classes)
         self._draw()
 

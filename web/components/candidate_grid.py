@@ -1038,7 +1038,8 @@ def filters_on(filter_state: dict) -> int:
 
 
 def results_count_text(total: int) -> str:
-    return tr("1 fragment") if total == 1 else tr("{n} fragments").format(n=total)
+    """How many results there are. A search finds pages: one manuscript may be among them twice."""
+    return tr("1 result") if total == 1 else tr("{count} results").format(count=total)
 
 
 def _view_controls(look: ResultsLook) -> None:

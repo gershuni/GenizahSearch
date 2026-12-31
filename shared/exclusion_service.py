@@ -16,6 +16,8 @@ import uuid
 from dataclasses import dataclass, field
 
 from shared.browse_map_utils import normalize_shelfmark
+from shared.same_manuscript import both_records
+from shared.shown_shelfmark import contested
 
 logger = logging.getLogger(__name__)
 
@@ -95,22 +97,29 @@ def build_shelf_map(csv_bank: dict) -> dict[str, str]:
     """Build {normalized_shelfmark: sys_id} from csv_bank.
 
     Indexes both the primary shelfmark and all call_numbers_raw variants.
-    Uses first-write-wins so the first sys_id mapped to a normalized form wins.
+    Uses first-write-wins so the first sys_id mapped to a normalized form wins. Without the shelfmarks
+    ``shelfmark_map`` leaves out (shown_shelfmark.py::contested).
     """
     shelf_map = {}
+    names = []
     for sys_id, entry in csv_bank.items():
         # Primary shelfmark
         primary = entry.get('shelfmark', '')
         if primary:
             norm = normalize_shelfmark(primary)
+            names.append((norm, sys_id, 'former_shelfmark' in entry))
             if norm and norm not in shelf_map:
                 shelf_map[norm] = sys_id
+        if entry.get('former_shelfmark'):
+            names.append((normalize_shelfmark(entry['former_shelfmark']), sys_id, True))
         # Variant shelfmarks
         for variant in (entry.get('call_numbers_raw') or []):
             if variant:
                 norm = normalize_shelfmark(variant)
                 if norm and norm not in shelf_map:
                     shelf_map[norm] = sys_id
+    for norm in contested(names):
+        shelf_map.pop(norm, None)
     return shelf_map
 
 
@@ -181,10 +190,10 @@ def shelf_exclusion_source(sys_ids, label: str) -> ExclusionSource:
 
 
 def compute_excluded_ids(sources: list[ExclusionSource]) -> set[str]:
-    """Return the union of all sys_ids across sources."""
+    """Return the union of all sys_ids across sources, a manuscript with two records under both."""
     if not sources:
         return set()
-    return set().union(*(s.sys_ids for s in sources))
+    return both_records(set().union(*(s.sys_ids for s in sources)))
 
 
 def serialize_sources(sources: list[ExclusionSource]) -> list[dict]:

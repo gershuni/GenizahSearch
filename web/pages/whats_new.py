@@ -19,7 +19,7 @@ from typing import Optional, Sequence
 
 from nicegui import ui
 
-from shared import whats_new_tour as rules
+from shared import whats_new_gains, whats_new_tour as rules
 from shared.whats_new_history import CATEGORY_LABELS, app_note, localize, releases, version_key
 from shared.whats_new_tour import AREAS, Stop, area_label, in_language, long_date
 from web import whats_new
@@ -92,6 +92,15 @@ STYLES = '''
 .gs-wn-example mark { background: none; color: inherit; font-weight: 700; border-bottom: 2px solid var(--text-muted); }
 .gs-wn-example div:last-of-type mark { border-bottom-color: var(--primary-600); }
 .gs-wn-example dl > div { display: contents; }
+.gs-wn-gained { margin: 0 0 14px; }
+.gs-wn-gained h4 { margin: 0 0 4px; font-size: 1.05rem; line-height: 1.4; font-weight: 700; color: var(--text-primary); }
+.gs-wn-gained ul { margin: 0; padding: 0; list-style: none; }
+.gs-wn-gained li { padding: 10px 0; border-top: 1px solid var(--border-light); }
+.gs-wn-gained b { font-weight: 700; color: var(--text-primary); }
+.gs-wn-gained li > p { font-size: .95rem; }
+.gs-wn-looks { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.gs-wn-looks a { display: inline-flex; align-items: center; min-height: 28px; font-size: .92rem; font-weight: 600; }
+@media (pointer: coarse) { .gs-wn-looks a { min-height: 44px; } }
 .gs-wn-main .gs-wn-note { font-size: .85rem; line-height: 1.6; color: var(--text-muted); }
 .gs-wn-main .gs-home-tool-link { margin-top: 12px; }
 [data-theme="dark"] .gs-wn-figures dt { color: var(--primary-300); }
@@ -143,8 +152,27 @@ def _show_me(stop: Stop, title: str, since: str, *, whole_card: bool = True) -> 
     link.props['aria-label'] = tr('Show me: {title}').format(title=title)
 
 
-def _main_item(stop: Stop, lang: str, since: str) -> None:
-    """The card of a release's main item: what was gained in figures, and one line before and after."""
+def _gains(stop: Stop, found: list[Stop], lang: str, since: str) -> str:
+    """Everything that was improved in the texts: each with its number in this server's data and the places to look
+    at, which open in the tour. '' where there is nothing to list."""
+    arrow, rows = '←' if is_rtl() else '→', []
+    for one in whats_new_gains.shown(stop.main):
+        links = [(in_language(look.label, lang), whats_new.stop_href(stop, since, whole=True, look=look))
+                 for look in one.looks]
+        links += [(tr('Show me'), whats_new.stop_href(other, since, whole=True)) for other in found if other.key == one.gain.stop]
+        places = ''.join(f'<a rel="nofollow" href="{html.escape(href)}"><span dir="auto">{html.escape(label)}</span>'
+                         f'\u00a0{arrow}</a>' for label, href in links)
+        rows.append(f'<li><p><b>{_said(one.title(lang))}.</b> {_said(in_language(one.gain.text, lang))}</p>'
+                    + (f'<div class="gs-wn-looks">{places}</div>' if places else '') + '</li>')
+    if not rows:
+        return ''
+    return (f'<div class="gs-wn-gained"><h4>{_said(in_language(stop.main.gained, lang))}</h4>'
+            f'<ul>{"".join(rows)}</ul></div>')
+
+
+def _main_item(stop: Stop, found: list[Stop], lang: str, since: str) -> None:
+    """The card of a release's main item: what was gained in figures, one line before and after, and the list of all
+    that was improved. *found*: every stop on the page."""
     main, title = stop.main, in_language(stop.title, lang)
     figures = ''.join(f'<div><dt>{_said(in_language(figure, lang))}</dt><dd>{_said(in_language(what, lang))}</dd></div>'
                       for figure, what in main.figures)
@@ -161,7 +189,8 @@ def _main_item(stop: Stop, lang: str, since: str) -> None:
         ui.html(f'<p>{_said(in_language(stop.text, lang))} {_said(in_language(main.more, lang))}</p>'
                 f'<dl class="gs-wn-figures">{figures}</dl>'
                 f'<div class="gs-wn-example"><h4>{_said(in_language(main.example, lang))}</h4><dl>{lines}</dl>'
-                f'<p>{_said(in_language(main.meaning, lang))}</p></div>{notes}', sanitize=False)
+                f'<p>{_said(in_language(main.meaning, lang))}</p></div>{_gains(stop, found, lang, since)}{notes}',
+                sanitize=False)
         _show_me(stop, title, since, whole_card=False)      # a text to read and to copy from
 
 
@@ -169,7 +198,7 @@ def _cards(found: list[Stop], lang: str, since: str) -> None:
     """*found*, what is new since *since*: the main items, then a card for each other stop, area by area."""
     mains, others = rules.main_first(found)
     for stop in mains:
-        _main_item(stop, lang, since)
+        _main_item(stop, found, lang, since)
     with ui.element('div').classes('gs-info-tools'):
         for area, inside in rules.by_area(others):
             for stop in inside:

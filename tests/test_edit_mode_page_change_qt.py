@@ -20,13 +20,14 @@ from unittest.mock import MagicMock
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest  # noqa: E402
-from PyQt6.QtCore import Qt, QUrl  # noqa: E402
+from PyQt6.QtCore import QCoreApplication, QEvent, Qt, QUrl  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QMainWindow, QMessageBox  # noqa: E402
 
 import genizah_app as app  # noqa: E402
 import genizah_core  # noqa: E402
 from desktop import browse_hit, result_dialog  # noqa: E402
 from desktop.widgets import text_lines_to_html  # noqa: E402
+from shared.browse_map_utils import normalize_shelfmark  # noqa: E402
 from tests.test_exclusion_surfaces import _personal_state_in_tmp  # noqa: E402,F401  (fixture)
 
 pytestmark = pytest.mark.gui
@@ -404,8 +405,8 @@ def viewer(monkeypatch, answers):
     monkeypatch.setattr(result_dialog, "PGPSourceWorker", MagicMock())
     monkeypatch.setattr(genizah_core, "get_volumes_for_sys_id", lambda _sid: [])
     cls = result_dialog.ResultDialog
-    for name in ("_rd_update_joins_menu", "_update_rd_domain_label", "_refresh_compound_strip",
-                 "_update_add_to_list_button", "cancel_image_thread", "_sync_lookalikes_button",
+    for name in ("_rd_update_joins_menu", "_rd_start_metadata", "_refresh_compound_strip",
+                 "_update_add_to_list_button", "cancel_image_thread", "_another_manuscript",
                  "_render_local_pdf_image", "_cancel_local_pdf_image", "_preload_next_result"):
         monkeypatch.setattr(cls, name, lambda *a, **k: None)
     monkeypatch.setattr(cls, "_rd_displayed_image_keys", lambda *a, **k: (None, None))
@@ -430,6 +431,9 @@ def viewer(monkeypatch, answers):
     dlg.close()
     dlg.deleteLater()
     _turns()
+    # The app's running loop deletes it now. ``processEvents`` leaves that undone, and Python then clears the window
+    # away in the middle of making the next test's: a crash in about one run of ten.
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 def _edit_viewer(dlg, typed=_TYPED):
@@ -452,7 +456,7 @@ def _jump(dlg):
 
 def _by_shelfmark(dlg):
     parent = dlg._app
-    parent._normalize_shelfmark, parent._shelf_to_sys = str.lower, {"t-s 2": "990000000000002"}
+    parent._shelf_to_sys = {normalize_shelfmark("T-S 2"): "990000000000002"}
     dlg.load_by_shelfmark("T-S 2")
 
 
@@ -756,14 +760,13 @@ def test_a_default_version_drawn_after_a_submit_is_the_one_named(browse, monkeyp
 
 def test_browses_save_keeps_the_pages_princeton_record(browse):
     _saves(browse.corrections_client)
-    browse._browse_enriched_html = "the record"
     shown = []
     browse._update_browse_pgp_button = shown.append
     browse._on_browse_pgp_loaded(_SID, [_edition(1)], {"pgpid": 7})
     _edit_browse(browse)
     browse._browse_save_correction(submit=False)
     assert browse._browse_pgp_doc == {"pgpid": 7} == shown[-1]
-    assert browse._browse_enriched_html == "the record" and len(browse._browse_pgp_sources) == 1
+    assert len(browse._browse_pgp_sources) == 1
 
 
 @pytest.mark.parametrize("close", ["close", "reject"])          # the X, Esc
@@ -944,3 +947,213 @@ def test_every_message_that_asks_for_an_account_has_the_button():
             for line in path.read_text(encoding="utf-8").splitlines() if 'tr("Login Required")' in line]
     assert len(said) == 2, said
     assert {row.split(":")[0] for row in said} == {"corrections_ui.py", "puzzle.py"}
+
+
+# ── Logging out, and in again ────────────────────────────────────────────────────────────────────
+
+_ME = SimpleNamespace(id="me", username="me", full_name=None, role="user", _uuid="me")
+
+
+@pytest.fixture
+def account(window, request, monkeypatch):
+    """The account menu of the program over either window: the reader has a draft on page 1, which the
+    corrections server lists for them alone, beside another reader's approved correction."""
+    client, others, mine = window.client, [_correction(1, "AN APPROVED ONE")], _correction(1, "MY DRAFT")
+    mine.id, mine.status, mine.author_id, mine.author_username = "d1", "draft", "me", "me"
+    _saves(client, others)
+    client.current_user = _ME
+    client.get_corrections_for_document.return_value = [*others, mine]
+    main = window.win if hasattr(window.win, "browse_text") else request.getfixturevalue("browse")
+    main._result_dialog = None if main is window.win else window.win
+    main.corrections_client = client
+    main._logout_pending, main._logout_generation, main._logout_knew_unsent = False, 0, False
+    main._logout_job = main._logout_timer = main._lists_sync = main.lists_mgr = main._join_workbench = None
+    main._lists_changed_while_sync_off, main.corner_login_btn = False, MagicMock()
+    for name in ("_drop_held_lists_dialog", "_stop_web_removal_offer", "_set_lists_sync_now_enabled",
+                 "_update_corner_login_state", "_refresh_community_panels", "_enable_lists_cloud_sync",
+                 "_sync_telemetry_identity"):
+        monkeypatch.setattr(main, name, lambda *a, **k: None, raising=False)
+    monkeypatch.setattr(app, "_show_ok_notice", lambda *a: None)
+    monkeypatch.setattr("desktop.telemetry.reset_identity", lambda: None)
+    monkeypatch.setattr(app, "LoginDialog", MagicMock())
+
+    def logout(**_k):
+        client.current_user = None
+        listed = client.get_corrections_for_document.return_value
+        client.get_corrections_for_document.return_value = [c for c in listed if c.status == "approved"]
+        logout.listed = listed
+    client.logout.side_effect = logout
+
+    def log_in():
+        client.current_user, client.get_corrections_for_document.return_value = _ME, logout.listed
+        main._show_login_dialog()
+        _turns()
+
+    def log_out():
+        main._do_logout()
+        _turns()
+
+    def read():
+        """The page's corrections are fetched, and the draft is chosen."""
+        if window.win is main:
+            main._check_document_community_status()
+        else:
+            window.win._rd_refresh_versions()                    # which names it, and draws nothing
+            _choose(window.combo, "original")
+        choose("d1")
+
+    def choose(correction_id):
+        combo = window.combo
+        combo.setCurrentIndex(next(i for i in range(combo.count())
+                                   if (combo.itemData(i) or {}).get("correction_id") == correction_id))
+        _turns()
+    return SimpleNamespace(main=main, out=log_out, log_in=log_in, read=read, choose=choose)
+
+
+def _corrections(combo):
+    return [combo.itemData(i)["correction_id"] for i in range(combo.count())
+            if (combo.itemData(i) or {}).get("source") == "correction"]
+
+
+def test_logging_out_takes_a_draft_off_the_screen_and_logging_in_brings_it_back(window, account):
+    account.read()
+    assert window.pane.toPlainText() == "MY DRAFT" and _corrections(window.combo) == ["c1", "d1"]
+    account.out()
+    assert window.pane.toPlainText() == "page 1" and window.combo.currentData()["source"] == "original"
+    assert _corrections(window.combo) == ["c1"]
+    account.log_in()
+    assert window.pane.toPlainText() == "MY DRAFT" and _corrections(window.combo) == ["c1", "d1"]
+    assert window.combo.currentData()["correction_id"] == "d1"
+
+
+def test_what_everyone_may_read_stays_on_screen_after_logging_out(window, account):
+    account.read()
+    account.choose("c1")
+    for go in (account.out, account.log_in):
+        go()
+        assert window.pane.toPlainText() == "AN APPROVED ONE"
+        assert window.combo.currentData()["correction_id"] == "c1"
+    assert _corrections(window.combo) == ["c1", "d1"]
+
+
+def test_after_logging_out_the_page_shows_the_edition_that_leads(window, account):
+    window.client.get_corrections_for_document.return_value = window.client.get_corrections_for_document.return_value[1:]
+    account.read()
+    window.sources(_edition(1))
+    rows = [window.combo.itemText(i) for i in range(window.combo.count())]
+    account.choose("d1")
+    account.out()
+    assert "EDITION OF PAGE 1" in window.pane.toPlainText()
+    assert window.combo.currentData()["source"] == "pgp_edition"
+    assert [window.combo.itemText(i) for i in range(window.combo.count())] == rows[:-2]     # no rule under them
+
+
+def test_logging_in_leaves_the_version_chosen_meanwhile(window, account):
+    account.read()
+    window.sources(_edition(1))
+    account.choose("d1")
+    account.out()
+    _choose(window.combo, "original")
+    account.log_in()
+    assert window.pane.toPlainText() == "page 1" and window.combo.currentData()["source"] == "original"
+    assert "d1" in _corrections(window.combo) and "pgp_edition" in _versions(window.combo)
+
+
+@pytest.mark.parametrize("typing", [False, True])
+def test_logging_in_does_not_draw_the_default_version_over_the_text(window, account, typing):
+    """Where the page has a default version: what is on screen, or being typed, stays."""
+    account.read()
+    account.choose("c1")
+    account.out()
+    version = {"id": "v1", "source": "user", "user_name": "a reader", "created_at": "2026-12-01"}
+    window.client.get_page_versions.return_value = {"all_versions": [version], "current_default": version}
+    window.client.get_version_content.return_value = {"content": "THE DEFAULT"}
+    if typing:
+        window.type()
+    account.log_in()
+    assert window.pane.toPlainText() == (_TYPED if typing else "AN APPROVED ONE")
+    assert window.editing() is typing
+    assert window.combo.currentData()["correction_id"] == "c1" and "user" in _versions(window.combo)
+
+
+@pytest.mark.parametrize("answer", ["save", True, False])
+def test_logging_out_asks_about_what_was_typed(window, account, answer):
+    window.answers.leave = answer
+    window.type()
+    account.out()
+    assert window.answers.times == 1
+    if answer is False:                                          # keep editing: still logged in
+        assert window.editing() and window.pane.toPlainText() == _TYPED and not window.client.logout.called
+        return
+    assert window.client.logout.called and not window.editing() and window.pane.toPlainText() == "page 1"
+    assert window.client.create_correction.called is (answer == "save")
+    assert "mine draft" not in _corrections(window.combo)
+
+
+def test_what_is_typed_while_logging_out_ends_stays_and_exit_edit_gives_no_draft_back(window, account):
+    """The last list upload can take seconds, and Edit is there meanwhile."""
+    account.read()
+    account.main._logout_pending = True
+    window.type()
+    account.main._finish_logout()
+    assert window.editing() and window.pane.toPlainText() == _TYPED and window.answers.times == 0
+    window.exit()
+    assert window.answers.times == 1 and not window.editing()
+    assert window.pane.toPlainText() == "page 1" and window.combo.currentData()["source"] == "original"
+
+
+@pytest.mark.parametrize("window", ["viewer"], indirect=True)
+def test_a_draft_the_viewer_opened_on_is_not_taken_for_the_pages_own_text(window, account):
+    """The page opens on the reader's last version, and its editions arrive over it."""
+    window.win.load_page()
+    assert window.pane.toPlainText() == "MY DRAFT"
+    window.sources(_edition(1))
+    account.choose("d1")
+    window.type()
+    account.main._logout_pending = True
+    account.main._finish_logout()
+    window.exit()
+    assert window.pane.toPlainText() == "page 1"
+
+
+@pytest.mark.parametrize("window", ["browse"], indirect=True)
+def test_a_draft_kept_for_the_page_before_goes_too(window, account):
+    account.read()
+    window.next()
+    account.out()
+    window.win.browse_navigate(-1)
+    assert _corrections(window.combo) == ["c1"]
+
+
+@pytest.mark.parametrize("window", ["browse"], indirect=True)
+def test_all_pages_open_stays_as_it_is(window, account):
+    account.read()
+    account.out()
+    _view_all(window.win)
+    _turns()
+    text = window.pane.toPlainText()
+    account.log_in()
+    assert "page 2" in text and window.pane.toPlainText() == text
+
+
+@pytest.mark.parametrize("window", ["browse"], indirect=True)
+def test_the_reading_desk_keeps_its_text_and_its_chooser(window, account):
+    account.read()
+    window.win._browse_enter_reading_desk(
+        [{"sys_id": "990000000000002", "shelfmark": "T-S 2", "sequence_order": 1}])
+    _turns()
+    window.combo.setEnabled(True)
+    text, rows = window.pane.toPlainText(), _versions(window.combo)
+    for go in (account.out, account.log_in):
+        go()
+        assert window.pane.toPlainText() == text and window.combo.isEnabled()
+        assert _versions(window.combo) == rows
+
+
+@pytest.mark.parametrize("window", ["browse"], indirect=True)
+def test_logging_in_asks_the_server_nothing_of_a_my_library_file(window, account):
+    window.win._open_local_browse(_LOCAL, {})
+    account.out()
+    window.client.get_corrections_for_document.reset_mock()
+    account.log_in()
+    assert not window.client.get_corrections_for_document.called and "a file" in window.pane.toPlainText()

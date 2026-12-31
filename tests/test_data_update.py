@@ -995,6 +995,7 @@ def test_the_summary_wraps_a_long_reason_and_drops_the_bar(tmp_path, gated):
     assert d.list.visualItemRect(line).width() <= d.list.viewport().width()
     assert d.list.visualItemRect(line).height() > d.list.fontMetrics().height() * 2   # wrapped
     assert not d.bar.isVisible() and d.button.text() == "Close"
+    d.close()                                          # modal: left open, it stands over the tests after this one
     parent.deleteLater()
 
 
@@ -1202,3 +1203,17 @@ def test_the_downloads_go_through_the_data_session(tmp_path, monkeypatch):
     with pytest.raises(idl.DownloadError):
         idl.IndexDownloadThread(offer, str(tmp_path)).work()
     assert asked == [URL + 'pgp.db', URL + 'index-part']
+
+
+def test_a_database_that_completes_what_is_here_is_offered_while_it_is_absent(tmp_path):
+    """A small database the list gains after the app came out (``ArtifactSpec.follows``): a computer that has
+    what it completes is offered it, as not installed; one that does not is not."""
+    name = 'text_corrections.db'
+    rel = _release({name: sqlite_entry(b'c' * 20, name, '1.0.0'),
+                    'pgp.db': sqlite_entry(b'p' * 9, 'pgp.db', '2.0.0')}, sequence=2)
+    with_index = _check(rel, tmp_path, lambda n: None, absent=lambda n: True, completes=lambda n: n == name)
+    assert [(u['name'], u['current']) for u in with_index.updates] == [(name, 'not installed')]
+    assert with_index.updates[0]['subdir'] == 'text_corrections_data'
+    assert not _check(rel, tmp_path, lambda n: None, absent=lambda n: True, completes=lambda n: False).updates
+    held = _check(rel, tmp_path, {name: '1.0.0'}.get, absent=lambda n: n == 'pgp.db', completes=lambda n: n == name)
+    assert held.status == 'none'

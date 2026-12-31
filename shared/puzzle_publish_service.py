@@ -22,6 +22,7 @@ from typing import Dict, List, Optional
 
 from shared.puzzle_model import PuzzleDocument, fragments_from_dicts
 from shared.puzzle_export import compose_puzzle_export
+from shared.shown_shelfmark import shown_now
 
 logger = logging.getLogger(__name__)
 
@@ -197,7 +198,7 @@ def list_published_joins(client, limit: int = 50, offset: int = 0) -> List[Dict]
             'id': r['id'],
             'title': r['title'],
             'notes': r.get('notes', ''),
-            'shelfmarks': r.get('shelfmarks', []),
+            'shelfmarks': [shown_now(None, name) for name in r.get('shelfmarks') or []],
             'thumbnail_url': thumbnail_url,
             'user_id': r['user_id'],
             'author_name': profiles.get(r['user_id'], 'Anonymous'),
@@ -260,7 +261,7 @@ def get_published_joins_for_fragment(client, sys_id: str) -> List[Dict]:
         result.append({
             'id': r['id'],
             'title': r['title'],
-            'shelfmarks': r.get('shelfmarks', []),
+            'shelfmarks': [shown_now(None, name) for name in r.get('shelfmarks') or []],
             'thumbnail_url': thumbnail_url,
             'user_id': r['user_id'],
             'author_name': profiles.get(r['user_id'], 'Anonymous'),
@@ -307,7 +308,7 @@ def get_published_join_detail(client, join_id: str) -> Optional[Dict]:
         'id': r['id'],
         'title': r['title'],
         'notes': r.get('notes', ''),
-        'shelfmarks': r.get('shelfmarks', []),
+        'shelfmarks': [shown_now(None, name) for name in r.get('shelfmarks') or []],
         'fragments_json': r.get('fragments_json', {}),
         'image_url': image_url,
         'thumbnail_url': thumbnail_url,

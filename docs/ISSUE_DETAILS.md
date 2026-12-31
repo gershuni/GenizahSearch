@@ -1115,21 +1115,6 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 *Triage 2026-10-25:* still open. requests.get(..., timeout=600) with cancel checked only between 1 MB chunks (gui_threads.py:1582-1596); closeEvent does wait(3000) then accepts (update_ui.py:586); a cancel emits (False, 'Download cancelled') which on_download_finished shows as 'Download Failed' (470-494); Popen of /VERYSILENT without a size check (545).
 
-## GS-90
-
-**Manuscript Viewer compact mode has no image or text toggle** · P3 · Desktop app · ❌ Open · opened 2026-09-24
-
-Where: `desktop/result_dialog.py` (`compact_actions`, `btn_toggle_image`, `btn_toggle_text`)
-
-Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
-
-- **Issue:** **Manuscript Viewer compact mode has no image or text toggle**
-- **File:** `desktop/result_dialog.py` (`compact_actions`, `btn_toggle_image`, `btn_toggle_text`)
-- **Status:** ❌ Open (2026-09-24, Codex on #362)
-- **Notes:** Compact mode hides the header, where both pane toggles live, and the compact bar has twins for every other action but these two, so showing only the image or only the text first needs the ▲ toggle (the image gap predates #362). Fix: compact twins kept in step with the full buttons (blockSignals both ways), with the same visibility rules. Full text archived 2026-10-19.
-
-*Triage 2026-10-25:* still open. The compact bar (desktop/result_dialog.py:342-476) has twins for ext-info, add-list, bib, catalog, PGP, joins, cite, web, translations but none for the image/text toggles, which are only in the full actions_row (:805-806); _toggle_compact_mode (:997-1000) hides that header.
-
 ## GS-91
 
 **Website: Back to a search-within or visual-similarity search whose run is no longer kept runs it over the whole corpus** · P3 · Website · ❌ Open · opened 2026-10-22
@@ -1374,21 +1359,6 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 - **Notes:** About 158 icon-only `ui.button(icon=...)` calls have no accessible name (an AST count; the guard in `tests/test_audit_2026_06_23_a11y_rtl.py` covers `web/pages/search_results.py` only). The Atlas handles only Escape from the keyboard and has no `tabindex`/`role`: entering a cluster, opening a manuscript and using search results need a pointer (v9.0.0 audit H19).
 
 *Triage 2026-10-25:* still open. An AST scan of web/**/*.py finds 243 icon-only ui.button(icon=...) statements, 152 with no aria-label (31 in browse.py, 23 in discoveries.py); the a11y guard still covers only search_results.py (tests/test_audit_2026_06_23_a11y_rtl.py:104). atlas_decode.js has a single keydown handler for Escape (1582) and no tabindex/role.
-
-## GS-106
-
-**Search workers' free-memory reading counts page cache as used under a cgroup memory limit** · P3 · Website · ❌ Open · opened 2026-10-05
-
-Where: `shared/research_limits.py::_cgroup_available_memory`, `web/research_jobs.py`
-
-Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
-
-- **Issue:** **Search workers' free-memory reading counts page cache as used under a cgroup memory limit**
-- **File:** `shared/research_limits.py::_cgroup_available_memory` (`memory.max - memory.current`), `web/research_jobs.py` (admission, warm-worker start, the in-run reserve check)
-- **Status:** ❌ Open (found 2026-10-05) · 🔑 *Server check:* does production run under a cgroup memory limit (MemoryMax)?
-- **Notes:** `memory.current` includes reclaimable file cache. In the dev container: 1,318 MB "available" with 15.3 GB free (12.5 GB cache); during a 4-lane test run it read 0, so a search waited for memory and `test_research_jobs.py::test_executes_in_another_process_and_preserves_results` failed on the commit before this branch too. Production is unaffected only while the service has no `MemoryMax` (then `memory.max` reads `max` and is skipped) -- unverified. Fix: subtract `inactive_file` from `memory.stat` (the usual working-set figure).
-
-*Triage 2026-10-25:* still open. research_limits.py:40-45 still computes limit minus memory.current (or usage_in_bytes); there is no inactive_file / memory.stat anywhere in the file. Whether production runs under MemoryMax is an owner/server check.
 
 ## GS-107
 
@@ -4352,17 +4322,6 @@ until its thread ends (`desktop/gui_threads.py::_keep_until_finished` or `_retir
 or a `desktop/search_run.py::SearchRun` where a run can be replaced), never wait, never
 terminate; the exit settles what still runs (`desktop/qthread_exit.py`).
 
-## GS-319
-
-**The Result dialog's "open in NLI's viewer" link names the page by its locator id** · P3 · Desktop app · ❌ Open · opened 2026-11-28
-
-Where: `desktop/result_dialog.py::open_viewer`
-
-The link is `…docid=PNX_MANUSCRIPTS<sys_id>-1,FL<id>` with the page's locator id, which NLI no
-longer knows (it renumbered its image ids). Not checked what NLI's viewer then opens (the
-manuscript's first image, or an error). Fix sketch: the id at the page's place in the current
-list (`images_nli`), or the manuscript alone.
-
 ## GS-320
 
 **Browse and the API show the locator's FL id as the page's NLI image id** · P3 · Browse and viewer · ❌ Open · opened 2026-11-28
@@ -4676,3 +4635,509 @@ email that stops them.
 - One email for several answers of a day, and none for the reader's own.
 - With it, what a reader has seen could move from the session to the database, so that a notice seen on
   one device is not new on another.
+
+## GS-340
+
+**An NLI outage reads as a missing image, for good** · P2 · Website · ⏳ Needs a check: fixed on the branch `claude/nli-outage-503`; check on the live site after its deploy · opened 2026-12-21
+
+Where: `web/api.py` (`/api/nli_image/{fl_id}`, `/api/nli_image_by_sysid/{sys_id}`, Cambridge's fallback to NLI), `web/static/manuscript_viewer.js::handleImageError`
+
+While NLI's circuit breaker was open (`shared/nli_circuit_breaker.py`, three failures close NLI off
+for 60 s), the NLI image routes answered 404 "Image not found", the answer for an image that does
+not exist. A manuscript whose image list did not come was remembered for 60 s as having none, and
+answered 404 too. The viewer then ran out of fallbacks and said "Image not available"; nothing
+said the library was not answering, and nothing tried again once the breaker closed.
+
+Evidence: a survey answer about the manuscript page and its session recording, 12 December 2026
+(evening, UTC). The manuscript was an RNL fragment, Ms. EVR ARAB II 11 (sys_id
+990000862190205171, 7 pages, images from NLI); the route answered 404 again and again, the viewer
+said "Image not available", and the reader left by the Ktiv link. On 2026-12-20 all seven pages
+load at NLI and through the site, so it was passing.
+
+The fix: 503 with `Retry-After` when NLI did not answer (the breaker open, a timeout, a 5xx, a
+429, a remembered outage), 404 only when NLI answered and has no image; the viewer asks the
+failed route once more, says the library's server is not answering, tries again after the wait
+and gives "Try again now". The other libraries' routes already answered 503 while their breaker was
+open; a single timeout there answered 500 (502 at Katz) and now answers 503 too.
+
+## GS-341
+
+**Turning the page or the volume in Browse fetches none of the new page's corrections or versions** · P3 · Desktop app · ❌ Open · opened 2026-12-22
+
+Where: `genizah_app.py::GenizahGUI._browse_refresh_pgp_for_page`, `genizah_app.py::GenizahGUI._check_document_community_status`
+
+The "Version" chooser's corrections and community versions are fetched for one page, by
+`_check_document_community_status` (`get_page_versions(doc_id, page_num)`, then the corrections
+filtered to `page_number == page_num`). It runs when Browse opens a manuscript, when the Reading
+Desk is left and after a correction is saved, but not when the reader turns to another page of the
+same manuscript (next / previous, the page list, a folio of a Part) or switches volume
+(`_on_browse_volume_changed`): those paths only fetch the page's editions and translations again
+(`_browse_refresh_pgp_for_page`). The new page's own corrections appear only after leaving the
+manuscript and coming back (a page whose corrections were fetched shows them again when the reader
+returns to it, `desktop/edit_mode.py::page_drawn`). The Manuscript Viewer fetches them on every page
+(`_rd_load_versions`).
+
+Fix sketch: on a page turn, fetch the page's versions and corrections off the GUI thread (a worker
+like `PGPSourceWorker`, keyed by manuscript and page, its stale answers dropped) and add them after
+the editions when it answers. Calling `_check_document_community_status` on each page turn would do
+it, but it makes the requests on the GUI thread behind a forced server check (500 ms when the server
+does not answer), on every page turn.
+
+## GS-342
+
+**In a manuscript whose pages repeat a number and are not in the volume map, the pages' corrections cannot be told apart** · P3 · Accounts and community · ❌ Open · opened 2026-12-22
+
+Where: `genizah_app.py::GenizahGUI._browse_save_correction`, `desktop/result_dialog.py::ResultDialog._rd_save_correction`, `desktop/result_dialog.py::ResultDialog._rd_refresh_versions`
+
+A correction is stored with the page's number (`page_number`) and, where the volume map knows it,
+the volume (`ie_id`); both windows list the corrections whose `page_number` equals the page's.
+Pages that share a number in a manuscript the volume map does not cover (no `ie_id` to separate
+them) each show the other's corrections, and a correction of one can be chosen, or given as the
+default, under the other. Found in review of the toggles and Exit Edit change; not measured on the
+corpus.
+
+Fix sketch: store the page's own identity with the correction (its `uid` or `fl_id`) and match on
+it, falling back to the number for corrections saved before.
+
+## GS-343
+
+**Submit after saving a draft sends the draft as saved, not the text typed since** · P3 · Accounts and community · ❌ Open · opened 2026-12-22
+
+Where: `genizah_app.py::GenizahGUI._browse_save_correction`, `desktop/result_dialog.py::ResultDialog._rd_save_correction`
+
+Edit, Save (a draft), type more, then Submit: both windows call `submit_correction(draft_id,
+notes)` whenever a draft id is held, which submits the draft's saved text; the newer text in the
+editor is not sent, and edit mode then ends, so it is lost. Found in review of the toggles and Exit
+Edit change, from the code (`if submit and draft_correction_id:`).
+
+Fix sketch: when the editor's text differs from the saved draft, update the draft with it (or
+create the correction from it) before submitting.
+
+## GS-344
+
+**My Library's commit retry can record a batch without a writer thread's pages** · P3 · Desktop app · ❌ Open · opened 2026-12-22
+
+Where: `shared/local_indexer.py::LocalIndexer._commit_writer_with_retry`
+
+The local library's indexer tries a commit again when Windows refuses it ("Access is denied",
+os error 5), up to four tries. Tantivy 0.25 raises that refusal at the commit also when it
+stopped a writer thread: every file a thread creates for a segment is first recorded in
+`.managed.json`, rewritten by a rename Windows can refuse (`ManagedDirectory::open_write`), and
+the thread's documents are then dropped (`IndexWriter::prepare_commit` returns at the first
+failed worker). The retry then commits the rest, `_commit_batch` marks every pending file
+committed, and that thread's pages are missing from My Library searches with nothing to say so.
+Found by a review of the main builds' retry (`shared/tantivy_commit.py`), which now counts the
+index after a retried commit; the local indexer cannot use that count as it stands, since its
+commits add and delete pages in the same batch. Not reproduced. Fix sketch: track the uids added
+since the last commit, and after a commit that needed a second try look each up in the index
+(or recount the pages the database says are committed) and fail the batch, leaving its files
+pending, when any is missing.
+
+## GS-345
+
+**A seam build tried again after a refused commit keeps the bar at 95 % and its time estimate grows** · P3 · Desktop app · ❌ Open · opened 2026-12-22
+
+Where: `shared/index_build_progress.py::BuildClock`, `desktop/index_rebuild_bar.py::progress_line`, `shared/indexer.py::Indexer._build_seams_retried`
+
+When Windows refuses the seam index's commit ("Access is denied"), `Indexer._build_seams_retried`
+removes the attempt's folder and builds the seams again from the start (up to three attempts). The
+refusal comes at the commit, after the last chain: the bar already shows 95 % (`PHASE_WEIGHTS`:
+pages, aggregates, commit and seams add up to 0.95). The new attempt reports `seams` from 0 again,
+which is less than the bar holds, so `BuildClock.update` keeps the bar still (it never goes back)
+until the attempt passes 95 % at its own end. Meanwhile `remaining_seconds` divides the time
+elapsed by the held fraction: at a held 95 % it reads elapsed x 0.05 / 0.95, so the estimate
+grows while the build works, about one minute left at 1,100 s and two at 1,200 s. Nothing on the
+bar says the step is being done again; the retry is only in the log. Found by a review of the
+commit retry (`shared/tantivy_commit.py`), whose design kept the bar monotonic on purpose. It needs
+the refusal at the seam commit itself (how often that happens was not measured on its own); not
+reproduced on the bar. Fix sketch: report the retry as a phase tick of its
+own (`phase_callback('seams_retry', attempt, attempts)`); `BuildClock` notes it, keeps the
+percentage still and answers `minutes_left` None until a tick passes the held fraction again; and
+`progress_line` says "writing the seams again" for that stretch, as it says "writing it to disk"
+for the commit.
+
+## GS-346
+
+**In Browse, Edit over View All or on the Reading Desk files the whole text as one page's correction** · P3 · Desktop app · ❌ Open · opened 2026-12-23
+
+Where: `genizah_app.py::GenizahGUI._browse_toggle_edit_mode`, `genizah_app.py::GenizahGUI._browse_save_correction`
+
+Edit is offered for the manuscript (`_browse_offer_edit`), not for what the text pane holds. With
+View All on, or on the Reading Desk, the pane holds every page, or several manuscripts' texts one
+under the other; Edit opens that text, and Save or Submit sends all of it as a correction of the
+page Browse was on (`page_number=self.current_browse_p`). Found from the code while giving Exit Edit
+its page; not tried against the server.
+
+Fix sketch: `_browse_offer_edit(False)` while View All or the desk holds the pane, and the page's own
+offer again when it is left.
+
+## GS-347
+
+**Browse by Identification takes seconds of the server for each opening, and visitors queue** · P3 · Website · ❌ Open · opened 2026-12-23
+
+Where: `web/pages/catalog_browse.py::create_catalog_browse_page` (`refresh_results`, `_resolve_all`)
+
+Measured 2026-12-23 on a local test server with one worker, the page opened with no filter: one visitor
+sees the list after 4 to 6 s, three at once after 8 to 12 s. The catalogue file's own reads are not the cost
+(the list, the library counts, the printed marks and the 50 rows' records took under 0.2 s together). Not
+timed: the text preview of every row (`_resolve_all` reads one or two pages of the search index for each of
+the 50 rows, though a preview shows only in a row the reader opens), the corpus-wide sets behind the PGP
+and transcription filters, and the drawing of the table.
+
+Since 2026-12-23 the page shows that it is loading until the list is drawn; the time itself is as before.
+
+A fix to try first: read a row's text preview when the row is opened.
+
+## GS-348
+
+**Enter in the search box starts a search while Search is off** · P3 · Desktop app · ❌ Open · opened 2026-12-23
+
+Where: `genizah_app.py::GenizahGUI.toggle_search`, `desktop/index_download.py::mark_no_index`
+
+With no search index (the start found none, or the one there is from a build that did not finish,
+which is no longer opened), `index_download.mark_no_index` turns the Search buttons off and says
+why. Enter in the search box still starts a search: `toggle_search` asks only whether there is a
+searcher, not whether Search is on, so the search runs against no index and says "No results
+found" having searched nothing. Reproduced on `master-main` (2026-12-23) with the search-bar
+fixture of `tests/test_desktop_search_bar_keys.py`: after `mark_no_index`, Return and Enter in
+the query field each started the search, in English and in Hebrew. The same holds while a Re-index
+in place runs (`_set_search_available(False)`). Fix sketch: `toggle_search` returns unless a
+search is running or `btn_search` is enabled, as the button itself does; a test like the one
+above.
+
+## GS-349
+
+**A Re-index in place that is cancelled or fails turns Search back on with no index open** · P3 · Desktop app · ❌ Open · opened 2026-12-23
+
+Where: `genizah_app.py::GenizahGUI.on_index_cancelled`, `genizah_app.py::GenizahGUI.on_index_error`, `genizah_app.py::GenizahGUI._end_index_build`
+
+A Re-index in place (no room to build beside the current index) closes the open index and
+empties its folder before it writes the new one. When it is cancelled or fails,
+`_end_index_build` turns the Search buttons back on (`_set_search_available(True)`) and nothing
+reopens an index or marks that there is none, so a search runs against no index and finds
+nothing. After Cancel the status line also says "Index rebuild cancelled. The index you had is
+unchanged.", which holds only for a build beside the current index. Since the build marker
+(`shared/tantivy_commit.py::start_build`) the folder left is no index, so the next start offers
+the download or a build; until then the window says otherwise. Found by reading the code, not
+reproduced in the running program. Fix sketch: for an in-place build, after Cancel or an error,
+call `self.searcher.reload_index()` and, when it opens nothing, `index_download.mark_no_index`;
+say on Cancel that the earlier index was removed for the rebuild, and how to get one back.
+
+## GS-350
+
+**The rebuild question says searching keeps working when no index is open** · P3 · Desktop app · ❌ Open · opened 2026-12-23
+
+Where: `genizah_app.py::GenizahGUI._index_build_question`, `shared/index_swap.py::plan_build`
+
+`plan_build` counts any non-empty `tantivy_db` folder as a live index, and with room on the disk
+the question then says the new index is built beside the current one "so searching keeps working
+meanwhile". After a build that did not finish (its marker left, `shared/tantivy_commit.py::start_build`)
+or with a folder that has no `meta.json`, the program has no index open, so nothing keeps working.
+The build itself runs right: beside, then swapped in. Found by an external review (2026-12-23),
+not reproduced in the running program. Fix sketch: keep the build's place as `plan_build` decides
+it, and choose the text by whether an index is open (`shared/tantivy_commit.py::index_ready`, or
+the engine's own state); counting such a folder as no live index in `plan_build` instead turns a
+linked folder's beside build into an in-place build that refuses the link.
+
+## GS-351
+
+**A first index install stopped between its two steps loses its browse map** · P3 · Desktop app · ❌ Open · opened 2026-12-23
+
+Where: `shared/index_swap.py::recover_index_dirs`, `shared/index_swap.py::swap_in_staged_index`
+
+Installing a downloaded (or beside-built) index renames `tantivy_db.new` to `tantivy_db`, then
+replaces the browse map with `browse_map.pkl.new`. On a computer with no index before, there is no
+`tantivy_db.old`; if the program stops between those two steps, `recover_index_dirs` at the next
+start applies the staged browse map only when `tantivy_db.old` exists, so here it deletes it
+(`discarded-staged-browse-map`). The index opens without a browse map, and manuscripts show no
+pages until the index is installed again. Found by reading the code (an external review,
+2026-12-23), not reproduced; on `master-main` before the build marker as well, and the window is
+one rename. Fix sketch: in `recover_index_dirs`, apply the staged map whenever `tantivy_db`
+exists and `tantivy_db.new` does not, with or without `tantivy_db.old`.
+
+## GS-352
+
+**Two Lab rebuilds can run at once, and the first then fails with a file error** · P3 · Desktop app · ❌ Open · opened 2026-12-23
+
+Where: `genizah_app.py::LabPanel.run_rebuild`, `shared/lab_engine.py::LabEngine.rebuild_lab_index`
+
+The Search tab's and Parallels Search's Lab panels each have a "Rebuild Lab Index" button, on one
+shared `LabEngine`, and each turns off only its own button while its rebuild runs. Started from
+both, two rebuilds run on the same folder at once. Reproduced (2026-12-23, Windows, a scratch
+test with two threads on one engine, the first held at its commit): the second rebuild finished
+with 5 of 5 documents, and the first then failed with Tantivy's "Failed to open file for read:
+FileDoesNotExist(...fieldnorm)", which its panel shows as an error; the Lab index left was whole
+and opened, on `master-main` and with the build marker alike. Not reproduced, but possible with
+the marker: a rebuild that finishes removes the marker another one, still running, has written,
+so if that one then stops part way its half-built Lab index is opened. Fix sketch: one rebuild
+at a time per engine -- a lock taken without waiting at the start of `rebuild_lab_index`, a
+second rebuild raising an error the panel shows ("The Lab index is being rebuilt"), or both
+buttons off while either runs.
+
+## GS-353
+
+**The Lab's letter weights are saved before its rebuild starts, so an interrupted rebuild leaves them out of step with the Lab index** · P3 · Desktop app · ❌ Open · opened 2026-12-23
+
+Where: `shared/lab_engine.py::LabEngine.rebuild_lab_index`, `genizah_core.py::calculate_smart_weights`
+
+`rebuild_lab_index` first calls `calculate_smart_weights`, which writes the new letter weights to
+`Config.LAB_WEIGHTS_FILE`; only then does it close the Lab index, wait half a second and start
+the build (`start_build`). A rebuild stopped in that half second (the program closed, the machine
+switched off) leaves the earlier Lab index with the new weights, and `LabEngine.__init__` loads
+both at the next start: with dynamic weighting on, a query's fingerprint and the indexed ones are
+made with different weights and real matches can be missed. Once `start_build` has run, the
+build marker keeps the Lab index shut until a rebuild finishes, so the window is that half second.
+The opposite case is open too: `calculate_smart_weights` logs and ignores a failure to write the
+file, so after a rebuild that finished the next start loads the earlier weights with the new
+index. Found by reading the code (an external review, 2026-12-23), not reproduced; on
+`master-main` before the marker as well. Fix sketch: write the weights into the Lab index's
+folder after `start_build` and before `finish_build` (or start the build first), and fail the
+rebuild when they cannot be written.
+
+## GS-354
+
+**One word at a line's start or end is missed where a mark is attached to it** · P3 · Search · ❌ Open · opened 2026-12-24
+
+Where: `shared/indexer.py::_extract_position_fields`, `shared/search_engine.py::_POSITION_FIELDS`
+
+"Line starts" and "Line ends" for one word look it up in a field that holds each line's first (last) run of
+characters as written, so `שלום:` or a bracket standing apart (`] שלום`) is not the word there. Measured
+2026-12-24 on the main index, Exact, `שלום`: 92 pages of 6,015 missed at a line's start, 80 of 5,388 at its end
+(1.5%). About 34 more come only from the whole-manuscript documents, which is why such a search still reads them
+all and takes 10 to 13 s.
+
+Several words are looked up in the text itself since 2026-12-24 and miss none. For one common word that would read
+tens of thousands of pages. A fix would store the bare word in the field too, and needs an index rebuild.
+
+## GS-355
+
+**On the website, Mine leaves out the reader's own items once 500 newer ones have been added** · P3 · Accounts and community · ❌ Open · opened 2026-12-25
+
+Where: `web/pages/community.py::_Front`, `web/community_feed.py::read`
+
+The Community page reads the newest 500 rows of each table once for all visitors
+(`shared/community.py::MOST_ROWS`), and Mine is that visitor's part of them. When others have
+added 500 newer corrections, notes, joins or posts, a reader's older ones are no longer in Mine,
+nor in its number. They stay at their own addresses. Found by reading the code while the same was fixed in the
+desktop's Community tab; every table is far below 500 rows today.
+
+Fix sketch: the desktop passes the account to `read_rows(reader=...)`, which asks for its own rows
+where a table came back full. The website keeps one read for everybody, so it needs a read of its
+own for the reader, beside the notices'.
+
+## GS-356
+
+**An older puzzle published from the website opens with JTS's, Manchester's and Mosseri's fragments too small and out of place** · P3 · Desktop app · ❌ Open · opened 2026-12-27
+
+Where: `shared/puzzle_model.py::count_on`, `desktop/puzzle.py::_on_image_loaded`, `web/pages/puzzle.py::addFragment`
+
+A fragment's place, scale and crop count the pixels of its image on the canvas, and the two apps have
+another library's image at different widths: the website's proxies ask for 2000, the desktop's canvas for
+800. The width is now kept with each such fragment (`PuzzleFragment.image_width`), and either app counts
+by it when it opens the puzzle. A puzzle published before that has no width, and which app it came from is
+not recorded: "Open in Puzzle" still shows such a fragment at about 40% of its size beside NLI's, and
+moved, or 2.5 times too large the other way about. Publishing it again from the app that made it repairs it.
+
+Fix sketch, if it matters: for a published puzzle without a width, offer the reader both, or take the
+website's 2000 where the scales of the measured fragments then agree.
+
+## GS-357
+
+**The Puzzle's right-click menu is in English on the Hebrew website** · P3 · Website · ❌ Open · opened 2026-12-27
+
+Where: `web/pages/puzzle.py::_showContextMenu`
+
+A right click on a fragment opens a menu whose four lines (Flip Horizontal, Flip Vertical, Delete, Toggle
+Background) are written in the script, so they stay in English when the website is in Hebrew. Read in the
+code, not seen in a browser. Fix: hand the script its labels through `tr`, as the page's other strings are;
+"Flip Horizontal" already has its Hebrew.
+
+## GS-358
+
+**Stop in Parallels Search promises partial results and leaves none** · P2 · Website · ❌ Open · opened 2026-12-27
+
+Where: `web/pages/parallels.py` (the label under Stop, `run_search`), `web/research_jobs.py::IsolatedEngine._wait_for`
+
+Under the button stands "and show partial results". The search runs in a worker process, and a cancel ends
+that worker and raises `InterruptedError`, which `run_search` turns into None: the page then says "No
+results", as if the text had no parallels. Read in the code. Fix: have the worker hand over what each chunk
+found, as the text search hands over its early rows; or take the promise off the page and say that the
+search was stopped.
+
+## GS-359
+
+**The measurements of some 390 Manchester records are shown at twice or half their size** · P3 · Data and sidecars · ❌ Open · opened 2026-12-28
+
+Where: `shared/manuscript_info.py`, `shared/catalog_criteria.py` (the measured ranges), `manuscript_measurements`
+
+FGP's resolution for 454 Manchester photographs (394 records) is wrong, mostly by exactly two, and
+the centimetres it measured on them are wrong with it: A 836 is given as 7.1 x 10 cm and is about 12.6 x 18. The scale bar and the
+Joins Lab's line spacing are corrected (`shared/manchester_scale.py::right_lengths`); Info's measurements in both apps,
+ the size and line-height ranges of the catalogue search and the summary table still give FGP's own numbers.
+
+Fix sketch: correct the rows when `fjms_enrichment.db` is next built, from `shared/manchester_photo_dpi.csv`, and then drop
+`right_lengths`, or the lengths would be corrected twice.
+
+## GS-360
+
+**Kraken's reading in the text search, both apps: a word only Kraken has is marked on Browse and not found by a search** · Ideas and extensions · Search · ❌ Open · opened 2026-12-29
+
+Where: `shared/new_readings.py::merge`; `shared/reading_differences.py`; `shared/word_positions_service.py::readings`
+
+Put off (2026-12-29): not in 13.0.0.
+
+**Today.** The search reads MiDRASH-v0.8 and MiDRASH-Dicta, and the editions where they are on. Kraken's reading is in
+`word_positions.db` only: "Where the readings differ" on Browse shows its words (`READING_DIFFERENCES_ENABLED`). A reader who
+sees a word there and searches for it finds nothing when no other reading has it. Example: תיתבעט, which only Kraken reads,
+in T-S 8K15.6, page 2.
+
+**The idea.** Kraken's texts in an index of their own, searched beside the others and used only in the places the others
+leave free, with the result naming the reading it was found in, as for MiDRASH-Dicta.
+
+**To settle first.**
+- A test of the gain on pages that were not used to choose the design, and a look at the pages it adds.
+- The size: a text file and an index of their own, on the server and in the desktop's data list.
+- What Kraken's results are called, and whether a reader turns them on.
+
+Until then nothing says that the search does not read Kraken.
+
+## GS-361
+
+**Browse forgets a version chosen before the manuscript's details arrive** · P3 · Desktop app · ❌ Open · opened 2026-12-29
+
+Where: `genizah_app.py::on_browse_enriched_loaded`, `desktop/edit_mode.py::page_drawn`
+
+A page is drawn at once, and again when the manuscript's details arrive (about 3 seconds later on a slow line).
+`on_browse_enriched_loaded` ends in `browse_load_page()`, and `page_drawn` names MiDRASH-v0.8 for the page it already holds
+(`choose(combo, V08)`), so a version the reader chose in between goes back to it, on screen too. Chosen later, it stays.
+Seen in the hidden desktop with a corrected page's "(Original)"; by the code any other version is reset the same way.
+
+Fix: where the page on show is the one the details are for, keep its version, or do not draw it again.
+
+## GS-362
+
+**An article in Tarbiz, Zion, Pe'amim or Cathedra is dated by the year its journal began** · P3 · Browse and viewer · ❌ Open · opened 2026-12-29
+
+Where: `web/components/bibliography_dialog.py`, `desktop/dialogs_scholarly.py`, `shared/manuscript_record.py`, `shared/export_dossier.py`
+
+The Friedberg list's `TitleYear` is one year for the whole journal: 1930 for every article of Tarbiz (about 9,100 mentions),
+1979 for Pe'amim, 1930-1936 for Zion, 1976 for Cathedra, and 1844 for "Tarbut", where some of Tarbiz's and Zion's articles are.
+The desktop's Info pane and its citations give an article its own year or none
+(`shared/manuscript_bibliography.py::_give_its_year`: the volume's, `JournalDate`, or Ktiv's). The website's bibliography window,
+the desktop's old one, the manuscript record and the exports still print `title_year` as it is.
+
+Fix: give a row its year in one place that all of them read, with `BEGAN` and `_year_apart` of that module.
+
+## GS-363
+
+**orjson advisories ignored in the dependency audit; the website still runs the affected code** · P2 · Build, CI and tests · ❌ Open · opened 2026-12-21
+
+Where: `.github/workflows/dependency-audit.yml` (`--ignore-vuln`), `requirements-lock.txt` (`orjson==3.11.7`)
+
+The dependency audit fails on PYSEC-2026-4403, PYSEC-2026-4405 and PYSEC-2026-4406 against
+`orjson==3.11.7`. No release fixes them: OSV lists every version through 3.13.0 as affected
+(published unpatched 2026-12-10), and 3.12.0 and later add PYSEC-2026-4404. They are
+`--ignore-vuln`ed so the audit can catch anything new; the exposure stays.
+
+orjson is not imported by our code. NiceGUI 3.18.0 requires `orjson>=3.11.5` (64-bit
+CPython) and uses it for websocket traffic, including messages from the browser:
+- PYSEC-2026-4403, `loads()` hash collision substitutes one object key for another: applies,
+  since a visitor controls the JSON decoded. Impact depends on whether a key there is
+  trusted for access control.
+- PYSEC-2026-4406, `dumps()` heap overflow on nested arrays: possible, if a visitor can shape
+  nested arrays that NiceGUI sends back. Not confirmed.
+- PYSEC-2026-4405, use-after-free on a released `memoryview`: probably not reached; NiceGUI
+  passes str/bytes. Not confirmed.
+
+Fix: when orjson ships a fixed release, bump the pin in `requirements-lock.txt` and
+`requirements.txt` (held together by `tests/test_requirements_pinned_like_lock.py`), confirm
+pip-audit is clean, and remove the three `--ignore-vuln` lines. Meanwhile, a possible
+mitigation: NiceGUI falls back to the standard `json` module when orjson cannot be imported
+(`nicegui/json/__init__.py`), so keeping orjson off the server removes the exposure at some
+JSON speed; a deploy change, not done.
+
+## GS-364
+
+**Nine editions write alef-lamed as one sign, and the search does not find those words** · P3 · Search · ❌ Open · opened 2026-12-30
+
+Where: `shared/editions_indexer.py::search_fold`
+
+One PGP edition and eight FGP ones have U+FB4F (alef and lamed as one sign) in their text. Every query is
+spelled in two letters (`shared/text_normalize.py::spell_alef_lamed`), and so are the new readings' searched
+texts, but `search_fold`, which makes the editions index's retrieval fields, keeps the sign: a word written with
+it is found by neither form. Counted on 2026-12-30 in `pgp.db` and `fgp_transcriptions.db`.
+
+Fix: spell the sign out in `search_fold` and in the engine's check of an edition's text. The folded fields
+change, so it needs a new builder generation: do it with the next change that needs one.
+
+## GS-365
+
+**Three small images ask by page without the volume** · P3 · Website · ❌ Open · opened 2026-12-30
+
+Where: `web/components/candidate_grid.py` (the Joins Lab's candidates), `web/pages/browse.py` (the joined fragments' small image), `shared/export_dossier.py` (the dossier's image links)
+
+A manuscript of several volumes (3,167 of them) has a list of images for each volume, and each volume's pages are
+numbered from 1. These three build `/api/nli_image_by_sysid/<id>?page=<n>` without `&suffix=<volume>`, so for a page of a
+later volume they show the first volume's page of that number. Browse, All pages, Quick View, the result cards and the
+Reading Desk give the volume. The page's volume is in its header (`web/pages/browse_all_pages.py::volume_suffix`).
+
+## GS-366
+
+**A small image that the library did not answer for stays away until the page is loaded again** · P3 · Website · ❌ Open · opened 2026-12-30
+
+Where: `web/pages/browse_desk_images.py::_image_html`, `web/pages/search_results.py` (the result cards' image)
+
+While the National Library does not answer, the image proxy says 503 with `Retry-After`. Browse and Quick View say so and
+try again (`web/static/js/manuscript_viewer.js`). On the Reading Desk and in the result cards the image is hidden on its first
+failure, with nothing said, and does not come back when the library answers.
+
+## GS-367
+
+**All pages does not ask again for the image list of a manuscript of one volume** · P3 · Desktop app · ❌ Open · opened 2026-12-30
+
+Where: `desktop/all_pages.py::_fetch_lists`
+
+Where the National Library did not answer and Cambridge has images of some of the pages, Browse has an image to show and does not
+ask again, and All pages asks only for the lists of manuscripts of several volumes. A page that Cambridge did not photograph is then
+fetched by its own image number, and has no image where the library has given that image another number since.
+
+## GS-368
+
+**Of two joined manuscripts with the same number at two libraries, one is shown** · P3 · Website · ❌ Open · opened 2026-12-30
+
+Where: `web/components/joins_panel.py::_fetch_connected_fragments_uncached`, `view_all_entries`
+
+The joins panel tells fragments apart by the shelfmark shown, without the library: "Ms. 1138" at JTS and "Ms. 1138" at HUC, both
+joined to one manuscript, are one line, and View All Fragments opens one of them. 9,657 shelfmarks are more than one record's (21,779
+records). The rows of the joins name the records (`fragment_a_sys_id`, `fragment_b_sys_id`), and the panel could go by them. A
+join saved without its records, under a number that two manuscripts have now, is left out of View All Fragments.
+
+## GS-369
+
+**Records without images that may be a manuscript with images are not decided** · P3 · Data and sidecars · ❌ Open · opened 2026-12-31
+
+Where: `scripts/build_same_manuscript.py`
+
+`shared/same_manuscript.csv` joins 983 records without images to the record that has them. About 1,510 records without
+images share a number with one that has them; the rest are left alone, since the number alone does not settle it:
+
+- Cambridge `Or. 1080 N.N`: the numbers were used twice for different fragments.
+- Numbers of the Hungarian Academy (HAS), and numbers whose parts have records of their own (Yevr. II 1162).
+- Pairs whose catalogue titles or subjects contradict each other.
+- "/1" records beside the plain number: Yevr. II A 157/1 and 270/1 were settled by comparing the edition with MiDRASH's
+  text. 750/1, 112/1, Yevr.-Arab. I 2437/1, BL OR 10429.1, IOM D 55/1, Mosseri III,158.1 and IV,366.1 were not: they
+  have no text long enough to compare.
+
+Most Mosseri and Cambridge pairs in the list rest on the catalogue's number only; there is no second source to check
+them by. A wrong pair is removed by excluding it in the script and rebuilding the list.
+
+## GS-370
+
+**An edition with page headings stays whole where its parts match no image** · P3 · Browse and viewer · ❌ Open · opened 2026-12-31
+
+Where: `shared/fgp_page_headings.py::places`
+
+3,258 FGP texts have page headings. Each part is placed by the words it shares with MiDRASH's reading of an image. Where
+that reading is poor or missing, or the part is a translation without its edition beside it, nothing is placed and the
+whole text is shown on every page, as before. In the first count, 450 texts had no part placed. The search index of
+editions does not use the headings either: a hit in such a text opens the text, not its page.

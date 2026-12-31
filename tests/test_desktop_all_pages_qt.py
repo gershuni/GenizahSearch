@@ -223,6 +223,7 @@ def test_a_community_version_that_is_the_default_waits_too(opened):
 def _window(meta, sid=_SID, images=(), volume=None, choice=None):
     return SimpleNamespace(
         meta_mgr=SimpleNamespace(nli_cache={sid: meta}, get_part_images=lambda _p: list(images),
+                                 nli_images_of=lambda _s, _suffix: meta.get("images_nli") or [],
                                  get_meta_for_id=lambda s: (f"MS heb. e.76/{s[-1]}", "")),
         current_browse_sid=sid, current_browse_volume_ie=volume,
         _browse_image_choice=choice or (lambda _sid, meta, _shelf, page, _ie: (meta, page - 1, None)))
@@ -241,8 +242,8 @@ def test_an_nli_page_has_its_own_photograph_else_the_one_in_its_place():
     assert all_pages.page_image(win, _asked(1, "102"))[0] == f"{NLI}/FL102/full/2000,/0/default.jpg"
     assert all_pages.page_image(win, _asked(1, "101"))[0] == f"{NLI}/FL9/full/2000,/0/default.jpg"
     assert all_pages.page_image(win, _asked(5, "101"))[0] == f"{NLI}/FL101/full/2000,/0/default.jpg"
-    # Another volume's page: its place in the open volume's list says nothing.
-    win = _window({"images_nli": listed}, volume="IE8")
+    # The list of the page's volume is not known: its place in another's says nothing.
+    win.meta_mgr.nli_images_of = lambda _s, _suffix: []
     assert all_pages.page_image(win, _asked(1, "101"))[0] == f"{NLI}/FL101/full/2000,/0/default.jpg"
     assert all_pages.page_image(_window({}), _asked(1, "")) == ("", "")
 

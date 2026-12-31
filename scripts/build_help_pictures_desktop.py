@@ -148,6 +148,7 @@ class Shot:
         """Browse at an image of a manuscript, once it is there. Its viewer."""
         from desktop.browse_hit import opening_at
         window = self.window
+        self.show(window, 1790, 830)            # the image has 42% of it, enough for its tools' rows
         found = window.searcher.get_browse_page(sys_id, p_num=page) or {}
         with opening_at(window, page):
             window.open_result_in_browse({'sys_id': sys_id, 'raw_header': found.get('full_header'), 'full_header': found.get('full_header')})
@@ -367,10 +368,12 @@ def parallel(shot: Shot) -> Any:
     window.on_comp_item_double_clicked(row, 0)
     shot.until(lambda: window._result_dialog is not None, 20)
     viewer = window._result_dialog
-    shot.show(viewer, 1500, 700)
     shot.wait(3)
-    texts = viewer.ms_text_splitter         # without the photograph, which is Cambridge's
-    texts.setSizes([240, 180])
+    if viewer.btn_toggle_image.isChecked():     # without the photograph, which is Cambridge's
+        viewer.btn_toggle_image.click()
+    shot.show(viewer, 820, 640)
+    texts = viewer.ms_text_splitter
+    texts.setSizes([330, 110])
     shot.wait(.5)
     return shot.grab(texts)
 

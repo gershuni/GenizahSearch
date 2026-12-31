@@ -4,12 +4,10 @@
 A `fragment_joins` row is written by its author, so its `fragment_a_sys_id` /
 `fragment_b_sys_id` are kept only when all of each is a corpus system number
 (`web/components/joins_panel.py::_corpus_sys_id`); the Reading Desk's image fallback goes in
-an attribute of its own (`web/pages/browse_desk_images.py::_image_html`), and Browse's
-"View whole document" images escape theirs.
+an attribute of its own (`web/pages/browse_desk_images.py::_image_html`).
 """
 from __future__ import annotations
 
-import ast
 import os
 from html.parser import HTMLParser
 
@@ -87,13 +85,3 @@ def test_a_desk_image_without_a_fallback_only_hides():
     parser = _Attrs()
     parser.feed(_image_html({'viewer_id': 'rd-1', 'url': '', 'fallback': ''}, '300px'))
     assert parser.attrs['onerror'] == "this.style.display='none'" and 'data-fallback' not in parser.attrs
-
-
-def test_browse_whole_document_images_escape_their_values():
-    """The dialog's <img> (create_browse_page) escapes its src and the id in its handler."""
-    with open(os.path.join(REPO, 'web', 'pages', 'browse.py'), encoding='utf-8') as fh:
-        source = fh.read()
-    assert '<img src="{html_module.escape(img_src, quote=True)}"' in source
-    assert 'safe_sid = html_module.escape(json.dumps(frag_sid)[1:-1]' in source
-    assert 'safe_sid = frag_sid.replace(' not in source
-    ast.parse(source)

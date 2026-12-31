@@ -25,14 +25,12 @@ from desktop.widgets.icons import status_icon
 from genizah_core import get_logger, tr
 from shared.browse_map_utils import _extract_ie_from_header
 from shared.fgp_service import source_provider
-from shared.transcription_credits import MIDRASH_V08_NAME
+from shared.transcription_credits import MIDRASH_V08_NAME, PUBLISHED_SOURCE
 
 logger = get_logger(__name__)
 
 #: The page's own machine transcription, which every page's list has.
 V08 = {"source": "original"}
-#: A correction in one of these is its author's and the reviewers' alone.
-NOT_EVERYONES = ("rejected", "draft", "pending")
 
 
 class PageSources(PGPSourceWorker):
@@ -71,7 +69,7 @@ def page_corrections(client: Any, sys_id: str, page: int, ie_id: Optional[str]) 
     user = client.current_user
     reviewer = bool(user) and user.role in ("reviewer", "editor", "admin")
     return [one for one in latest.values()
-            if one.status not in NOT_EVERYONES or reviewer or is_own_correction(one, user)]
+            if one.status not in edit_mode.NOT_EVERYONES or reviewer or is_own_correction(one, user)]
 
 
 def correction_label(one: Any) -> str:
@@ -106,10 +104,10 @@ def same_version(version: dict, sys_id: str, page: int, there: dict) -> tuple[st
     text and the version's name; MiDRASH-v0.8's where the page does not have it. Reads the editions: never on the
     window's thread."""
     source, text = str(version.get("source") or ""), there.get("text") or ""
-    if source == readings_view.SOURCE:
+    if source in readings_view.SOURCES:
         reading = readings_view.reading_for(there.get("uid")) if there.get("uid") else None
         if reading:
-            return reading["text"], version["name"]
+            return reading["text"], readings_view.name_of(reading)
     elif source.endswith("_edition"):
         rows: list = []
         reader = PageSources(sys_id, page, int(there.get("total_pages") or 0), text)
@@ -123,7 +121,7 @@ def same_version(version: dict, sys_id: str, page: int, there: dict) -> tuple[st
             same = [row for row in rows if row.get("source_scholar") == version.get("scholar")]
         if len(same) == 1:                  # of several, which is this page's is not known
             return same[0]["content"], version["name"]
-    return text, MIDRASH_V08_NAME
+    return text, readings_view.name_of(there["reading"]) if there.get("reading") else MIDRASH_V08_NAME
 
 
 class NarrowVersionList(VersionList):
@@ -228,20 +226,8 @@ class PageVersions(QObject):
         for worker, *signals in self._workers:
             if signals == ["done"]:             # it was asked for that account
                 _retire_worker(worker, *signals)
-        shown = self.combo.currentData()
-        kept = [row for row in self._corrections if row[2]["status"] not in NOT_EVERYONES]
-        if len(kept) == len(self._corrections):
-            return
-        self._corrections = kept
-        was = self.combo.blockSignals(True)
-        for at in reversed(range(self.combo.count())):
-            if (self.combo.itemData(at) or {}).get("status") in NOT_EVERYONES:
-                self.combo.removeItem(at)
-        if self._editions and not kept:
-            self.combo.removeItem(self.combo.count() - 1)       # the rule that stood over them
-        self.combo.blockSignals(was)
-        edit_mode.choose(self.combo, shown)
-        if self.combo.currentData() != shown:
+        self._corrections = edit_mode.everyones(self._corrections)
+        if edit_mode.drop_private(self.combo):
             self.chosen.emit(*self._shown(self.combo.currentData()))
 
     # -- which version ------------------------------------------------------------------------------------
@@ -253,10 +239,10 @@ class PageVersions(QObject):
         if self._find is None or self._find(self._content(data or V08)):
             return data
         rows = [self.combo.itemData(i) or {} for i in range(self.combo.count())]
-        rows.sort(key=lambda row: row.get("source") not in ("original", readings_view.SOURCE))
+        rows.sort(key=lambda row: row.get("source") not in ("original", *readings_view.SOURCES))
         for row in rows:
             text = self._content(row)
-            if row != (data or V08) and row.get("source") != "correction" and text and self._find(text):
+            if row != (data or V08) and row.get("source") not in ("correction", PUBLISHED_SOURCE) and text and self._find(text):
                 edit_mode.choose(self.combo, row)
                 return row
         return data

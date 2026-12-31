@@ -84,6 +84,49 @@ def ids(result):
     return [o['sys_id'] for o in result.get('options') or []]
 
 
+# ---------------------------------------------------------------- a shelfmark by its words
+
+NAMED = {
+    'TIS17': ('RNL', ['Constantin von Tischendorf Collection Ms. 17', 'The National Library of Russia Constantin von Tischendorf Collection Ms. 17']),
+    'TIS170': ('RNL', ['Constantin von Tischendorf Collection Ms. 170']),
+    'TIS2': ('RNL', ['Constantin von Tischendorf Collection Ms. 2.17']),
+    'CUL2': ('CUL', ['T-S 12.123']),
+}
+
+
+@pytest.mark.parametrize('typed, found', [
+    ('Tischendorf Ms. 17', ['TIS17']),                 # words left out of its front and its middle
+    ('tischendorf 17', ['TIS17']),
+    ('Ms. Tischendorf 17', ['TIS17']),
+    ('Tischendorf 2/17', ['TIS2']),                    # a slash is a dot, as everywhere
+    ('Tischendorf 2', ['TIS2']),                       # its parts; a number is whole otherwise: 17 is not 170
+    ('17 Tischendorf', []),                            # another order names nothing
+    ('Tischendorf 18', []),
+    ('Tischendorfer 17', []),                          # a whole word
+    ('Ms. 17 xyz', []),
+])
+def test_a_shelfmark_is_found_by_its_words(typed, found):
+    result = _manager(NAMED).resolve_system_by_shelfmark(typed)
+    assert ids(result) == found
+    assert all(' Ms. ' in o['shelfmark'] and 'Library' not in o['shelfmark'] for o in result['options'])   # the short form
+
+
+def test_the_words_are_asked_only_when_nothing_else_was_found(monkeypatch):
+    asked = []
+    monkeypatch.setattr(cs, 'with_the_words', lambda _index, query: asked.append(query) or [])
+    mm = _manager({**ROWS, **NAMED})
+    for typed in ('T-S 12.123', 'T-S 12', 'Mosseri, Jacques, Ms. VIII.402', 'Constantin von Tischendorf Collection Ms. 17'):
+        assert ids(mm.resolve_system_by_shelfmark(typed)) and not asked, typed
+    mm.resolve_system_by_shelfmark('Tischendorf Ms. 17')
+    assert asked == ['Tischendorf Ms. 17']
+
+
+@pytest.mark.parametrize('typed', ['17', 'T-S 17', 'Tischendorf', 'A B 5', '', None])
+def test_without_a_collections_name_and_another_word_there_is_nothing_to_find_by(typed):
+    index = _manager(NAMED)._get_shelfmark_index()
+    assert cs.with_the_words(index, typed) == []
+
+
 # ---------------------------------------------------------------- building blocks
 
 def test_zero_strip_happens_on_raw_text_before_normalizing():

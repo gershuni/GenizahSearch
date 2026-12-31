@@ -21,11 +21,12 @@ except ImportError:
 
 from shared.config import Config
 from shared.misbound_volumes import misbound_document, misbound_header
+from shared.text_corrections import CorrectingSearcher, shown_row
 from shared.lab_settings import LabSettings
 from shared.tantivy_commit import (
     CountOutOfMemory, IncompleteCommit, build_unfinished, commit as commit_index, discard_incomplete,
     finish_build, start_build)
-from shared.text_normalize import strip_nikud_joining_words, strip_search_diacritics
+from shared.text_normalize import spell_alef_lamed, strip_nikud_joining_words, strip_search_diacritics
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 from shared.composition_windows import (
     LAB_MIN_WINDOW, TEXT_TOO_COMMON, TEXT_TOO_SHORT, cap_min_chunk_matches, distinct_windows,
@@ -120,7 +121,7 @@ class LabEngine:
                 LAB_LOGGER.info("Reloading Lab Index...")
                 self.lab_index = tantivy.Index.open(Config.LAB_INDEX_DIR)
                 self._ensure_lab_tokenizers(self.lab_index)
-                self.lab_searcher = self.lab_index.searcher()
+                self.lab_searcher = CorrectingSearcher(self.lab_index.searcher(), index=self.lab_index)
 
                 # Simplified robust check
                 self.lab_index_needs_rebuild = False
@@ -812,7 +813,7 @@ class LabEngine:
             else:
                 # Populate display metadata correctly
                 display_meta = self.meta_mgr.get_display_data(full_header, doc['source'][0])
-                results.append({
+                results.append(shown_row({
                     'sort_score': custom_score,
                     'display': display_meta,
                     'snippet': html_snippet,
@@ -822,7 +823,7 @@ class LabEngine:
                     'raw_file_hl': smart_snippet,
                     # This is the magic key for the Viewer:
                     'highlight_pattern': highlight_regex_str
-                })
+                }))
 
         # 3. Process — Genizah LAB loop (skipped for corpus_scope='local', and
         # gracefully skipped if the Genizah LAB index was never built).
@@ -1028,7 +1029,7 @@ class LabEngine:
         # (Part 1: Tokenization) - track positions for preserving formatting
         token_matches = list(re.finditer(r"[\w֐-׿\']+", full_text))
         # Words joined at a maqaf, as the Lab fingerprint index was built (encode_word_shmidman).
-        tokens = [strip_nikud_joining_words(m.group()) for m in token_matches]
+        tokens = [spell_alef_lamed(strip_nikud_joining_words(m.group())) for m in token_matches]
         token_positions = [(m.start(), m.end()) for m in token_matches]  # Store positions
         # Window placement: shared/composition_windows.py -- half-window
         # stride plus one window ending on the last word; never under
@@ -1562,7 +1563,7 @@ class LabEngine:
                 # so repeated source phrases don't inflate the result.
                 'chunk_count': _count_unique_chunks(data.get('chunk_hits', [])),
             }
-            raw_final_items.append(item)
+            raw_final_items.append(shown_row(item))
 
         # --- Sorting & Splitting Logic ---
         # In combined mode, sort by final_score; otherwise by base score

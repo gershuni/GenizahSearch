@@ -464,7 +464,7 @@ def create_forgot_password_dialog():
             ui.button(tr('Cancel'), on_click=dialog.close).props('flat')
             ui.button(tr('Send reset link'), on_click=handle_send).props('color=primary')
 
-        email_input.on('keydown.enter', handle_send)
+        email_input.on('keydown.enter', handle_send).props('enterkeyhint=send')
 
     return dialog
 
@@ -618,7 +618,7 @@ def create_login_dialog():
                         ui.button(tr('Login'), on_click=handle_login).props('color=primary')
 
                     # Enter key to submit
-                    login_password.on('keydown.enter', handle_login)
+                    login_password.on('keydown.enter', handle_login).props('enterkeyhint=go')
 
                     # Divider
                     with ui.row().classes('w-full items-center gap-2 my-2'):
@@ -700,7 +700,7 @@ def create_login_dialog():
                         ui.button(tr('Register'), on_click=handle_register).props('color=primary')
 
                     # Enter key to submit
-                    reg_confirm.on('keydown.enter', handle_register)
+                    reg_confirm.on('keydown.enter', handle_register).props('enterkeyhint=go')
 
                     # Divider
                     with ui.row().classes('w-full items-center gap-2 my-2'):

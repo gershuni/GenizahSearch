@@ -18,9 +18,11 @@ from web.client_guard import client_gone
 from web.components import puzzle_line_guides, puzzle_true_size
 from web.components.shelf_pick import shelf_pick_button
 from shared.image_scale import image_scale_enabled
+from shared.puzzle_model import guide_shelfmark
 from shared.shelfmark_tree_limits import PUZZLE_MAX_ITEMS, limit_for, refusal_message
 from web.components.shelfmark_picker import items_from_options, open_shelfmark_picker
 from web.translations import tr, get_language
+from web.puzzle_add_link import parse_puzzle_add
 from web.puzzle_folios import folios_of_last_resort, library_folios, place_of_page
 from web.puzzle_js import (
     add_fragment_js, apply_crop_js, fragment_fl_id_js, navigate_folio_js, open_browse_js,
@@ -60,7 +62,7 @@ EXT_IMAGE_VERSION = f"&cv={CUDL_RESOLVER_REVISION}"
 STATE_SAVE_INTERVAL_S = 30
 
 
-def _drop_query_param_js(name: str) -> str:
+def drop_query_param_js(name: str) -> str:
     """JavaScript that takes ``?name=`` out of the address bar (no reload).
 
     ``?add=`` and ``?doc=`` are one-time instructions. Left in the address,
@@ -739,6 +741,24 @@ window.puzzleCanvas = {
         }
     },
 
+    // The two fragments of a pair that was handed over: once both are drawn, and nothing else is on the canvas,
+    // side by side in its middle, the first at the right. Drawn where they came in, one covers the other.
+    _layPair: function(img, place) {
+        img._pair = place;
+        if (img._fragmentMeta) delete img._fragmentMeta.pair;
+        var self = this, all = Object.keys(this.fragments).map(function(key) { return self.fragments[key]; });
+        var first = all.filter(function(o) { return o._pair === 1; })[0];
+        var second = all.filter(function(o) { return o._pair === 2; })[0];
+        if (all.length !== 2 || !first || !second) return;
+        var gap = 16, zoom = this.canvas.getZoom(), room = this.canvas.getWidth() / zoom;
+        var wide = first.getScaledWidth() + gap + second.getScaledWidth();
+        var left = Math.max(gap, (room - wide) / 2);
+        second.set({ left: left });
+        first.set({ left: left + second.getScaledWidth() + gap });
+        all.forEach(function(o) { o.setCoords(); delete o._pair; });
+        if (zoom !== 1 || wide + 2 * gap > room) this.fitAll();       // zoomed out, the view was moved too
+    },
+
     /**
      * Load a fragment image and add it to the canvas.
      * Shows a "Loading..." placeholder while the image fetches. On success,
@@ -850,6 +870,7 @@ window.puzzleCanvas = {
                     self.canvas.add(img);
                     self.fragments[key] = img;
                     if (self.trueSize) self.trueSize.placed(img, result, (scale || 1.0) === 1.0 && !posOrigin && !centerOrigin);
+                    if (m.pair) self._layPair(img, m.pair);
                     self.canvas.setActiveObject(img);
                     self.canvas.requestRenderAll();
                     self._syncSelection();
@@ -2703,7 +2724,7 @@ def _parse_puzzle_event_args(args):
 
 
 async def _add_fragment_by_sys_id(sys_id, shelfmark, puzzle_meta, pending_fragment_meta, threshold_slider,
-                                  still_wanted=None, room_for=None):
+                                  still_wanted=None, room_for=None, pair=0, page=-1):
     """Resolve a manuscript's folios and add the first folio image to the canvas.
 
     Fetches the NLI IIIF manifest to get FL IDs, determines the appropriate
@@ -2723,18 +2744,21 @@ async def _add_fragment_by_sys_id(sys_id, shelfmark, puzzle_meta, pending_fragme
         room_for: Optional callable asked with the fragment's key once it is
             known: False means the canvas has no room for it, and nothing is
             added (a key already on the canvas is drawn again in its place).
+        pair: 1 or 2 for a fragment of a pair handed over together: on a canvas that has
+            nothing else, the first is laid at the right and the second beside it.
+        page: The image chosen, as Browse numbers its pages (from 0); -1: the first.
 
     Returns the fragment's key once its image is sent to the canvas (whose
     ``puzzle-add-result`` then says whether it drew), else None.
     """
-    folios = await run.io_bound(_resolve_folios, sys_id)
+    folios, page = await run.io_bound(_folios_and_place, sys_id, 1, page)
     if still_wanted is not None and not still_wanted():
         return
     if not folios:
         ui.notify(tr('No images found'), type='warning')
         return
 
-    first = folios[0]
+    first = folios[page if 0 <= page < len(folios) else 0]
     fl_id = first.get('fl_id', '')
     folio_label = first.get('label', '1r')
     image_url = first.get('image_url', '')
@@ -2757,7 +2781,7 @@ async def _add_fragment_by_sys_id(sys_id, shelfmark, puzzle_meta, pending_fragme
             elif lib_code == 'Oxford':
                 skip_bg = True
         if not is_cul and not skip_bg and shelfmark:
-            s = shelfmark.upper()
+            s = guide_shelfmark(sys_id, shelfmark)
             if s.startswith(('T-S', 'OR.', 'ADD.')):
                 is_cul = True
             elif s.startswith(('MS HEB.', 'MS. HEB.')):
@@ -2788,6 +2812,8 @@ async def _add_fragment_by_sys_id(sys_id, shelfmark, puzzle_meta, pending_fragme
         return
 
     frag_offset = len(puzzle_meta) * 50
+    if pair:
+        meta['pair'] = pair
     ui.run_javascript(add_fragment_js(key, url, 100 + frag_offset, 100 + frag_offset, 0, 1.0, False, False, meta))
 
     pending_fragment_meta[key] = {
@@ -2903,7 +2929,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
         if doc_state.get(f'url_{name}_live'):
             doc_state[f'url_{name}_live'] = False
             try:
-                ui.run_javascript(_drop_query_param_js(name))
+                ui.run_javascript(drop_query_param_js(name))
             except Exception:
                 pass  # no page to tell (already closed)
 
@@ -3445,7 +3471,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
             key = f"{frag.sys_id},{frag.folio_label}"
             threshold = frag.bg_removal_threshold
             processed = frag.processed
-            frag_is_cul = bool(frag.shelfmark and frag.shelfmark.upper().startswith(('T-S', 'OR.', 'ADD.')))
+            frag_is_cul = guide_shelfmark(frag.sys_id, frag.shelfmark).startswith(('T-S', 'OR.', 'ADD.'))
             if not frag_is_cul and state.meta_mgr:
                 frag_is_cul = (state.meta_mgr.get_library_for_id(frag.sys_id) or '') == 'CUL'
             ext_provider = getattr(frag, 'external_provider', '')
@@ -3949,7 +3975,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
                     still_wanted=same_canvas
                 )
 
-            shelfmark_input.on('keydown.enter', lambda: on_add_shelfmark())
+            shelfmark_input.on('keydown.enter', lambda: on_add_shelfmark()).props('enterkeyhint=done')
 
             ui.button(icon='add', on_click=on_add_shelfmark).props(
                 'dense flat dark color=primary round size=sm'
@@ -5099,7 +5125,6 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
 
     # ── Handle initial_add query parameter ──
     if initial_add:
-        from web.puzzle_add_link import parse_puzzle_add
         add_sys_id, add_fl_id, add_page_index, add_suffix = parse_puzzle_add(initial_add)
         async def auto_add():
             """Auto-add a fragment from the initial_add query parameter after canvas init."""
@@ -5176,7 +5201,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
                     if state.meta_mgr:
                         sm, _ = state.meta_mgr.get_meta_for_id(add_sys_id)
                     if sm:
-                        s = sm.upper()
+                        s = guide_shelfmark(add_sys_id, sm)
                         if s.startswith(('T-S', 'OR.', 'ADD.')):
                             is_cul = True
                 if is_cul:
@@ -5263,6 +5288,8 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
             _same_canvas = startup_canvas
             clear_first = False
             if bulk.get('source') == 'join':
+                if set(bulk_fragments) == {k.split(',', 1)[0] for k in (*puzzle_meta, *pending_fragment_meta)}:
+                    return  # the join that is already there, and as the visitor laid it
                 if doc_state['current_doc_id']:
                     # A whole join or document opens as a puzzle of its own,
                     # not inside the saved draft this tab had open (which
@@ -5351,7 +5378,8 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
                 left_out += 1
                 return False
 
-            for sys_id in bulk_fragments:
+            for entry in bulk_fragments:
+                sys_id, _fl_id, page, _volume = parse_puzzle_add(entry)     # the shelf picker names the image chosen
                 if not _same_canvas():
                     return
                 if not sys_id:
@@ -5376,6 +5404,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
                     sys_id, shelfmark, puzzle_meta,
                     pending_fragment_meta, threshold_slider,
                     still_wanted=_same_canvas, room_for=_room_for,
+                    pair=bulk_fragments.index(entry) + 1 if len(bulk_fragments) == 2 else 0, page=page,
                 )
             if left_out and _same_canvas():
                 ui.notify(tr('The puzzle holds up to {n} fragments. Not added: {m}').format(

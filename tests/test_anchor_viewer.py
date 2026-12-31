@@ -27,6 +27,12 @@ import pytest
 from web.components.anchor_viewer import shorter_turn, slider_angle
 
 
+@pytest.fixture(autouse=True)
+def without_the_scale_bar(monkeypatch):
+    """The viewer alone: with the scale bar it has more to draw, and tests of its own (test_image_scale*.py)."""
+    monkeypatch.setenv('IMAGE_SCALE_ENABLED', '0')
+
+
 # ─── Fake page helpers ────────────────────────────────────────────────────────
 
 def _make_page(
@@ -68,6 +74,7 @@ def _make_page(
         library_name=library_name,
         title=title,
         volume_suffix=volume_suffix,
+        volume_ie="",
         cambridge_images=cambridge_images if cambridge_images is not None else [],
         external_provider=external_provider,
         cambridge_alignment=cambridge_alignment,
@@ -1275,7 +1282,8 @@ class TestRotation:
 
     def test_show_image_syncs_js_viewer_state(self):
         """Rendering a folio syncs the REUSED JS viewer state to the
-        current (rotation, zoom) so a stale rotation can't snap back on wheel/drag."""
+        current (rotation, zoom) so a stale rotation can't snap back on wheel/drag.
+        With the scale bar the script takes it from the new image itself."""
         v = self._viewer()
         v._rotation = 0
         v._zoom = 1.0

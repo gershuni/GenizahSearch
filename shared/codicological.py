@@ -11,6 +11,7 @@ import logging
 import os
 import re
 
+from shared import same_manuscript
 from shared.browse_map_utils import natural_sort_key
 from shared.config import Config
 
@@ -26,9 +27,22 @@ _OXFORD_SIDE_LABEL = re.compile(r"(\d+(?:\([a-z]+\))?)([ab])")
 _OXFORD_SITE = "https://hebrew.bodleian.ox.ac.uk/"
 
 
+def current_oxford_shelfmark(shelfmark):
+    """The number the Bodleian now has a leaf under, for one written with its former number ("arch. O.d.8/23" is
+    MS heb. d.32/23, "MS heb. e.56/33" is e.82/6); any other shelfmark as it is. Its images go by the new one."""
+    name = (shelfmark or "").partition("|")[0].strip()
+    match = re.fullmatch(r"arch\.\s*O\.\s*d\.\s*8\s*[/.]\s*(\d+)", name, re.IGNORECASE)
+    if match:
+        return f"MS heb. d.32/{match.group(1)}"
+    match = re.fullmatch(r"MS\.?\s*heb\.?\s*e\.?\s*56\s*[/.]\s*(\d+)", name, re.IGNORECASE)
+    if match and 33 <= int(match.group(1)) <= 39:
+        return f"MS heb. e.82/{int(match.group(1)) - 27}"
+    return shelfmark
+
+
 def _oxford_volume_and_folio(shelfmark):
     """Convert local and Oxford punctuation to the catalogue's volume and folio keys."""
-    match = _OXFORD_SHELFMARK.fullmatch((shelfmark or "").partition("|")[0].strip())
+    match = _OXFORD_SHELFMARK.fullmatch((current_oxford_shelfmark(shelfmark) or "").partition("|")[0].strip())
     if not match:
         return "", ""
     language, letter, number, mark, folio, qualifier, bare_qualifier = match.groups()
@@ -249,6 +263,7 @@ class CodicologicalManager:
                     self.part_to_folios[oxford_part_id].append(sys_id)
 
         # Second pass: resolve missing parts using folio_range
+        second_records = same_manuscript.listed()
         for sys_id, data in csv_bank.items():
             if sys_id in self.folio_to_part:
                 continue  # Already mapped
@@ -257,7 +272,8 @@ class CodicologicalManager:
             resolved_part = self._resolve_part_by_folio_range(shelfmark)
             if resolved_part:
                 self.folio_to_part[sys_id] = resolved_part
-                if sys_id not in self.part_to_folios[resolved_part]:
+                # A second record of a leaf that is in the part already is not another leaf of it.
+                if sys_id not in second_records and sys_id not in self.part_to_folios[resolved_part]:
                     self.part_to_folios[resolved_part].append(sys_id)
 
         # Sort folio lists by natural order of shelfmark

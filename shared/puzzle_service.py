@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 from shared.puzzle_model import PuzzleDocument, fragments_from_dicts, fragments_to_dicts
+from shared.shown_shelfmark import shown_now
 
 logger = logging.getLogger(__name__)
 
@@ -404,7 +405,7 @@ class PuzzleService:
                     frags = json.loads(d.get('fragments_json', '[]'))
                     seen = []
                     for f in frags:
-                        sm = f.get('shelfmark', '')
+                        sm = shown_now(f.get('sys_id'), f.get('shelfmark', ''))
                         if sm and sm not in seen:
                             seen.append(sm)
                     d['shelfmarks_summary'] = ' + '.join(seen) if seen else ''

@@ -16,10 +16,13 @@ Type a shelfmark and press **Go**. Spaces and punctuation do not matter: `TS NS 
 ### Moving about
 
 - **Pages:** the arrows over the page, or the list between them.
-- **Manuscripts:** the arrows on both sides of the shelfmark go along the shelf.
+- **Manuscripts:** the arrows beside the shelfmark go along the shelf.
 [[web]]
 - **Results:** a manuscript opened from a search or from Browse by Identification has a bar above it, with arrows to the previous and the next result. The count opens the whole list.
 [[/web]]
+[[desktop]]
+- **Back to the viewer:** when you came from the Manuscript Viewer, this button at the top opens it again, at the same result.
+[[/desktop]]
 - **Volumes:** a manuscript with several sets of images has a list of volumes, each with its own images and text.
 
 ### The text
@@ -27,7 +30,7 @@ Type a shelfmark and press **Go**. Spaces and punctuation do not matter: `TS NS 
 The list of versions over the text has all there is for the page: [scholarly transcriptions](#scholarly-transcriptions) and translations, [automatic transcriptions](#automatic-transcriptions) and readers' corrections. A page opens on a scholarly transcription when it has a suitable one; from a search, on a version that has the words you searched for.
 
 [[web]]
-**Copy text** adds a citation to what it copies. **Print** prints this page's image, its text or both, or the text of the whole manuscript.
+**Copy text** adds a citation to what it copies. **Print** prints this page's image, its text or both, or the text of the whole manuscript. **Export the text (Word)**, in the same menu, saves the text as a Word file.
 [[/web]]
 [[desktop]]
 **Find** marks words in the text; **Enter** and **Shift+Enter** go to the next and the previous place. **Print** prints this page's image, its text or both, or the text of the whole manuscript. To save a PDF, choose the printer "Microsoft Print to PDF".
@@ -43,7 +46,22 @@ The list of versions over the text has all there is for the page: [scholarly tra
 
 ### What is known about it
 
-[[web]]**Metadata**[[/web]][[desktop]]**Info**[[/desktop]] opens the manuscript's description. The bar over the page has its catalogue records, bibliography, measurements, joins, and manuscripts that look like it. **Ktiv**, **PGP** and the library's name open it on those sites[[desktop]], and **Website** on genizahsearch.com[[/desktop]]. [[web]]**Parallels Search**[[/web]][[desktop]]**Parallels**[[/desktop]] looks for [other copies of the page's text](#parallels).
+**Info** opens a pane beside the text, and shows what the catalogues, the bibliography and the measurements say of the manuscript:
+
+- **In brief** has the main points of each. **Catalogues**, **Bibliography** and **Measurements** show all there is.[[web]] **Export Info (Word)**, at the end of **In brief**, saves it all as a Word file.[[/web]]
+- For a codex that holds several works, **Table of contents** lists them with their pages. Press a work to see what Ktiv says of it, or **Ktiv** beside it to open its page there.
+- In a long list, type a word in the box to find a record or a publication. **Copy** copies the list, or only what you found.
+- A click on a domain, an author or a tag finds the other manuscripts that have it.
+- The pane stays open from one manuscript to the next, until you press **Info** again.[[desktop]][[if catalog]] For a result of a **Catalog** search it opens by itself, at the record where your words were found.[[/if catalog]][[/desktop]] In a narrow window it takes the place of the image; press **Image** to have the image back.
+
+[[desktop]]
+The Manuscript Viewer has the same pane. In both, the bar over the page has the joins and the manuscripts that look like it.
+[[/desktop]]
+[[web]]
+On a phone, **Image**, **Info** and **Text** over the page show one of the three at a time. The bar over the page also has the joins and the manuscripts that look like it.
+[[/web]]
+
+**Ktiv**, **PGP** and the library's name open it on those sites[[desktop]], and **Website** on genizahsearch.com[[/desktop]]. [[web]]**Parallels Search**[[/web]][[desktop]]**Search for parallels**[[/desktop]] looks for [other copies of the page's text](#parallels).
 
 ### Correcting and commenting
 
@@ -59,10 +77,13 @@ With an account, **Edit** opens the text for correction. [[web]]**Save Draft**[[
 ### מעבר בין עמודים וכתבי יד
 
 - **עמודים:** החצים שמעל העמוד, או הרשימה שביניהם.
-- **כתבי יד:** החצים משני צידי מספר המדף עוברים לפי סדר המדף.
+- **כתבי יד:** החצים שליד מספר המדף עוברים לפי סדר המדף.
 [[web]]
 - **תוצאות:** מעל כתב יד שנפתח מתוך חיפוש או מתוך עיון לפי זיהוי מופיע סרגל, ובו חצים לתוצאה הקודמת והבאה. המונה פותח את הרשימה כולה.
 [[/web]]
+[[desktop]]
+- **חזרה למציג כתבי היד:** אם הגעתם מן המציג, הכפתור הזה שלמעלה פותח אותו שוב, באותה תוצאה.
+[[/desktop]]
 - **כרכים:** לכתב יד שיש לו כמה סדרות של תמונות יש רשימת כרכים, ולכל כרך התמונות והטקסט שלו.
 
 ### הטקסט
@@ -70,7 +91,7 @@ With an account, **Edit** opens the text for correction. [[web]]**Save Draft**[[
 ברשימת הגרסאות שמעל הטקסט נמצא כל מה שיש לעמוד: [תעתיקים מדעיים](#scholarly-transcriptions) ותרגומים, [תעתיקים אוטומטיים](#automatic-transcriptions) ותיקונים של קוראים. העמוד נפתח בתעתיק מדעי כשיש לו תעתיק מתאים; מתוך חיפוש, בגרסה שיש בה המילים שחיפשתם.
 
 [[web]]
-**העתק טקסט** מוסיף למה שהועתק הפניה למקור. **הדפסה** מדפיסה את תמונת העמוד, את הטקסט שלו או את שניהם, או את הטקסט של כתב היד כולו.
+**העתק טקסט** מוסיף למה שהועתק הפניה למקור. **הדפסה** מדפיסה את תמונת העמוד, את הטקסט שלו או את שניהם, או את הטקסט של כתב היד כולו. **ייצוא הטקסט (Word)**, באותו תפריט, שומר את הטקסט כקובץ Word.
 [[/web]]
 [[desktop]]
 **מצא** מסמן מילים בטקסט; **Enter** ו-**Shift+Enter** עוברים למקום הבא והקודם. **הדפסה** מדפיסה את תמונת העמוד, את הטקסט שלו או את שניהם, או את הטקסט של כתב היד כולו. כדי לשמור קובץ PDF בחרו במדפסת "Microsoft Print to PDF".
@@ -86,7 +107,22 @@ With an account, **Edit** opens the text for correction. [[web]]**Save Draft**[[
 
 ### מה ידוע על כתב היד
 
-[[web]]**מטא-דאטא**[[/web]][[desktop]]**מידע**[[/desktop]] פותח את התיאור של כתב היד. בסרגל שמעל העמוד נמצאים הרשומות הקטלוגיות, הביבליוגרפיה, המידות, הצירופים וכתבי יד הדומים לו למראה. **כתיב**, **PGP** ושם הספרייה פותחים אותו באתרים האלה[[desktop]], ו**אתר** ב-genizahsearch.com[[/desktop]]. [[web]]**חיפוש מקבילות**[[/web]][[desktop]]**מקבילות**[[/desktop]] מחפש [עדים נוספים לטקסט של העמוד](#parallels).
+**מידע** פותח חלונית לצד הטקסט, ובה מה שידוע על כתב היד מן הקטלוגים, מן הביבליוגרפיה ומן המדידות:
+
+- **בקצרה** מציג את עיקרי הדברים. **קטלוגים**, **ביבליוגרפיה** ו**מידות** מציגים את הכול.[[web]] **ייצוא המידע (Word)**, בסוף **בקצרה**, שומר את הכול כקובץ Word.[[/web]]
+- בקובץ ובו כמה חיבורים, **תוכן העניינים** מונה אותם ואת העמודים של כל אחד. לחיצה על חיבור מציגה מה כתוב עליו בכתיב, והקישור **כתיב** שלידו פותח את הדף שלו שם.
+- ברשימה ארוכה, הקלידו מילה בתיבה כדי למצוא רשומה או פרסום. **העתק** מעתיק את הרשימה, או רק את מה שמצאתם.
+- לחיצה על תחום, על מחבר או על תגית מוצאת את כתבי היד האחרים שיש להם אותם.
+- החלונית נשארת פתוחה במעבר מכתב יד לכתב יד, עד שלוחצים שוב על **מידע**.[[desktop]][[if catalog]] בתוצאות של חיפוש **קטלוג** היא נפתחת מעצמה, ברשומה שבה נמצאו המילים.[[/if catalog]][[/desktop]] בחלון צר היא באה במקום התמונה; לחצו על **תמונה** כדי להחזיר אותה.
+
+[[desktop]]
+אותה חלונית נמצאת גם במציג כתבי היד. בשני המקומות, בסרגל שמעל העמוד נמצאים הצירופים ומספרי מדף דומים לפי אלגוריתם דמיון חזותי.
+[[/desktop]]
+[[web]]
+בטלפון, **תמונה**, **מידע** ו**טקסט** שמעל העמוד מציגים אחד מן השלושה בכל פעם. בסרגל שמעל העמוד נמצאים גם הצירופים ומספרי מדף דומים לפי אלגוריתם דמיון חזותי.
+[[/web]]
+
+**כתיב**, **PGP** ושם הספרייה פותחים אותו באתרים האלה[[desktop]], ו**אתר** ב-genizahsearch.com[[/desktop]]. [[web]]**חיפוש מקבילות**[[/web]][[desktop]]**חפש מקבילות**[[/desktop]] מחפש [עדים נוספים לטקסט של העמוד](#parallels).
 
 ### תיקונים והערות
 
@@ -102,10 +138,10 @@ Find a manuscript where it stands on its library's shelf, and see what is beside
 **Pick from the shelf** is beside the shelfmark box in Browse, and wherever else you are asked for a manuscript. [[web]]**W** opens it on any page.[[/web]][[desktop]]**Ctrl+W** opens it from anywhere.[[/desktop]]
 
 1. Go from the library to a collection, a volume and a shelfmark. The box over each list filters it. The libraries' box also takes a code, such as `CUL`, and a collection's box also finds the shelfmarks inside it.
-2. Click a shelfmark to see its image, the beginning of its text, what is known about it and its joins. **Q** (**Quick look**) shows the image over the whole window.
+2. Click a shelfmark to see its image, the beginning of its text, what is known about it and its joins. The arrows beside its shelfmark there go to the previous and next shelfmark, and on along the shelf. **Q** (**Quick look**) shows the image over the whole window.
 3. **Open**, or **Enter**, opens it.
 
-The shelfmarks can be a list, a table or thumbnails, and **Details** hides what is beside them. In Browse, a manuscript's place on the shelf is under its title; a click on it opens the shelf there.
+The shelfmarks can be a list, a table or thumbnails. The thumbnails show one image of each manuscript, or, with **All images**, all of them side by side, with their numbers: both sides of a leaf, and every leaf. A long manuscript shows eight images, and a click on the last tile ("+42 more") shows the rest beside them. All images take longer to come. **Details** hides what is beside them. In Browse, a manuscript's place on the shelf is under its title; a click on it opens the shelf there.
 
 ### Several at once
 
@@ -128,10 +164,10 @@ The Reading Desk takes up to 30 manuscripts and 1,000 pages, the Fragment Puzzle
 **בחירה מהמדף** נמצאת ליד תיבת מספר המדף בעיון, ובכל מקום אחר שבו בוחרים כתב יד. [[web]]**W** פותח אותה בכל עמוד.[[/web]][[desktop]]**Ctrl+W** פותח אותה מכל מקום.[[/desktop]]
 
 1. עברו מן הספרייה אל אוסף, אל כרך ואל מספר מדף. התיבה שמעל כל רשימה מסננת אותה. התיבה של הספריות מקבלת גם קוד, כמו `CUL`, והתיבה של אוסף מוצאת גם את מספרי המדף שבתוכו.
-2. לחצו על מספר מדף כדי לראות את התמונה, את תחילת הטקסט, מה ידוע על כתב היד ואת הצירופים שלו. **Q** (**מבט מהיר**) מציג את התמונה על כל החלון.
+2. לחצו על מספר מדף כדי לראות את התמונה, את תחילת הטקסט, מה ידוע על כתב היד ואת הצירופים שלו. החצים שליד מספר המדף שם עוברים למספר המדף הקודם והבא, וממשיכים הלאה לאורך המדף. **Q** (**מבט מהיר**) מציג את התמונה על כל החלון.
 3. **פתח**, או **Enter**, פותח אותו.
 
-את מספרי המדף אפשר לראות כרשימה, כטבלה או בתמונות ממוזערות, ו**פרטים** מסתיר את מה שלצידם. בעיון, מקומו של כתב היד על המדף מופיע מתחת לכותרת שלו; לחיצה עליו פותחת את המדף שם.
+את מספרי המדף אפשר לראות כרשימה, כטבלה או בתמונות ממוזערות. התמונות הממוזערות מציגות תמונה אחת מכל כתב יד, או, עם **כל התמונות**, את כולן זו לצד זו עם מספריהן: שני צידי הדף, וכל הדפים. מכתב יד ארוך מוצגות שמונה תמונות, ולחיצה על המשבצת האחרונה ("עוד 42") מציגה לצידן גם את השאר. כל התמונות נטענות לאט יותר. **פרטים** מסתיר את מה שלצידם. בעיון, מקומו של כתב היד על המדף מופיע מתחת לכותרת שלו; לחיצה עליו פותחת את המדף שם.
 
 ### כמה בבת אחת
 
@@ -166,7 +202,7 @@ The tools are over the image[[web]]; on a phone, some are in its ⋮ menu[[/web]
 - **Zoom:** the **+** and **−** buttons, or [[web]]the mouse wheel[[/web]][[desktop]]**Ctrl** and the mouse wheel[[/desktop]]. Drag to move the image.
 - **Turning:** two buttons turn it by a quarter. To straighten a tilted fragment, use the slider in **Image adjustments**; the arrow keys move it one degree at a time.
 - **Faded ink:** in **Image adjustments**, try **Contrast**, **Brightness**, **Gamma** and **Invert Colors**. **Reset Image** undoes them all.
-- **More room:** [[web]]**Fullscreen Image** gives the screen to the image, and **Hide image**[[/web]][[desktop]]**Fullscreen** gives the screen to the image, and **Hide Image**[[/desktop]] gives the width to the text. A button over the text brings the image back.
+- **More room:** [[web]]**Fullscreen Image** gives the screen to the image, and **Hide image** gives the width to the text. A button over the text brings the image back.[[/web]][[desktop]]**Fullscreen** gives the screen to the image. In the bar over the page, **Text**, **Info** and **Image** each show or hide one part, and the others take its room. The Manuscript Viewer has the same three.[[/desktop]]
 [[desktop]]
 - **A copy:** right-click the image for **Copy Image** and **Save Image As...**
 [[/desktop]]
@@ -186,7 +222,7 @@ The tools are over the image[[web]]; on a phone, some are in its ⋮ menu[[/web]
 - **הגדלה:** הכפתורים **+** ו-**−**, או [[web]]גלגלת העכבר[[/web]][[desktop]]**Ctrl** וגלגלת העכבר[[/desktop]]. גררו כדי להזיז את התמונה.
 - **סיבוב:** שני כפתורים מסובבים אותה ברבע סיבוב. כדי ליישר קטע נטוי, השתמשו בפס שב**כוונון תמונה**; מקשי החצים מזיזים אותו מעלה אחת בכל פעם.
 - **דיו דהויה:** ב**כוונון תמונה**, נסו את **ניגודיות**, **בהירות**, **גמא** ו**הפוך צבעים**. **איפוס תמונה** מבטל את כולם.
-- **עוד מקום:** [[web]]**תמונה במסך מלא** נותן את המסך לתמונה, ו**הסתר תמונה**[[/web]][[desktop]]**מסך מלא** נותן את המסך לתמונה, ו**הסתר תמונה**[[/desktop]] נותן את הרוחב לטקסט. כפתור מעל הטקסט מחזיר את התמונה.
+- **עוד מקום:** [[web]]**תמונה במסך מלא** נותן את המסך לתמונה, ו**הסתר תמונה** נותן את הרוחב לטקסט. כפתור מעל הטקסט מחזיר את התמונה.[[/web]][[desktop]]**מסך מלא** נותן את המסך לתמונה. בסרגל שמעל העמוד, **טקסט**, **מידע** ו**תמונה** מציגים או מסתירים כל אחד חלק אחד, והאחרים מקבלים את מקומו. שלושתם נמצאים גם במציג כתבי היד.[[/desktop]]
 [[desktop]]
 - **עותק:** לחיצה ימנית על התמונה מציעה **העתק תמונה** ו**שמור תמונה בשם...**
 [[/desktop]]
@@ -226,6 +262,24 @@ The Manuscript Viewer, **All pages** and the Reading Desk have this too. It need
 [[desktop]]
 כל זה נמצא גם במציג כתבי היד, תחת **כל העמודים** ובשולחן העיון. לשם כך צריך את **מיקומי המילים בתמונות**, שמורידים בהגדרות, תחת **ניהול נתונים...**
 [[/desktop]]
+
+@section differences
+title: Where the readings differ | הבדלים בין התעתיקים
+when: reading_differences
+
+@en
+A computer has read most pages more than once: MiDRASH-v0.8, MiDRASH-Dicta and Kraken. **Where the readings differ**, over the text, underlines each word of the transcription on show that none of the others has. A coloured space between two words is a place where all the others have one more word.
+
+Click a marked word to see, in a line under the text, the word on the photograph and in each reading, with the letters that differ in colour. The arrows there go to the previous and the next marked word. From the keyboard, **Tab** into the text and press **Enter**; **Esc** closes the line. The same button, or the crossed-out eye in that line, turns the marks off.
+
+A mark says that the word is worth checking on the image, not that it is wrong. The button is there only over an automatic transcription, on a page that Kraken has read too.
+
+@he
+רוב העמודים נקראו במחשב יותר מפעם אחת: MiDRASH-v0.8, ‏MiDRASH-Dicta ו-Kraken. הכפתור **הבדלים בין התעתיקים**, מעל הטקסט, מסמן בקו כל מילה בתעתיק המוצג שאינה באף אחד מן האחרים. רווח צבוע בין שתי מילים הוא מקום שבו בכל האחרים יש מילה נוספת.
+
+לחיצה על מילה מסומנת מציגה, בשורה שמתחת לטקסט, את המילה בתצלום ובכל אחד מן התעתיקים, והאותיות השונות צבועות. החצים שם עוברים אל המילה המסומנת הקודמת ואל הבאה. במקלדת, עברו אל הטקסט ב-**Tab** והקישו **Enter**; ‏**Esc** סוגר את השורה. אותו כפתור, או העין המחוקה שבשורה, מכבה את הסימון.
+
+הסימון אומר שכדאי לבדוק את המילה בתמונה, ולא שהיא שגויה. הכפתור מופיע רק מעל תעתיק אוטומטי, ובעמוד שגם Kraken קרא.
 
 @section measure
 title: Measuring | מדידה
@@ -365,14 +419,14 @@ title: Princeton Geniza Project (PGP) | פרויקט הגניזה של פרינ�
 @en
 The Princeton Geniza Project is a scholarly database of Genizah documents. In the search results, a green **PGP** marks the manuscripts it has.
 
-- In Browse, [[web]]**Metadata**[[/web]][[desktop]]**Info**[[/desktop]] shows what it says of the manuscript: the kind of document, its tags, a description in English and the date. A click on a tag finds all the manuscripts that have it, and **View on PGP** opens the document on Princeton's site.
+- In Browse, **Info** shows what it says of the manuscript: the kind of document, its tags, a description in English and the date. A click on a tag finds all the manuscripts that have it, and **View on PGP** opens the document on Princeton's site.
 - Its transcriptions and translations are in the list of versions over the text.
 - In Search, the mode [**PGP Tags**](#search-modes) finds documents by their subject.
 
 @he
 פרויקט הגניזה של פרינסטון הוא מאגר מחקרי של מסמכים מן הגניזה. בתוצאות החיפוש, **PGP** ירוק מסמן את כתבי היד שיש בו.
 
-- בעיון, [[web]]**מטא-דאטא**[[/web]][[desktop]]**מידע**[[/desktop]] מציג מה כתוב בו על כתב היד: סוג המסמך, תגיות, תיאור באנגלית ותאריך. לחיצה על תגית מוצאת את כל כתבי היד שיש להם אותה תגית, ו**צפה ב-PGP** פותח את המסמך באתר של פרינסטון.
+- בעיון, **מידע** מציג מה כתוב בו על כתב היד: סוג המסמך, תגיות, תיאור באנגלית ותאריך. לחיצה על תגית מוצאת את כל כתבי היד שיש להם אותה תגית, ו**צפה ב-PGP** פותח את המסמך באתר של פרינסטון.
 - התעתיקים והתרגומים שלו נמצאים ברשימת הגרסאות שמעל הטקסט.
 - בחיפוש, המצב [**תגיות PGP**](#search-modes) מוצא מסמכים לפי הנושא שלהם.
 

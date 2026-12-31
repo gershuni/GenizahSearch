@@ -130,9 +130,9 @@ def composition_tokens(text):
     in *text* itself (the separators become spaces one for one)."""
     import re
     from shared.config import Config
-    from shared.text_normalize import separate_words, strip_nikud
+    from shared.text_normalize import separate_words, spell_alef_lamed, strip_nikud
     matches = list(re.finditer(Config.WORD_TOKEN_PATTERN, separate_words(text or '')))
-    return [strip_nikud(m.group()) for m in matches], [(m.start(), m.end()) for m in matches]
+    return [spell_alef_lamed(strip_nikud(m.group())) for m in matches], [(m.start(), m.end()) for m in matches]
 
 
 def standard_notices(text, chunk_size, boundary_mode='full', min_chunk_matches=0) -> List[dict]:

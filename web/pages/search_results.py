@@ -20,6 +20,7 @@ from web.pages.search_empty_state import render_empty_state
 from web.components import midrash_link, word_positions
 from web.pages.browse_editions import keep_target
 from shared.edition_target import parallels_text
+from shared.text_corrections import published_text
 from web.parallels_handoff import open_parallels
 from web.components.version_selector import decision_for_version, reading_leads
 from web.pages.search_editions import (render_reading_note, matched_members, matched_source_names, browse_url as editions_browse_url, edition_text, matched_in,
@@ -64,12 +65,13 @@ from shared.fgp_service import (
 from web.components.joins_panel import fetch_connected_fragments, create_joins_dialog
 from urllib.parse import quote
 from web.tool_icons import tool_icon
-from web.pages import quick_view_bars as qv, search_badge_menus
+from web.pages import quick_view_bars as qv, quick_view_shelf, search_badge_menus
 from web.clipboard import copy_text_to_clipboard
 from shared.new_readings import as_written, found_in, has_points, result_text
 from shared.transcription_credits import shown_source_name
 from shared.snippet_hit import snippet_hit_span, snippet_marks_hit
 from web.first_hit import place_hit_anchor, reveal_first_hit_js
+from web.image_note import tell_shown_instead
 from web.hit_marks import marked_html, merge_spans, pattern_spans, phrase_spans, with_pointed
 import logging
 import re
@@ -670,9 +672,12 @@ def _quick_view_image_inputs(result, page, p_num, fl_id=None):
     # A search hit may still carry an older catalogue label. Use the
     # browsed page's identity for both the image and its error handler.
     is_oxford = page.is_oxford if page else is_oxford_manuscript(shelfmark, library_code)
-    # the volume suffix of a multi-IE manuscript
+    # The volume suffix of a multi-IE manuscript: the page's, else (a page that could not be read) the result's. A
+    # result without a header (the catalogue's) names none, and its pages go on from one volume to the next.
     vol_suffix = 1
-    if ie_id and sys_id:
+    if getattr(page, 'volume_ie', None):
+        ie_id, vol_suffix = page.volume_ie, page.volume_suffix or 1
+    elif ie_id and sys_id:
         from genizah_core import get_volumes_for_sys_id
         for vol in get_volumes_for_sys_id(sys_id) or []:
             if vol['ie_id'] == ie_id:
@@ -699,7 +704,8 @@ def _quick_view_preload_js(url: str) -> str:
 
 
 def quick_view_img_html(img_url: str, sys_id: str, page_idx: int, *, is_oxford: bool,
-                        credit_falls_back_to_nli: bool = False, rotation: int = 0, nli_fl=None, page=None) -> str:
+                        credit_falls_back_to_nli: bool = False, rotation: int = 0, nli_fl=None, page=None,
+                        volume_suffix=None) -> str:
     """Quick View's ``<img>``: a 400-px image first, the full one from ``data-full-src``
     (initProgressiveImages), and handleImageError's NLI fallback on error.
 
@@ -716,9 +722,12 @@ def quick_view_img_html(img_url: str, sys_id: str, page_idx: int, *, is_oxford: 
     if is_oxford and page and page.is_oxford:
         direct = page.bodleian_links.get('current', '')
         is_oxford = bool(direct)
-        fallback += f' data-oxford-direct="{html.escape(direct, quote=True)}" data-volume-suffix="{int(page.volume_suffix or 1)}"'
+        fallback += f' data-oxford-direct="{html.escape(direct, quote=True)}"'
         # Not the locator's FL id (page.fl_id): NLI renumbered its ids, and /api/nli_image/<it>
         # is dead. Without data-nli-fl, handleImageError asks NLI by place.
+    # The page's own volume (_quick_view_image_inputs): the fallbacks ask NLI for the image at its place in that
+    # volume's list.
+    fallback += f' data-volume-suffix="{int(volume_suffix or getattr(page, "volume_suffix", None) or 1)}"'
     if nli_fl:
         fallback += f' data-nli-fl="{html.escape(str(nli_fl).removeprefix("FL"), quote=True)}"'
     # what handleImageError says when no source's image loads, in the reader's language
@@ -1258,7 +1267,7 @@ def _render_matched_in(result):
         members = matched_members(result)
         for i, member in enumerate(members):
             label = member_label(member) + (',' if i < len(members) - 1 else '')
-            url = editions_browse_url(member, state.meta_mgr) if member.get('edition') else None
+            url = editions_browse_url(member, state.meta_mgr, result) if member.get('edition') else None
             if url:
                 ui.link(label, url).classes('result-member-link')
             else:
@@ -1807,7 +1816,8 @@ def create_result_card(search_state, refs, index, result):
                             page_data = SimpleNamespace(text=_ed_text) if _ed_text else None
                         else:
                             page_data = await run.io_bound(in_visitor_language(
-                                lambda: get_service().get_browse_page(sid, p_num=p_num)
+                                lambda: get_service().get_browse_page(
+                                    sid, p_num=p_num, volume_ie=result_page_ids(r, state.meta_mgr)[1])
                             ))
                         _text = page_data.text if page_data else None
                         if _text:
@@ -2001,6 +2011,7 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
                         adv_state.result_label = ui.label(
                             f"{tr('Result')} {index + 1} / {len(adv_state.results)}"
                         ).classes('text-sm font-medium')
+                    adv_state.back_btn = quick_view_shelf.back_button(lambda: _back_to_result())
                     if host is not None:
                         host.draw_head(close=dialog.close, card=qv_card)
 
@@ -2053,7 +2064,7 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
                         label = tr('Exit Fullscreen') if on else tr('Fullscreen')
                         fullscreen_btn.props(f'icon={"fullscreen_exit" if on else "fullscreen"} aria-label="{label}"')
                         fullscreen_tip.text = f'{label} (F)'
-                        render_content(adv_state.results[adv_state.current_result_idx])
+                        render_content(adv_state.shown_result())
 
             if host is not None:
                 host.draw_strip(go=lambda idx: _go_to(idx))
@@ -2127,8 +2138,14 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
             return
         adv_state.result_label.set_text(host.label(idx) if host is not None else
                                         _quick_view_result_label(idx, len(results), results[idx]))
-        adv_state.prev_btn.set_enabled(idx > 0 or (host is not None and host.more(-1)))
-        adv_state.next_btn.set_enabled(idx < len(results) - 1 or (host is not None and host.more(1)))
+        # An edit is of the page it was begun on: every way to another manuscript waits for its end (the
+        # arrows along the shelf and the pager are not drawn on, or off, as well).
+        may_leave = not adv_state.edit_mode
+        adv_state.prev_btn.set_enabled(may_leave and (idx > 0 or (host is not None and host.more(-1))))
+        adv_state.next_btn.set_enabled(may_leave and (idx < len(results) - 1 or (host is not None and host.more(1))))
+        adv_state.back_btn.set_enabled(may_leave)
+        quick_view_shelf.say_back(adv_state.back_btn, adv_state.result_label,
+                                  (results[idx].get('display') or {}).get('shelfmark', '') if adv_state.off_list else None)
 
     def _follow_result_list():
         """The search redraws its list while Quick View is open (rows coming in, its enrichment):
@@ -2150,6 +2167,8 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
 
     def navigate_result(direction: int):
         """Navigate to prev/next result with in-place update (no dialog close/reopen)."""
+        if adv_state.edit_mode:            # the editor would stand over the other one, and Save file it there
+            return
         _follow_result_list()
         new_idx = adv_state.current_result_idx + direction
         if 0 <= new_idx < len(adv_state.results):
@@ -2163,13 +2182,35 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
 
     def _go_to(idx: int):
         """The result at *idx*, chosen by the host's strip."""
-        if idx != adv_state.current_result_idx and not _dialog_gone():
+        if adv_state.edit_mode and not _dialog_gone():      # the strip stays as it is: its press says why
+            ui.notify(tr('Finish editing before you go to another manuscript'), type='info')
+        elif (idx != adv_state.current_result_idx or adv_state.off_list) and not _dialog_gone():
             return navigate_result(idx - adv_state.current_result_idx)
+
+    def _step_shelf(leaf):
+        """The manuscript at a place on the shelf, in place; the result's own as its result opens it, at
+        the hit. The list and the place in it stay."""
+        if leaf is None or adv_state.loading or adv_state.edit_mode or _dialog_gone():
+            return
+        adv_state.hit_scope = None
+        adv_state.shelf_want = (leaf.sys_id, leaf.id)
+        idx = adv_state.current_result_idx
+        own = (adv_state.results[idx].get('display') or {}).get('id') == leaf.sys_id
+        load_result(idx, None if own else quick_view_shelf.result_of(leaf, state.meta_mgr))
+
+    def _back_to_result():
+        if not (adv_state.edit_mode or _dialog_gone()):      # an edit is of the page it was begun on
+            adv_state.hit_scope = None
+            load_result(adv_state.current_result_idx)
 
     async def _turn_host_list(direction: int):
         """Past the end of what the host has listed: its next page and that one's first (or the
-        page before and its last)."""
-        results = await host.turn(direction)
+        page before and its last). No edit begins meanwhile: the list has turned under it."""
+        adv_state.turning = True
+        try:
+            results = await host.turn(direction)
+        finally:
+            adv_state.turning = False
         if not results or _dialog_gone():
             return
         adv_state.results = results
@@ -2195,7 +2236,7 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
                 return
             if adv_state.current_page is page and not adv_state.loading:
                 adv_state.current_p_num, adv_state.total_pages = page.p_num, page.total_pages
-                render_content(adv_state.results[adv_state.current_result_idx])
+                render_content(adv_state.shown_result())
 
         # the volume whose images render_content shows (its _vol_suffix, from the same IE)
         suffix = resolve_volume_suffix(page.sys_id, adv_state.volume_ie)
@@ -2243,7 +2284,7 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
         # The NLI fallback asks by place: a Katz scan's own, never a cached id (image_resolution.katz_place)
         image_el.content = quick_view_img_html(new_url, sys_id, katz_place(chosen, page_idx), is_oxford=img_args['is_oxford'],
                                               credit_falls_back_to_nli=bool(credit), rotation=adv_state.rotation,
-                                              page=img_args.get('page'))
+                                              page=img_args.get('page'), volume_suffix=img_args.get('volume_suffix'))
         adv_state.image_choice = (sys_id, page_idx, img_args, new_url)
         if adv_state.word_places is not None:
             adv_state.word_places.image(chosen)
@@ -2300,8 +2341,9 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
             adv_state.word_places.clear()
             adv_state.word_places = None
 
-    def load_result(idx: int):
-        """Load a result into the dialog, updating UI in-place."""
+    def load_result(idx: int, off_list: dict | None = None):
+        """Load a result into the dialog, updating UI in-place. ``off_list``: a manuscript reached along the
+        shelf from it, shown in its stead (``_step_shelf``)."""
         _dict_hide()
         _drop_word_places()
         # A new load: what an earlier one still has on the way is dropped when it comes.
@@ -2310,7 +2352,9 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
         seq = (adv_state.result_seq, adv_state.page_seq)
         adv_state.loading = True
         adv_state.reader_choice = None
-        result = adv_state.results[idx]
+        adv_state.off_list = off_list
+        adv_state.shelf_beside = None
+        result = adv_state.shown_result()
         display = result.get('display', {})
         adv_state.current_sys_id = display.get('id', '')
         adv_state.current_fl_id = None
@@ -2326,7 +2370,7 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
         # Update header label and navigation button states
         _update_result_nav()
         if host is not None:
-            host.shown(idx)
+            host.shown(idx) if off_list is None else host.left()
 
         # Update score badge
         adv_state.score_badge.clear()
@@ -2360,6 +2404,7 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
 
         # What this load reads, taken now: the reader may move on before its reads start.
         sys_id, p_num, volume_ie = adv_state.current_sys_id, adv_state.current_p_num, adv_state.volume_ie
+        shelf_want = adv_state.shelf_want
         background_tasks.create(_loading_sign_soon(seq), name='quick-view-loading-sign')
 
         # Fetch page data asynchronously
@@ -2427,6 +2472,7 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
                         )
                 except Exception:
                     pass  # Enrichment failed for this item; continue with available data
+            shelf_beside = await quick_view_shelf.beside(sys_id, shelf_want)
             external = None
             if ext_task is not None:
                 try:
@@ -2440,6 +2486,7 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
             if superseded():
                 return
             adv_state.fjms_data, adv_state.crossref_data = fjms_data, crossref_data
+            adv_state.shelf_beside = shelf_beside
             if external:
                 adv_state.external_images = external
 
@@ -2483,7 +2530,7 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
         if info_bar is not None and not info_bar.is_deleted:
             info_bar.clear()
         idx, results = adv_state.current_result_idx, adv_state.results
-        display = (results[idx].get('display') or {}) if 0 <= idx < len(results) else {}
+        display = (adv_state.shown_result().get('display') or {}) if 0 <= idx < len(results) else {}
         library_code = display.get('library_code', '')
         library_name = get_library_display(library_code, short=False, lang=get_language()) if library_code else ''
         with container:
@@ -2592,14 +2639,15 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
 
         if page:
             await count_pages_without_text(page)
-            if (adv_state.result_seq, adv_state.page_seq) != seq or _dialog_gone():
-                return  # another result or page was chosen meanwhile, or the dialog closed
+            if (adv_state.result_seq, adv_state.page_seq) != seq or adv_state.edit_mode or _dialog_gone():
+                return  # another result or page was chosen, or an edit of this one begun, or the dialog closed
             adv_state.current_page = page
             adv_state.reader_choice = None   # the version chosen was the previous page's
             adv_state.current_p_num = page.p_num
             adv_state.total_pages = page.total_pages
             adv_state.current_fl_id = page.fl_id
-            render_content(adv_state.results[adv_state.current_result_idx])
+            render_content(adv_state.shown_result())
+            tell_shown_instead(adv_state.content_container, p_num, page.p_num)
 
     # === Edit Mode Functions ===
     def toggle_edit_mode(current_text: str):
@@ -2608,6 +2656,9 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
         if not GlobalAuthState.is_logged_in():
             ui.notify(tr('Please login to edit'), type='warning')
             return
+        # On the way to another manuscript (the one left may still be on screen for a moment).
+        if adv_state.turning or adv_state.loading:
+            return
 
         adv_state.edit_mode = True
         adv_state.edit_text = current_text
@@ -2615,7 +2666,7 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
         adv_state.edit_notes = ""
         adv_state.draft_saved = False
         adv_state.draft_id = None
-        render_content(adv_state.results[adv_state.current_result_idx])
+        render_content(adv_state.shown_result())
 
     def cancel_edit(result):
         """Cancel edit mode and return to view mode."""
@@ -2663,7 +2714,7 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
 
             adv_state.draft_saved = True
             ui.notify(tr('Draft saved'), type='positive')
-            render_content(adv_state.results[adv_state.current_result_idx])
+            render_content(adv_state.shown_result())
         except Exception as e:
             ui.notify(f"{tr('Error')}: {str(e)}", type='negative')
 
@@ -2736,6 +2787,7 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
         # closed Quick View) changes nothing (handle_version_change).
         drawn_for = (adv_state.result_seq, adv_state.page_seq)
         _drop_word_places()
+        _update_result_nav()                                   # off while this page is edited
         adv_state.content_container.clear()
         adv_state.image_el = adv_state.image_credit_el = None  # set again below when drawn
 
@@ -2793,6 +2845,7 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
         current_text = page.text if page else full_text
         current_p_num = page.p_num if page else adv_state.current_p_num
         total_pages = page.total_pages if page else 1
+        place, last_number = (page.place, page.last_number) if page else (current_p_num, 1)
         # The version chooser, Edit, Comment and Joins -- also on a page without an
         # automatic transcription, whose text is then empty (as in Browse).
         reading_view = _quick_view_has_reading_view(sys_id, page, current_text)
@@ -3086,7 +3139,7 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
                     adv_state.image_el = ui.html(quick_view_img_html(
                         img_url, sys_id, katz_place(_img, page_idx), is_oxford=is_oxford,
                         credit_falls_back_to_nli=bool(library_image_credit),
-                        rotation=adv_state.rotation, page=page), sanitize=False)
+                        rotation=adv_state.rotation, page=page, volume_suffix=_vol_suffix), sanitize=False)
                     ui.run_javascript('setTimeout(() => { if(window.advViewer) window.advViewer.init(); initProgressiveImages(); }, 200);')
 
                 # Attribution footer. The image above can fall back to NLI
@@ -3165,9 +3218,9 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
                             ).props(f'flat round size=sm aria-label="{tr("Previous Page")}" '
                                     f'{QUICK_VIEW_KEY_ATTR}=prev-page').tooltip(
                                 f'{tr("Previous Page")} ({_quick_view_key_hint(is_rtl(), forward=False, page=True)})')
-                            prev_pg_btn.set_enabled(current_p_num > 1)
+                            prev_pg_btn.set_enabled(place > 1)
 
-                            ui.label(_page_of_pages(current_p_num, total_pages)).classes('text-sm font-medium')
+                            ui.label(_page_of_pages(current_p_num, last_number)).classes('text-sm font-medium')
 
                             next_pg_btn = ui.button(
                                 icon='chevron_left' if is_rtl() else 'chevron_right',
@@ -3175,7 +3228,7 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
                             ).props(f'flat round size=sm aria-label="{tr("Next Page")}" '
                                     f'{QUICK_VIEW_KEY_ATTR}=next-page').tooltip(
                                 f'{tr("Next Page")} ({_quick_view_key_hint(is_rtl(), forward=True, page=True)})')
-                            next_pg_btn.set_enabled(current_p_num < total_pages)
+                            next_pg_btn.set_enabled(place < total_pages)
                         else:
                             ui.label(f"{tr('Page')} 1").classes('text-sm')
 
@@ -3301,6 +3354,8 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
                     # shelfmark, Browse, the star and ⋮, then the title and what is known (common.css).
                     with ui.row().classes('w-full items-center qv-ms-row'):
                         with ui.row().classes('items-center no-wrap min-w-0 qv-ms-name'):
+                            if not adv_state.edit_mode:      # as the pager: not while this page is edited
+                                quick_view_shelf.draw_arrows(adv_state.shelf_beside, _step_shelf)
                             _name_style = 'color: var(--primary-700);'
                             if display_shelfmark != shelfmark:
                                 # the library's name too where there is room; on a phone the shelfmark
@@ -3458,20 +3513,20 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
                                         f'{QUICK_VIEW_KEY_ATTR}=prev-page').tooltip(
                                     f'{tr("Previous Page")} '
                                     f'({_quick_view_key_hint(is_rtl(), forward=False, page=True)})')
-                                prev_page_btn.set_enabled(current_p_num > 1)
+                                prev_page_btn.set_enabled(place > 1)
 
-                                page_input = ui.number(value=current_p_num, min=1, max=total_pages).classes(
+                                page_input = ui.number(value=current_p_num, min=1, max=last_number).classes(
                                     'qv-page-input').props(f'dense outlined aria-label="{tr("Page")}"')
-                                ui.label(f"/ {total_pages}").classes('text-sm').style('color: var(--text-secondary);')
+                                ui.label(f"/ {last_number}").classes('text-sm').style('color: var(--text-secondary);')
 
                                 async def go_to_page():
                                     try:
                                         p = int(page_input.value) if page_input.value else 1
-                                        p = max(1, min(total_pages, p))
+                                        p = max(1, min(last_number, p))
                                         await load_page(p_num=p)
                                     except (ValueError, TypeError):
                                         pass
-                                page_input.on('keydown.enter', lambda: go_to_page())
+                                page_input.on('keydown.enter', lambda: go_to_page()).props('enterkeyhint=go')
 
                                 next_page_btn = ui.button(
                                     icon='chevron_left' if is_rtl() else 'chevron_right',
@@ -3480,7 +3535,7 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
                                         f'{QUICK_VIEW_KEY_ATTR}=next-page').tooltip(
                                     f'{tr("Next Page")} '
                                     f'({_quick_view_key_hint(is_rtl(), forward=True, page=True)})')
-                                next_page_btn.set_enabled(current_p_num < total_pages)
+                                next_page_btn.set_enabled(place < total_pages)
                         else:
                             ui.label(f"{tr('Page')} {current_p_num}").classes('text-sm font-medium qv-page-name')
                         if display_text:
@@ -3802,6 +3857,7 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
                                             prefer_version=_hit_scope_version(result, adv_state, page),
                                             reader_choice=adv_state.reader_choice,
                                             reading=reading,
+                                            published=published_text(getattr(page, 'uid', None)),
                                         )
                                     _source_chip_follows(source_chip, source_chip_label, _chooser_box, matched_source_names(result))
 

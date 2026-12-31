@@ -63,6 +63,8 @@ from typing import Optional
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from shared.current_shelfmarks import current_shelfmark  # noqa: E402
+from shared.shown_shelfmark import shown_shelfmark  # noqa: E402
 from shared.synthetic_sys_id import (  # noqa: E402
     encode_inventory_sys_id,
     is_synthetic_sys_id,
@@ -221,13 +223,9 @@ def _build_csv_bank_from_rows(rows: list[list[str]]) -> dict:
         if not sys_id:
             continue
         raw_shelves = row[2].split("|") if len(row) > 2 else []
-        shelf = raw_shelves[0].strip() if raw_shelves else ""
-        for s in raw_shelves:
-            s = s.strip()
-            if s and len(s) < len(shelf):
-                shelf = s
         library_code = row[3].strip() if len(row) > 3 else ""
         call_numbers_raw = [s.strip() for s in raw_shelves if s.strip()] or None
+        shelf = shown_shelfmark(library_code, call_numbers_raw, current_shelfmark(sys_id))
         out[sys_id] = {
             "shelfmark": shelf,
             "library_code": library_code,

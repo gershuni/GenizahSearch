@@ -38,6 +38,7 @@ from typing import Any, Callable, Iterable, Optional
 from shared import data_location
 from shared.line_measure import Page, Strip, measure, strips_of
 from shared.misbound_volumes import CORRECTIONS, is_misbound
+from shared.same_manuscript import with_pages
 from shared.thread_local_db import ThreadLocalConnection, sqlite_file_uri
 from shared.word_positions import (Fit, Mark, PlacedLine, PlacedWord, Point, Polygon, Reading, marks_for,
                                    on_image, straightened)
@@ -74,6 +75,18 @@ def on_when_unset() -> None:
 def word_positions_enabled() -> bool:
     chosen = os.environ.get(ENV_ENABLED, "").strip().lower()
     return chosen in ("1", "true", "yes", "on") if chosen else _on_when_unset
+
+
+#: Whose work Kraken's readings are and where their lines came from, a sentence a line (translation keys):
+#: said wherever a reading, or a place or a size taken from it, is shown.
+KRAKEN_BY = ("Kraken, with the PP-OCRv6 model (B. Kiessling).",
+             "Lines found with isaacmg's Cairo Genizah segmenter, trained on pages from Ktiv, "
+             "the National Library of Israel.")
+
+
+def kraken_credit(tr: Callable[[str], str], said: str = "{who}") -> str:
+    """``KRAKEN_BY`` in the app's language. *said*: what the credit is for, a translation key with ``{who}``."""
+    return tr(said).format(who="\n".join(tr(line) for line in KRAKEN_BY))
 
 
 def text_hash(text: str) -> str:
@@ -234,6 +247,7 @@ class WordPositionsService:
     def page_numbers(self, sys_id: str, most: int) -> list[int]:
         """The first *most* pages of a manuscript that are in the file; [] where the file has several series of
         them, whose page numbers do not tell them apart."""
+        sys_id = with_pages(sys_id)
         rows = self._conn.execute("SELECT p_num, ie FROM page WHERE sys_id = ? ORDER BY p_num", (str(sys_id),)
                                   ).fetchall() if self.is_available() else []
         if str(sys_id) in CORRECTIONS:
@@ -243,6 +257,7 @@ class WordPositionsService:
     def _page(self, sys_id: str, ie: Any, p_num: int) -> Optional[int]:
         """The page's row. Without an *ie* (a manuscript with one series names none), only where
         the file has one series for that page number."""
+        sys_id = with_pages(sys_id)
         if not ie:
             rows = self._conn.execute("SELECT id, ie FROM page WHERE sys_id = ? AND p_num = ?",
                                       (str(sys_id), int(p_num))).fetchall()

@@ -25,7 +25,8 @@ _EXPECTED = {
     # now reach 7,501 manuscripts (was 7,415), 79 of them not already counted from FGP.
     # 33,129 -> 33,190 on the 2026-12-26 PGP refresh (upstream be851097): PGP editions
     # now reach 7,568 manuscripts, 61 of them not already counted from FGP.
-    "scholarly_transcriptions": 33_190,
+    # 33,190 -> 33,186 on 2026-12-31: four manuscripts were counted under each of their two records.
+    "scholarly_transcriptions": 33_186,
     "automatic_transcriptions": 232_450,
 }
 

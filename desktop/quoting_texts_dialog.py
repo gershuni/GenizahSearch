@@ -32,7 +32,6 @@ from PyQt6.QtWidgets import (
 
 from genizah_core import CURRENT_LANG, tr
 from shared import compound_query as cq
-from shared.passage_normalize import norm_stream_fast
 
 from desktop.compound_ui import PLACE_LABELS
 from desktop.filter_text_dialog import (
@@ -196,7 +195,7 @@ class QuotingTextsDialog(QDialog):
     def _refresh_list(self) -> None:
         self.texts_list.clear()
         for t in self._texts:
-            letters = len(norm_stream_fast(t['text']))
+            letters = cq.letter_count(t['text'])
             self.texts_list.addItem(tr("{} · {} letters").format(t['name'], letters))
         self._update_remove_enabled()
         self._refresh_info()
@@ -206,7 +205,7 @@ class QuotingTextsDialog(QDialog):
         if len(self._texts) > cq.MAX_VERSIONS:
             problems.append(tr("At most {} versions.").format(cq.MAX_VERSIONS))
         for i, t in enumerate(self._texts, start=1):
-            letters = len(norm_stream_fast(t['text']))
+            letters = cq.letter_count(t['text'])
             if letters < self._floor:
                 problems.append(tr("Version {} is too short ({} letters; at least {}).")
                                 .format(i, letters, self._floor))
@@ -304,7 +303,7 @@ class QuotingTextsDialog(QDialog):
         pending, self._pending_refs = self._pending_refs, []
         for ref in pending:
             text = results.get(ref, '')
-            letters = len(norm_stream_fast(text))
+            letters = cq.letter_count(text)
             if letters == 0:
                 messages.append(tr("Not found on Sefaria: {}").format(ref))
                 continue

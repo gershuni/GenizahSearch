@@ -42,7 +42,7 @@ class EmptyPage(StartPage):
     def _parts(self):
         """What acts on a manuscript."""
         win = self._window
-        return (win.browse_row2, win.browse_nav_row.parentWidget(), win.browse_text_head.parentWidget(),
+        return (win.browse_row2, win.browse_nav_row.parentWidget(), win.browse_text_head,
                 win.browse_text)
 
     def sync(self) -> None:
@@ -58,13 +58,13 @@ class EmptyPage(StartPage):
         if all_pages.is_open(win):                   # its images are a pane of their own beside the text
             win.btn_b_all.setChecked(False)
             all_pages.close(win)
+        win.browse_info.away(win.browse_info.IDLE, True)
         sizes = win.browse_splitter.sizes()
         if len(sizes) == 3 and sizes[1] and sizes[2]:
             self._share = sizes[1] / (sizes[1] + sizes[2])
         for gone in (win.browse_name_row, win.browse_named, win.browse_info_lbl, win.browse_found_view, win.browse_viewer,
                      *self._parts()):
             gone.setVisible(False)
-        win.btn_b_ext_info.setChecked(False)         # and its panel
         self.refresh()
         self.setVisible(True)
 
@@ -85,6 +85,7 @@ class EmptyPage(StartPage):
             win.browse_splitter.setSizes([lists, text, room - text])
         if (win.browse_lists_panel_sizes or [1])[-1] == 0:
             win.browse_lists_panel_sizes = None      # kept with no image in sight: it would come back shut
+        win.browse_info.away(win.browse_info.IDLE, False)
 
     def showEvent(self, event):  # noqa: N802 - Qt API
         self.refresh()                               # what was opened meanwhile elsewhere

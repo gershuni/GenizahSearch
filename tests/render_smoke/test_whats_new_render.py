@@ -205,7 +205,7 @@ def test_closing_the_line_takes_the_line_and_the_dots_off_the_open_page():
     assert any('main-content' in script for script in scripts) and any(f'"{VERSION}"' in script for script in scripts)
 
 
-@pytest.mark.parametrize('path', ['/whats-new', '/help?tour=how-to-cite', '/help?tour=goto-box&since=9.0.0'])
+@pytest.mark.parametrize('path', ['/whats-new', '/help?tour=shortcuts', '/help?tour=goto-box&since=9.0.0'])
 def test_opening_the_news_ends_the_sign(path):
     seen = []
 
@@ -380,6 +380,9 @@ def test_a_card_leads_to_its_place_and_the_tour_to_its_first_stop():
 def test_the_main_item_is_over_the_cards_with_its_figures_and_its_line(lang, monkeypatch):
     """Where its data is served; the names of the two texts whole, each in its own direction."""
     monkeypatch.setitem(whats_new.GATES, 'readings', lambda: True)
+    gains = whats_new.whats_new_gains
+    monkeypatch.setattr(gains, 'COUNTS', {key: lambda: 40_000 for key in gains.COUNTS})
+    monkeypatch.setattr(gains, 'HAS_PAGE', {key: lambda uid: True for key in gains.HAS_PAGE})
     [stop], of, seen = [stop for stop in STOPS if stop.main], 1 if lang == 'he' else 0, {}
 
     async def driver(user):
@@ -401,6 +404,12 @@ def test_the_main_item_is_over_the_cards_with_its_figures_and_its_line(lang, mon
     assert re.findall('<mark>(.*?)</mark>', seen['html']) == [
         piece for _name, line in main.lines for piece, differs in whats_new.rules.marked(line) if differs]
     assert '<bdi>MiDRASH-v0.8</bdi>' in seen['html'] and 'dir="rtl" lang="he"' in seen['html']
+    for gain in main.gains:             # all that was improved, each with its number and its examples
+        assert gain.title[of].format(count='40,000') in said and gain.text[of] in said, gain.key
+    links = re.findall(r'<a rel="nofollow" href="([^"]+)"><span dir="auto">([^<]*)</span>', seen['html'])
+    looks = [look for gain in main.gains for look in gain.looks]
+    assert [html.unescape(label) for href, label in links if 'tour_look=' in href] == [look.label[of] for look in looks]
+    assert all(f'tour={stop.key}' in href and 'since=12.4.0' in href for href, _l in links if 'tour_look=' in href)
 
 
 # --- the tour ---------------------------------------------------------------------------------
@@ -409,13 +418,15 @@ def _head(user):
     return user._client._head_html + user._client._body_html
 
 
-def test_only_a_tours_address_adds_the_script_and_the_steps():
+def test_only_a_tours_address_adds_the_script_and_the_steps(monkeypatch):
     seen = {}
+    older = [replace(READY[-1], key=f'older-{at}') for at in range(whats_new.rules.TOUR_STOPS)]
+    monkeypatch.setattr(whats_new_stops, 'WEB', (*READY, *older))
+    alone = whats_new.stop_href(older[-1], '9.0.0')
 
     async def driver(user):
         await _return(user)
-        for path in ('/', '/help', '/help?tour=nothing', '/whats-new', '/help?tour=how-to-cite',
-                     '/help?tour=how-to-cite&since=9.0.0'):
+        for path in ('/', '/help', '/help?tour=nothing', '/whats-new', '/help?tour=shortcuts', alone):
             await user.open(path)
             head = _head(user)
             steps = re.search('id="gs-tour-data">(.*?)</script>', head, re.S)
@@ -423,12 +434,12 @@ def test_only_a_tours_address_adds_the_script_and_the_steps():
             seen[path] = json.loads(steps[1]) if steps else None
 
     _run(driver)
-    one, tour = seen.pop('/help?tour=how-to-cite'), seen.pop('/help?tour=how-to-cite&since=9.0.0')
+    one, tour = seen.pop('/help?tour=shortcuts'), seen.pop(alone)
     assert set(seen.values()) == {None}
-    assert [step['key'] for step in one['steps']] == ['how-to-cite'] and one['page'] == '/whats-new'
+    assert [step['key'] for step in one['steps']] == ['shortcuts'] and one['page'] == '/whats-new'
     assert one['steps'][0]['count'] == ''
-    # Older than the first eight, it is not in that range's tour: shown alone.
-    assert [step['key'] for step in tour['steps']] == ['how-to-cite']
+    # Older than the first ones, it is not in that range's tour: shown alone.
+    assert [step['key'] for step in tour['steps']] == [older[-1].key]
 
 
 def test_a_tours_steps_are_the_same_whichever_stop_is_open():
@@ -436,7 +447,7 @@ def test_a_tours_steps_are_the_same_whichever_stop_is_open():
 
     async def driver(user):
         await _return(user)
-        for path in ('/catalog-browse?tour=identification-start', '/discoveries?tour=community-page'):
+        for path in ('/catalog-browse?library=JTS&tour=identification-list', '/discoveries?tour=community-page'):
             await user.open(path + '&since=12.6.0')
             seen.append(json.loads(re.search('id="gs-tour-data">(.*?)</script>', _head(user), re.S)[1]))
 
@@ -444,8 +455,7 @@ def test_a_tours_steps_are_the_same_whichever_stop_is_open():
     first, second = seen
     keys = [step['key'] for step in first['steps']]
     assert first['steps'] == second['steps'] and len(keys) <= TOUR_STOPS
-    assert 'lists-preview' not in keys, 'a signed-out reader has nothing to see there'
-    for data, key in ((first, 'identification-start'), (second, 'community-page')):
+    for data, key in ((first, 'identification-list'), (second, 'community-page')):
         assert data['steps'][data['index']]['key'] == key
     assert first['page'] == '/whats-new?since=12.6.0'
 
@@ -462,8 +472,8 @@ def test_the_joins_lab_is_noindex_in_a_tour_only():
     assert seen == [False, True]
 
 
-#: On the page only with data, a result or a signed-in reader.
-_NOT_HERE = {'result-badges', 'lists-preview', 'joins-three-ways', 'browse-views'}
+#: On the page only with data or a result.
+_NOT_HERE = {'result-badges', 'joins-three-ways'}
 
 
 @pytest.mark.parametrize('stop', [stop for stop in READY if stop.key not in _NOT_HERE], ids=lambda stop: stop.key)
@@ -485,9 +495,11 @@ _LEFT = {
 }
 
 
-@pytest.mark.parametrize('stop', [stop for stop in READY if stop.key in (
-    'browse-views', 'result-badges', 'joins-three-ways')], ids=lambda stop: stop.key)
-def test_a_tour_page_neither_restores_nor_saves_what_the_reader_did(stop):
+@pytest.mark.parametrize('stop', [stop for stop in STOPS if stop.key in (
+    'word-places', 'result-badges', 'joins-three-ways')], ids=lambda stop: stop.key)
+def test_a_tour_page_neither_restores_nor_saves_what_the_reader_did(monkeypatch, stop):
+    if stop.needs:
+        monkeypatch.setitem(whats_new.GATES, stop.needs, lambda: True)
     seen = {}
 
     async def driver(user):
@@ -529,13 +541,14 @@ def _the_reader_acts(user):
         user._client.layout._handle_event({'listener_id': told.id, 'args': None})
 
 
-def test_clearing_the_histories_on_a_tours_page_clears_them():
+def test_clearing_the_histories_on_a_tours_page_clears_them(monkeypatch):
+    monkeypatch.setattr(whats_new_stops, 'WEB', (*STOPS, replace(READY[0], key='of-settings', show='/settings')))
     seen = {}
 
     async def driver(user):
         await user.open('/start')
         _storage(user).update({'search_history': [{'query': 'theirs'}], 'composition_history': [{'text': 'theirs'}]})
-        await user.open('/settings?tour=search-defaults')
+        await user.open('/settings?tour=of-settings')
         _the_reader_acts(user)
         user.find(marker='settings-clear-history').click()
         user.find('Clear History').click()
@@ -667,7 +680,8 @@ def test_a_box_a_tours_page_drew_empty_saves_only_what_the_reader_writes(monkeyp
 
 
 def test_a_manuscript_a_tours_page_is_still_opening_is_not_the_readers_and_the_page_they_turn_to_is(monkeypatch):
-    [stop] = [stop for stop in READY if stop.key == 'browse-views']
+    [stop] = [stop for stop in STOPS if stop.key == 'word-places']
+    monkeypatch.setitem(whats_new.GATES, stop.needs, lambda: True)
     sent, seen = [], {}
     run_javascript = Client.run_javascript
     monkeypatch.setattr(Client, 'run_javascript', lambda self, code, **more: (
@@ -790,7 +804,7 @@ def test_the_news_is_hebrew_in_the_hebrew_site():
         cards = _with_class(user, 'gs-wn-card')
         seen['cards'] = _text(e for card in cards for e in card.descendants())
         seen['since'] = re.sub('<[^>]*>', ' ', _since_line(user))
-        await user.open('/help?tour=how-to-cite')
+        await user.open('/help?tour=shortcuts')
         data = json.loads(re.search('id="gs-tour-data">(.*?)</script>', _head(user), re.S)[1])
         step = data['steps'][0]
         seen['tour'] = ' '.join([*data['words'].values(), data['more'], step['title'], step['text'], step['name'],

@@ -1717,3 +1717,174 @@ def test_two_catalogue_entries_written_alike_keep_a_place_each(tmp_path):
     finally:
         s.close()
     assert verifier.verify(str(out), int(meta["leaves_total"]), libraries, canaries=None) == []
+
+
+# -- a place by the holding library's own number, beside the former owner's ---------------------------
+
+def _build_with(tmp_path, rows, links=(), **replaced):
+    """The fixture with more records: ``rows`` (sys_id, call numbers, code), ``links`` (inventory row,
+    sys_id); ``replaced``: other call numbers for a record of ``SYS``."""
+    fist = make_fist(tmp_path / "FIST.db")
+    con = sqlite3.connect(str(fist))
+    con.executemany("INSERT INTO dbo_InventoryAlma (InventoryId, AlmaId) VALUES (?, ?)",
+                    [(iid, int(sid)) for iid, sid in links])
+    con.commit()
+    con.close()
+    libraries = make_libraries(tmp_path / "libraries.csv")
+    text = libraries.read_text(encoding="utf-8")
+    for name, (old, new) in replaced.items():
+        assert f"{SYS[name]},,{old}," in text
+        text = text.replace(f"{SYS[name]},,{old},", f"{SYS[name]},,{new},")
+    text += "".join(f'{sid},,"{calls}",{code},,,,\n' for sid, calls, code in rows)
+    libraries.write_text(text, encoding="utf-8", newline="\n")
+    out = tmp_path / "shelfmark_tree.db"
+    meta = builder.build(fist, libraries, out, log=lambda *_: None)
+    assert verifier.verify(str(out), int(meta["leaves_total"]), libraries, canaries=None) == []
+    return ShelfmarkTreeService(str(out)), meta
+
+
+def _where(s, sid):
+    return [(p.leaf.id.split(":")[0], p.leaf.label, p.path[-1].id) for p in s.path_of(sid)]
+
+
+FORMERLY = "990000801010205171"      # Strasbourg's Ms. 40, which FGP has as Harkavy's alone
+STRASBOURG = "The National and University Library of Strasbourg"
+
+
+def test_a_manuscript_stands_first_under_its_own_librarys_number(tmp_path):
+    # JTS Ms. 9690: FGP links it to "Sassoon 222" alone, and the picker had no "MS 9690"
+    s, meta = _build_with(tmp_path, [(FORMERLY, f"Ms. 3|Ms. 40|Harkavy, Albert Ms. 3|{STRASBOURG} Ms. 40", "Strasbourg")],
+                          [(3003, FORMERLY)])
+    try:
+        assert _where(s, FORMERLY) == [("own", "Ms. 40", "col:20"), ("inv", "Harkavy 3 [2]", "col:30")]
+        main, former = (p.leaf for p in s.path_of(FORMERLY))
+        assert (main.shelfmark, main.how, main.inventory_id) == ("Ms. 40", "single", None)
+        # previous and next go on from each place in its own library
+        assert [lf.label if lf else None for lf in s.neighbours(main.id)] == ["Ms. 6", "Q 5"]
+        assert s.neighbours(former.id)[0].sys_id == SYS["kiev"][2]
+        # each place is found by the other's number
+        for node in ("col:20", "col:30"):
+            assert FORMERLY in {lf.sys_id for lf in s.leaves(node, 0, 50, "Harkavy")[0]}
+        # counted once among the manuscripts, twice among the places
+        assert (meta["manuscripts_total"], meta["leaves_total"], meta["own_number_places"]) == ("50", "52", "1")
+        assert {k: meta[f"placed_{k}"] for k in ("fist", "single")} == {"fist": "40", "single": "1"}
+    finally:
+        s.close()
+
+
+def test_its_place_is_the_collection_its_number_names(tmp_path):
+    # CUL has several collections; by the record's other call number, Kyiv's, it would be in none
+    sid = "990000802010205171"
+    s, _meta = _build_with(tmp_path, [(sid, "Ms. 2|Or. 60|Harkavy, Albert Ms. 2|Cambridge University Library, Ms. Or. 60", "CUL")],
+                           [(3002, sid)])
+    try:
+        assert _where(s, sid) == [("own", "Or. 60", "col:12"), ("inv", "Harkavy 2 [2]", "col:30")]
+    finally:
+        s.close()
+
+
+def test_the_former_owners_number_does_not_say_where_that_place_is():
+    # the former owner's "Ms. 3.7" would bring Ms. 40 into the holding library's own volume "Ms. 3"
+    numbers = ("Ms. 40", f"{STRASBOURG} Ms. 40")
+    Node, Leaf = builder.Node, builder.Leaf
+    nodes = {
+        "lib:2": Node("lib:2", "library", None, "Strasbourg", children=["col:20"]),
+        "col:20": Node("col:20", "collection", "lib:2", "Strasbourg", children=["vol:3"], leaves=[
+            ((0,), Leaf("own:a", "a", "Ms. 40", "", None, "single", label="Ms. 40", own=numbers))]),
+        "vol:3": Node("vol:3", "volume", "col:20", "Ms. 3", leaves=[
+            ((n,), Leaf(f"inv:{n}:b{n}", f"b{n}", f"Ms. 3.{n}", f"Ms. 3.{n}", n, "fist", label=f"Ms. 3.{n}"))
+            for n in (1, 2)]),
+    }
+    builder.cohere(nodes, {"a": ["Ms. 3.7", "Harkavy, Albert Ms. 3.7", *numbers]})
+    ((_key, leaf),) = nodes["col:20"].leaves
+    assert (leaf.id, leaf.label) == ("own:a", "Ms. 40")
+    assert "Ms. 3.7" in leaf.aliases               # the filter finds it by that number all the same
+
+
+def test_a_place_is_added_only_where_it_says_something(tmp_path):
+    beside = "990000803010205171"        # FGP's row is in its own library, in the same collection
+    collectors = "990000804010205171"    # a collector's code does not say where a manuscript is held
+    unnamed = "990000805010205171"       # nothing says whose number "Ms. 41" is
+    another = "990000807010205171"       # nor whose "Ms. 42" is, which it is shown by; the library's is 4200
+    rows = [(beside, f"Ms. 50|{STRASBOURG} Ms. 50", "Strasbourg"),
+            (collectors, "Harkavy, Albert Ms. 70|Ms. 70", "Harkavy"),
+            (unnamed, "Ms. 41", "Strasbourg"),
+            (another, f"Ms. 42|{STRASBOURG} Ms. 4200", "Strasbourg")]
+    s, meta = _build_with(tmp_path, rows, [(2005, beside), (2006, collectors), (3004, unnamed), (3005, another)])
+    try:
+        assert _where(s, beside) == [("inv", "Ms. 5 [2]", "col:20")]
+        assert _where(s, collectors) == [("inv", "Ms. 6 [2]", "col:20")]
+        assert _where(s, unnamed) == [("inv", "Harkavy 4 [2]", "col:30")]
+        assert _where(s, another) == [("inv", "Harkavy 5 [2]", "col:30")]
+        assert meta["own_number_places"] == "0"
+    finally:
+        s.close()
+
+
+def test_a_number_two_records_share_is_marked_on_the_one_with_another_place(tmp_path):
+    s, _meta = _build_with(tmp_path, [(FORMERLY, f"Ms. 3|Q 5|Harkavy, Albert Ms. 3|{STRASBOURG} Ms. Q 5", "Strasbourg")],
+                           [(3003, FORMERLY)])
+    try:
+        assert _where(s, SYS["single"]) == [("sys", "Q 5", "col:20")]
+        assert _where(s, FORMERLY)[0] == ("own", "Q 5 [2]", "col:20")
+    finally:
+        s.close()
+
+
+def test_other_shelfmarks_write_a_record_by_its_own_librarys_number(tmp_path):
+    sid = "990000806010205171"           # no FGP row, a collector's code: Harkavy's Ms. 1859, Sassoon's Ms. 19
+    s, meta = _build_with(tmp_path, [(sid, "Ms. 1859|Ms. 19|Sassoon, David Solomon Ms. 19|Harkavy, Albert Ms. 1859", "Harkavy")])
+    try:
+        assert _where(s, sid) == [("sys", "Ms. 1859", "other:lib:3")]
+        assert meta["own_number_places"] == "0"
+    finally:
+        s.close()
+
+
+def test_of_two_fgp_places_the_shelfmarks_own_comes_first(tmp_path):
+    s, _meta = _build_with(tmp_path, [], two_places=("T-S NS 5.3", "T-S AS 2.3"))
+    try:
+        assert [p.leaf.label for p in s.path_of(SYS["two_places"])] == ["T-S AS 2.3 [2]", "T-S NS 5.3 [2]"]
+        first, second = (p.leaf.pos for p in s.path_of(SYS["two_places"]))
+        assert first > second            # not the shelf's order
+    finally:
+        s.close()
+
+
+def test_the_tree_writes_a_manuscript_by_the_number_in_use(tmp_path, monkeypatch):
+    """Of two numbers of its own library's (shared/current_shelfmarks.csv): it is the place's shelfmark, and the
+    gate refuses a tree made without it."""
+    from shared import current_shelfmarks
+    twice = "990000809010205171"
+    rows = [(twice, f"Ms. 9|Ms. 900|{STRASBOURG} Ms. 9|{STRASBOURG} Ms. 900", "Strasbourg")]
+    s, _meta = _build_with(tmp_path, rows)
+    try:
+        assert {p.leaf.shelfmark for p in s.path_of(twice)} == {"Ms. 9"}
+    finally:
+        s.close()
+    monkeypatch.setattr(current_shelfmarks, "listed", lambda: {twice: "Ms. 900"})
+    problems = verifier.verify(str(tmp_path / "shelfmark_tree.db"), int(_meta["leaves_total"]),
+                               tmp_path / "libraries.csv", canaries=None)
+    assert [p for p in problems if "old number" in p] == problems != []
+    (tmp_path / "again").mkdir()
+    s, _meta = _build_with(tmp_path / "again", rows)
+    try:
+        assert {p.leaf.shelfmark for p in s.path_of(twice)} == {"Ms. 900"}
+    finally:
+        s.close()
+
+
+def test_the_gate_asks_for_the_main_place(tmp_path):
+    _build_with(tmp_path, [(FORMERLY, f"Ms. 3|Ms. 40|Harkavy, Albert Ms. 3|{STRASBOURG} Ms. 40", "Strasbourg")],
+                [(3003, FORMERLY)])[0].close()
+    db, libraries = str(tmp_path / "shelfmark_tree.db"), tmp_path / "libraries.csv"
+    want = (FORMERLY, (("Strasbourg", "Ms. 40"), ("Kiev", "Harkavy 3 [2]")))
+    assert verifier.canary_problems(db, {"main_place": (want,)}) == []
+    assert verifier.canary_problems(db, {"main_place": ((FORMERLY, want[1][::-1]),)}) != []
+    con = sqlite3.connect(db)
+    con.execute("UPDATE meta SET value = '2' WHERE key = 'own_number_places'")
+    con.execute("UPDATE leaf SET sys_id = ? WHERE id = ?", (SYS["single"], f"inv:3003:{FORMERLY}"))
+    con.commit()
+    con.close()
+    problems = " | ".join(verifier.verify(db, 52, libraries, canaries=None))
+    assert "own_number_places" in problems and "without the place they stand beside" in problems

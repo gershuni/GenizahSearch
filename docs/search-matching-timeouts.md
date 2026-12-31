@@ -71,7 +71,10 @@ competition; it is not a guarantee against all host overload or storage contenti
 | `GENIZAH_RESEARCH_RESULT_MB` | 512 | Maximum compressed worker transfer (maximum 512) |
 | `GENIZAH_RESEARCH_PRESTART` | 1 | `0` = start each worker only when its search arrives (see below) |
 
-A worker waits when available memory is too low to start. Its allocation limit
+A worker waits when available memory is too low to start: it needs the reserve plus
+1024 MB (`MIN_WORKER_MB`; the catalogue alone takes about 600), and what the workers already started have
+yet to take of theirs. A search that waits for this takes another slot's idle worker. In a Linux service
+with a memory limit, file cache the kernel can free counts as available. Its allocation limit
 is reduced at launch if the configured allowance would consume the reserve.
 Memory pressure during a run may stop it with an explicit error. A full queue
 also returns an explicit error. Neither case is reported as a successful empty

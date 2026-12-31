@@ -25,9 +25,10 @@ from desktop.whats_new_tour import apart
 from desktop.widgets.flow_layout import FlowWidget, flow_group
 from desktop.widgets.icons import IconLabel
 from genizah_core import tr
+from shared import whats_new_gains
 from shared.whats_new_history import releases, version_key
 from shared.whats_new_tour import (
-    AREAS, Stop, area_label, by_area, in_language, long_date, main_first, marked, newer_than, steps, tour,
+    AREAS, Look, Stop, area_label, by_area, in_language, long_date, main_first, marked, newer_than, steps, tour,
 )
 
 #: Points over the program's text: the window's title, a part's heading, an area's.
@@ -85,6 +86,8 @@ class WhatsNewWindow(QDialog):
         #: What "Show me" or "Take the tour" asked for: the stops, and the one shown first, None for a tour.
         self.chosen: list[Stop] = []
         self.first: Stop | None = None
+        #: The example of ``first`` that was pressed, None for its own place.
+        self.look: Look | None = None
         self._stops = list(stops)
         self._lang = genizah_core.CURRENT_LANG
         self.setWindowTitle(tr("What's new"))
@@ -259,10 +262,39 @@ class WhatsNewWindow(QDialog):
             lines.addWidget(text, row, 1)
         column.addLayout(lines)
         column.addWidget(_words(say(main.meaning)))
+        self._add_gains(column, stop)
         for heading, text in main.notes:
             column.addWidget(_SmallPrint(f'{say(heading)}. {say(text)}'))
         column.addWidget(self._show_me(stop), 0, Qt.AlignmentFlag.AlignLeading)
         return Panel(inside, card=True)
+
+    def _add_gains(self, column: QVBoxLayout, stop: Stop) -> None:
+        """Everything that was improved in the texts: each with its number in this copy's data, and its examples,
+        which open in the tour."""
+        def say(pair) -> str:
+            return _whole(in_language(pair, self._lang))
+
+        gains = whats_new_gains.shown(stop.main)
+        if gains:
+            column.addWidget(_words(say(stop.main.gained), over=AREA, bold=True))
+        for one in gains:
+            column.addWidget(_rich(f'<b>{html.escape(_whole(one.title(self._lang)))}.</b> '
+                                   f'{html.escape(say(one.gain.text))}'))
+            links = [(apart(in_language(look.label, self._lang)), stop, look) for look in one.looks]
+            links += [(tr("Show me"), other, None) for other in self._found if other.key == one.gain.stop]
+            if links:
+                row = FlowWidget(margin=0, h_spacing=GAP, v_spacing=GAP // 2)
+                for label, there, look in links:
+                    row.add_widget(self._link(label, there, look))
+                column.addWidget(row)
+
+    def _link(self, label: str, stop: Stop, look: Look | None) -> QPushButton:
+        button = QPushButton(label)
+        theme.set_role(button, theme.QUIET_ROLE)
+        button.setAutoDefault(False)
+        button.setAccessibleName(tr("Show me: {title}").format(title=label if look else apart(in_language(stop.title, self._lang))))
+        button.clicked.connect(lambda _checked=False: self._leave(self._found, stop, look))
+        return button
 
     def changeEvent(self, event):  # noqa: N802 - Qt API
         super().changeEvent(event)
@@ -273,6 +305,6 @@ class WhatsNewWindow(QDialog):
     def _take_the_tour(self) -> None:
         self._leave(self._found)
 
-    def _leave(self, stops: list[Stop], first: Stop | None = None) -> None:
-        self.chosen, self.first = stops, first
+    def _leave(self, stops: list[Stop], first: Stop | None = None, look: Look | None = None) -> None:
+        self.chosen, self.first, self.look = stops, first, look
         self.accept()

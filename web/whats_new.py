@@ -7,7 +7,7 @@ where a reader's state is kept, and what one page view does with it.
 
 - **A page view** (``open_page``, called by ``create_layout``) says which sign to show, and holds the
   tour's steps when the address asks for one (``?tour=<key>``, with ``&since=<version>`` for a stop
-  within a tour). Opening ``/whats-new`` or any tour page acknowledges the news.
+  within a tour, and ``&tour_look=<key>`` for one of the main item's examples in place of the stop's own page). Opening ``/whats-new`` or any tour page acknowledges the news.
 - **The state** is one key of the visitor's storage. The session cookie lasts 14 days, so the browser
   keeps a copy (``KEPT_KEY``): a reader away for longer is new to the server and goes on from that
   copy (``restore``), the days the line has shown included.
@@ -34,9 +34,9 @@ from datetime import date
 from typing import Callable, Collection, Optional
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 
-from shared import whats_new_tour as rules
+from shared import whats_new_gains, whats_new_tour as rules
 from shared.whats_new_history import current_version, version_key
-from shared.whats_new_tour import ReaderState, Sign, Stop
+from shared.whats_new_tour import Look, ReaderState, Sign, Stop
 from web.auth_state import GlobalAuthState
 from web.language_address import localized_href
 from web.safe_storage import end_keep_on_page, keep_on_page, safe_user_get, safe_user_set
@@ -46,6 +46,8 @@ TOUR_PARAM = 'tour'
 SINCE_PARAM = 'since'
 #: With ``since``: all that is new since it, not only a tour's worth.
 ALL_PARAM = 'tour_all'
+#: The example of a main item (``Look``) that the page shows.
+LOOK_PARAM = 'tour_look'
 
 #: The reader's state in the visitor's storage.
 STATE_KEY = 'whats_new'
@@ -56,7 +58,7 @@ KEPT_KEY = 'gs-whats-new'
 #: The version of a returning reader nothing is known about: the release before states were kept.
 BEFORE_STATES = '12.7.0'
 
-#: How many stops the home page's line names.
+#: How many stops the home page's line names by their titles.
 NAMED = 2
 
 
@@ -98,6 +100,11 @@ def _word_positions() -> bool:
     return get_word_positions_service().is_available()
 
 
+def _reading_differences() -> bool:
+    from shared.reading_differences import reading_differences_enabled
+    return reading_differences_enabled() and _word_positions()
+
+
 def _readings() -> bool:
     from shared.new_readings import open_readings
     return open_readings() is not None
@@ -134,6 +141,7 @@ GATES: dict[str, Callable[[], bool]] = {
     'dictionaries': _dictionaries,
     'discovery': _discovery,
     'word_positions': _word_positions,
+    'reading_differences': _reading_differences,
     'readings': _readings,
     'image_scale': _image_scale,
     'puzzle_scale': _puzzle_scale,
@@ -156,15 +164,29 @@ def with_params(address: str, **params: str) -> str:
     return urlunsplit(parts._replace(query=urlencode(kept + list(params.items()), quote_via=quote)))
 
 
-def stop_href(stop: Stop, since: Optional[str] = None, *, whole: bool = False) -> str:
+def look_address(look: Look) -> str:
+    """The page or the search that *look* shows."""
+    if look.words:
+        return with_params('/search', q=look.words, mode='exact')
+    where = {'sys_id': look.sys_id}
+    if look.volume:
+        where['volume_ie'] = look.volume
+    if look.page > 1:
+        where['page'] = str(look.page)
+    return with_params('/browse', **where)
+
+
+def stop_href(stop: Stop, since: Optional[str] = None, *, whole: bool = False, look: Optional[Look] = None) -> str:
     """The address that shows *stop*: alone, or (with *since*) as a stop of that version's tour; with *whole*,
-    of all that is new since it, as many as they are."""
+    of all that is new since it, as many as they are. *look*: at this example of it, not at its own page."""
     params = {TOUR_PARAM: stop.key}
+    if look is not None:
+        params[LOOK_PARAM] = look.key
     if since:
         params[SINCE_PARAM] = since
         if whole:
             params[ALL_PARAM] = '1'
-    return with_params(localized_href(stop.show), **params)
+    return with_params(localized_href(stop.show if look is None else look_address(look)), **params)
 
 
 def page_href(since: Optional[str] = None) -> str:
@@ -211,12 +233,15 @@ def give_back() -> None:
 class Tour:
     """The tour an address asks for: its stops, the one this page shows, the version it counts from
     (None for one stop alone), how many more stops What's New has, and whether it is all of them: a
-    "Show me" opens that one, with the others before and after it."""
+    "Show me" opens that one, with the others before and after it. *looks*: the examples of the stop on
+    this page, and *look* the one it shows, None for the stop's own page."""
     stops: tuple[Stop, ...]
     index: int
     since: Optional[str] = None
     more: int = 0
     whole: bool = False
+    looks: tuple[Look, ...] = ()
+    look: Optional[Look] = None
 
 
 @dataclass
@@ -268,7 +293,7 @@ class PageNews:
     def tour_href(self) -> str:
         """Where the home page's line leads for "Take the tour", or '' when a tour from this
         reader's version would not visit what the line names (news whose data came late)."""
-        since, named = self.since, self.fresh[:NAMED]
+        since, named = self.since, rules.line_stops(self.fresh, NAMED)
         steps, _more = self.tour_since(since)
         return stop_href(steps[0], since) if named and all(stop in steps for stop in named) else ''
 
@@ -359,6 +384,13 @@ def _is_local(host: str) -> bool:
 
 
 def _tour_asked(params, news: PageNews) -> Optional[Tour]:
+    tour = _stop_asked(params, news)
+    looks = tuple(whats_new_gains.looks(tour.stops[tour.index].main)) if tour else ()
+    look = next((look for look in looks if look.key == params.get(LOOK_PARAM)), None)
+    return replace(tour, looks=looks, look=look) if tour else None
+
+
+def _stop_asked(params, news: PageNews) -> Optional[Tour]:
     key, since = params.get(TOUR_PARAM), version_asked(params.get(SINCE_PARAM))
     if since:
         found, whole = rules.newer_than(news.shown, since), bool(params.get(ALL_PARAM))

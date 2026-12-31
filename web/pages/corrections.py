@@ -12,7 +12,7 @@ from typing import Dict
 
 from nicegui import run, ui
 from web.translations import tr
-from web.auth_state import GlobalAuthState, create_login_dialog, do_logout
+from web.auth_state import GlobalAuthState, create_login_dialog
 from web.supabase_client import (
     get_corrections,
     update_correction,
@@ -26,6 +26,7 @@ from web.supabase_client import (
 )
 from web.state import state
 from web.client_guard import client_gone, show_load_error
+from web.sign_out import sign_out
 from web.community_feed import page_url
 from web.components.changed_words import draw_changes
 from web.components.typography import h1, h2, h3
@@ -161,12 +162,7 @@ async def create_corrections_page():
                             h3(user.get('full_name') or user.get('username') or '', classes='font-bold')
                             ui.label(f"{tr('Role')}: {user.get('role', 'contributor').title()}").classes('text-sm').style('color: var(--text-secondary);')
 
-                    def handle_logout():
-                        do_logout()
-                        ui.notify(tr('Logged out'), type='info')
-                        ui.navigate.reload()
-
-                    ui.button(tr('Logout'), on_click=handle_logout).props('flat color=negative')
+                    ui.button(tr('Logout'), on_click=sign_out).props('flat color=negative')
 
             # Tabs for different views
             with ui.tabs().classes('w-full') as tabs:

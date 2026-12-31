@@ -42,6 +42,7 @@ WINDOW = 'window'
 #: The side menu's entry for each corner button that has one.
 SIDE_ENTRIES = {'corner_text_larger_btn': 'nav_text_larger_btn', 'corner_settings_btn': 'nav_settings_btn',
                 'corner_shortcuts_btn': 'nav_shortcuts_btn', 'corner_sections_btn': 'nav_go_to_btn',
+                'corner_go_to_box': 'nav_go_to_btn',
                 'corner_joins_btn': 'nav_joins_btn', 'corner_puzzle_btn': 'nav_puzzle_btn'}
 
 #: How often a ring looks where its control is, and how long a tip's ring stays, in ms.
@@ -84,7 +85,7 @@ class Place:
     what it waits for, "" for nothing."""
 
     def __init__(self, window, name: str, tab: QWidget | None = None, state: str = ''):
-        self._window, self._name, self._tab, self.state = window, name, tab, state
+        self._window, self.name, self._tab, self.state = window, name, tab, state
         self._no_results = state == 'results' and not getattr(window, 'last_results', None)
         self._not_offered = ''
 
@@ -103,7 +104,7 @@ class Place:
 
     def not_offered(self) -> str:
         """Why the results that are there do not have "Matched in", where that is the control; '' for the rest."""
-        if self._name == 'matched_in_combo' and not getattr(self._window, 'is_searching', False):
+        if self.name == 'matched_in_combo' and not getattr(self._window, 'is_searching', False):
             self._not_offered = result_filters.why_not_offered(self._window)
         return self._not_offered
 
@@ -119,7 +120,7 @@ class Place:
 
     def control(self) -> QWidget | None:
         """The control that is meant, None when it is gone."""
-        name = self._name
+        name = self.name
         if getattr(self._window, 'nav_layout', 'tabs') == 'side':
             name = SIDE_ENTRIES.get(name, name)
         found = getattr(self._window, name, None)

@@ -21,19 +21,18 @@ from difflib import SequenceMatcher
 from typing import Any, Callable, Optional, Sequence
 
 from PyQt6 import sip
-from PyQt6.QtCore import QEvent, QObject, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QImage, QTextCharFormat, QTextCursor
+from PyQt6.QtCore import QEvent, QObject, QPointF, QRectF, Qt, pyqtSignal
+from PyQt6.QtGui import QColor, QImage, QPainter, QPixmap, QTextCharFormat, QTextCursor
 from PyQt6.QtWidgets import QApplication, QScrollArea, QTextEdit
 
 import genizah_core  # its load/save, looked up when called (tests patch them there)
-from desktop import theme
 from desktop.browse_bars import beside_line_numbers
-from desktop.word_place_mark import ENLARGE_NO, Options, Shown, look
+from desktop.word_place_mark import ENLARGE_CORNER, ENLARGE_NO, Options, Shown, look
 from genizah_core import tr
 from shared.library_images import page_index
 from shared.word_positions import WORD, Row, aspect_agrees, line_columns, marks_at, next_mark, standing, turned_round
-from shared.word_positions_service import (FGP, Overlay, file_is_here, get_word_positions_service, on_when_unset,
-                                           word_positions_enabled)
+from shared.word_positions_service import (FGP, Overlay, file_is_here, get_word_positions_service, kraken_credit,
+                                           on_when_unset, word_positions_enabled)
 
 logger = logging.getLogger("genizah." + __name__)
 
@@ -102,7 +101,7 @@ def shown_provider(viewer: Any, sys_id: str, p_num: int) -> Optional[str]:
 
 def credit(overlay: Overlay) -> str:
     return tr("Word places: Friedberg Genizah Project") if overlay.origin == FGP \
-        else tr("Word places: Kraken, with the PP-OCRv6 model")
+        else kraken_credit(tr, "Word places: {who}")
 
 
 # ---- the texts of a pane ----
@@ -216,6 +215,8 @@ class WordPlaces(QObject):
         self._on: list[Any] = []           # the view each is on
         self._lines: list[int] = []        # where each line of the pane starts
         self._active: list[int] = []
+        self._held: Optional[tuple[int, int]] = None      # ``hold``'s word
+        self._turned: dict[int, bool] = {}                # the views whose image is upside down in its file
         self._cursor, self._keys = -1, False
         self._pressed: Any = None
         self._shown = Shown()
@@ -317,6 +318,7 @@ class WordPlaces(QObject):
         if self._gone():
             return
         active, cursor = [self._rows[i] for i in self._active], self._rows[self._cursor] if self._cursor >= 0 else None
+        held, self._held = self._held, None
         self._mark([])
         self._rows, self._on, self._lines, let_go, credits = [], [], [], False, []
         for text, at in zip(self._texts, self._places_of_texts()):
@@ -349,6 +351,7 @@ class WordPlaces(QObject):
         # An image that arrived beside another page changed nothing here: the same word stays marked.
         now = {id(row): i for i, row in enumerate(self._rows)}
         self._cursor = now.get(id(cursor), -1)
+        self._held = held
         self._mark([now[id(row)] for row in active if id(row) in now])
 
     def _places_of_texts(self) -> list[Optional[int]]:
@@ -387,7 +390,9 @@ class WordPlaces(QObject):
                    for r, line in zip(raw, placed.lines)]
         if self._alone and any(c is None for c in columns):
             return
-        for row, start, end, mark in line_columns(placed.text, self._upright(overlay, pixmap).marks):
+        upright = self._upright(overlay, pixmap)
+        self._turned[id(view)] = bool(upright.marks) and upright.marks != overlay.marks
+        for row, start, end, mark in line_columns(placed.text, upright.marks):
             if columns[row] is not None and columns[row][end] > columns[row][start]:
                 placed.rows.append((at + placed.lines[row], columns[row][start], columns[row][end], mark))
 
@@ -411,19 +416,21 @@ class WordPlaces(QObject):
 
     def _look_changed(self) -> None:
         """Another way to show a word was chosen, or a tool took an image's pointer: the word marked now takes it."""
-        chosen = self._active
-        self._mark([])
-        self._mark(chosen)
+        self._mark(self._active, anew=True)
 
     # ---- marking ----
 
-    def _mark(self, chosen: list[int]) -> None:
-        chosen = [i for i in chosen if not sip.isdeleted(self._on[i])]
-        if chosen == self._active:
+    def _mark(self, chosen: list[int], anew: bool = False) -> None:
+        """With none to mark, the word held (``hold``). *anew*: it is to be drawn another way."""
+        held = self._standing(*self._held) if self._held is not None and self._ready() else []
+        chosen = [i for i in chosen or held if not sip.isdeleted(self._on[i])]
+        if chosen == self._active and not (anew and chosen):
             return
         self._active = chosen
         self._shown.clear()
         ours, drawn, how = [], set(), look() if chosen else None
+        if chosen and chosen == held:
+            how = replace(how, enlarge=ENLARGE_CORNER)
         for i in chosen:
             row, start, end, mark = self._rows[i]
             choice = QTextEdit.ExtraSelection()
@@ -436,7 +443,8 @@ class WordPlaces(QObject):
                 drawn.add(mark.polygon)
                 # An enlarged word would cover what a tool measures there.
                 here = how if self._on[i].tool is None else replace(how, enlarge=ENLARGE_NO)
-                self._shown.add(self._on[i], mark, [r[3] for r in self._rows if r[0] == row], here)
+                self._shown.add(self._on[i], mark, [r[3] for r in self._rows if r[0] == row], here,
+                                self._across(i, *self._held) if chosen == held else None)
         others = [s for s in self._edit.extraSelections() if not s.format.hasProperty(_OURS)]
         self._edit.setExtraSelections(others + ours)
 
@@ -445,6 +453,88 @@ class WordPlaces(QObject):
         cursor.setPosition(self._lines[row] + start)
         cursor.setPosition(self._lines[row] + end, QTextCursor.MoveMode.KeepAnchor)
         return cursor
+
+    def current(self) -> Optional[int]:
+        """Where the word marked now begins in the pane, in Qt's units."""
+        return self._lines[self._rows[self._active[0]][0]] + self._rows[self._active[0]][1] if self._active else None
+
+    def point(self, start: int, end: int) -> None:
+        """Mark the word at *start* to *end* of the pane, and show it on the image; the word before the space there."""
+        if self._ready():
+            self._mark(self._standing(start, end)[:1])
+            self._bring_image()
+
+    def hold(self, start: Optional[int], end: int = 0) -> None:
+        """The word at *start* to *end* of the pane stays marked, enlarged in a corner of its image, whatever the
+        pointer leaves; None: no more."""
+        was, self._held = self._held, None if start is None else (start, end)
+        if was != self._held:
+            self._mark([] if self._held else self._active, anew=True)
+
+    def _standing(self, start: int, end: int) -> list[int]:
+        """The marks of the words at *start* to *end* of the pane; for a space, or a word that has no place, those of
+        the words beside it."""
+        at = sorted((self._lines[row] + a, self._lines[row] + b, i, row) for i, (row, a, b, _mark) in enumerate(self._rows))
+        its = [i for a, b, i, _row in at if a < end and b > start]
+        if its:
+            return its
+        line = sum(first <= start for first in self._lines) - 1
+        return ([i for _a, b, i, row in at if row == line and b <= start][-1:]
+                + [i for a, _b, i, row in at if row == line and a >= end][:1])
+
+    def _across(self, i: int, start: int, end: int) -> Optional[float]:
+        """How far across its line's place, from the left, the text at *start* to *end* stands by its letters' count:
+        near enough to look there. None for a word that has a place of its own."""
+        row, _a, _b, mark = self._rows[i]
+        box, first = self._box([i]), self._lines[row]
+        if mark.level == WORD or box.width() < 3 * box.height():
+            return None
+        before = min(1.0, ((start + end) / 2 - first) / self._length(row))
+        return before if self._turned.get(id(self._on[i])) else 1 - before
+
+    def _length(self, row: int) -> int:
+        after = self._lines[row + 1] if row + 1 < len(self._lines) else self._edit.document().characterCount()
+        return max(1, after - 1 - self._lines[row])
+
+    def _box(self, chosen: list[int]) -> QRectF:
+        """What is round the places of *chosen*, in the pixels of the image they are on."""
+        size = self._on[chosen[0]]._pixmap.size()
+        xs, ys = zip(*(point for i in chosen for point in self._rows[i][3].polygon))
+        return QRectF(QPointF(min(xs) * size.width(), min(ys) * size.height()),
+                      QPointF(max(xs) * size.width(), max(ys) * size.height()))
+
+    def cut(self, start: int, end: int, high: float, most: float) -> Optional[QPixmap]:
+        """The text at *start* to *end* of the pane cut from its image, turned as the image is, at most *most* by
+        *high* pixels (``cut`` in word_positions.js); None while it has no place."""
+        found = [i for i in self._standing(start, end) if not sip.isdeleted(self._on[i])]
+        found = [i for i in found if self._on[i] is self._on[found[0]]]
+        if not found:
+            return None
+        view, box, across = self._on[found[0]], self._box(found), self._across(found[0], start, end)
+        middle, wide, tall = box.center(), box.width(), box.height()
+        row, a, b, _mark = self._rows[found[0]]
+        if self._lines[row] + a >= end or self._lines[row] + b <= start:
+            wide += 4 * tall                        # beside the words with a place: the room round them too
+        if across is not None:                      # of a whole line, the part where the word should be, large enough to read
+            middle.setX(box.left() + across * wide)
+            wide = min(wide, wide * (end - start) / self._length(row) + 2 * tall, (1.7 * most / high - 0.7) * tall)
+        margin, turn = 0.35 * min(wide, tall), round(view._rotation / 90) % 4 * 90
+        wide, tall = max(1.0, wide + 2 * margin), max(1.0, tall + 2 * margin)
+        across_page, down_page = (tall, wide) if turn % 180 else (wide, tall)
+        times, dots = min(high / down_page, most / across_page), self._edit.devicePixelRatioF()
+        out = QPixmap(max(1, round(across_page * times * dots)), max(1, round(down_page * times * dots)))
+        out.fill(QColor("white"))                   # an image's clear parts
+        painter = QPainter(out)
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        painter.translate(out.width() / 2, out.height() / 2)
+        painter.rotate(turn)
+        painter.scale(times * dots, times * dots)
+        painter.translate(-middle)
+        piece = QRectF(middle.x() - wide / 2, middle.y() - tall / 2, wide, tall) & QRectF(view._pixmap.rect())
+        painter.drawPixmap(piece, view._pixmap, piece)
+        painter.end()
+        out.setDevicePixelRatio(dots)
+        return out
 
     def _bring_text(self, i: int) -> None:
         rect = self._edit.cursorRect(self._text_cursor(*self._rows[i][:3]))
@@ -568,23 +658,20 @@ def browse_places(owner: Any) -> WordPlaces:
 
 def show_browse_text(owner: Any, text: str) -> None:
     """Browse has drawn *text*. V0.8 comes with its search hits between stars, which the pane shows
-    as bold: the places are for the page's own text."""
-    places = getattr(owner, "browse_word_places", None)
-    if places is not None:
-        marked = getattr(owner, "browse_original_marked_text", None)
-        places.show(owner.browse_original_page_text if text and text == marked else text)
+    as bold: the places, and the marks of ``desktop/reading_differences.py``, are for the page's own text."""
+    marked = getattr(owner, "browse_original_marked_text", None)
+    for shows in (getattr(owner, "browse_word_places", None), getattr(owner, "browse_reading_differences", None)):
+        if shows is not None:
+            shows.show(owner.browse_original_page_text if text and text == marked else text)
 
 
 # ---- the Manuscript Viewer (desktop/result_dialog.py) ----
 
-def viewer_places(dialog: Any, row: Any) -> WordPlaces:
-    """The Manuscript Viewer's places, and their button in *row*, on the inner side of "# Lines"."""
+def viewer_places(dialog: Any) -> WordPlaces:
+    """The Manuscript Viewer's places, and their button beside "#"."""
     on_when_unset()
     places = WordPlaces(dialog.text_ms, dialog.ms_viewer, dialog._rd_page_key, dialog)
-    for button in (places.button, dialog.btn_rd_line_numbers):       # each is seen to be on
-        theme.set_role(button, theme.TOGGLE_ROLE, narrow=button is places.button)
-    at = row.indexOf(dialog.btn_rd_line_numbers)
-    row.insertWidget(at + 1 if at == 0 else at, places.button)      # "# Lines" is first in Hebrew
+    dialog.rd_text_head.add_toggle(places.button)
     return places
 
 

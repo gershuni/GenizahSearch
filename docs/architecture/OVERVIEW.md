@@ -116,6 +116,18 @@ Curated pointers, not a listing.
   [desktop/word_place_mark.py](../../desktop/word_place_mark.py)); the desktop does the same where the pane has
   several texts and images, on the Reading Desk and in All pages
   ([desktop/word_places_views.py](../../desktop/word_places_views.py)).
+  [shared/text_corrections.py](../../shared/text_corrections.py) leaves out of MiDRASH's transcriptions the pieces that
+  belong to another manuscript, where a text is read: `SearchEngine.searcher` is its `CorrectingSearcher`, and a reader of
+  the index's texts that goes round it shows and finds what was removed. The letter-level search blanks the same letters
+  ([shared/passage_search.py](../../shared/passage_search.py)), and `published_text` gives the text as published.
+  [shared/new_pages.py](../../shared/new_pages.py) adds the pages that only the newer readings have: `_load_browse_map` has
+  them, `base_browse_map` has the index's own, and such a page's text is its reading, with `reading['only']`. These readings
+  are named Dicta, not MiDRASH-Dicta (`reading['source']`, `new_readings.name_of`), and have a credit of their own.
+  [shared/reading_differences.py](../../shared/reading_differences.py) compares the automatic readings of a page
+  (MiDRASH-v0.8, MiDRASH-Dicta, and Kraken's from the same file) and says which words of the one on show no other
+  has: Browse marks them and shows each reading's word on a press
+  ([web/components/reading_differences.py](../../web/components/reading_differences.py) with
+  `web/static/js/reading_differences.js`; [desktop/reading_differences.py](../../desktop/reading_differences.py)).
   [shared/image_scale.py](../../shared/image_scale.py) says how many millimetres a page's photograph
   covers (FGP's measurements in `fjms_enrichment.db`, joined through `nli_crossref.db`), where they were
   found reliable; Browse draws a scale bar and measures with it
@@ -131,6 +143,12 @@ Curated pointers, not a listing.
   lines stand (FGP's measurements in `fjms_enrichment.db`, or the reader's own of their fragment, taken on the
   image), and [shared/same_book.py](../../shared/same_book.py) by their whole written area: the lab's marks, sorts and filter
   ([web/components/line_spacing.py](../../web/components/line_spacing.py)).
+  What is known of a manuscript (`shared/manuscript_info.py`) is Browse's Info pane, filled by
+  [web/pages/browse_info.py](../../web/pages/browse_info.py) and drawn by
+  [web/components/info_pane.py](../../web/components/info_pane.py) with `web/static/js/browse_panes.js`;
+  the desktop's is [desktop/info_pane.py](../../desktop/info_pane.py). A codex's table of contents is in both, from the
+  record NLI gives, and each work's own record from one request to NLI's public catalogue, made once the pane is
+  drawn ([shared/codex_contents.py](../../shared/codex_contents.py)).
   The Fragment Puzzle of both apps lays measured fragments at one scale
   ([shared/puzzle_true_size.py](../../shared/puzzle_true_size.py) has the sums;
   [web/components/puzzle_true_size.py](../../web/components/puzzle_true_size.py) with
@@ -190,11 +208,14 @@ Curated pointers, not a listing.
   (`follow_text_size`), never a `font-size` in a style string, which no level reaches. A drawn
   icon is sized to its button's text again at each level (`icons.set_icon`).
   Browse's controls are four lines over the text
-  ([desktop/browse_bars.py](../../desktop/browse_bars.py)): the manuscript's card, the page bar and
+  ([desktop/browse_bars.py](../../desktop/browse_bars.py)): the manuscript's card (two), the page bar and
   the head over the text; the image's bar is the image viewer's (`desktop/viewers.py`). Each control
-  is beside what it acts on, none in a menu, and a narrow line wraps whole groups; a new one takes the
-  flat role. Browse's address is three hidden fields that every way of opening a manuscript writes and
-  `browse_load` reads; what the reader types is in one box (`browse_bars.go`).
+  is beside what it acts on, none in a menu. A line with too little room shows some of its buttons as
+  their icons, in an order it is given, and only then wraps whole groups
+  ([desktop/bar_lines.py](../../desktop/bar_lines.py)); a new control takes the flat role. Browse's address is three hidden fields that every way of opening a manuscript writes and
+  `browse_load` reads; what the reader types is in one box (`browse_bars.go`). A typed shelfmark is looked up
+  in a thread, here and in the other boxes that take one
+  ([desktop/shelfmark_lookup.py](../../desktop/shelfmark_lookup.py)).
   The Search tab's controls are one card of the same parts
   ([desktop/search_bars.py](../../desktop/search_bars.py)): the mode list keeps its place in every
   mode, and what is on stands as chips ([desktop/search_chips.py](../../desktop/search_chips.py)).
@@ -312,6 +333,7 @@ Curated pointers, not a listing.
   window (`web/components/comment_dialog.py`): a comment, a question or a finding. What a correction changed:
   `shared/text_changes.py`, drawn by `web/components/changed_words.py`. The desktop:
   `desktop/community_tab.py` (the list and its rows), `community_panes.py` (one item, opened beside it),
+  `community_manuscript.py` (its manuscript: text, info or image),
   `community_parts.py`, `community_pictures.py`, `community_actions.py` (writes, off the UI thread),
   `community_refresh.py` (reads off the UI thread, and what was read last, for a start without a connection)
   and `community_share.py` (Comment or ask, and the form of a post). `desktop/corrections_ui.py` holds the

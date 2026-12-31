@@ -33,8 +33,8 @@ from desktop.puzzle_photos import Photographs, photo_of
 from desktop.puzzle_true_size import TrueSize, size_of
 from desktop.widgets.flow_layout import FlowWidget, flow_group
 from desktop.widgets.icons import set_row_icon
-from shared.library_images import places_now
-from shared.puzzle_model import count_on
+from shared.library_images import image_place, places_now
+from shared.puzzle_model import count_on, guide_shelfmark
 from shared.puzzle_true_size import within
 
 logger = get_logger(__name__)
@@ -103,6 +103,16 @@ def _found_again(frag, finder):
     from shared.puzzle_image_ids import refresh_fragment_ids
     changed = refresh_fragment_ids([replace(frag)], finder=finder)
     return changed[0].fl_id if changed else None
+
+
+def _chosen_folio(sys_id, images, image=None):
+    """The folio of *image* (from 1, as Browse numbers them: the shelf picker's choice) in the manuscript's
+    list, else its first."""
+    at = (image or 1) - 1
+    if at and images[0].get('external_provider') == 'cambridge':      # its list may have a cover, or another order
+        place = image_place(sys_id, image, [{**one, 'url': one.get('image_url', '')} for one in images], 'cambridge')
+        at = at if place is None else place
+    return images[at] if 0 <= at < len(images) else images[0]
 
 
 class PuzzleFragmentItem(QGraphicsPixmapItem):
@@ -1306,6 +1316,7 @@ class PuzzleCanvasWindow(QMainWindow):
         if item_key in self._fragment_items:
             existing = self._fragment_items[item_key]
             existing.setSelected(True)
+            self._shelf_landed(sys_id, self._canvas_gen)       # the shelf sent an image that is here already
             return
 
         # Dedup: already loading
@@ -1327,7 +1338,7 @@ class PuzzleCanvasWindow(QMainWindow):
         elif lib_code == 'Oxford':
             skip_bg = True
         elif shelfmark:
-            s = shelfmark.upper()
+            s = guide_shelfmark(sys_id, shelfmark)
             if s.startswith(('T-S', 'OR.', 'ADD.')):
                 threshold = 150.0
             elif s.startswith(('MS HEB.', 'MS. HEB.')):
@@ -1357,7 +1368,7 @@ class PuzzleCanvasWindow(QMainWindow):
 
         # Start image loader thread
         thr = puzzle_frag.bg_removal_threshold
-        is_cul = (lib_code == 'CUL') or (external_provider == 'cambridge') or (shelfmark and shelfmark.upper().startswith(('T-S', 'OR.', 'ADD.')))
+        is_cul = (lib_code == 'CUL') or (external_provider == 'cambridge') or guide_shelfmark(sys_id, shelfmark).startswith(('T-S', 'OR.', 'ADD.'))
         do_processed = (thr > 0) and not skip_bg
         self._start_image_load(item_key, puzzle_frag, threshold=thr, processed=do_processed,
                                is_cul=is_cul, image_url=image_url)
@@ -1554,7 +1565,16 @@ class PuzzleCanvasWindow(QMainWindow):
         from desktop.widgets.shelf_pick_button import corpus_pick
         picks = list(dict((e['sys_id'], e.get('shelfmark') or e['sys_id']) for e in entries
                           if corpus_pick(e)).items())
-        on_canvas = {key[0] for key in self._fragment_items}
+        chosen = {e['sys_id']: e['image'] for e in entries if e.get('image')}     # one image of it, by its number
+
+        def there(sid) -> bool:
+            """On the canvas already: any image of it, or the very one chosen (not known yet: it is asked for)."""
+            if sid not in chosen:
+                return any(key[0] == sid for key in self._fragment_items)
+            images = self._folio_lists.get(sid)
+            return bool(images) and (
+                sid, _chosen_folio(sid, images, chosen[sid]).get('label', '1r')) in self._fragment_items
+        on_canvas = {sid for sid, _shelf in picks if there(sid)}
         already = [sid for sid, _shelf in picks if sid in on_canvas]
         limit = self._shelf_limit()
         fits = limit.take([sid for sid, _shelf in picks if sid not in on_canvas])
@@ -1572,7 +1592,7 @@ class PuzzleCanvasWindow(QMainWindow):
         gen, now = self._canvas_gen, time.monotonic()
         for sid, shelf in send:
             self._shelf_waiting[sid] = (gen, store, service, now)
-            self._add_resolved_shelfmark(sid, shelf)
+            self._add_resolved_shelfmark(sid, shelf, **({'image': chosen[sid]} if sid in chosen else {}))
         left = [sid for sid, _shelf in picks if sid not in on_canvas and sid not in set(fits)]
         message = tr("Resolving images...")
         if left:                                   # the limit stopped them: say so
@@ -1651,8 +1671,8 @@ class PuzzleCanvasWindow(QMainWindow):
             return
         self.statusBar().showMessage(tr("Shelfmark not found"), 3000)
 
-    def _add_resolved_shelfmark(self, sys_id, text):
-        """Add the first folio of `sys_id` (typed or picked as `text`) to the canvas."""
+    def _add_resolved_shelfmark(self, sys_id, text, image=None):
+        """Add the first folio of `sys_id` (typed or picked as `text`), or the *image* chosen, to the canvas."""
         shelfmark, _ = self.app.meta_mgr.get_meta_for_id(sys_id)
         if not shelfmark or shelfmark == "Unknown":
             shelfmark = text
@@ -1660,8 +1680,7 @@ class PuzzleCanvasWindow(QMainWindow):
         # Check cached folio list. An external image keeps its address, provider and page, as
         # GenizahGUI.add_to_puzzle passes them (a folio without an FL id is loaded by them).
         if sys_id in self._folio_lists and self._folio_lists[sys_id]:
-            images = self._folio_lists[sys_id]
-            first = images[0]
+            first = _chosen_folio(sys_id, self._folio_lists[sys_id], image)
             self.add_fragment(sys_id, shelfmark, first.get('label', '1r'), first.get('fl_id', ''),
                               image_url=first.get('image_url', ''),
                               external_provider=first.get('external_provider', ''),
@@ -1669,11 +1688,11 @@ class PuzzleCanvasWindow(QMainWindow):
         else:
             # Async fl_id resolution via PuzzleMetaLoaderThread
             self.statusBar().showMessage(tr("Resolving images..."), 5000)
-            self._start_meta_resolve(sys_id, shelfmark)
+            self._start_meta_resolve(sys_id, shelfmark, image=image)
 
         self.shelfmark_input.clear()
 
-    def _start_meta_resolve(self, sys_id, shelfmark, x=None):
+    def _start_meta_resolve(self, sys_id, shelfmark, x=None, image=None):
         """Resolve a manuscript's folios in the background, then add its first
         folio -- to the canvas this was asked on. The result carries the
         canvas generation, so if New or opening a join replaced the canvas
@@ -1681,10 +1700,10 @@ class PuzzleCanvasWindow(QMainWindow):
         adds a fragment is started (GenizahGUI.add_to_puzzle calls it too).
         ``x``, when given, is the place already taken for the fragment, so
         that fragments asked for together keep their order whatever order
-        their lookups finish in (start_new_with)."""
+        their lookups finish in (start_new_with). ``image``: see ``_chosen_folio``."""
         gen = self._canvas_gen
         thread = PuzzleMetaLoaderThread(self.app.meta_mgr, sys_id, shelfmark)
-        thread.meta_ready.connect(partial(self._on_meta_resolved, gen, x=x))
+        thread.meta_ready.connect(partial(self._on_meta_resolved, gen, x=x, image=image))
         thread.meta_failed.connect(partial(self._on_meta_failed, gen))
         self._meta_threads.append(thread)
         thread.start()
@@ -1769,7 +1788,7 @@ class PuzzleCanvasWindow(QMainWindow):
         # Try by document_id first, then by shelfmark
         connected = joins_mgr.get_connected_fragments_by_id(pf.sys_id)
         if not connected or connected.get('total_fragments', 0) <= 1:
-            connected = joins_mgr.get_connected_fragments(shelfmark)
+            connected = joins_mgr.get_connected_fragments(shelfmark, pf.sys_id)
 
         if not connected or connected.get('total_fragments', 0) <= 1:
             self.statusBar().showMessage(tr("No joins found for {}").format(shelfmark), 3000)
@@ -1842,7 +1861,7 @@ class PuzzleCanvasWindow(QMainWindow):
         btn_close.clicked.connect(dlg.close)
         dlg.show()
 
-    def _on_meta_resolved(self, gen, sys_id, shelfmark, images_nli, x=None):
+    def _on_meta_resolved(self, gen, sys_id, shelfmark, images_nli, x=None, image=None):
         """Callback from PuzzleMetaLoaderThread -- cache folio list and add first folio (at
         ``x``, the place taken for it when it was asked for, if one was)."""
         if sip.isdeleted(self):
@@ -1852,7 +1871,7 @@ class PuzzleCanvasWindow(QMainWindow):
             return
         self._folio_lists[sys_id] = images_nli
         self.true_size.lists_came()
-        first = images_nli[0]
+        first = _chosen_folio(sys_id, images_nli, image)
         self.add_fragment(sys_id, shelfmark, first.get('label', '1r'), first.get('fl_id', ''),
                           image_url=first.get('image_url', ''),
                           external_provider=first.get('external_provider', ''),
@@ -2149,7 +2168,7 @@ class PuzzleCanvasWindow(QMainWindow):
         if getattr(pf, 'external_provider', '') == 'cambridge':
             return True
         if pf.shelfmark:
-            s = pf.shelfmark.upper()
+            s = guide_shelfmark(pf.sys_id, pf.shelfmark)
             if s.startswith(('T-S', 'OR.', 'ADD.')):
                 return True
         return False

@@ -182,7 +182,7 @@ def test_the_divider_stays_where_it_is_when_the_view_changes():
     APP.processEvents()
     host = SimpleNamespace(browse_splitter=splitter, browse_viewer=viewer, browse_lists_panel=panel,
                            browse_text=text, _browse_rd_image_scroll=None, btn_b_toggle_img=QPushButton(),
-                           _browse_image_toggle=SimpleNamespace(stand_in=lambda pane=None: None))
+                           _browse_desk_images=SimpleNamespace(beside=lambda pane=None: None))
     pane = rdi.ReadingDeskImagePane(puzzle_options={'own_lookup': lambda ids: [_own('a'), _own('b')],
                                                     'client_factory': lambda: None})
     gui._browse_rd_place_image_pane(host, pane)
@@ -234,7 +234,7 @@ def _browse(toggle_on=True, sys_id='990001'):
         btn_b_toggle_img=toggle, current_browse_sid=sys_id, browse_reading_desk_active=False,
         _browse_rd_image_scroll=None, _rd_text_sync_handler=None, _rd_image_sync_handler=None,
         _rd_sync_image_bar=None, _browse_rd_enrich_threads={},
-        _browse_image_toggle=SimpleNamespace(stand_in=lambda pane=None: None))
+        _browse_desk_images=SimpleNamespace(beside=lambda pane=None: None))
     for name in ('toggle_browse_image', '_browse_show_image_side', '_set_browse_image_pane_visible',
                  '_browse_rd_disconnect_sync'):
         setattr(host, name, (lambda n: lambda *a: getattr(gui, n)(host, *a))(name))
@@ -289,6 +289,7 @@ def test_a_redraw_keeps_the_desks_images_hidden():
     host._browse_rd_image_lists = lambda: lists
     host._browse_rd_is_document = lambda: False
     host._browse_rd_setup_sync_scroll = lambda: None
+    host.meta_mgr = SimpleNamespace(nli_cache={})
     gui._browse_rd_render_images(host, False)  # as an image list arriving redraws it
     APP.processEvents()
     assert not pane.isVisible() and not host.browse_viewer.isVisible()
@@ -384,10 +385,13 @@ def test_all_images_fetches_none_twice_while_the_desk_is_still_laid_out():
     pane.resize(420, 200)
     pane.show()
     _wait(lambda: pane._stack_viewers)
+    before = len(pane._stack_viewers)
     pane.resize(420, 1400)
-    _wait(lambda: not pane._still.isActive() and len(pane._loaders) > len(pane._stack_viewers))
+    _wait(lambda: not pane._still.isActive() and len(pane._stack_viewers) > before
+          and len(pane._thumbs_going) == rdi.THUMB_LOADS_AT_ONCE)
+    # A thumbnail's load on its way may be of an image that has come into sight since: it serves both.
     urls = [loader.url for loader in pane._loaders]
-    assert len(urls) == len(set(urls)) == len(pane._stack_viewers) + rdi.THUMB_LOADS_AT_ONCE
+    assert len(urls) == len(set(urls)) == len({*pane._stack_viewers, *pane._thumbs_going})
     pane.shutdown()
     pane.hide()
 
@@ -435,7 +439,8 @@ def test_all_images_fetches_what_is_in_sight_and_the_rest_as_it_is_reached():
     assert len(pane._loaders) == len(first) + rdi.THUMB_LOADS_AT_ONCE + 1
     # The bar at its end: the last are fetched, and not those passed over on the way.
     bar = pane.stack_scroll_bar()
-    _wait(lambda: not pane._still.isActive())
+    # The empty rooms take the height of those that have an image, and the bar's end moves with them.
+    _wait(lambda: not pane._still.isActive() and len({slot.height() for slot in pane._slots.values()}) == 1)
     was, high = len(pane._waiting), bar.maximum()
     bar.setValue(high)
     _wait(lambda: '9900012:1' in fetched())
@@ -770,6 +775,7 @@ def _host(state, lists, view):
         browse_rd_count_label=QLabel(), browse_text=QTextEdit(), _browse_rd_document=None,
         _rd_text_sync_handler=None, _rd_image_sync_handler=None, _rd_sync_image_bar=None,
         _browse_rd_syncing=False, _browse_rd_image_scroll=None, palette=APP.palette,
+        meta_mgr=SimpleNamespace(nli_cache={}),
     )
     host._browse_rd_image_lists = lambda: lists
     host._browse_rd_is_document = lambda: False
@@ -943,11 +949,8 @@ def test_the_browsed_pages_late_updates_leave_the_desk_alone():
     host.corrections_client = object()  # never reached
     gui._check_document_community_status(host)
     host._update_browse_pgp_button = lambda doc: None
-    host._build_pgp_extended_info_html = lambda doc, sys_id=None: ''
+    host.browse_info = SimpleNamespace(pane=SimpleNamespace(add=lambda *_a, **_k: None))
     host._update_joins_dropdown = lambda: None
-    host.txt_b_extended_info = QTextEdit()
-    host.btn_b_ext_info = QPushButton()
-    host._browse_enriched_html = ''
     gui._on_browse_pgp_loaded(host, '990001', [{'id': 9, 'doc_relation': 'Edition', 'content': 'other page'}], {})
     assert ([combo.itemText(i) for i in range(combo.count())], host.browse_text.toPlainText()) == before
 

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 from nicegui import ui
 
@@ -66,7 +66,6 @@ def _run(counts, driver, seconds=0.0, volume_suffix=1, asked=None, external=None
             patch('shared.nli_crossref_service.get_nli_crossref_service', return_value=crossref), \
             patch('web.page_count.manuscript_image_count', side_effect=count), \
             patch('web.page_count.PAGE_COUNT_WAIT_S', 0.05), \
-            patch.object(browse, 'load_connected_fragments_into', AsyncMock()), \
             patch.object(browse.GlobalAuthState, 'is_logged_in', return_value=False):
         _run_home_smoke(driver, lang='en')
 

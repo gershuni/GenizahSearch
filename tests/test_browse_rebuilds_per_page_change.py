@@ -24,7 +24,6 @@ import asyncio
 import itertools
 import threading
 from pathlib import Path
-from unittest.mock import AsyncMock
 
 import pytest
 from nicegui import core, events, ui
@@ -105,7 +104,6 @@ def page(monkeypatch):
     monkeypatch.setattr(browse, 'get_service', lambda: _Service())
     monkeypatch.setattr(browse, 'BrowsePageRefs', _Refs)
     monkeypatch.setattr(browse, 'BrowseState', _State)
-    monkeypatch.setattr(browse, 'load_connected_fragments_into', AsyncMock())
     monkeypatch.setattr(Element, 'clear', counting_clear)
     monkeypatch.setattr(components, 'create_version_selector', counting_selector)
     # One PGP edition, so Phase B has a source and the version selector is built.

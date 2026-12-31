@@ -128,7 +128,7 @@ def test_the_bar_takes_the_place_of_the_card_and_the_page_bar_until_the_desk_is_
     _turns()
     assert w.browse_rd_bar.isVisible() and not any(part.isVisible() for part in parts)
     # Find, the letters' size and the line numbers stay over the text
-    assert w.browse_find_input.isVisible() and w.btn_b_text_larger.isVisible() and w.btn_b_line_numbers.isVisible()
+    assert w.browse_finder.isVisible() and w.btn_b_text_larger.isVisible() and w.btn_b_line_numbers.isVisible()
     assert w.browse_rd_shelf_input.text() == ""             # nothing of the reader's is in the way
     w.btn_rd_back.click()
     _turns()
@@ -265,7 +265,7 @@ def test_hiding_the_desks_images_leaves_the_way_to_show_them(desk):
     w = desk
     w.btn_b_desk.click()
     _turns()
-    pane, show = w._browse_rd_image_scroll, w.btn_b_toggle_img
+    pane, show = w._browse_rd_image_scroll, w._browse_desk_images.show
     assert pane.isVisible() and show.isHidden()             # Hide Image is in the images' own line
     pane.hide_button.click()
     _turns()
@@ -273,6 +273,10 @@ def test_hiding_the_desks_images_leaves_the_way_to_show_them(desk):
     show.click()
     _turns()
     assert pane.isVisible() and show.isHidden()
+    pane.hide_button.click()
+    w.btn_rd_back.click()                                   # Browse's image has a button of its own
+    _turns()
+    assert show.isHidden() and w.browse_viewer.isVisible() and w.btn_b_toggle_img.isVisible()
 
 
 @pytest.mark.parametrize("on_desk", [True, False])

@@ -65,6 +65,8 @@ from shared.supabase_provider import SUPABASE_URL, SUPABASE_ANON_KEY
 # (SupabaseCorrectionsClient.create_correction) BEFORE the
 # client.table('corrections').insert call. UI hide on web + desktop is
 # defense-in-depth; this is the load-bearing gate.
+from shared.same_manuscript import of_manuscript
+from shared.shown_shelfmark import joins_as_shown
 from shared.synthetic_sys_id import is_synthetic_sys_id
 from shared.atomic_io import read_bytes, write_bytes_atomic
 
@@ -1003,7 +1005,7 @@ class SupabaseCorrectionsClient:
             return []
 
         try:
-            query = client.table('corrections').select('*').eq('sys_id', document_id)
+            query = of_manuscript(client.table('corrections').select('*'), document_id)
 
             if not include_drafts:
                 query = query.neq('status', 'draft')
@@ -1104,7 +1106,7 @@ class SupabaseCorrectionsClient:
 
         try:
             offset = (page - 1) * page_size
-            query = client.table('comments').select('*').eq('sys_id', document_id).eq(
+            query = of_manuscript(client.table('comments').select('*'), document_id).eq(
                 'is_public', True
             )
             if ie_id:
@@ -1215,7 +1217,7 @@ class SupabaseCorrectionsClient:
             fragments = set([shelfmark])
             joins = []
 
-            for join_data in response.data:
+            for join_data in joins_as_shown(response.data):
                 joins.append(self._parse_join(join_data))
                 fragments.add(join_data.get('fragment_a_shelfmark', ''))
                 fragments.add(join_data.get('fragment_b_shelfmark', ''))
@@ -1268,7 +1270,7 @@ class SupabaseCorrectionsClient:
             fragments = set()
             joins = []
 
-            for join_data in response.data:
+            for join_data in joins_as_shown(response.data):
                 joins.append(self._parse_join(join_data))
                 fragments.add(join_data.get('fragment_a_shelfmark', ''))
                 fragments.add(join_data.get('fragment_b_shelfmark', ''))
@@ -1530,8 +1532,8 @@ class SupabaseCorrectionsClient:
             return {}
 
         try:
-            corrections = client.table('corrections').select('id', count='exact').eq('sys_id', document_id).execute()
-            comments = client.table('comments').select('id', count='exact').eq('sys_id', document_id).execute()
+            corrections = of_manuscript(client.table('corrections').select('id', count='exact'), document_id).execute()
+            comments = of_manuscript(client.table('comments').select('id', count='exact'), document_id).execute()
 
             return {
                 'corrections_count': corrections.count or 0,

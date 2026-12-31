@@ -60,6 +60,13 @@ def viewer(monkeypatch):
     monkeypatch.setattr(rd.QDesktopServices, "openUrl", staticmethod(lambda u: opened.append(u.toString())))
     monkeypatch.setattr(rd.QMessageBox, "information", staticmethod(lambda *a, **k: None))
     dlg._opened = opened
+
+    def choose(button, text):
+        """A line of a button's menu, chosen as a reader does."""
+        from genizah_core import tr
+        button.menu().aboutToShow.emit()
+        next(a for a in button.menu().actions() if a.text() == tr(text)).trigger()
+    dlg._choose = choose
     yield dlg
     dlg.deleteLater()
 
@@ -68,16 +75,18 @@ def viewer(monkeypatch):
 def test_viewer_opens_and_copies_the_page_on_screen(viewer):
     from PyQt6.QtWidgets import QApplication
     viewer.current_sys_id, viewer.current_p_num, viewer.current_volume_ie = SID, 66, None
-    viewer.btn_rd_open_web.click()
+    viewer._choose(viewer.btn_rd_open_in, "Dicta Genizah website")
     assert viewer._opened == [f"{GENIZAHSEARCH_URL}/browse?sys_id={SID}&page=66"]
-    viewer.btn_rd_copy_web.click()
+    viewer._choose(viewer.btn_rd_copy, "Link to this page")
     assert QApplication.clipboard().text() == f"{GENIZAHSEARCH_URL}/browse?sys_id={SID}&page=66"
 
 
 @pytest.mark.gui
 def test_viewer_opens_nothing_for_a_my_library_document(viewer):
     viewer.current_sys_id, viewer.current_p_num = LOCAL, 1
-    viewer.btn_rd_open_web.click()
+    viewer._another_manuscript()
+    assert viewer.btn_rd_open_in.isHidden() and viewer.btn_rd_copy.isHidden()
+    viewer._rd_open_on_web()
     assert viewer._opened == []
 
 
@@ -160,15 +169,18 @@ def test_main_window_floor_never_exceeds_the_screen():
 
 @pytest.mark.gui
 def test_compact_mode_keeps_both_website_actions(viewer):
-    """Compact mode hides the header, which holds both buttons."""
+    """Compact mode hides the card, which holds both menus: they move to the one bar left."""
     from PyQt6.QtWidgets import QApplication
     viewer.current_sys_id, viewer.current_p_num, viewer.current_volume_ie = SID, 3, None
     viewer._toggle_compact_mode(True)
-    assert viewer.compact_bar.isVisibleTo(viewer) and not viewer.header_widget.isVisibleTo(viewer)
-    viewer.btn_compact_open_web.click()
+    assert viewer.page_bar.isVisibleTo(viewer) and not viewer.header_widget.isVisibleTo(viewer)
+    assert viewer.btn_rd_open_in.isVisibleTo(viewer) and viewer.btn_rd_copy.isVisibleTo(viewer)
+    viewer._choose(viewer.btn_rd_open_in, "Dicta Genizah website")
     assert viewer._opened == [f"{GENIZAHSEARCH_URL}/browse?sys_id={SID}&page=3"]
-    viewer.btn_compact_copy_web.click()
+    viewer._choose(viewer.btn_rd_copy, "Link to this page")
     assert QApplication.clipboard().text().endswith(f"sys_id={SID}&page=3")
+    viewer._toggle_compact_mode(False)                    # and back to the card
+    assert viewer.header_widget.isAncestorOf(viewer.btn_rd_copy) and not viewer.header_widget.isHidden()
 
 
 def test_main_window_floor_on_a_tiny_screen_is_the_screen():

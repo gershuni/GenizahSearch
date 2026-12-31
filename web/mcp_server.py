@@ -510,7 +510,7 @@ def how_to_cite(page: dict, retrieved_on: str) -> dict:
     snippet is the indexed automatic transcription and credits MiDRASH even when
     the page also carries PGP metadata; ``none`` credits no transcription.
     """
-    from shared.transcription_credits import page_citation
+    from shared.transcription_credits import page_citation, shown_info
     source = page.get('text_source')
     pgp = (page.get('metadata') or {}).get('pgp') or {}
     credit = (page.get('edition') or {}).get('credit') or {}
@@ -525,7 +525,9 @@ def how_to_cite(page: dict, retrieved_on: str) -> dict:
     elif source == 'none':
         version_info, shown = None, False
     else:  # 'snippet', and anything unrecognised: the automatic transcription
-        version_info, shown = None, True
+        other = page.get('automatic_text') or {}
+        version_info, shown = {'source': other['name'], 'added': other['added']} if other else None, True
+        version_info = shown_info(version_info, (page.get('locator') or {}).get('uid'))
     locator = page.get('locator') or {}
     shelfmark = page.get('shelfmark') or (f"ID: {locator['sys_id']}" if locator.get('sys_id') else None)
     language = (page.get('edition') or {}).get('language')

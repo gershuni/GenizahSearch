@@ -172,6 +172,11 @@ class Through(QObject):
         """One no longer ticked, of the list *of* that it was ticked in."""
         return cls(listed, [row], 0, 1, tr("{n} of {total} shelfmarks"), of[0], named=of)
 
+    def again(self):
+        """The same, for a viewer opened anew: this one goes with the viewer it is on."""
+        return type(self)(self._listed, self.rows, self._first, self._total, self._of, self._name, page=self._page,
+                          named=self._named)
+
     def open(self, sys_id: str) -> None:
         at = next((i for i, row in enumerate(self.rows) if row["sys_id"] == sys_id), None)
         if at is not None:

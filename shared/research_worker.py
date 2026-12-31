@@ -156,8 +156,14 @@ def preload():
     try:
         from shared.metadata_manager import MetadataManager
         import shared.lab_engine  # noqa: F401 -- imported for run_query
-        import shared.search_engine  # noqa: F401
+        import shared.local_indexer  # noqa: F401 -- LabEngine imports it as it opens
         import shared.variants  # noqa: F401
+        from shared.search_engine import _shared_chars_re
+        from shared.search_regex import _word_predicates
+
+        # Found once in a process, over all of Unicode, by the first pattern compiled.
+        _shared_chars_re()
+        _word_predicates()
 
         # Started only by the web app (web/research_jobs.py): its library fetches
         # check every redirect hop, as the web's own MetadataManager does.

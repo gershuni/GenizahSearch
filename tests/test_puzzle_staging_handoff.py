@@ -75,8 +75,8 @@ def test_a_fragment_looked_up_for_a_canvas_since_replaced_is_not_added(monkeypat
 
     from web.pages import puzzle
 
-    async def _folios(_func, _sys_id):
-        return [{'fl_id': 'FL1', 'label': '1r'}]
+    async def _folios(_func, _sys_id, _volume, page):
+        return [{'fl_id': 'FL1', 'label': '1r'}], page
 
     scripts = []
     monkeypatch.setattr(puzzle.run, 'io_bound', _folios)
@@ -91,6 +91,24 @@ def test_a_fragment_looked_up_for_a_canvas_since_replaced_is_not_added(monkeypat
     assert len(pending) == added
 
 
+@pytest.mark.parametrize('page, taken', [(-1, 'FL1'), (0, 'FL1'), (2, 'FL3'), (7, 'FL1')])
+def test_the_image_the_shelf_picker_names_is_the_one_added(monkeypatch, page, taken):
+    import asyncio
+
+    from web.pages import puzzle
+
+    async def _folios(_func, _sys_id, _volume, page):
+        return [{'fl_id': f'FL{n}', 'label': str(n)} for n in (1, 2, 3)], page
+
+    scripts = []
+    monkeypatch.setattr(puzzle.run, 'io_bound', _folios)
+    monkeypatch.setattr(puzzle.ui, 'run_javascript', scripts.append)
+    monkeypatch.setattr(puzzle.state, 'meta_mgr', None)
+    asyncio.run(puzzle._add_fragment_by_sys_id('990001', 'ENA 1', {}, {}, None, page=page))
+    [added] = [s for s in scripts if 'addFragment(' in s]
+    assert taken in added
+
+
 def test_the_whole_join_is_tied_to_the_canvas_it_was_opened_for():
     """The call site: every fragment of the handoff is added with the canvas check."""
     source = (ROOT / 'web' / 'pages' / 'puzzle.py').read_text(encoding='utf-8')
@@ -100,8 +118,9 @@ def test_the_whole_join_is_tied_to_the_canvas_it_was_opened_for():
     calls = [node for node in ast.walk(bulk) if isinstance(node, ast.Call)
              and getattr(node.func, 'id', '') == '_add_fragment_by_sys_id']
     assert len(calls) == 1
-    # and with the canvas's room, asked once the fragment's key is known (a key already there is free)
-    assert [kw.arg for kw in calls[0].keywords] == ['still_wanted', 'room_for']
+    # and with the canvas's room, asked once the fragment's key is known (a key already there is free), and the
+    # image the shelf picker names
+    assert [kw.arg for kw in calls[0].keywords] == ['still_wanted', 'room_for', 'pair', 'page']
 
 
 def test_every_add_that_waits_for_a_folio_lookup_is_tied_to_its_canvas():

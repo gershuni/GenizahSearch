@@ -481,7 +481,7 @@ class TranslationService:
             return {}
 
     def get_fjms_translations_by_text(
-        self, field_name: str, alma_ids: List[str]
+        self, field_name: str, alma_ids: List[str], direction: Optional[str] = None
     ) -> Dict[str, Dict[str, tuple]]:
         """Batch lookup of FJMS translations keyed by alma_id and original_text.
 
@@ -491,6 +491,8 @@ class TranslationService:
         Args:
             field_name: Field name filter (e.g., 'TextualFrame', 'Title').
             alma_ids: List of AlmaId strings.
+            direction: 'he2en' or 'en2he' alone. A text in two languages may have
+                a translation into each; without this only one of them is given.
 
         Returns:
             Dict of {alma_id: {original_text: (translated_text, direction)}}.
@@ -507,12 +509,12 @@ class TranslationService:
             ).fetchall()
             result: Dict[str, Dict[str, tuple]] = {}
             for row in rows:
-                aid, orig, trans, direction = row
-                if not trans:
+                aid, orig, trans, way = row
+                if not trans or (direction and way != direction):
                     continue
                 if aid not in result:
                     result[aid] = {}
-                result[aid][orig.strip()] = (trans.strip(), direction)
+                result[aid][orig.strip()] = (trans.strip(), way)
             return result
         except Exception as e:
             logger.warning("Error in FJMS text-based batch lookup: %s", e)

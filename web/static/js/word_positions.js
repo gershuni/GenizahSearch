@@ -4,8 +4,8 @@
  * A pointer over a word marks its place on the image; over the image, the word in the text. Nothing is
  * added to the text or to the image: the word is marked with a CSS highlight over a Range, the place with
  * what is laid over the image and takes its own transform (manuscript_viewer.js moves it): a light band along
- * the line, a thin border, and the word enlarged, there or in a corner. The reader chooses (setLook); the
- * desktop draws the same (desktop/word_place_mark.py).
+ * the line, the word in the yellow it has in the text, and the word enlarged, there or in a corner. The
+ * reader chooses (setLook); the desktop draws the same (desktop/word_place_mark.py).
  *
  * Fail closed: the text on the page must have the payload's lines, and the image that loaded must be the
  * page's, from a provider the payload has places for, in the proportions they were made for. The viewer
@@ -263,7 +263,7 @@
   var S = { payload: null, on: true, marks: [], lines: [], nodes: null, text: null, img: null, layers: [],
             active: [], cursor: -1, wait: null, watchText: null, watchImage: null, sizes: null, peeking: null,
             unsure: true, seen: null, settling: null, where: BROWSE,
-            look: { enlarge: 'no', zoom: 2.5, line: true }, lens: null, drawnAt: '' };
+            look: { enlarge: 'no', zoom: 2.5, line: true }, held: null, lens: null, drawnAt: '' };
 
   function textLines(root) {
     var lines = [], nodes = new Map();
@@ -298,8 +298,10 @@
     S.lines = got.lines; S.nodes = got.nodes;
   }
 
-  function rangeOf(mark) {
-    var line = S.lines[mark.line];
+  function rangeOf(mark) { return rangeIn(S.lines, mark); }
+
+  function rangeIn(lines, mark) {
+    var line = lines[mark.line];
     if (!line) return null;
     function spot(offset, end) {
       for (var i = line.parts.length - 1; i >= 0; i--) {
@@ -320,7 +322,9 @@
   // The mark under the pointer; NONE on a word without a place; GAP between words, where the last one
   // stays marked.
   var NONE = -1, GAP = -2;
-  function markAtText(x, y) {
+  function markAtText(x, y) { return markIn(S, S.marks, x, y); }
+
+  function markIn(text, marks, x, y) {          // *text*: as textLines gives it
     var node, offset;
     if (document.caretPositionFromPoint) {
       var c = document.caretPositionFromPoint(x, y);
@@ -329,12 +333,12 @@
       var r = document.caretRangeFromPoint(x, y);
       if (r) { node = r.startContainer; offset = r.startOffset; }
     }
-    var at = S.nodes && node ? S.nodes.get(node) : null;
+    var at = text.nodes && node ? text.nodes.get(node) : null;
     if (!at) return GAP;
-    for (var i = 0; i < S.marks.length; i++) {
-      var m = S.marks[i];
+    for (var i = 0; i < marks.length; i++) {
+      var m = marks[i];
       if (m.line !== at.line || at.at + offset < m.s || at.at + offset > m.e) continue;
-      var range = rangeOf(m);
+      var range = rangeIn(text.lines, m);
       if (range && [].some.call(range.getClientRects(), function (q) { return has(q, x, y); })) return i;
     }
     return /\S/.test(node.data.slice(Math.max(0, offset - 1), offset + 1)) ? NONE : GAP;
@@ -379,6 +383,7 @@
       places.of = src;
       var way = wayUp(places.marks, img);
       places.right = way > 0 ? places.marks : way ? turnedRound(places.marks) : [];
+      if (way < 0) places.right.forEach(function (m) { m.turned = true; });
     }
     return places.right;
   }
@@ -424,7 +429,7 @@
       places = provider && Object.prototype.hasOwnProperty.call(p.images, provider) ? p.images[provider] : null;
       if (places && aspectAgrees(places.aspect, img.naturalWidth, img.naturalHeight)) S.marks = upright(places, img);
     }
-    if (S.marks !== was) mark([]);
+    if (S.marks !== was) mark([], true);
     layOver();
     // While an image settles nothing is marked, and the switch stays as it is.
     if (!S.unsure) document.documentElement.toggleAttribute('data-word-places', !!(S.marks.length && S.nodes));
@@ -489,7 +494,8 @@
 
   // The marked words on the image, as the reader chose.
   function draw() {
-    var drawn = {}, enlarged = measuring() ? 'no' : S.look.enlarge;
+    var drawn = {}, held = S.held && same(S.active, found(S.held));
+    var enlarged = measuring() ? 'no' : held ? 'corner' : S.look.enlarge;
     S.layers.forEach(function (svg) { svg.replaceChildren(); });
     dropLens();
     if (!S.active.length || !S.layers.length || !S.img.offsetWidth) return;      // a phone's other tab: no size
@@ -501,7 +507,7 @@
       if (S.look.line) shape(0, m.word ? bandOf(m) : pathOf(m.p), 'is-band');
       if (enlarged === 'word' && !S.lens && enlarge(m)) return;
       shape(1, pathOf(m.p), m.word ? 'is-word' : 'is-line');
-      if (enlarged === 'corner' && !S.lens) corner(m);
+      if (enlarged === 'corner' && !S.lens) corner(m, held ? along(m, S.held) : null);
     });
   }
 
@@ -551,13 +557,14 @@
   }
 
   // The word and what is round it, enlarged, in the top corner of the image's window it is not in.
-  function corner(m) {
+  // *across*: which part of the place stands in its middle (``along``).
+  function corner(m, across) {
     var host = S.img.closest(S.where.frame), pic = pictureBox(), t = turnAndScale(), b = box(m);
     var W = S.img.naturalWidth, H = S.img.naturalHeight, zoom = t.scale * S.look.zoom;
     var wide = (b[2] - b[0]) / UNIT * pic.width * zoom, high = (b[3] - b[1]) / UNIT * pic.height * zoom;
     var width = Math.min(Math.max(300, wide + 60), 0.6 * host.clientWidth);
     var height = Math.min(Math.max(110, high * 2.2), 0.4 * host.clientHeight);
-    var u = (b[0] + b[2]) / 2 / UNIT, v = (b[1] + b[3]) / 2 / UNIT, sharp = window.devicePixelRatio || 1;
+    var u = (b[0] + (b[2] - b[0]) * (across === null ? 0.5 : across)) / UNIT, v = (b[1] + b[3]) / 2 / UNIT, sharp = window.devicePixelRatio || 1;
     var at = fromFraction(u, v, centreOnScreen(), pic.width, pic.height, t.rotation, t.scale), frame = host.getBoundingClientRect();
     var el = canvas('is-corner', width, height, sharp), pen = el.getContext('2d'), k = zoom * pic.width / W;
     pen.fillStyle = '#222'; pen.fillRect(0, 0, el.width, el.height);
@@ -568,26 +575,51 @@
     pen.scale(k, k);
     pen.translate(-u * W, -v * H);
     pen.drawImage(S.img, 0, 0);
-    outline(pen, m, 1.75 / k);
+    light(pen, m);
     el.style.top = '10px';
     el.style[at[0] - frame.left > frame.width / 2 ? 'left' : 'right'] = '10px';
     host.appendChild(el);
   }
 
-  function outline(pen, m, width) {
+  // The word in yellow, as in the text; its line, where only that is known, in a paler one (_STYLE's own).
+  function light(pen, m) {
     pen.beginPath();
     rounded(m.p, S.img.naturalWidth, S.img.naturalHeight).forEach(function (c, i) {
       pen[i ? 'lineTo' : 'moveTo'](c[0][0], c[0][1]);
       pen.quadraticCurveTo(c[1][0], c[1][1], c[2][0], c[2][1]);
     });
     pen.closePath();
-    pen.lineWidth = width; pen.strokeStyle = '#c4007a';
-    if (!m.word) pen.setLineDash([3 * width, 2 * width]);
-    pen.stroke();
+    pen.globalCompositeOperation = 'multiply'; pen.fillStyle = m.word ? '#ffd84d' : '#ffefb0';
+    pen.fill();
   }
 
-  function mark(list) {
-    if (list.length === S.active.length && list.every(function (v, i) { return v === S.active[i]; })) return;
+  function same(a, b) { return a.length === b.length && a.every(function (v, i) { return v === b[i]; }); }
+
+  // The marks of a piece of the text; for a space, those of the words beside it. The line's where only its place
+  // is known.
+  function found(at) {
+    var line = S.marks.map(function (_, i) { return i; }).filter(function (i) { return S.marks[i].line === at.line; });
+    var its = line.filter(function (i) { return S.marks[i].s < at.e && S.marks[i].e > at.s; });
+    if (its.length) return its;
+    return [line.filter(function (i) { return S.marks[i].e <= at.s; }).pop(), line.filter(function (i) { return S.marks[i].s >= at.e; })[0]]
+      .filter(function (i) { return i !== undefined; });
+  }
+
+  // How far across its line's place, from the left, a piece of the text stands by its letters' count: near
+  // enough to look there. null for a word that has a place of its own.
+  function along(m, at) {
+    var b = box(m);
+    if (m.word || !S.img || (b[2] - b[0]) * S.img.naturalWidth < 3 * (b[3] - b[1]) * S.img.naturalHeight) return null;
+    var before = Math.min(1, (at.s + at.e) / 2 / lengthOf(m));
+    return m.turned ? before : 1 - before;
+  }
+
+  function lengthOf(m) { return Math.max(1, m.e, (S.payload.lines || [])[m.line] || 0); }      // of its line of text
+
+  // With none to mark, the word held (``hold``) is marked. *anew*: the text or the image was drawn again.
+  function mark(list, anew) {
+    if (!list.length && S.held && ready()) list = found(S.held);
+    if (same(list, S.active) && !(anew && list.length)) return;
     S.active = list;
     draw();
     var ranges = list.map(function (i) { return S.marks[i] && rangeOf(S.marks[i]); }).filter(Boolean);
@@ -625,6 +657,49 @@
     return rect.width > 0 && rect.bottom > 60 && rect.top < window.innerHeight - 20;
   }
 
+  // The part *cw* by *ch* of the image round (*cx*, *cy*), turned as the image is, *k* times its size: the canvas
+  // and its pen, which draws in the image's own pixels.
+  function picture(cx, cy, cw, ch, k) {
+    var canvas = document.createElement('canvas'), pen = canvas.getContext('2d');
+    var turn = ((turnAndScale().rotation % 360) + 360) % 360, sideways = turn === 90 || turn === 270;
+    canvas.width = (sideways ? ch : cw) * k; canvas.height = (sideways ? cw : ch) * k;
+    pen.translate(canvas.width / 2, canvas.height / 2);
+    if (turn % 90 === 0) pen.rotate(turn * Math.PI / 180);
+    pen.scale(k, k);
+    pen.drawImage(S.img, cx - cw / 2, cy - ch / 2, cw, ch, -cw / 2, -ch / 2, cw, ch);
+    pen.translate(-cx, -cy);
+    return { canvas: canvas, pen: pen };
+  }
+
+  // The box round *marks* in the image's own pixels.
+  function boxOf(marks) {
+    var xs = [], ys = [], W = S.img.naturalWidth / UNIT, H = S.img.naturalHeight / UNIT;
+    marks.forEach(function (m) { m.p.forEach(function (v, k) { if (k % 2) ys.push(v * H); else xs.push(v * W); }); });
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 };
+  }
+
+  // A piece of the text (``found``) cut from the image, at most *high* by *most* pixels on the page. null while the
+  // image has no places.
+  function cut(at, high, most) {
+    if (!S.img || !S.marks.length) return null;
+    var list = found(at).map(function (i) { return S.marks[i]; });
+    if (!list.length) return null;
+    var b = boxOf(list), m = list[0], across = along(m, at);
+    if (m.s >= at.e || m.e <= at.s) b.w += 4 * b.h;         // beside the words with a place: the room round them too
+    if (across !== null) {                          // of a whole line, the part where the word should be, large enough to read
+      b.x += (across - 0.5) * b.w;
+      b.w = Math.min(b.w, b.w * (at.e - at.s) / lengthOf(m) + 2 * b.h, 1.7 * b.h * most / high - 0.7 * b.h);
+    }
+    var pad = 0.35 * Math.min(b.w, b.h), turn = Math.abs(turnAndScale().rotation % 180) === 90;
+    var cw = b.w + 2 * pad, ch = b.h + 2 * pad, dots = window.devicePixelRatio || 1;
+    var k = Math.min(high / (turn ? cw : ch), most / (turn ? ch : cw)), out = picture(b.x, b.y, cw, ch, k * dots).canvas;
+    out.style.width = out.width / dots + 'px'; out.style.height = out.height / dots + 'px';
+    out.setAttribute('role', 'img');
+    out.setAttribute('aria-label', S.payload.peek);
+    return out;
+  }
+
   // Where one pane is out of sight (a phone: the image is above the text), its part of the pair is shown
   // at the foot of the window: the word cut from the image, or the word's line of text.
   function peek(from, i) {
@@ -640,24 +715,13 @@
     }
     el.replaceChildren();
     if (from === 'text') {
-      var xs = m.p.filter(function (_, k) { return k % 2 === 0; }), ys = m.p.filter(function (_, k) { return k % 2; });
-      var W = S.img.naturalWidth, H = S.img.naturalHeight, turn = ((turnAndScale().rotation % 360) + 360) % 360;
-      var x0 = Math.min.apply(null, xs) / UNIT * W, x1 = Math.max.apply(null, xs) / UNIT * W;
-      var y0 = Math.min.apply(null, ys) / UNIT * H, y1 = Math.max.apply(null, ys) / UNIT * H;
-      var high = y1 - y0, wide = Math.max(x1 - x0 + 2 * high, 5 * high), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-      var sideways = turn === 90 || turn === 270, cw = sideways ? high * 2.2 : wide, ch = sideways ? wide : high * 2.2;
-      var canvas = document.createElement('canvas'), g = canvas.getContext('2d');
+      var b = boxOf([m]), high = b.h, wide = Math.max(b.w + 2 * high, 5 * high), sideways = Math.abs(turnAndScale().rotation % 180) === 90;
       var k = Math.min(3, Math.min(window.innerWidth - 32, 460) * (window.devicePixelRatio || 1) / wide);
-      canvas.width = wide * k; canvas.height = high * 2.2 * k;
-      g.translate(canvas.width / 2, canvas.height / 2);
-      if (turn % 90 === 0) g.rotate(turn * Math.PI / 180);
-      g.scale(k, k);
-      g.drawImage(S.img, cx - cw / 2, cy - ch / 2, cw, ch, -cw / 2, -ch / 2, cw, ch);
-      g.translate(-cx, -cy);
-      outline(g, m, 1.75 * (window.devicePixelRatio || 1) / k);
-      canvas.setAttribute('role', 'img');
-      canvas.setAttribute('aria-label', S.payload.peek);
-      el.appendChild(canvas);
+      var drawn = picture(b.x, b.y, sideways ? high * 2.2 : wide, sideways ? wide : high * 2.2, k);
+      light(drawn.pen, m);
+      drawn.canvas.setAttribute('role', 'img');
+      drawn.canvas.setAttribute('aria-label', S.payload.peek);
+      el.appendChild(drawn.canvas);
     } else {
       var line = S.lines[m.line], words = document.createElement('div'), bold = document.createElement('mark');
       var text = line.parts.map(function (p) { return p.node.data; }).join('');
@@ -740,7 +804,7 @@
 
   function watch() {
     [S.watchText, S.watchImage, S.sizes].forEach(function (o) { if (o) o.disconnect(); });
-    S.watchText = new MutationObserver(function () { mark([]); S.cursor = -1; readText(); readImage(); });
+    S.watchText = new MutationObserver(function () { mark([], true); S.cursor = -1; readText(); readImage(); });
     S.watchText.observe(S.text, { childList: true, subtree: true, characterData: true });
     S.watchImage = new MutationObserver(function (list) {
       if (!list.some(function (r) { return r.attributeName === 'src'; })) { layOver(); return; }
@@ -756,6 +820,7 @@
 
   function clear() {
     clearTimeout(S.wait);
+    S.held = null;
     mark([]);
     S.payload = null; S.marks = []; S.lines = []; S.nodes = null; S.cursor = -1;
     S.layers.forEach(function (svg) { svg.remove(); });
@@ -795,6 +860,25 @@
     setLook: function (look) { S.look = look; if (S.active.length) draw(); },
     setOn: function (on) { S.on = !!on; mark([]); readImage(); },
     whose: whose,                     // these two: for line_measure.js, image_scale.js, puzzle_line_guides.js
-    wayUp: wayUp
+    wayUp: wayUp,
+    textLines: textLines,             // these: for reading_differences.js
+    rangeIn: rangeIn,
+    markIn: markIn,
+    cut: cut,
+    unpeek: function () { peek(null); },
+    hold: function (at) {             // a piece of the text stays marked, enlarged in a corner of the image; null: no more
+      var was = S.held;
+      S.held = at;
+      if (at || was) mark(at ? [] : S.active, true);
+    },
+    current: function () { return S.marks[S.active[0]] || null; },
+    point: function (mark) {          // a word of the text, as if it were pressed
+      if (!ready()) return;
+      for (var i = 0; i < S.marks.length; i++) {
+        var m = S.marks[i];
+        if (m.line === mark.line && m.s < mark.e && m.e > mark.s) { chooseFromText(i, true); return; }
+      }
+      chooseFromText(NONE, false);
+    }
   };
 })();

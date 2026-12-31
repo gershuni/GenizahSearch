@@ -28,8 +28,8 @@ from genizah_core import tr
 from shared.image_scale import image_scale_enabled
 from shared.line_press import press_lines
 from shared.puzzle_line_guides import COLOURS, by_hand, colour, guides, lines_for, shape, upside_down, written_on
-from shared.word_positions_service import (file_is_here, get_word_positions_service, on_when_unset,
-                                           word_positions_enabled)
+from shared.word_positions_service import (file_is_here, get_word_positions_service, kraken_credit,
+                                           on_when_unset, word_positions_enabled)
 
 
 def available() -> bool:
@@ -156,7 +156,7 @@ class LineGuides(QObject):
         self._from = self._to = QPointF()       # ... in the view's pixels
         self.switch = toggle(tr("Extend the lines"), "density_medium", tip=(
             tr("Each line of writing goes on, as a thin line, past the fragment's edges.")
-            + "\n" + tr("Word places: Kraken, with the PP-OCRv6 model")))
+            + "\n" + kraken_credit(tr, "Word places: {who}")))
         self.switch.clicked.connect(self.turn)
         self.note = FlowText()
         self.note.setTextFormat(Qt.TextFormat.PlainText)

@@ -207,6 +207,7 @@ from typing import (
     Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple,
 )
 
+from shared import text_corrections
 from shared.discovery_band_labels import serialize_banded_claim
 from shared.discovery_errors import DiscoveryOverload, DiscoveryUnavailable
 from shared.discovery_novelty import (
@@ -4294,7 +4295,7 @@ class DiscoveryService:
             (identification_id,),
         )
         row = cur.fetchone()
-        if row is None:
+        if row is None or self._of_a_corrected_text(row):
             return []
         item = dict(row)
         # The parallel-highlight intervals are stored as JSON text; decode to
@@ -4309,6 +4310,12 @@ class DiscoveryService:
                 except (ValueError, TypeError):
                     item[key] = None
         return [surface_safe_excerpt(item)]
+
+    @staticmethod
+    def _of_a_corrected_text(row: Any) -> bool:
+        """An excerpt of MiDRASH's transcription of a page corrected since the excerpt was made: it may
+        quote what was removed, so there is none until this file is built again."""
+        return row["text_layer"] == "htr" and text_corrections.touches(row["a_page_id"])
 
     @staticmethod
     def _decode_excerpt_row(item: Dict[str, Any]) -> Dict[str, Any]:
@@ -4392,6 +4399,8 @@ class DiscoveryService:
                 batch,
             )
             for row in cur.fetchall():
+                if self._of_a_corrected_text(row):
+                    continue
                 item = self._decode_excerpt_row(dict(row))
                 projected = surface_safe_excerpt(item)
                 ident = str(projected.get("identification_id") or "")

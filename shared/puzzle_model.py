@@ -15,6 +15,7 @@ from dataclasses import dataclass, field, asdict, fields
 from typing import Any, Dict, Iterable, List
 from datetime import datetime
 
+from shared.shown_shelfmark import former_of, shown_now
 from shared.sys_id_patterns import ANY_SYS_ID_RE
 
 logger = logging.getLogger(__name__)
@@ -66,6 +67,13 @@ class PuzzleFragment:
     # How wide another library's image was on the canvas that x, y, the scale and the crop count its
     # pixels on: the website and the desktop ask for different widths. 0: not recorded, or NLI's.
     image_width: int = 0
+
+
+def guide_shelfmark(sys_id: str, shelfmark: str) -> str:
+    """The shelfmark, in capitals, by whose first letters an image's background is taken for a Cambridge
+    or an Oxford one: the one before the change of 2026-12-30 (shared/shown_shelfmark.py), so that a
+    fragment is cut out as it was. The British Library's ``Or.`` numbers would be taken for Cambridge's."""
+    return (former_of(sys_id) or shelfmark or '').upper()
 
 
 def count_on(frag: PuzzleFragment, width: int, height: int) -> None:
@@ -168,7 +176,7 @@ def fragment_from_dict(raw: Any, *, check_ids: bool = True) -> 'PuzzleFragment':
         sys_id=sys_id,
         folio_label=_text(raw.get('folio_label'), 'folio_label'),
         fl_id=fl_id,
-        shelfmark=_text(raw.get('shelfmark'), 'shelfmark'),
+        shelfmark=shown_now(sys_id, _text(raw.get('shelfmark'), 'shelfmark')),    # saved, maybe, under the one before
         x=_number(_get('x'), 'x', -_MAX_COORD, _MAX_COORD),
         y=_number(_get('y'), 'y', -_MAX_COORD, _MAX_COORD),
         rotation=_number(_get('rotation'), 'rotation', -_MAX_ROTATION, _MAX_ROTATION),

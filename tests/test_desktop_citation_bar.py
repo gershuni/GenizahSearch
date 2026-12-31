@@ -334,7 +334,7 @@ def test_the_adapter_covers_every_source_the_desktop_actually_emits(adapter):
     # them to the HTR credit by asking the shared module's HTR_SOURCES.
     known = {'pgp_edition', 'fgp_edition', 'pgp_translation', 'fgp_translation',
              'correction', 'user', 'header', 'original', 'V0.7', 'V0.8',
-             'READING_SOURCE', 'MiDRASH-Dicta'}
+             'READING_SOURCE', 'MiDRASH-Dicta', 'Dicta'}
     unexpected = emitted - known
     assert not unexpected, (
         'genizah_app.py builds version dicts with source(s) %r that '

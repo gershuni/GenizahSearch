@@ -399,6 +399,34 @@ def test_a_join_asks_before_it_replaces_an_unsaved_canvas(offline, canvas_script
     _run(driver)
 
 
+def test_the_example_opens_with_both_its_pieces_and_once(offline, canvas_scripts, monkeypatch):
+    """``/puzzle?example=1``, which What's New shows: the two parts of one sheet. Opened again on them, as by Back in
+    the tour, it asks nothing and adds nothing; a puzzle of the visitor's is asked about, as by any join."""
+    import web.pages.puzzle as puzzle_page
+    from web.puzzle_add_link import EXAMPLE
+    monkeypatch.setattr(puzzle_page, '_resolve_folios', lambda sys_id, suffix=1: [{'fl_id': 'FL' + sys_id[-6:], 'label': '1r'}])
+    keys = [f'{sys_id},1r' for sys_id in EXAMPLE]
+
+    async def driver(user):
+        canvas = Canvas(user)
+        canvas.scripts = canvas_scripts
+        for address in ('/puzzle?example=1', '/puzzle?tour=puzzle-true-size&example=1'):
+            canvas.scripts.clear()
+            await user.open(address)
+            await _until(lambda: set(keys) <= set(canvas.added))
+            for key in keys:
+                _fire(user, 'puzzle-add-result', {'key': key, 'success': True})
+            await asyncio.sleep(2)
+            assert sorted(canvas.added) == sorted(keys), 'each piece is drawn once'
+            await user.should_not_see('There is an unsaved puzzle on screen.')
+        with user._client:
+            app.storage.tab['puzzle_fragments'] = {K1: _meta(K1)}
+        await user.open('/puzzle?example=1')
+        await user.should_see('There is an unsaved puzzle on screen.', retries=40)
+
+    _run(driver)
+
+
 def test_a_crop_is_kept_with_the_tabs_canvas(offline, canvas_scripts, monkeypatch):
     import web.pages.puzzle as puzzle_page
     monkeypatch.setattr(puzzle_page, 'STATE_SAVE_INTERVAL_S', 1.0)

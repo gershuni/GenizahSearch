@@ -54,6 +54,49 @@ def fit_page_list(combo) -> None:
     combo.setFixedWidth(max(PAGE_WIDTH, theme.label_room(combo)[0]))
 
 
+def fill_pages(win, total: int, at: int) -> None:
+    """The bar's page list, its "Folio" and its count, for the manuscript Browse shows: *total* pages, on the
+    *at*-th. The rows are the folios' names (the catalogue's images) only where there are as many of them as the
+    search index has pages: else a name would stand by another page."""
+    folios = win._browse_folio_images
+    if not folios or len(folios) != total:
+        folios = []
+    combo = win.combo_browse_page
+    combo.blockSignals(True)
+    combo.clear()                       # always again: the next manuscript can have as many pages
+    combo.addItems([f.get('folio_label', str(i)) or '' for i, f in enumerate(folios, 1)]
+                   or [str(i) for i in range(1, total + 1)])
+    fit_page_list(combo)
+    if 0 < at <= total:
+        combo.setCurrentIndex(at - 1)
+    combo.blockSignals(False)
+    named = bool(folios and 0 < at <= len(folios) and folios[at - 1].get('folio_label', ''))
+    if named:
+        win.lbl_browse_folio.setText(tr('Folio'))        # its name is the list's row
+    win.lbl_browse_folio.setVisible(named)
+    if total > 0:
+        win.lbl_browse_page_count.setText(f"{tr('of')} {total} {tr('pages')}")
+    win.lbl_browse_page_count.setVisible(total > 0)
+
+
+def pages_changed(win) -> None:
+    """Pages came or went (shared/new_pages.py) while Browse shows a manuscript: the bar's list, and where the page
+    on show stands in it. The page itself stays as it is."""
+    sys_id, number = win.current_browse_sid, win.current_browse_p
+    if not sys_id or number is None or win.btn_b_all.isChecked() or win._is_browsing_local():
+        return
+    page = win.searcher.get_browse_page(sys_id, p_num=number, absolute_index=win.current_browse_internal_idx,
+                                        volume_ie=win.current_browse_volume_ie)
+    if not page or page.get('metadata_only'):
+        return
+    if page['p_num'] != number:                         # the page on show went: from here on by its number
+        win.current_browse_internal_idx = None
+        return
+    win.current_browse_internal_idx = page['internal_index']
+    win.browse_info.page(sys_id, number, page['total_pages'])
+    fill_pages(win, page['total_pages'], page['current_idx'])
+
+
 class VolumeList(QComboBox):
     """Browse's volume list: as wide as its longest row (never less than ``VOLUME_WIDTH`` px) where its
     row has room; where it has not, the volume's name without its page count ("כרך 1"), the whole row
@@ -173,14 +216,15 @@ class VersionList(VolumeList):
 
 def show_volumes(gui, volumes) -> None:
     """Fill Browse's volume list with *volumes* and show it, for a record with two or more (and not
-    in View All, which shows every page at once); hide it otherwise. Each row is "כרך N (P pages)",
-    the current volume chosen."""
+    in View All, which shows every page at once); hide it otherwise. Each row is "כרך N (P pages)", as
+    many as the page list has, the current volume chosen."""
     combo = gui.combo_browse_volume
     if len(volumes) > 1 and not gui.btn_b_all.isChecked():
         combo.blockSignals(True)
         combo.clear()
+        here = gui.searcher.volume_page_counts(getattr(gui, 'current_browse_sid', None))
         for v in volumes:
-            pages = v.get('transcription_pages') or v['page_count']
+            pages = here.get(v['ie_id']) or v.get('transcription_pages') or v['page_count']
             combo.add_volume(f"\u05DB\u05E8\u05DA {v['suffix']}", f"{pages} {tr('pages')}", v['ie_id'])
         active_ie = getattr(gui, 'current_browse_volume_ie', None)
         for i, v in enumerate(volumes):

@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""The deferred /browse Related Fragments render leaves the UI language as it found it.
+"""Browse's Info, filled after a read off the event loop, leaves the UI language as it found it.
 
 Until 2026-10-20 the UI language was a process global that every page render
-set (it is now per page: tests/test_web_language_per_client.py). The Related
-Fragments block on /browse can render later, after an off-loop fetch, when
-another visitor's render may be in progress. It renders in the language
-captured when it was scheduled; it must then put the previous value back, or
-the other visitor's remaining rendering runs in this visitor's language.
+set (it is now per page: tests/test_web_language_per_client.py). Info on /browse
+(web/pages/browse_info.py) is filled later, after an off-loop read, when another
+visitor's render may be in progress. It is filled in the language captured when
+the read was scheduled; the previous value must then be put back, and never be
+held over an ``await``, or the other visitor's rendering runs in this visitor's language.
 
 ``using_language`` sets the language for a synchronous block and restores the
 previous value on exit (also on an exception). /browse must use it rather
@@ -22,6 +22,7 @@ translations = pytest.importorskip('web.translations')
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 BROWSE = REPO_ROOT / 'web' / 'pages' / 'browse.py'
+INFO = REPO_ROOT / 'web' / 'pages' / 'browse_info.py'
 
 
 @pytest.fixture
@@ -54,37 +55,32 @@ def _bare_set_language_calls(source):
                   and n.func.id == 'set_language')
 
 
-def _deferred_render_uses_using_language(source):
-    for node in ast.walk(ast.parse(source)):
-        if isinstance(node, ast.FunctionDef) and node.name == '_render_joins_deferred':
-            for w in ast.walk(node):
-                if isinstance(w, ast.With):
-                    for item in w.items:
-                        ce = item.context_expr
-                        if (isinstance(ce, ast.Call) and isinstance(ce.func, ast.Name)
-                                and ce.func.id == 'using_language'):
-                            return any(isinstance(c, ast.Call) and isinstance(c.func, ast.Name)
-                                       and c.func.id == '_render_related_fragments'
-                                       for s in w.body for c in ast.walk(s))
-            return False
-    raise AssertionError('_render_joins_deferred not found in web/pages/browse.py')
+def _language_held_over_an_await(source):
+    return sorted(w.lineno for w in ast.walk(ast.parse(source)) if isinstance(w, ast.With)
+                  and any(isinstance(item.context_expr, ast.Call) and getattr(item.context_expr.func, 'id', '') == 'using_language'
+                          for item in w.items)
+                  and any(isinstance(n, ast.Await) for n in ast.walk(w)))
 
 
-def test_browse_never_sets_the_language_without_restoring_it():
-    src = BROWSE.read_text(encoding='utf-8')
+@pytest.mark.parametrize('path', [BROWSE, INFO], ids=lambda p: p.name)
+def test_browse_never_sets_the_language_without_restoring_it(path):
+    src = path.read_text(encoding='utf-8')
     assert _bare_set_language_calls(src) == [], (
-        "web/pages/browse.py calls set_language directly; a deferred render must use "
+        f"{path.name} calls set_language directly; a deferred render must use "
         "'with using_language(captured):' so the previous language is restored")
-    assert _deferred_render_uses_using_language(src), (
-        "_render_joins_deferred must render inside 'with using_language(...)'")
+    assert _language_held_over_an_await(src) == []
 
 
-@pytest.mark.parametrize('snippet,bare,uses', [
-    ("def _render_joins_deferred(d):\n    set_language(x)\n    _render_related_fragments(d)\n", 1, False),
-    ("def _render_joins_deferred(d):\n    # with using_language(x):\n    _render_related_fragments(d)\n", 0, False),
-    ("def _render_joins_deferred(d):\n    with using_language(x):\n        _render_related_fragments(d)\n", 0, True),
+def test_info_is_filled_in_the_language_it_was_asked_in():
+    assert INFO.read_text(encoding='utf-8').count('with using_language(wanted[1]):') == 2
+
+
+@pytest.mark.parametrize('snippet,bare,held', [
+    ("async def f():\n    set_language(x)\n    show()\n", 1, 0),
+    ("async def f():\n    with using_language(x):\n        await read()\n", 0, 1),
+    ("async def f():\n    await read()\n    with using_language(x):\n        show()\n", 0, 0),
 ])
-def test_language_detectors(snippet, bare, uses):
+def test_language_detectors(snippet, bare, held):
     """Regression guard, green before and after: proves the call-site pin can fail."""
     assert len(_bare_set_language_calls(snippet)) == bare
-    assert _deferred_render_uses_using_language(snippet) is uses
+    assert len(_language_held_over_an_await(snippet)) == held

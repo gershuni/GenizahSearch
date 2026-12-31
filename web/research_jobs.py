@@ -40,6 +40,7 @@ import sys
 import tempfile
 import threading
 import time
+import weakref
 
 import psutil
 from shared.gc_pause import gc_paused
@@ -176,6 +177,7 @@ class Worker:
     """A started child process and the private directory it reads and writes."""
     process: subprocess.Popen
     directory: tempfile.TemporaryDirectory
+    minimum_mb: int = 0   # the memory it was let in with (ResearchQueue.min_worker_mb)
 
     @property
     def root(self):
@@ -241,6 +243,33 @@ def _kill(process):
     process.wait(timeout=5)
 
 
+# A worker needs about 600 MB for the catalogue alone. One given less fails every search it
+# gets, so a search waits for this much rather than start (or be started ahead) with less.
+MIN_WORKER_MB = 1024
+# Every queue's workers, and the lock each start holds: a worker takes its memory over the
+# seconds it loads in, so the next start counts what the ones before it have yet to take.
+_workers = weakref.WeakSet()
+_starting = threading.Lock()
+
+
+def _own_memory(process):
+    """The bytes *process* and its children hold themselves. Pages of a mapped file (Linux's
+    'shared') are left out: the system takes those back, so they count as available."""
+    try:
+        parent = psutil.Process(process.pid)
+        infos = [p.memory_info() for p in [parent, *parent.children(recursive=True)]]
+    except psutil.Error:
+        return 0
+    return sum(info.rss - getattr(info, 'shared', 0) for info in infos)
+
+
+def _yet_to_take(worker):
+    """The bytes of its minimum that a running *worker* does not hold yet (a stopped one: 0)."""
+    if worker.process.poll() is not None:
+        return 0
+    return max(0, worker.minimum_mb * 1024**2 - _own_memory(worker.process))
+
+
 class ResearchQueue:
     def __init__(self, *, command=None, warm=None, capacity_env='GENIZAH_RESEARCH_WORKERS', slot_offset=0,
                  name='research'):
@@ -255,6 +284,7 @@ class ResearchQueue:
         self.api_workers = max(1, self.capacity - 1)
         self.api_places = max(1, self.queue_limit - 1)
         self.memory_mb = _integer('GENIZAH_RESEARCH_MEMORY_MB', 4096, minimum=128, maximum=65536)
+        self.min_worker_mb = min(self.memory_mb, MIN_WORKER_MB)
         self.reserve_mb = _integer('GENIZAH_WEB_RESERVE_MB', 1024, minimum=128, maximum=65536)
         self.result_mb = _integer('GENIZAH_RESEARCH_RESULT_MB', 512, maximum=512)
         self.command = command or [sys.executable, '-m', 'shared.research_worker']
@@ -358,12 +388,24 @@ class ResearchQueue:
                 self._log_job(job, outcome)
 
     def _memory_for_new_worker(self):
-        return available_memory() >= (self.reserve_mb + 128 * self.capacity) * 1024**2
+        # What the running workers have yet to take first: read after the free memory, a worker
+        # that grew in between would be counted in neither.
+        spoken_for = sum(_yet_to_take(worker) for worker in list(_workers))
+        return available_memory() >= (self.reserve_mb + self.min_worker_mb) * 1024**2 + spoken_for
+
+    def _start_if_room(self, slot, payload=None):
+        """_start_worker, or None while the memory for another worker lacks."""
+        with _starting:
+            if not self._memory_for_new_worker():
+                return None
+            worker = self._start_worker(slot, payload)
+            _workers.add(worker)
+        return worker
 
     def _start_worker(self, slot, payload=None):
         """Start a child; without *payload* it loads first and waits for one."""
         available_mb = available_memory() // 1024**2
-        allocation_mb = min(self.memory_mb, max(128, (available_mb - self.reserve_mb) // self.capacity))
+        allocation_mb = min(self.memory_mb, max(self.min_worker_mb, (available_mb - self.reserve_mb) // self.capacity))
         directory = tempfile.TemporaryDirectory(prefix='genizah-research-', ignore_cleanup_errors=True)
         try:
             root = Path(directory.name)
@@ -390,7 +432,7 @@ class ResearchQueue:
         except BaseException:
             directory.cleanup()
             raise
-        return Worker(process, directory)
+        return Worker(process, directory, self.min_worker_mb)
 
     def _start_spare(self, slot):
         """Start this slot's next worker now, so its search skips the loading.
@@ -401,12 +443,12 @@ class ResearchQueue:
         with self.condition:
             if not self.warm or self.closed or slot in self.spares:
                 return
-        if not self._memory_for_new_worker():
-            return
         try:
-            worker = self._start_worker(slot)
+            worker = self._start_if_room(slot)
         except Exception:
             log.exception('Could not start a search worker ahead of its search')
+            return
+        if worker is None:
             return
         with self.condition:
             if not self.closed:
@@ -422,6 +464,16 @@ class ResearchQueue:
             return None
         return worker
 
+    def _take_idle_spare(self, job):
+        """Another slot's waiting worker, for a *job* whose own cannot start for want of memory
+        (without it the job waits while that worker stands idle). An API job leaves it to a
+        visitor's search that is waiting."""
+        with self.condition:
+            if job.api and any(not j.api for j in self.pending):
+                return None
+            slots = list(self.spares)
+        return next((worker for slot in slots if (worker := self._take_spare(slot)) is not None), None)
+
     def _execute(self, job, slot):
         if job.cancel.is_set():
             raise InterruptedError('Search cancelled')
@@ -432,16 +484,17 @@ class ResearchQueue:
         worker = self._take_spare(slot)
         job.warm = worker is not None
         if worker is None:
-            # Don't start another worker while the machine lacks even the website's
-            # reserve. This wait has no time cutoff and is immediately cancellable.
+            # Don't start another worker while the machine lacks the memory for it beside the
+            # website's reserve. This wait has no time cutoff and is immediately cancellable.
             job.status = 'Waiting for memory'
-            while not self._memory_for_new_worker():
+            while (worker := self._start_if_room(slot, job.payload)) is None:
+                if (worker := self._take_idle_spare(job)) is not None:
+                    job.warm = True
+                    break
                 if job.cancel.wait(0.2):
                     raise InterruptedError('Search cancelled')
-            job.status = 'Starting search worker'
-            worker = self._start_worker(slot, job.payload)
-        else:
-            job.status = 'Starting search worker'
+        job.status = 'Starting search worker'
+        if job.warm:
             try:
                 _write_input(worker.root, job.payload)
             except BaseException:
@@ -594,6 +647,14 @@ def get_editions_queue():
                                             name='editions')
             atexit.register(_editions_queue.close)
     return _editions_queue
+
+
+def start_workers(*, editions: bool) -> None:
+    """Start the worker slots, whose first workers load the catalogue before a search arrives; those of
+    the editions too where *editions* are open here, for a search waits for both its legs."""
+    get_queue()
+    if editions:
+        get_editions_queue()
 
 
 _editions_skipped = threading.local()

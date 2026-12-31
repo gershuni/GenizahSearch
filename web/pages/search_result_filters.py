@@ -12,6 +12,7 @@ from nicegui import ui
 
 from shared.editions_search import offers_matched_in
 from shared.exclusion_service import compute_excluded_ids
+from shared.same_manuscript import both_records
 from web.pages.search_editions import matched_in_filter_chip_text, matched_in_filter_options
 from web.pages.search_state import MATCHED_IN_FILTER_STATES, matched_in_filter_counts, save_post_filters_with_run
 from web.translations import tr
@@ -25,7 +26,7 @@ def split_by_manuscripts(state, rows) -> tuple:
     for row in rows:
         sys_id = row.get('display', {}).get('id')
         if sys_id and sys_id in left_out:
-            sources = [s.label for s in state.exclusion_sources if sys_id in s.sys_ids]
+            sources = [s.label for s in state.exclusion_sources if sys_id in both_records(s.sys_ids)]
             hidden.append({'result': row, 'reason': ', '.join(sources)})
         else:
             kept.append(row)

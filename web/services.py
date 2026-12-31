@@ -21,6 +21,7 @@ from genizah_core import (
 from shared.synthetic_sys_id import is_synthetic_sys_id  # noqa: F401  Imported as a defensive marker. Synthetic-aware page-count plumbing flows through web/pages/browse_enrichment.py (cambridge_images population) — NOT through this file. get_cambridge_manifest_with_bridge returns a single manifest URL string, not a dict with canvases.
 from web.state import state
 from shared.sys_id_patterns import CORPUS_SYS_ID_PATTERN
+from shared.browse_map_utils import last_number
 from shared.new_readings import reading_for
 from shared.metadata_manager import OXFORD_IMAGE_CREDIT_EN
 
@@ -134,10 +135,22 @@ class BrowsePage:
     volume_suffix: int = 1  # IIIF manifest suffix for active IE (1=primary)
     volume_count: int = 1  # Total number of volumes/IEs for this manuscript
     volumes: List[Dict] = field(default_factory=list)  # [{ie_id, suffix, page_count}, ...]
+    volume_pages: Dict[str, int] = field(default_factory=dict)  # the pages Browse goes through, by ie_id
     bodleian_links: Dict[str, str] = field(default_factory=dict)  # recto, verso, volume as catalogued
     katz_component_links: List[Dict[str, str]] = field(default_factory=list)
     metadata_only: bool = False
+    places: Optional[List] = None  # (number, volume) of each page there is, where the numbers have gaps
     reading: Optional[Dict] = None  # the page's second automatic transcription (shared/new_readings.py)
+
+    @property
+    def place(self) -> int:
+        """Which of the pages this is, from 1: its number, where the numbers have no gaps."""
+        return self.current_idx if self.places else self.p_num
+
+    @property
+    def last_number(self) -> int:
+        """How far the pages' numbers go: what a box that takes a page's number says it is of."""
+        return last_number({'places': self.places, 'total_pages': self.total_pages})
 
 @dataclass
 class ManuscriptPageIds:
@@ -166,6 +179,8 @@ class DocumentPage:
     full_header: str
     fl_id: Optional[str] = None
     sys_id: str = ''
+    #: The text is this reading's: the page has none of MiDRASH-v0.8 (shared/new_pages.py).
+    reading: Optional[Dict] = None
 
 @dataclass
 class ManuscriptInfo:
@@ -289,9 +304,10 @@ def get_oxford_direct_image_url(shelfmark: str = '', page_idx: int = 0, folio_of
     """
     if not shelfmark:
         return ''
+    from shared.codicological import current_oxford_shelfmark
     match = re.match(
         r'^(?:MS\.?\s*)?Heb\.?\s*([a-z])\.?\s*(\d+)[./](\d+)',
-        shelfmark.strip(),
+        current_oxford_shelfmark(shelfmark).strip(),
         re.IGNORECASE,
     )
     if not match:
@@ -664,6 +680,7 @@ class GenizahService:
             return BrowsePage(
                 uid=result.get('uid', ''),
                 metadata_only=result.get('metadata_only', False),
+                places=result.get('places'),
                 reading=reading_for(result.get('uid')),
                 p_num=result.get('p_num', 0),
                 text=result.get('text', ''),
@@ -683,6 +700,7 @@ class GenizahService:
                 volume_suffix=volume_suffix,
                 volume_count=len(volumes) if volumes else 1,
                 volumes=volumes,
+                volume_pages=state.searcher.volume_page_counts(actual_sys_id) if len(volumes) > 1 else {},
             )
         except Exception as e:
             logger.error("Browse page error: %s", e)
@@ -842,6 +860,7 @@ class GenizahService:
                 full_header=result.get('full_header', ''),
                 total_pages=result.get('total_pages', 0),
                 current_idx=result.get('current_idx', 0),
+                places=result.get('places'),
                 sys_id=actual_sys_id,
                 fl_id=fl_id_parsed,
                 reading=reading_for(result.get('uid')),
@@ -856,6 +875,7 @@ class GenizahService:
                 volume_suffix=volume_suffix,
                 volume_count=len(volumes) if volumes else 1,
                 volumes=volumes,
+                volume_pages=state.searcher.volume_page_counts(actual_sys_id) if len(volumes) > 1 else {},
             )
         except Exception as e:
             logger.error("Browse page by FL error: %s", e)
@@ -881,7 +901,8 @@ class GenizahService:
                     text=p.get('text', ''),
                     full_header=p.get('full_header', ''),
                     fl_id=fl_id,
-                    sys_id=sys_id
+                    sys_id=sys_id,
+                    reading=p.get('reading'),
                 ))
             return result
         except Exception as e:

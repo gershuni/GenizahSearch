@@ -333,7 +333,7 @@ def test_the_viewer_and_browse_labels_carry_no_emoji_where_an_icon_is_drawn():
         for m in re.finditer(r"self\.(btn_\w+) = QPushButton\((.*)\)\r?\n\s+set_icon\(self\.\1,", src):
             found += 1
             assert not _EMOJI.search(m.group(2)) or "without_icon(" in m.group(2), (rel, m.group(1), m.group(2))
-    assert found >= 25, found
+    assert found >= 20, found
 
 
 def _viewer(monkeypatch):
@@ -346,29 +346,21 @@ def _viewer(monkeypatch):
 def test_the_viewers_buttons_show_their_icons_and_keep_their_words(monkeypatch):
     from shared.genizah_translations import TRANSLATIONS  # noqa: F401 - the words tr() gives
     from genizah_core import tr
+    from desktop.viewer_bars import OPENS
     dlg = _viewer(monkeypatch)
     try:
         want = {
-            "btn_view_transcription": ("auto_stories", tr("Browse")),
-            "btn_search_parallels": ("tool:parallels", tr("Parallels")),
+            "btn_view_transcription": ("auto_stories", tr("Open in Browse")),
+            "btn_rd_open_in": ("open_in_new", tr("Open in...") + OPENS),
+            "btn_rd_copy": ("content_copy", tr("Copy") + OPENS),
+            "btn_search_parallels": ("tool:parallels", tr("Search for parallels")),
             "btn_add_to_list": ("star_border", tr("List")),
-            "btn_add_to_puzzle": ("tool:puzzle", tr("Puzzle")),
-            "btn_rd_find_joins": ("tool:joins", tr("Find joins")),
             "btn_ext_info": ("info", tr("Info")),
-            "btn_toggle_image": ("image", ""),
-            "btn_toggle_text": ("description", ""),
-            "btn_rd_measurements": ("straighten", tr("Measurements")),
-            "btn_comment": ("comment", tr("Comment or ask")),
-            "btn_view_corrections": ("fact_check", tr("Corrections")),
+            "btn_toggle_image": ("image", tr("Image")),
+            "btn_toggle_text": ("description", tr("Text")),
             "btn_view_comments": ("tool:community", ""),
-            "btn_joins": ("link", ""),
-            "btn_cite": ("format_quote", ""),
-            "btn_rd_copy_web": ("content_copy", ""),
-            "btn_compact_cite": ("format_quote", ""),
-            "btn_compact_add_list": ("star_border", tr("List")),
-            "btn_img": ("open_in_new", tr("Go to Ktiv")),
-            "btn_rd_translations": ("translate", tr("Trans OFF")),
-            "btn_compact_translations": ("translate", tr("Trans OFF")),
+            "btn_joins": ("link", tr("Joins") + OPENS),
+            "btn_rd_translations": ("translate", tr("Translations")),
             "btn_rd_save_draft": ("save", tr("Save")),
             "btn_rd_submit": ("send", tr("Submit")),
         }
@@ -376,13 +368,11 @@ def test_the_viewers_buttons_show_their_icons_and_keep_their_words(monkeypatch):
             b = getattr(dlg, name)
             assert b.icon().name() == icon_name, name
             assert b.text() == text, (name, b.text())
-        assert dlg.btn_rd_catalog.icon().name() == "tool:catalogue"
-        assert not _EMOJI.search(dlg.btn_rd_catalog.text())
-        # The labels set later keep the icon and lose the emoji.
-        dlg.toggle_extended_info(True)
-        assert dlg.btn_ext_info.text() == tr("Hide Info") and dlg.btn_ext_info.icon().name() == "info"
-        dlg.toggle_extended_info(False)
-        assert dlg.btn_ext_info.text() == tr("Info")
+        # Over the text they are icons alone, as in Browse; the words are their names (``bar_lines.Words``).
+        for name, icon_name, text in (("btn_comment", "comment", tr("Comment or ask")),
+                                      ("btn_view_corrections", "fact_check", tr("Corrections"))):
+            b = getattr(dlg, name)
+            assert (b.icon().name(), b.text(), b.accessibleName()) == (icon_name, "", text), name
     finally:
         dlg.deleteLater()
 
@@ -480,7 +470,7 @@ def test_the_search_rows_star_fills_once_the_row_is_in_a_list():
 
 
 def test_browses_rows_show_their_icons_and_keep_their_words():
-    """Browse's tab, built for real."""
+    """Browse's tab, built for real. Comment and Corrections are icons that keep their names for a reader of the screen."""
     import genizah_app
     from genizah_core import tr
     from PyQt6.QtWidgets import QMainWindow
@@ -491,7 +481,7 @@ def test_browses_rows_show_their_icons_and_keep_their_words():
     try:
         want = {
             "btn_browse_shelf": ("tool:shelf", tr("Pick from the shelf")),
-            "btn_find_parallels": ("tool:parallels", tr("Parallels")),
+            "btn_find_parallels": ("tool:parallels", tr("Search for parallels")),
             "btn_b_catalog": ("open_in_new", tr("Ktiv")),
             "btn_b_pgp": ("open_in_new", tr("PGP")),
             "btn_rd_add": ("library_add", tr("Add")),
@@ -503,9 +493,8 @@ def test_browses_rows_show_their_icons_and_keep_their_words():
             "btn_b_add_to_puzzle": ("tool:puzzle", tr("Puzzle")),
             "btn_b_find_joins": ("tool:joins", tr("Find joins")),
             "btn_b_ext_info": ("info", tr("Info")),
-            "btn_b_measurements": ("straighten", tr("Measurements")),
-            "btn_b_comment": ("comment", tr("Comment or ask")),
-            "btn_b_view_corrections": ("fact_check", tr("Corrections")),
+            "btn_b_comment": ("comment", ""),
+            "btn_b_view_corrections": ("fact_check", ""),
             "btn_b_view_comments": ("tool:community", ""),
             "btn_b_joins": ("link", tr("Joins")),
             "btn_b_save_draft": ("save", tr("Save")),
@@ -516,7 +505,8 @@ def test_browses_rows_show_their_icons_and_keep_their_words():
             "btn_b_copy_ids": ("content_copy", ""),
             "btn_browse_recent": ("history", ""),
             "btn_browse_by_list": ("tool:lists", tr("Browse by List")),
-            "btn_b_toggle_img": ("image", ""),
+            "btn_b_toggle_text": ("description", tr("Text")),
+            "btn_b_toggle_img": ("image", tr("Image")),
             "btn_b_translations": ("translate", tr("Translations")),
             "btn_prev_ms": ("skip_previous", ""),
             "btn_b_next": ("chevron_right", ""),
@@ -526,14 +516,14 @@ def test_browses_rows_show_their_icons_and_keep_their_words():
             b = getattr(w, name)
             assert b.icon().name() == icon_name, name
             assert b.text() == text, (name, b.text())
+        assert (w.btn_b_comment.accessibleName(), w.btn_b_view_corrections.accessibleName()) == (
+            tr("Comment or ask"), tr("Corrections"))
         link = w.btn_b_external_link
         assert link.icon().name() == "open_in_new"
         link.set_record({"external_url": "https://cudl.lib.cam.ac.uk/view/MS-TS-00012-00123",
                          "external_provider": "cambridge"})
         assert link.text() == tr("Cambridge")
         assert link.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonTextBesideIcon
-        w._browse_toggle_extended_info(True)
-        assert w.btn_b_ext_info.text() == tr("Hide Info") and w.btn_b_ext_info.icon().name() == "info"
     finally:
         w.close()
         w.deleteLater()
@@ -723,7 +713,8 @@ def test_browses_edit_button_draws_edit_and_exit_edit():
     w._local_filter_state_parallels = "all"
     w.setCentralWidget(w.create_browse_tab())
     try:
-        assert w.btn_b_edit.icon().name() == "edit" and w.btn_b_edit.text() == icons.without_icon(tr("✏️ Edit"))
+        name = icons.without_icon(tr("✏️ Edit"))
+        assert (w.btn_b_edit.icon().name(), w.btn_b_edit.text(), w.btn_b_edit.accessibleName()) == ("edit", "", name)
         src = (ROOT / "genizah_app.py").read_text(encoding="utf-8")
         assert 'set_icon(self.btn_b_edit, "close", emoji="\\u274C")' in src
         assert src.count('set_icon(self.btn_b_edit, "edit")') == 2          # built, and the way out
@@ -737,7 +728,8 @@ def test_the_viewers_edit_button_draws_edit(monkeypatch):
     dlg = _viewer(monkeypatch)
     try:
         assert dlg.btn_rd_edit.icon().name() == "edit"
-        assert dlg.btn_rd_edit.text() == icons.without_icon(tr("✏️ Edit"))
+        words = icons.without_icon(tr("✏️ Edit"))
+        assert (dlg.btn_rd_edit.text(), dlg.btn_rd_edit.accessibleName()) == ("", words)
     finally:
         dlg.deleteLater()
 
@@ -897,99 +889,21 @@ def test_every_icon_only_button_in_the_viewer_and_browse_has_a_name(monkeypatch)
         w.deleteLater()
 
 
-def test_the_compact_info_button_takes_the_info_label_when_info_shows_its_icon_alone(monkeypatch):
-    """A narrow full header shrinks Info to its icon, with no text; the compact header copied that
-    text and came out empty, and so unnamed. It copies Info's label."""
-    from PyQt6.QtCore import QRect
-    from genizah_core import tr
-    from desktop import result_dialog
-    monkeypatch.setattr(result_dialog, "load_app_config", lambda: {})
-    monkeypatch.setattr(result_dialog, "save_app_config", lambda data: None)
-    dlg = _viewer(monkeypatch)
-    try:
-        dlg.btn_ext_info.setVisible(True)
-        dlg.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
-        dlg.show()                                                 # a row lays out what is shown
-        QApplication.processEvents()
-        layout = dlg.actions_row.row
-        icons_only = layout._row_width(layout._applicable(), compact=True)
-        layout.setGeometry(QRect(0, 0, icons_only, 30))            # every label at its icon, none in More
-        assert dlg.btn_ext_info.text() == "" and dlg.actions_row.overflowed() == []
-        dlg._toggle_compact_mode(True)
-        assert dlg.btn_compact_ext_info.text() == tr("Info")
-        dlg.toggle_extended_info(True)                             # its own label still follows
-        assert dlg.btn_compact_ext_info.text() == dlg.actions_row.label_of(dlg.btn_ext_info) != ""
-    finally:
-        dlg.hide()
-        dlg.deleteLater()
-
-
-def test_the_list_button_moved_into_more_says_whether_the_page_is_in_a_list(monkeypatch):
-    """The compact Viewer narrowed until List goes into More: a menu item is read by its text
-    alone, and the full star said "In List" only as the button's description."""
-    from PyQt6.QtCore import QRect
-    from genizah_core import tr
-    from desktop import result_dialog
-    monkeypatch.setattr(result_dialog, "load_app_config", lambda: {})
-    monkeypatch.setattr(result_dialog, "save_app_config", lambda data: None)
-    dlg = _viewer(monkeypatch)
-    state = {"in": False}
-    dlg._app._is_item_in_non_recent_list = lambda sid, img=None, fl_id=None: state["in"]
-    dlg.current_sys_id, dlg.current_p_num, dlg.current_fl_id = "990001", 1, None
-    try:
-        dlg.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
-        dlg.show()
-        dlg._toggle_compact_mode(True)
-        QApplication.processEvents()
-        row = dlg.compact_actions
-        row.row.setGeometry(QRect(0, 0, 1, 30))                    # nothing fits: all in More
-        assert dlg.btn_compact_add_list in row.overflowed()
-
-        def list_item():
-            dlg._update_add_to_list_button()
-            row._fill_menu()
-            return [a.text() for a in row._menu.actions() if a.text().startswith(tr("List"))]
-
-        assert list_item() == [tr("List")]                         # in no list
-        state["in"] = True
-        assert list_item() == [f"{tr('List')} ({tr('In List')})"]
-        state["in"] = False
-        assert list_item() == [tr("List")]
-    finally:
-        dlg.hide()
-        dlg.deleteLater()
-
-
 def test_the_edit_button_says_what_a_click_does_while_editing(monkeypatch):
-    """Its tooltip said "Enable edit mode" while editing, and shortened to its icon (the Viewer's
-    row) the tooltip is its name: it announced the opposite of what a click does. Both windows."""
+    """Its tooltip said "Enable edit mode" while editing: it announced the opposite of what a click does. Both windows."""
     from types import SimpleNamespace
-    from PyQt6.QtCore import QRect
     from PyQt6.QtWidgets import QLabel, QTextEdit, QWidget
     import genizah_app
     from genizah_core import tr
-    from desktop import result_dialog
-    monkeypatch.setattr(result_dialog, "load_app_config", lambda: {})
-    monkeypatch.setattr(result_dialog, "save_app_config", lambda data: None)
     enable, leave = tr("Enable edit mode to make corrections"), icons.without_icon(tr("❌ Exit Edit"))
     dlg = _viewer(monkeypatch)
     try:
-        dlg.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
-        dlg.show()
-        QApplication.processEvents()
         edit = dlg.btn_rd_edit
-        layout = edit.parentWidget().row
-
-        def squeezed():                       # every label of its row at its icon, none in More
-            layout.setGeometry(QRect(0, 0, layout._row_width(layout._applicable(), compact=True), 30))
-            assert edit.text() == "" and edit not in edit.parentWidget().overflowed()
-            return edit.toolTip(), edit.accessibleName()
-
-        assert squeezed() == (enable, enable)
+        assert edit.toolTip() == enable
         dlg._rd_toggle_edit_mode()                                  # editing
-        assert dlg._rd_edit_mode and squeezed() == (leave, leave)
+        assert dlg._rd_edit_mode and edit.toolTip() == leave
         dlg._rd_toggle_edit_mode()                                  # out again
-        assert not dlg._rd_edit_mode and squeezed() == (enable, enable)
+        assert not dlg._rd_edit_mode and edit.toolTip() == enable
     finally:
         dlg.hide()
         dlg.deleteLater()

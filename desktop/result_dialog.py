@@ -5,13 +5,13 @@ import sys
 import threading
 
 from PyQt6.QtWidgets import (
-    QApplication, QComboBox, QDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
-    QMenu, QMessageBox, QPushButton, QSpinBox, QSplitter,
+    QApplication, QDialog, QInputDialog, QLabel,
+    QMessageBox, QPushButton, QSpinBox, QSplitter,
     QTextBrowser, QToolButton, QToolTip, QVBoxLayout, QWidget,
 )
 from PyQt6.QtCore import QMargins, QObject, QPoint, QRect, QSize, Qt, QTimer, QUrl, pyqtSignal
 from PyQt6.QtGui import (
-    QColor, QDesktopServices, QFont, QGuiApplication, QKeySequence, QPalette, QPixmap, QShortcut,
+    QDesktopServices, QFont, QGuiApplication, QKeySequence, QPalette, QPixmap, QShortcut,
 )
 
 from genizah_core import (
@@ -23,13 +23,13 @@ from desktop.corrections_client import correction_author_key, is_own_correction
 from desktop.corrections_ui import (
     CommentsViewerDialog, CorrectionsViewerDialog, JoinsDialog, signed_in,
 )
+from desktop.browse_toolbar import VersionList
+from desktop.catalog_in_info import CatalogInInfo
 from desktop.widgets import (
-    grow_with_text,
     text_has_pattern_markers,
     show_list_state,
-    FindNavigator, LibraryLinkButton, apply_find_highlight, mark_pattern_hits, markers_to_bold_html, text_lines_to_html,
+    apply_find_highlight, mark_pattern_hits, markers_to_bold_html, text_lines_to_html,
     exact_hit_at, mark_hits, result_hit_snippet, result_page_hit, scroll_to_first_match,
-    _get_folio_number_from_shelfmark,
     _get_folio_image_index,
 )
 from desktop.widgets.line_number_text_edit import (
@@ -38,27 +38,29 @@ from desktop.widgets.line_number_text_edit import (
     set_line_numbers_enabled,
     refresh_visibility as refresh_line_number_visibility,
 )
+from desktop.browse_hit import tell_viewer_shown_instead
+from desktop.shelfmark_picker import record_of_shelfmark
 from desktop.community_share import comment_or_ask, place_of
 from desktop.title_helpers import (
-    _get_title_svc, _is_hebrew_text, _translate_hebrew_date,
     _resolve_display_title, _set_label_with_tooltip,
 )
 from desktop import theme
 from desktop.widgets.icons import describe_version, set_icon, status_icon, without_icon
 from desktop.image_loader import ImageLoaderThread
+from desktop.library_links import LibraryLinks
 from desktop.marks_legend import make_marks_legend_button, sync_marks_legend_button
-from desktop.visual_similarity_button import VisualSimilarityButton, shelfmark_of
-from desktop import edit_mode, image_scale, readings_view, startup_tips, word_places
+from desktop.viewer_shelf import ShelfSteps
+from desktop.visual_similarity_button import shelfmark_of
+from desktop import edit_mode, image_scale, readings_view, startup_tips, viewer_bars, word_places
 from desktop import passage_cues_view as _pcv  # marked words (*word*): their highlight
-from desktop.widgets.flow_layout import FlowWidget
-from desktop.widgets.overflow_row import (
-    PINNED, OverflowRow, explicitly_hidden,
-)
+from desktop.widgets.overflow_row import PINNED, OverflowRow
 from desktop.widgets.side_nav import LayoutProofShortcuts
 from desktop.shortcuts_dialog import arrow_keys, key_label
+from shared.browse_map_utils import last_number
 from shared.new_readings import result_text, row_reading
-from shared.transcription_credits import MIDRASH_V08_NAME, READING_SOURCE, shown_source_name
+from shared.transcription_credits import MIDRASH_V08_NAME, PUBLISHED_SOURCE, READING_SOURCES, shown_source_name
 from shared.catalog_text_rows import FOUND_HEADING
+from shared.joins_manager import joined_directly, next_record, records_by_name
 from shared.codicological import bodleian_cache_needs_refresh
 from shared.synthetic_sys_id import is_synthetic_sys_id
 
@@ -84,12 +86,17 @@ def _saved_text_pt():
 
 
 
-def _cached_meta_needs_enrichment(meta_mgr, sys_id, cached_meta) -> bool:
-    """Refresh partial metadata and library links or images resolved by obsolete rules."""
+def _cached_meta_needs_enrichment(meta_mgr, sys_id, cached_meta, volume_ie=None) -> bool:
+    """Refresh partial metadata, library links or images resolved by obsolete rules, and an image list of
+    another volume than *volume_ie*'s (None: the manuscript has one, or any will do)."""
     from shared.cudl_identity import entry_decision_stale
     from shared.nli_crossref_service import katz_cache_needs_refresh, manchester_cache_needs_refresh
     # The decision of THIS entry -- the one the dialog would show -- not a re-read.
     return (not cached_meta or 'marc' not in cached_meta
+            # An earlier version kept an entry with no image where NLI had not answered, and did not say so.
+            or ('nli_images_unanswered' not in cached_meta
+                and not any(cached_meta.get(key) for key in ('images_nli', 'images_ext', 'images')))
+            or (volume_ie and cached_meta.get('images_nli_volume') != resolve_volume_suffix(sys_id, volume_ie))
             or entry_decision_stale(meta_mgr, cached_meta)
             or katz_cache_needs_refresh(sys_id, cached_meta)
             or manchester_cache_needs_refresh(sys_id, cached_meta)
@@ -181,6 +188,8 @@ class ResultDialog(QDialog):
 
     #: What a list gone through adds: Browse by Identification's (desktop/catalog_window.py::Through).
     through = None
+    _rd_result_sid = None    # the result's own manuscript (load_result_by_index)
+    _rd_row_left = False     # the pages went on into another manuscript: `data` is a copy of the row
 
     def __init__(self, parent, all_results, current_index, meta_mgr, searcher):
         # The viewer is an INDEPENDENT top-level window: no Qt
@@ -268,17 +277,16 @@ class ResultDialog(QDialog):
             shortcut.activated.connect(slot)
             self._shortcuts.append(shortcut)
 
-        for keys, buttons, tip in (
-                (f"Ctrl+{nxt}", (self.btn_res_next,), tr("Next result")),
-                (f"Ctrl+{prev}", (self.btn_res_prev,), tr("Previous result")),
-                (f"Ctrl+Shift+{nxt}", (self.btn_res_next_ms,), self.btn_res_next_ms.toolTip()),
-                (f"Ctrl+Shift+{prev}", (self.btn_res_prev_ms,), self.btn_res_prev_ms.toolTip()),
-                ("Ctrl+PgDown", (self.btn_pg_next, self.btn_compact_pg_next), tr("Next image")),
-                ("Ctrl+PgUp", (self.btn_pg_prev, self.btn_compact_pg_prev), tr("Previous image")),
-                ("Ctrl+B", (self.btn_view_transcription,), self.btn_view_transcription.toolTip())):
-            bind(keys, buttons[0].click)
-            for button in buttons:
-                button.setToolTip(f"{tip} ({key_label(keys, CURRENT_LANG == 'he')})")
+        for keys, button, tip in (
+                (f"Ctrl+{nxt}", self.btn_res_next, tr("Next result")),
+                (f"Ctrl+{prev}", self.btn_res_prev, tr("Previous result")),
+                (f"Ctrl+Shift+{nxt}", self.btn_res_next_ms, self.btn_res_next_ms.toolTip()),
+                (f"Ctrl+Shift+{prev}", self.btn_res_prev_ms, self.btn_res_prev_ms.toolTip()),
+                ("Ctrl+PgDown", self.btn_pg_next, tr("Next image")),
+                ("Ctrl+PgUp", self.btn_pg_prev, tr("Previous image")),
+                ("Ctrl+B", self.btn_view_transcription, tr("Browse manuscript"))):
+            bind(keys, button.click)
+            button.setToolTip(f"{tip} ({key_label(keys, CURRENT_LANG == 'he')})")
         bind("Ctrl+F", self._focus_find)
         for keys, step in (("Ctrl+=", TEXT_PT_STEP), ("Ctrl++", TEXT_PT_STEP),
                            ("Ctrl+-", -TEXT_PT_STEP)):
@@ -328,7 +336,7 @@ class ResultDialog(QDialog):
         m = SCREEN_MARGIN
         inner = avail.adjusted(m, m, -m, -m) if avail.width() > 4 * m and avail.height() > 4 * m else avail
         # Too short even for the full header (1920x1080 at 300% leaves ~360 px):
-        # switch to the compact header, which the reader can expand again with the
+        # leave the one bar, which the reader can expand again with the
         # toggle, instead of letting the window run off the bottom.
         # Measured on the laid-out window only -- before show() Qt reports an
         # understated minimum -- so a screen the full header fits keeps it.
@@ -417,6 +425,9 @@ class ResultDialog(QDialog):
         # tooltip carries it too (_update_results_context).
         self.nav_bar.add(self.lbl_res_category, 5)
         self.nav_bar.add(self.lbl_res_count, PINNED, stretch=True)
+        # The previous / next shelfmark on the shelf, beside the shelfmark, and the way back from them.
+        self.shelf_steps = ShelfSteps(self)
+        self.nav_bar.add(self.shelf_steps.back, 1)
         self.nav_bar.add(self.btn_res_filters, 2)
         self.nav_bar.add(self.btn_back_to_results, 2)
         self.nav_bar.add(self.btn_compact_toggle, PINNED)
@@ -425,393 +436,37 @@ class ResultDialog(QDialog):
         self.nav_bar.add(self.btn_close, 6)
         main_layout.addWidget(self.nav_bar)
 
-        # --- Compact Bar (initially hidden, shown in compact mode) ---
-        self.compact_bar = QWidget()
-        self.compact_bar.setVisible(False)
-        compact_layout = QHBoxLayout(self.compact_bar)
-        compact_layout.setContentsMargins(4, 2, 4, 2)
-        compact_layout.setSpacing(6)
-
-        # Shelfmark (compact)
-        self.lbl_compact_shelf = QLabel()
-        self.lbl_compact_shelf.setFont(QFont("Arial", 13, QFont.Weight.Bold))
-        self.lbl_compact_shelf.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        compact_layout.addWidget(self.lbl_compact_shelf)
-
-        compact_layout.addWidget(QLabel(" | "))
-
-        # Image navigation (compact)
-        compact_layout.addWidget(QLabel(tr("Image:")))
-        self.btn_compact_pg_prev = QPushButton("<")
-        theme.follow_text_size(self.btn_compact_pg_prev, 0, width=25)
-        self.btn_compact_pg_prev.setAutoDefault(False)  # prevent Enter interception
-        self.btn_compact_pg_prev.clicked.connect(lambda: self.load_page(offset=-1))
-        compact_layout.addWidget(self.btn_compact_pg_prev)
-
-        self.lbl_compact_page = QLabel("1 / ?")
-        self.lbl_compact_page.setMinimumWidth(50)
-        self.lbl_compact_page.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        compact_layout.addWidget(self.lbl_compact_page)
-
-        self.btn_compact_pg_next = QPushButton(">")
-        theme.follow_text_size(self.btn_compact_pg_next, 0, width=25)
-        self.btn_compact_pg_next.setAutoDefault(False)  # prevent Enter interception
-        self.btn_compact_pg_next.clicked.connect(lambda: self.load_page(offset=1))
-        compact_layout.addWidget(self.btn_compact_pg_next)
-
-        compact_layout.addWidget(QLabel(" | "))
-
-        # The compact twins share one overflow row, like the full action row.
-        self.compact_actions = OverflowRow(tr("More"))
-
-        # Add to List (compact)
-        self.btn_compact_add_list = QPushButton()
-        show_list_state(self.btn_compact_add_list)
-        self.btn_compact_add_list.setToolTip(tr("Add to List"))
-        self.btn_compact_add_list.clicked.connect(self.add_current_to_list)
-        self.compact_actions.add(self.btn_compact_add_list, 0)
-
-        # Extended Info (compact)
-        self.btn_compact_ext_info = QPushButton(tr('Info'))
-        set_icon(self.btn_compact_ext_info, "info")
-        self.btn_compact_ext_info.setToolTip(tr("Show Extended Info"))
-        self.btn_compact_ext_info.setCheckable(True)
-        self.btn_compact_ext_info.setVisible(False)  # shown when extended info available
-        self.btn_compact_ext_info.toggled.connect(self.toggle_extended_info)
-        self.compact_actions.add(self.btn_compact_ext_info, 1)
-        self.btn_compact_library_link = LibraryLinkButton()
-        self.compact_actions.add(self.btn_compact_library_link, 2)
-
-        # Bib buttons (compact)
-        self.btn_compact_bib_fjms = QPushButton()
-        set_icon(self.btn_compact_bib_fjms, "menu_book", label=True)
-        self.btn_compact_bib_fjms.setVisible(False)
-        self.btn_compact_bib_fjms.clicked.connect(self._show_rd_fjms_bib)
-        self.compact_actions.add(self.btn_compact_bib_fjms, 2)
-        self.btn_compact_bib_nli = QPushButton()
-        set_icon(self.btn_compact_bib_nli, "menu_book", label=True)
-        self.btn_compact_bib_nli.setVisible(False)
-        self.btn_compact_bib_nli.clicked.connect(self._show_rd_nli_bib)
-        self.compact_actions.add(self.btn_compact_bib_nli, 2)
-
-        # Catalog Records (compact)
-        self.btn_compact_catalog = QPushButton()
-        set_icon(self.btn_compact_catalog, "tool:catalogue", label=True)
-        self.btn_compact_catalog.setVisible(False)
-        self.btn_compact_catalog.clicked.connect(self._show_rd_catalog)
-        self.compact_actions.add(self.btn_compact_catalog, 2)
-
-        # PGP (compact) -- twin of btn_rd_pgp; every conditional button in
-        # this dialog has a compact counterpart, and both are driven by the
-        # single _update_rd_pgp_button() call.
-        self.btn_compact_pgp = QPushButton("PGP")
-        self.btn_compact_pgp.setToolTip(tr("Open on the Princeton Geniza Project website"))
-        self.btn_compact_pgp.setVisible(False)
-        self.btn_compact_pgp.clicked.connect(self.open_pgp_link)
-        self.compact_actions.add(self.btn_compact_pgp, 2)
-
-        # Measurements (compact)
-        self.btn_compact_measurements = QPushButton()
-        set_icon(self.btn_compact_measurements, "straighten", label=True)
-        self.btn_compact_measurements.setVisible(False)
-        self.btn_compact_measurements.clicked.connect(self._show_rd_measurements)
-        self.compact_actions.add(self.btn_compact_measurements, 2)
-
-        # Joins (compact) - chain icon like normal mode
-        self.btn_compact_joins = QToolButton()
-        set_icon(self.btn_compact_joins, "link")
-        self.btn_compact_joins.setToolTip(tr("View joined fragments"))
-        self.btn_compact_joins.setMinimumWidth(32)  # no fixed 40x32: it stood taller than its row at 300%
-        theme.set_marked(self.btn_compact_joins, False)
-        self.btn_compact_joins.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
-        self.btn_compact_joins.clicked.connect(self._rd_view_joins)
-        self.compact_actions.add(self.btn_compact_joins, 1)
-
-        # Cite (compact) - twin of btn_cite; menu attached once rd_cite_menu exists
-        self.btn_compact_cite = QToolButton()
-        set_icon(self.btn_compact_cite, "format_quote")
-        self.btn_compact_cite.setToolTip(tr("Cite this page"))
-        self.btn_compact_cite.setMinimumWidth(32)  # no fixed 40x32: it stood taller than its row at 300%
-        self.btn_compact_cite.clicked.connect(self._rd_copy_page_citation)
-        self.compact_actions.add(self.btn_compact_cite, 0)
-
-        # Website twins: compact mode hides the header, which holds
-        # "Open on the website" and "Copy link"; like Cite and PGP they need a
-        # compact counterpart, driven by the same handlers and hidden together
-        # for a My Library document.
-        self.btn_compact_open_web = QToolButton()
-        self.btn_compact_open_web.setIcon(QApplication.windowIcon())
-        if QApplication.windowIcon().isNull():
-            set_icon(self.btn_compact_open_web, "open_in_new", emoji="\u2197")
-        self.btn_compact_open_web.setToolTip(tr("Open this page on genizahsearch.com"))
-        self.btn_compact_open_web.setAccessibleName(tr("Open on the website"))
-        self.btn_compact_open_web.clicked.connect(self._rd_open_on_web)
-        self.compact_actions.add(self.btn_compact_open_web, 1)
-        self.btn_compact_copy_web = QToolButton()
-        set_icon(self.btn_compact_copy_web, "content_copy")
-        self.btn_compact_copy_web.setToolTip(tr("Copy a link to this page on genizahsearch.com"))
-        self.btn_compact_copy_web.setAccessibleName(tr("Copy link"))
-        self.btn_compact_copy_web.clicked.connect(self._rd_copy_web_link)
-        self.compact_actions.add(self.btn_compact_copy_web, 0)
-
-        # Translation toggle (compact)
-        self.btn_compact_translations = QPushButton()
-        self.btn_compact_translations.setCheckable(True)
-        _trans_on_c = load_app_config().get('show_translations', False)
-        self.btn_compact_translations.setChecked(_trans_on_c)
-        self.btn_compact_translations.setText(tr('Trans ON') if _trans_on_c else tr('Trans OFF'))
-        set_icon(self.btn_compact_translations, "translate")
-        theme.set_role(self.btn_compact_translations, theme.TOGGLE_ROLE)
-        self.btn_compact_translations.toggled.connect(self._rd_toggle_translations)
-        self.compact_actions.add(self.btn_compact_translations, 1)
-
-        compact_layout.addWidget(self.compact_actions, 1)
-
-        main_layout.addWidget(self.compact_bar)
-
-        # --- Header ---
-        header_widget = QWidget()
-        header_layout = QHBoxLayout(header_widget); header_layout.setContentsMargins(0, 5, 0, 10)
-        
-        # Left: Meta + Controls
-        meta_col = QVBoxLayout(); meta_col.setAlignment(Qt.AlignmentFlag.AlignTop); meta_col.setSpacing(4)
-        
-        self.lbl_shelf = QLabel(); self.lbl_shelf.setFont(QFont("Arial", 16, QFont.Weight.Bold)); self.lbl_shelf.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.lbl_title = QLabel(); self.lbl_title.setFont(QFont("Arial", 14)); self.lbl_title.setAlignment(Qt.AlignmentFlag.AlignLeft); self.lbl_title.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        # Wrap rather than widen: an unwrapped label's minimum width is its whole
-        # text, and a long library name + shelfmark then sets the window's width.
-        self.lbl_shelf.setWordWrap(True)
-        self.lbl_title.setWordWrap(True)
-
-        # Controls Row
-        self.btn_img = QPushButton(tr("Go to Ktiv")); set_icon(self.btn_img, "open_in_new"); self.btn_img.clicked.connect(self.open_catalog); theme.follow_text_size(self.btn_img, 0, width=100)
-        self.btn_external_link = LibraryLinkButton()
-        # Princeton Geniza Project. Hidden until _on_rd_pgp_loaded reports a
-        # url for this manuscript -- most manuscripts have no PGP document,
-        # so this follows btn_external_link rather than btn_img (Ktiv), which
-        # exists for every non-synthetic sys_id.
-        self.btn_rd_pgp = QPushButton(tr("View on PGP"))
-        self.btn_rd_pgp.setToolTip(tr("Open on the Princeton Geniza Project website"))
-        self.btn_rd_pgp.setVisible(False)
-        self.btn_rd_pgp.clicked.connect(self.open_pgp_link)
+        # --- What is open and its tools, the page, and what is in sight (desktop/viewer_bars.py) ---
         self._rd_pgp_url = None
-        self.lbl_info = QLabel(); self.lbl_info.setStyleSheet("font-size: 11px; color: palette(text);"); self.lbl_info.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.lbl_meta_loading = QLabel(tr("Loading...")); self.lbl_meta_loading.setStyleSheet("color: orange; font-size: 11px;"); self.lbl_meta_loading.setVisible(False)
-
-        # Domain info (in info_flow)
-        self.lbl_rd_domains = QLabel("")
-        self.lbl_rd_domains.setStyleSheet("color: #8e44ad; font-size: 11px;")
-        self.lbl_rd_domains.setVisible(False)
-
-        # Printed material badge (in info_flow)
-        self.lbl_rd_printed = QLabel("")
-        self.lbl_rd_printed.setStyleSheet("color: #dc2626; font-weight: bold; font-size: 11px;")
-        self.lbl_rd_printed.setVisible(False)
-
-        # The page on genizahsearch.com: open it, or copy its
-        # address. shared/web_links.py builds the website's own locator for the
-        # page on screen; a My Library document has none, so both hide for it.
-        # "Open" sits beside Go to Ktiv, with the app's own icon (it IS
-        # genizahsearch.com; the globe already means Ktiv and translations).
-        # "Copy link" is an icon beside Cite, like Cite itself.
-        self.btn_rd_open_web = QPushButton(tr("Open on the website"))
-        self.btn_rd_open_web.setIcon(QApplication.windowIcon())
-        self.btn_rd_open_web.setToolTip(tr("Open this page on genizahsearch.com"))
-        self.btn_rd_open_web.clicked.connect(self._rd_open_on_web)
-        self.btn_rd_copy_web = QToolButton()
-        set_icon(self.btn_rd_copy_web, "content_copy")
-        self.btn_rd_copy_web.setToolTip(tr("Copy a link to this page on genizahsearch.com"))
-        self.btn_rd_copy_web.setAccessibleName(tr("Copy link"))
-        self.btn_rd_copy_web.setMinimumWidth(32)
-        self.btn_rd_copy_web.clicked.connect(self._rd_copy_web_link)
-
-        # Composition Search conditions: what each text established on the
-        # image shown.
-        self.lbl_rd_compound = QLabel("")
-        self.lbl_rd_compound.setStyleSheet("color: #16a085; font-size: 11px;")
-        self.lbl_rd_compound.setWordWrap(True)
-        self.lbl_rd_compound.setVisible(False)
-
-        # Wraps onto a second line instead of widening the window.
-        self.info_flow = FlowWidget(margin=0)
-        for _w in (self.btn_img, self.btn_rd_open_web, self.btn_external_link, self.btn_rd_pgp, self.lbl_info,
-                   self.lbl_rd_domains, self.lbl_rd_printed, self.lbl_rd_compound,
-                   self.lbl_meta_loading):
-            self.info_flow.add_widget(_w)
-
-        # Nav Row (Inside Header)
-        nav_row = QHBoxLayout()
-
-        # Arrows logic (Standard: Prev <, Next > regardless of RTL)
-        prev_arrow = "<"
-        next_arrow = ">"
-
-        # Item 6: full-size nav buttons are instance attributes so load_local_page
-        # can enable/disable them (previously only compact buttons were updated).
-        self.btn_pg_prev = QPushButton(prev_arrow); theme.follow_text_size(self.btn_pg_prev, 0, width=30); self.btn_pg_prev.setAutoDefault(False); self.btn_pg_prev.clicked.connect(lambda: self.load_page(offset=-1))
-        # Item 1: replace editingFinished (fires on focus-loss too) with Enter-only
-        # commit via returnPressed. setKeyboardTracking(False) prevents mid-edit
-        # intermediate signals from valueChanged; returnPressed fires only on Enter.
-        self.spin_page = QSpinBox(); self.spin_page.setRange(1, 9999); theme.follow_text_size(self.spin_page, 0, width=80); self.spin_page.setKeyboardTracking(False)
+        self._rd_local_filepath = None      # the file of a My Library result
+        self.rd_library_links = LibraryLinks()
+        self.header_widget = viewer_bars.card(self)
+        main_layout.addWidget(self.header_widget)
+        # Enter in the number goes to that image, nothing else does (editingFinished also fires when the
+        # field is left), and what is half typed says nothing.
+        self.spin_page = QSpinBox()
+        self.spin_page.setRange(1, 9999)
+        self.spin_page.setKeyboardTracking(False)
         self.spin_page.lineEdit().returnPressed.connect(self._commit_spin_page_jump)
-        self.btn_pg_next = QPushButton(next_arrow); theme.follow_text_size(self.btn_pg_next, 0, width=30); self.btn_pg_next.setAutoDefault(False); self.btn_pg_next.clicked.connect(lambda: self.load_page(offset=1))
-        self.lbl_total = QLabel("/ ?")
-
-        self.lbl_img_label = QLabel("")
-        self.lbl_img_label.setStyleSheet("color: #2980b9; font-weight: bold; margin-left: 10px;")
-
-        nav_row.addWidget(QLabel(tr("Image:"))); nav_row.addWidget(self.btn_pg_prev); nav_row.addWidget(self.spin_page);
-        nav_row.addWidget(self.lbl_total); nav_row.addWidget(self.btn_pg_next); nav_row.addWidget(self.lbl_img_label); nav_row.addStretch()
-
-        self.btn_view_transcription = QPushButton(tr('Browse'))
-        set_icon(self.btn_view_transcription, "auto_stories")
-        self.btn_view_transcription.setToolTip(tr("Browse manuscript"))
-        self.btn_view_transcription.clicked.connect(self.open_full_transcription)
-        self.btn_search_parallels = QPushButton(tr('Parallels'))
-        set_icon(self.btn_search_parallels, "tool:parallels", emoji="\U0001F50D")
-        self.btn_search_parallels.setToolTip(tr("Search for parallels"))
-        self.btn_search_parallels.clicked.connect(self.search_for_parallels)
-
-        # Add to List button
-        self.btn_add_to_list = QPushButton()
-        show_list_state(self.btn_add_to_list)
-        self.btn_add_to_list.setToolTip(tr("Add to List"))
-        self.btn_add_to_list.clicked.connect(self.add_current_to_list)
-
-        # Add to Puzzle button
-        self.btn_add_to_puzzle = QPushButton(tr('Puzzle'))
-        set_icon(self.btn_add_to_puzzle, "tool:puzzle")
-        self.btn_add_to_puzzle.setToolTip(tr("Add to Fragment Puzzle"))
-        self.btn_add_to_puzzle.clicked.connect(self._add_to_puzzle)
-
-        # Find joins button
-        self.btn_rd_find_joins = QPushButton(tr('Find joins'))
-        set_icon(self.btn_rd_find_joins, "tool:joins")
-        self.btn_rd_find_joins.setToolTip(tr("Find joins"))
-        self.btn_rd_find_joins.setAccessibleName(tr("Find joins"))
-        self.btn_rd_find_joins.clicked.connect(self._open_join_workbench)
-
-        # "Visual Similarity (N)", as on the website's Browse page: shown while the manuscript
-        # has look-alikes (_sync_lookalikes_button), it opens the Joins Lab with the toggle on.
-        self.btn_rd_lookalikes = VisualSimilarityButton(self._rd_search_visual_similarity)
-
-        self.btn_ext_info = QPushButton(tr('Info'))
-        set_icon(self.btn_ext_info, "info")
-        self.btn_ext_info.setToolTip(tr("Show Extended Info"))
-        self.btn_ext_info.setCheckable(True)
-        self.btn_ext_info.toggled.connect(self.toggle_extended_info)
-        self.btn_ext_info.setVisible(False)
-
-        # Toggle Image Button
-        self.btn_toggle_image = QPushButton()
-        set_icon(self.btn_toggle_image, "image")
-        self.btn_toggle_image.setToolTip(tr("Show the image"))
-        self.btn_toggle_image.setAccessibleName(tr("Show the image"))
-        self.btn_toggle_image.setCheckable(True)
-        self.btn_toggle_image.setMaximumWidth(44)  # an icon; it drew as a wide empty bar
-        self.btn_toggle_image.setChecked(True) # Default open
-        self.btn_toggle_image.clicked.connect(self.toggle_external_viewer)
-        self.btn_toggle_image.setVisible(False) # Hidden until images avail
-
-        # Deprecated: btn_external_view replaced/merged logic
+        self.page_bar = viewer_bars.page_bar(self)
+        main_layout.addWidget(self.page_bar)
         self.btn_external_view = self.btn_toggle_image
 
-        # Text toggle, the twin of the image toggle beside it:
-        # pressed = the text pane is shown; released, the image has
-        # the whole window -- on a short or narrow screen side-by-side leaves a
-        # few lines of text and a thumbnail. Offered only while the image pane
-        # is shown, and the text comes back whenever the image goes away, so the
-        # window is never left empty.
-        self.btn_toggle_text = QPushButton()
-        set_icon(self.btn_toggle_text, "description")
-        self.btn_toggle_text.setToolTip(tr("Show the text"))
-        self.btn_toggle_text.setAccessibleName(tr("Show the text"))
-        self.btn_toggle_text.setCheckable(True)
-        self.btn_toggle_text.setChecked(True)
-        self.btn_toggle_text.setMaximumWidth(44)
-        self.btn_toggle_text.setVisible(False)
-        self.btn_toggle_text.toggled.connect(self._set_text_shown)
-
-        self.btn_rd_bib_fjms = QPushButton()
-        set_icon(self.btn_rd_bib_fjms, "menu_book", label=True)
-        self.btn_rd_bib_fjms.setVisible(False)
-        self.btn_rd_bib_fjms.clicked.connect(self._show_rd_fjms_bib)
-        self.btn_rd_bib_nli = QPushButton()
-        set_icon(self.btn_rd_bib_nli, "menu_book", label=True)
-        self.btn_rd_bib_nli.setVisible(False)
-        self.btn_rd_bib_nli.clicked.connect(self._show_rd_nli_bib)
-        self.btn_rd_catalog = QPushButton(f"{tr('Catalog')} (0)")
-        set_icon(self.btn_rd_catalog, "tool:catalogue")
-        self.btn_rd_catalog.setToolTip(tr("Catalog Records"))
-        self.btn_rd_catalog.setEnabled(False)
-        self.btn_rd_catalog.setVisible(False)
-        self.btn_rd_catalog.clicked.connect(self._show_rd_catalog)
-        self.btn_rd_measurements = QPushButton(tr('Measurements'))
-        set_icon(self.btn_rd_measurements, "straighten")
-        self.btn_rd_measurements.setToolTip(tr("Physical Measurements"))
-        self.btn_rd_measurements.setEnabled(False)
-        self.btn_rd_measurements.setVisible(False)
-        self.btn_rd_measurements.clicked.connect(self._show_rd_measurements)
-        self._rd_measurements_data = None
-        self._rd_fjms_bib = []
-        self._rd_marc_bib = []
-        self._rd_catalog_detail = None
-
-        # Translation toggle button
-        self.btn_rd_translations = QPushButton()
-        self.btn_rd_translations.setCheckable(True)
-        _trans_on = load_app_config().get('show_translations', False)
-        self.btn_rd_translations.setChecked(_trans_on)
-        self.btn_rd_translations.setText(tr('Trans ON') if _trans_on else tr('Trans OFF'))
-        self.btn_rd_translations.setToolTip(tr("Toggle translations"))
-        set_icon(self.btn_rd_translations, "translate")
-        theme.set_role(self.btn_rd_translations, theme.TOGGLE_ROLE)
-        self.btn_rd_translations.toggled.connect(self._rd_toggle_translations)
-
-
-        # "Open file" button for LOCAL hits.
-        # Visible only when current result is a LOCAL file. Calls os.startfile().
-        self.btn_rd_open_file = QPushButton(tr("Open file"))
-        self.btn_rd_open_file.setToolTip(tr("Open the source file in the default OS application"))
-        self.btn_rd_open_file.setVisible(False)  # Hidden until a LOCAL result is shown
-        self.btn_rd_open_file.clicked.connect(self._rd_open_local_file)
-        self._rd_local_filepath = None  # filepath for the current LOCAL result
-
-        # v7.16: "Open file location" — reveal the file in the OS file manager.
-        self.btn_rd_open_file_location = QPushButton(tr("Open file location"))
-        self.btn_rd_open_file_location.setToolTip(tr("Open the containing folder and select this file"))
-        self.btn_rd_open_file_location.setVisible(False)  # Hidden until a LOCAL result is shown
-        self.btn_rd_open_file_location.clicked.connect(self._rd_open_file_location)
-
-        # --- Second row: Community features (Edit, Version, Comment) ---
-        self.community_row = community_row = OverflowRow(tr("More"))
-
+        # --- The text's head: its version, Edit and the comments, Find, the size of the letters ---
         # Version selector
-        community_row.add(QLabel(tr("Version:")), PINNED)
-        self.rd_version_combo = QComboBox()
+        self.rd_version_combo = VersionList()       # short: a reference is long
         self.rd_version_combo.addItem(MIDRASH_V08_NAME, {"source": "original"})
-        # Up to 240 px, grown with the text, for PGP scholar names, but allowed to give way on a
-        # narrow screen (it was a fixed 240) down to the automatic transcription's own name.
-        self.rd_version_combo.setMinimumWidth(110)
-        grow_with_text(self.rd_version_combo, 240, greatest=True)
-        self.rd_version_combo.setSizeAdjustPolicy(
-            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self.rd_version_combo.setMinimumContentsLength(len(MIDRASH_V08_NAME))
         self.rd_version_combo.setEnabled(False)
         self.rd_version_combo.currentIndexChanged.connect(self._rd_change_version)
-        community_row.add(self.rd_version_combo, PINNED)
         # GS-274: "?" beside a Genuzot transcription opens the team's legend.
         self.btn_rd_marks_legend = make_marks_legend_button(self)
-        community_row.add(self.btn_rd_marks_legend, PINNED)
         self._rd_versions_cache = {}
-
 
         # Edit button
         self.btn_rd_edit = QPushButton(without_icon(tr("✏️ Edit")))
         set_icon(self.btn_rd_edit, "edit")
         self.btn_rd_edit.setToolTip(tr("Enable edit mode to make corrections"))
         self.btn_rd_edit.clicked.connect(self._rd_toggle_edit_mode)
-        community_row.add(self.btn_rd_edit, 0)
 
         # Edit action buttons (hidden by default, shown in edit mode)
         self.btn_rd_save_draft = QPushButton(tr('Save'))
@@ -819,170 +474,55 @@ class ResultDialog(QDialog):
         self.btn_rd_save_draft.clicked.connect(lambda: self._rd_save_correction(submit=False))
         self.btn_rd_save_draft.setEnabled(False)
         self.btn_rd_save_draft.setVisible(False)
-        community_row.add(self.btn_rd_save_draft, 0)
 
         self.btn_rd_submit = QPushButton(tr('Submit'))
         set_icon(self.btn_rd_submit, "send")
         self.btn_rd_submit.clicked.connect(lambda: self._rd_save_correction(submit=True))
         self.btn_rd_submit.setEnabled(False)
         self.btn_rd_submit.setVisible(False)
-        community_row.add(self.btn_rd_submit, 0)
 
         # Edit status label (hidden by default)
         self.rd_edit_status = QLabel("")
         self.rd_edit_status.setVisible(False)
-        community_row.add(self.rd_edit_status, PINNED)
-
 
         # Comment button
         self.btn_comment = QPushButton(tr("Comment or ask"))
         set_icon(self.btn_comment, "comment")
         self.btn_comment.clicked.connect(self.add_comment)
-        community_row.add(self.btn_comment, 2)
 
         # View Corrections button
         self.btn_view_corrections = QPushButton(tr('Corrections'))
         set_icon(self.btn_view_corrections, "fact_check")
         self.btn_view_corrections.setToolTip(tr("View Corrections"))
         self.btn_view_corrections.clicked.connect(self.view_corrections)
-        community_row.add(self.btn_view_corrections, 2)
 
         # View Comments button (icon, visible when comments exist)
         self.btn_view_comments = QPushButton()
         set_icon(self.btn_view_comments, "tool:community", emoji="\U0001F4AC")
         self.btn_view_comments.setToolTip(tr("View Comments"))
-        self.btn_view_comments.setMinimumWidth(32)
         self.btn_view_comments.setVisible(False)
         self.btn_view_comments.clicked.connect(self.view_comments)
-        community_row.add(self.btn_view_comments, 2)
 
-        # Joins button with dropdown
-        self.btn_joins = QToolButton()
-        set_icon(self.btn_joins, "link")
-        self.btn_joins.setToolTip(tr("View joined fragments"))
-        self.btn_joins.setMinimumWidth(32)  # no fixed 40x32: it stood taller than its row at 300%
-        theme.set_marked(self.btn_joins, False)
-        self.btn_joins.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
-        self.btn_joins.clicked.connect(self._rd_view_joins)
-        self.rd_joins_menu = QMenu(self)
-        self.rd_joins_menu.aboutToShow.connect(self._rd_on_joins_menu_show)
-        self.btn_joins.setMenu(self.rd_joins_menu)
-        community_row.add(self.btn_joins, 1)
-
-        # ONE button, "Cite this page", matching the Browse tab's `btn_b_cite`.
-        # It replaced a two-entry menu that also offered
-        # the application citation.
-        #
-        # THE CONSEQUENCE, since it is not obvious: this dialog is
-        # application-modal, so the citation bar behind it is inert -- citing
-        # the application now means closing the dialog first. One Escape away,
-        # and a deliberate choice; the alternative was the only cite control in
-        # the app that behaved differently from its twin.
-        self.btn_cite = QToolButton()
-        set_icon(self.btn_cite, "format_quote")
-        self.btn_cite.setToolTip(tr("Cite this page"))
-        self.btn_cite.setMinimumWidth(32)  # no fixed 40x32: it stood taller than its row at 300%
-        self.btn_cite.clicked.connect(self._rd_copy_page_citation)
-
-
-        # The action row, built now that the Cite button exists. What does not fit
-        # shrinks to its icon, then moves into a menu, lowest priority first
-        # (Browse, List and Cite stay; Parallels is rare
-        # enough to leave first). Info is its own button. The bibliographies,
-        # Catalog and Measurements are separate buttons while there is room and
-        # fold into one "Sources" menu -- with their counts -- only when there is
-        # not; each still shows and hides itself as metadata arrives.
-        self.actions_row = OverflowRow(tr("More"))
-        self.actions_row.add(self.btn_view_transcription, 0)
-        self.actions_row.add(self.btn_add_to_list, 0)
-        self.actions_row.add(self.btn_cite, 0)
-        self.actions_row.add(self.btn_rd_copy_web, 0)
-        self.actions_row.add(self.btn_ext_info, 1)
-        for _src in (self.btn_rd_bib_fjms, self.btn_rd_bib_nli,
-                     self.btn_rd_catalog, self.btn_rd_measurements):
-            self.actions_row.add(_src, 2, group=tr("Sources"))
-        self.actions_row.add(self.btn_rd_translations, 1)
-        self.actions_row.add(self.btn_toggle_image, 1)
-        self.actions_row.add(self.btn_toggle_text, 1)
-        self.actions_row.add(self.btn_rd_open_file, 0)
-        self.actions_row.add(self.btn_rd_open_file_location, 1)
-        self.actions_row.add(self.btn_search_parallels, 3)
-        self.actions_row.add(self.btn_add_to_puzzle, 3)
-        self.actions_row.add(self.btn_rd_find_joins, 3)
-        self.actions_row.add(self.btn_rd_lookalikes, 3)
-
-        self.txt_extended_info = QTextBrowser()
-        self.txt_extended_info.setVisible(False)
-        self.txt_extended_info.setMaximumHeight(200)
-        # Use standard palette (transparent background allowed) to support dark mode
-        self.txt_extended_info.setStyleSheet("border: 1px solid #ccc; padding: 5px;")
-        self.txt_extended_info.setOpenLinks(False)
-        self.txt_extended_info.anchorClicked.connect(self._on_rd_ext_link_clicked)
-
-        meta_col.addWidget(self.lbl_shelf); meta_col.addWidget(self.lbl_title); meta_col.addWidget(self.info_flow); meta_col.addLayout(nav_row); meta_col.addWidget(self.actions_row); meta_col.addWidget(community_row)
-
-        # Thumbnail (kept as hidden dummy for compatibility with existing methods)
-        self.lbl_thumb = QLabel()
-        self.lbl_thumb.setVisible(False)
-
-        header_layout.addLayout(meta_col, 1)
-        self.header_widget = header_widget
-        main_layout.addWidget(header_widget)
-
-        # Extended info (moved outside header to remain visible in compact mode)
-        main_layout.addWidget(self.txt_extended_info)
-
-        # Set compact joins button menu (now that rd_joins_menu is created)
-        self.btn_compact_joins.setMenu(self.rd_joins_menu)
-        # The compact Cite twin needs no menu now that the button is a single
-        # action -- it is wired straight to the same handler where it is built.
-        #
-        # It still has to EXIST: `_toggle_compact_mode` hides `header_widget`
-        # wholesale, so a button only in `community_row` vanishes in compact
-        # mode. Joins, PGP and Catalog have compact twins; Edit, Comment and
-        # Corrections do not. A citation belongs with the first group, because
-        # this dialog is modal and losing the control to a layout toggle would
-        # be a hole rather than a trim.
-        
-        # --- SPLIT VIEW (Manuscript | Source | External) ---
-        self.main_splitter = QSplitter(Qt.Orientation.Horizontal)
-
-        # 1. Manuscript View (Left)
-        ms_widget = QWidget()
-        ms_layout = QVBoxLayout(ms_widget); ms_layout.setContentsMargins(0,0,0,0)
-        ms_text_widget = QWidget()
-        ms_text_layout = QVBoxLayout(ms_text_widget); ms_text_layout.setContentsMargins(0,0,0,0)
-        ms_text_layout.addWidget(QLabel("<b>" + tr("Manuscript Text") + "</b>"))
-        ms_find_row = QHBoxLayout()
-        ms_find_row.addWidget(QLabel(tr("Find:")))
-        self.find_ms_input = QLineEdit()
-        self.find_ms_input.setPlaceholderText(tr("Find in text..."))
-        ms_find_row.addWidget(self.find_ms_input)
-        # The count and the arrows through the matches; the text is attached below.
-        self.find_ms_nav = FindNavigator(self.find_ms_input)
-        ms_find_row.addWidget(self.find_ms_nav)
-
-        # Text size, for the manuscript and the source-context panes together.
+        # The transcription's text size, for the manuscript and the source-context panes together.
         # Saved, so the next viewer opens at the same size.
         self.btn_text_smaller = QToolButton()
         # Left-to-right marks: in the Hebrew UI a bare "A-" displays as "-A".
-        self.btn_text_smaller.setText("‎A−‎")
+        self.btn_text_smaller.setText("\u200eA\u2212\u200e")
         self.btn_text_smaller.setToolTip(tr("Smaller text"))
         self.btn_text_smaller.setAccessibleName(tr("Smaller text"))
         self.btn_text_smaller.clicked.connect(lambda: self._change_text_size(-TEXT_PT_STEP))
         self.btn_text_larger = QToolButton()
-        self.btn_text_larger.setText("‎A+‎")
+        self.btn_text_larger.setText("\u200eA+\u200e")
         self.btn_text_larger.setToolTip(tr("Larger text"))
         self.btn_text_larger.setAccessibleName(tr("Larger text"))
         self.btn_text_larger.clicked.connect(lambda: self._change_text_size(TEXT_PT_STEP))
-        for _b in (self.btn_text_smaller, self.btn_text_larger):
-            ms_find_row.addWidget(_b)
 
         # Line-number gutter toggle (shared config key with Browse tab)
-        self.btn_rd_line_numbers = QPushButton(tr("# Lines"))
+        self.btn_rd_line_numbers = QPushButton("#")
         self.btn_rd_line_numbers.setCheckable(True)
         self.btn_rd_line_numbers.setChecked(is_line_numbers_enabled())
         self.btn_rd_line_numbers.setToolTip(tr("Toggle line numbers"))
+        self.btn_rd_line_numbers.setAccessibleName(tr("Toggle line numbers"))
 
         def _toggle_rd_line_numbers():
             new_state = self.btn_rd_line_numbers.isChecked()
@@ -990,18 +530,20 @@ class ResultDialog(QDialog):
             refresh_line_number_visibility(self.text_ms)
 
         self.btn_rd_line_numbers.clicked.connect(_toggle_rd_line_numbers)
-        # In Hebrew (RTL) UI the gutter sits on the visual right of the text
-        # pane; placing the toggle at index 0 of the QHBoxLayout makes RTL
-        # mirroring render it on the rightmost edge, directly above the
-        # gutter. LTR UI keeps the toggle appended on the right of the find
-        # row (preserving the existing English-UI layout).
-        from genizah_core import CURRENT_LANG as _cur_lang_for_lines_btn
-        if _cur_lang_for_lines_btn == 'he':
-            ms_find_row.insertWidget(0, self.btn_rd_line_numbers)
-        else:
-            ms_find_row.addWidget(self.btn_rd_line_numbers)
 
-        ms_text_layout.addLayout(ms_find_row)
+        # Thumbnail (kept as hidden dummy for compatibility with existing methods)
+        self.lbl_thumb = QLabel()
+        self.lbl_thumb.setVisible(False)
+
+        # --- Side by side: the text (and the match's source), what is known, the image ---
+        self.main_splitter = QSplitter(Qt.Orientation.Horizontal)
+
+        # 1. Manuscript View (Left)
+        ms_widget = QWidget()
+        ms_layout = QVBoxLayout(ms_widget); ms_layout.setContentsMargins(0,0,0,0)
+        ms_text_widget = QWidget()
+        ms_text_layout = QVBoxLayout(ms_text_widget); ms_text_layout.setContentsMargins(0,0,0,0)
+        ms_text_layout.addWidget(viewer_bars.text_head(self))
         self._text_pt = _saved_text_pt()
         self.text_ms = QTextBrowser(); self.text_ms.setFont(QFont("SBL Hebrew", self._text_pt)); self.text_ms.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         ms_text_layout.addWidget(self.text_ms)
@@ -1040,42 +582,24 @@ class ResultDialog(QDialog):
         self.main_splitter.addWidget(ms_widget)
         self.ms_widget = ms_widget
 
-        # 3. External Viewer Pane (Initially Hidden)
+        # The image, once there is one
         self.external_pane = QWidget()
         self.external_pane.setVisible(False)
         ext_layout = QVBoxLayout(self.external_pane); ext_layout.setContentsMargins(0,0,0,0)
 
-        self.lbl_ext_attr = QLabel(tr("External Viewer"))
-        # Palette-aware header so the bar adapts to dark mode
-        # (previously hardcoded light #ecf0f1, which read as a white bar in dark theme).
-        _ext_dark = self.palette().color(QPalette.ColorRole.Window).lightness() < 128
-        if _ext_dark:
-            self.lbl_ext_attr.setStyleSheet("font-weight: bold; padding: 5px; background: #3a3f44; color: #ecf0f1;")
-        else:
-            self.lbl_ext_attr.setStyleSheet("font-weight: bold; padding: 5px; background: #ecf0f1; color: #2c3e50;")
-        self.lbl_ext_attr.setWordWrap(True)
-
-        self.txt_ext_meta = QTextBrowser()
-        self.txt_ext_meta.setMaximumHeight(100)
-        self.txt_ext_meta.setStyleSheet("font-size: 11px;")
-
-        # New: Reusable Viewer Widget
         from desktop.viewers import ManuscriptViewerWidget
         self.ms_viewer = ManuscriptViewerWidget()
-
-        ext_layout.addWidget(self.lbl_ext_attr)
-        ext_layout.addWidget(self.txt_ext_meta)
+        self.ms_viewer.images_wanted.connect(self._images_wanted)
+        self.ms_viewer.site_links.setVisible(False)         # its websites are in "Open in"
         ext_layout.addWidget(self.ms_viewer, 1)
-        self.rd_word_places = word_places.viewer_places(self, ms_find_row)
+        self.rd_word_places = word_places.viewer_places(self)
         image_scale.dialog_scale(self)
 
+        self.info_pane = viewer_bars.info_pane(self)
+        self.main_splitter.addWidget(self.info_pane)
         self.main_splitter.addWidget(self.external_pane)
-        # The text toggle follows the image pane, whichever of the many code paths
-        # shows or hides it (metadata arrival, the toggle, navigation).
-        self.external_pane.installEventFilter(self)
-        self.main_splitter.setStretchFactor(0, 1)
-        self.main_splitter.setStretchFactor(1, 1)
-        self.main_splitter.setSizes([650, 650])
+        self.panes = viewer_bars.Panes(self)
+        self.catalog_in_info = CatalogInInfo(self.info_pane, self.btn_ext_info, self._fill_found_pane, self)
 
         main_layout.addWidget(self.main_splitter, 1)
 
@@ -1104,29 +628,11 @@ class ResultDialog(QDialog):
         self.load_page(target=self.spin_page.value())
 
     def _toggle_compact_mode(self, compact):
-        """Toggle between compact and full header mode."""
-        self.compact_bar.setVisible(compact)
-        self.header_widget.setVisible(not compact)
+        """One bar over the manuscript in place of two."""
+        viewer_bars.make_small(self, compact)
         self.btn_compact_toggle.setChecked(compact)
         self.btn_compact_toggle.setText(tr("Show the toolbars") if compact else tr("Hide the toolbars"))
         set_icon(self.btn_compact_toggle, "expand_more" if compact else "expand_less", label=True)
-
-        if compact:
-            # Sync compact bar state from full header
-            self.lbl_compact_shelf.setText(self.lbl_shelf.text())
-            page_num = self.spin_page.value()
-            total_text = self.lbl_total.text()  # "/ N"
-            self.lbl_compact_page.setText(f"{page_num} {total_text}")
-
-            # Sync extended info button state
-            # Whether its own code shows it (not isVisible(): it may be parked
-            # in the overflow row, or the header may be hidden).
-            self.btn_compact_ext_info.setVisible(not explicitly_hidden(self.btn_ext_info))
-            self.btn_compact_ext_info.blockSignals(True)
-            self.btn_compact_ext_info.setChecked(self.btn_ext_info.isChecked())
-            self.btn_compact_ext_info.blockSignals(False)
-            # Its label, not its text: shortened to its icon, the full Info button shows none
-            self.btn_compact_ext_info.setText(self.actions_row.label_of(self.btn_ext_info))
 
     def _change_text_size(self, delta):
         """Enlarge or shrink the manuscript and source text; remember the size
@@ -1143,31 +649,6 @@ class ResultDialog(QDialog):
             pane.setFont(f)
         self.btn_text_smaller.setEnabled(pt > TEXT_PT_MIN)
         self.btn_text_larger.setEnabled(pt < TEXT_PT_MAX)
-
-    def eventFilter(self, obj, event):  # noqa: N802 - Qt API
-        from PyQt6.QtCore import QEvent
-        if obj is getattr(self, 'external_pane', None) and event.type() in (
-                QEvent.Type.Show, QEvent.Type.Hide,
-                QEvent.Type.ShowToParent, QEvent.Type.HideToParent):
-            self._sync_text_toggle()
-        return super().eventFilter(obj, event)
-
-    def _sync_text_toggle(self):
-        """Offer the text toggle only while the image pane is shown; bring the
-        text back when the image goes away, so the dialog is never left empty."""
-        btn = getattr(self, 'btn_toggle_text', None)
-        if btn is None:
-            return
-        image_shown = not explicitly_hidden(self.external_pane)
-        if btn.isHidden() == image_shown:
-            btn.setVisible(image_shown)
-        if not image_shown and not btn.isChecked():
-            btn.setChecked(True)
-
-    def _set_text_shown(self, shown):
-        pane = getattr(self, 'ms_widget', None)
-        if pane is not None:
-            pane.setVisible(bool(shown))
 
     @staticmethod
     def _visible_anchor(widget):
@@ -1354,6 +835,7 @@ class ResultDialog(QDialog):
                 title=self.lbl_title.text(),
                 fl_id=self.current_fl_id,
             )
+            parent.browse_back.came_from(self)       # Browse's way back here
             self.close()
 
     def search_for_parallels(self):
@@ -1469,23 +951,32 @@ class ResultDialog(QDialog):
         has no other), else the catalogue's. Paging runs on into the next manuscript while the
         result stays the one opened, and its row then carries the new number (_rd_align_data_with_page)."""
         sid = self.current_sys_id
-        on_result = sid and sid == getattr(self, '_rd_result_sid', None)
-        if on_result and 0 <= self.current_result_idx < len(self.all_results or []):
-            result = self.all_results[self.current_result_idx]
+        result = self._result_on_screen()
+        if result is not None:
             own = (result.get('display') or {}).get('shelfmark') or result.get('shelfmark') or result.get('call_number')
             if own:
                 return own
         return shelfmark_of(self.meta_mgr, sid)
 
-    def _sync_lookalikes_button(self):
-        """"Visual Similarity (N)" follows the manuscript: called wherever current_sys_id is set. So does the
-        box of a list gone through."""
-        self.btn_rd_lookalikes.show_for(self.current_sys_id)
+    def _result_on_screen(self):
+        """The result that was opened, while the manuscript shown is its own; else None."""
+        on_result = self.current_sys_id and self.current_sys_id == getattr(self, '_rd_result_sid', None)
+        if on_result and 0 <= self.current_result_idx < len(self.all_results or []):
+            return self.all_results[self.current_result_idx]
+        return None
+
+    def _another_manuscript(self):
+        """What follows the manuscript shown: called wherever current_sys_id is set. The info, with the words
+        of a Catalog result in it, what its kind has (a My Library file has less), and the box of a list
+        gone through, and the arrows along the shelf."""
+        viewer_bars.offer(self)
+        self.shelf_steps.sync()
+        self._show_catalogue_found(self._result_on_screen())
         if self.through is not None:
             self.through.another_shown()
 
     def _rd_search_visual_similarity(self):
-        """The "Visual Similarity (N)" button (btn_rd_lookalikes): open the Joins Lab on the
+        """"Visual Similarity (N)" in the Joins menu: open the Joins Lab on the
         manuscript shown, with its Visual Similarity toggle on, and close the viewer as Find
         joins does."""
         sys_id = self.current_sys_id
@@ -1518,8 +1009,6 @@ class ResultDialog(QDialog):
             fl_id=parent._normalize_fl_id(self.current_fl_id),
         )
         show_list_state(self.btn_add_to_list, in_list)
-        if hasattr(self, 'btn_compact_add_list'):
-            show_list_state(self.btn_compact_add_list, in_list)
 
     def add_comment(self):
         """Comment or ask, on the image that is open."""
@@ -1538,7 +1027,7 @@ class ResultDialog(QDialog):
             self, parent.corrections_client,
             document_id=self.current_sys_id,
             shelfmark=self.lbl_shelf.text(),
-            on_view_result=lambda s: parent._open_document_result_dialog(shelfmark=s) if hasattr(parent, '_open_document_result_dialog') else None,
+            on_view_result=lambda s: parent._open_document_result_dialog(shelfmark=s, sys_id=self.current_sys_id) if hasattr(parent, '_open_document_result_dialog') else None,
             on_browse=lambda s: parent._browse_document_by_shelfmark(s) if hasattr(parent, '_browse_document_by_shelfmark') else None
         )
         dialog.exec()
@@ -1622,7 +1111,7 @@ class ResultDialog(QDialog):
                 logger.debug("Not found by doc_id, trying normalized shelfmark: '%s'", normalized)
                 if normalized in by_normalized:
                     logger.debug("Found in by_normalized with join_ids: %s", by_normalized[normalized])
-                connected = joins_mgr.get_connected_fragments(plain_shelfmark)
+                connected = joins_mgr.get_connected_fragments(plain_shelfmark, document_id)
 
             logger.debug("Final connected result: fragments=%s", connected.get('fragments', []) if connected else 'None')
 
@@ -1634,9 +1123,7 @@ class ResultDialog(QDialog):
                 if pgp_doc:
                     pgp_frags = get_fragments_for_document(pgp_doc.get('pgpid'))
                     if pgp_frags and len(pgp_frags) > 1:
-                        theme.set_marked(self.btn_joins, True)
-                        if hasattr(self, 'btn_compact_joins'):
-                            theme.set_marked(self.btn_compact_joins, True)
+                        viewer_bars.show_known_joins(self, len(pgp_frags))
                         header_action = self.rd_joins_menu.addAction(
                             tr("{} connected fragments").format(len(pgp_frags)) + " [PGP]"
                         )
@@ -1655,15 +1142,10 @@ class ResultDialog(QDialog):
 
             action = self.rd_joins_menu.addAction(tr("No joined fragments"))
             action.setEnabled(False)
-            theme.set_marked(self.btn_joins, False)
-            if hasattr(self, 'btn_compact_joins'):
-                theme.set_marked(self.btn_compact_joins, False)
+            viewer_bars.show_known_joins(self)
             return
 
-        # Has joins - update button style
-        theme.set_marked(self.btn_joins, True)
-        if hasattr(self, 'btn_compact_joins'):
-            theme.set_marked(self.btn_compact_joins, True)
+        viewer_bars.show_known_joins(self, connected.get('total_fragments', 0))
 
         header_action = self.rd_joins_menu.addAction(
             tr("{} connected fragments").format(connected.get('total_fragments', 0))
@@ -1672,39 +1154,22 @@ class ResultDialog(QDialog):
         self.rd_joins_menu.addSeparator()
 
         fragments_list = connected.get('fragments', []) if connected else []
-        joins_list = connected.get('joins', []) if connected else []
-        fragment_details = connected.get('fragment_details', []) if connected else []
 
         # Extract plain shelfmark for comparison
         plain_shelfmark = display_shelfmark.split(' | ')[-1] if ' | ' in display_shelfmark else display_shelfmark
 
-        # Build set of directly connected fragments
-        direct_fragments = set()
-        for join in joins_list:
-            frag_a = join.get('fragment_a', '') if isinstance(join, dict) else getattr(join, 'fragment_a', '')
-            frag_b = join.get('fragment_b', '') if isinstance(join, dict) else getattr(join, 'fragment_b', '')
-            if frag_a.upper() == plain_shelfmark.upper():
-                direct_fragments.add(frag_b.upper())
-            elif frag_b.upper() == plain_shelfmark.upper():
-                direct_fragments.add(frag_a.upper())
+        direct = joined_directly(connected.get('joins') if connected else [], plain_shelfmark, document_id)
+        named = records_by_name(connected.get('fragment_details') if connected else [])     # for the titles
 
-        # Build map of shelfmark -> document_id from fragment_details for title lookup
-        shelfmark_to_docid = {}
-        for fd in fragment_details:
-            shelf = fd.get('shelfmark', '') if isinstance(fd, dict) else getattr(fd, 'shelfmark', '')
-            doc_id = fd.get('document_id') if isinstance(fd, dict) else getattr(fd, 'document_id', None)
-            if shelf and doc_id:
-                shelfmark_to_docid[shelf.upper()] = doc_id
-
-        logger.debug("_rd_update_joins_menu: doc_id='%s', plain_shelfmark='%s', direct=%s", document_id, plain_shelfmark, direct_fragments)
+        logger.debug("_rd_update_joins_menu: doc_id='%s', plain_shelfmark='%s', direct=%s", document_id, plain_shelfmark, direct)
         for frag in fragments_list:
             # Compare with plain shelfmark (joins store plain shelfmarks)
-            is_current = frag.upper() == plain_shelfmark.upper()
-            is_direct = frag.upper() in direct_fragments
+            frag_doc_id = joined_id = next_record(named, frag)
+            is_current = frag.upper() == plain_shelfmark.upper() and joined_id in (None, str(document_id))
+            is_direct = not direct.isdisjoint((joined_id, frag.upper()))
 
             # Get title for display
             title_preview = ""
-            frag_doc_id = shelfmark_to_docid.get(frag.upper())
 
             # Fallback: use parent's _shelf_to_sys map from csv_bank
             if not frag_doc_id and parent and hasattr(parent, '_shelf_to_sys') and parent._shelf_to_sys:
@@ -1738,11 +1203,7 @@ class ResultDialog(QDialog):
                     label += f" ({tr('direct')})"
                 action = self.rd_joins_menu.addAction(label)
                 action.setData(frag)
-                action.triggered.connect(lambda checked, f=frag: self._rd_navigate_to_joined_fragment(f))
-
-        self.rd_joins_menu.addSeparator()
-        view_all = self.rd_joins_menu.addAction(tr("View all joins..."))
-        view_all.triggered.connect(self._rd_view_joins)
+                action.triggered.connect(lambda checked, f=frag, sid=joined_id: self._rd_navigate_to_joined_fragment(f, sid))
 
     def _rd_on_joins_menu_show(self):
         """Called when joins menu is about to show - trigger sync and update."""
@@ -1756,10 +1217,10 @@ class ResultDialog(QDialog):
         # Update menu with current data
         self._rd_update_joins_menu()
 
-    def _rd_navigate_to_joined_fragment(self, shelfmark: str):
+    def _rd_navigate_to_joined_fragment(self, shelfmark: str, sys_id: str = None):
         """Navigate to a joined fragment within the same results dialog."""
         # Load the document in the same ResultDialog instead of switching to browse tab
-        self.load_by_shelfmark(shelfmark)
+        self.load_by_shelfmark(shelfmark, sys_id=sys_id)
 
     def _rd_load_versions(self):
         """Load versions for current document page."""
@@ -2018,7 +1479,7 @@ class ResultDialog(QDialog):
         self._rd_cached_corrections = []
         for i in range(self.rd_version_combo.count()):
             item_data = self.rd_version_combo.itemData(i)
-            if item_data and item_data.get('source') not in ('original', 'header', READING_SOURCE, None):
+            if item_data and item_data.get('source') not in ('original', 'header', *READING_SOURCES, PUBLISHED_SOURCE, None):
                 self._rd_cached_corrections.append(
                     (self.rd_version_combo.itemIcon(i), self.rd_version_combo.itemText(i), item_data))
 
@@ -2083,7 +1544,7 @@ class ResultDialog(QDialog):
                 self._rd_display_text(marked)
             elif hasattr(self, '_rd_original_text'):
                 self._rd_display_text(self._rd_original_text)
-        elif source in ("pgp_edition", "fgp_edition", READING_SOURCE):
+        elif source in ("pgp_edition", "fgp_edition", *READING_SOURCES, PUBLISHED_SOURCE):
             prefix = 'fgp' if source == 'fgp_edition' else 'pgp'
             # Edition content is stored directly in version_data
             content = version_data.get('content', '')
@@ -2155,8 +1616,15 @@ class ResultDialog(QDialog):
         if self.data.get('edition') or self.data is row:
             self.data = {k: v for k, v in self.data.items() if k not in self._EDITION_ROW_KEYS}
             self.data['display'] = dict(self.data.get('display') or {})
-            if self.data['display'].get('source') == READING_SOURCE:
+            if self.data['display'].get('source') in READING_SOURCES:
                 self.data['display']['source'] = 'V0.8'
+        own = getattr(self, '_rd_result_sid', None)
+        if own and (self.current_sys_id != own or self._rd_row_left):
+            # Another manuscript than the result's (a step along the shelf, paging past its last
+            # image): on a copy, so the results' row stays the result's and opens it again.
+            self._rd_row_left = True
+            self.data = dict(self.data)
+            self.data['display'] = dict(self.data.get('display') or {}, shelfmark=self._shown_shelfmark())
         self.data['raw_header'] = page_data.get('full_header', self.data.get('raw_header', ''))
         # The page the row was found on, before the row follows another (_page_hit).
         self.data.setdefault('hit_page_uid', self.data.get('uid'))
@@ -2290,28 +1758,9 @@ class ResultDialog(QDialog):
         # Store PGP data
         self._rd_pgp_sources = sources
         self._rd_pgp_doc = pgp_doc
-        self._update_rd_pgp_button(pgp_doc)
+        self._rd_take_pgp_address(pgp_doc)
 
-        # Handle PGP extended info display:
-        # Case 1: Enriched data already built HTML -> append PGP section
-        # Case 2: Enriched data ran but had nothing (early return) -> build PGP-only
-        # Case 3: Enriched data hasn't arrived yet -> PGP included when it runs
-        if pgp_doc:
-            if getattr(self, '_rd_enriched_data_loaded', False):
-                self._rd_update_extended_info_with_pgp()
-            elif explicitly_hidden(self.btn_ext_info):
-                parent_win = self._app
-                if parent_win and hasattr(parent_win, '_build_pgp_extended_info_html'):
-                    pal = self.txt_extended_info.palette()
-                    tc = pal.color(QPalette.ColorRole.Text).name()
-                    bc = pal.color(QPalette.ColorRole.Base).name()
-                    ph = parent_win._build_pgp_extended_info_html(pgp_doc, palette=pal, sys_id=getattr(self, 'current_sys_id', None))
-                    if ph:
-                        h = f"<div style='font-family:Arial; color:{tc}; background-color:{bc};'>{ph}</div>"
-                        self.txt_extended_info.setHtml(h)
-                        self.btn_ext_info.setVisible(True)
-                        if hasattr(self, 'btn_compact_ext_info'):
-                            self.btn_compact_ext_info.setVisible(True)
+        self.info_pane.add(sys_id, princeton=pgp_doc)
 
         if not sources:
             return
@@ -2324,10 +1773,10 @@ class ResultDialog(QDialog):
         # Pass THIS dialog's context (sys_id + V0.8 text) so the coverage
         # check uses the dialog's manuscript, not the Browse tab's.
         editing = getattr(self, '_rd_edit_mode', False)
-        reading_shown = readings_view.on_screen(self.rd_version_combo)     # not the page's V0.8
+        another_shown = (self.rd_version_combo.currentData() or {}).get('source') != 'original'
         has_pgp = parent._populate_pgp_combo(
             self.rd_version_combo, sources, pgp_doc,
-            htr_text=self._rd_original_text if editing or reading_shown else self.text_ms.toPlainText(),
+            htr_text=getattr(self, '_rd_original_text', '') if editing or another_shown else self.text_ms.toPlainText(),
             sys_id=self.current_sys_id)
 
         if has_pgp:
@@ -2340,7 +1789,7 @@ class ResultDialog(QDialog):
 
             # Store original V0.8 text (always refresh from current display)
             current_text = self.text_ms.toPlainText()
-            if current_text and not reading_shown:
+            if current_text and not another_shown:
                 self._rd_original_text = current_text
 
             # Auto-select first PGP edition and display it (dialog's own context).
@@ -2375,247 +1824,7 @@ class ResultDialog(QDialog):
         logger.debug("PGP fetch error for %s: %s", sys_id, error_msg)
         # Stale-request guard, matching _on_rd_pgp_loaded above.
         if sys_id == self.current_sys_id:
-            self._update_rd_pgp_button(None)
-
-    def _rd_update_extended_info_with_pgp(self):
-        """Rebuild extended info HTML after PGP data arrives late.
-
-        Called when PGP data arrives after on_enriched_data_loaded() already built
-        the extended info. Now simply rebuilds via _rd_build_extended_html which
-        includes the PGP section since _rd_pgp_doc is set.
-        """
-        rd_meta = getattr(self, '_rd_enrichment_meta', None)
-        if not rd_meta:
-            return
-        oxford_part_id = rd_meta.get('_part_id')
-        part_meta = rd_meta.get('_part_meta')
-        html = self._rd_build_extended_html(rd_meta, oxford_part_id, part_meta)
-        if html:
-            self.txt_extended_info.setHtml(html)
-            self.btn_ext_info.setVisible(True)
-            if hasattr(self, 'btn_compact_ext_info'):
-                self.btn_compact_ext_info.setVisible(True)
-
-    def _rd_build_extended_html(self, meta, oxford_part_id=None, part_meta=None):
-        """Build the full extended info HTML for ResultDialog.
-
-        Returns the complete HTML string, or None if there's nothing to display.
-        Called by on_enriched_data_loaded() and _rd_refresh_extended_info().
-        """
-        marc = meta.get('marc', {})
-        external_meta = meta.get('external_meta', {})
-        has_pgp = bool(getattr(self, '_rd_pgp_doc', None))
-        if not marc and not meta.get('physical_desc') and not part_meta and not external_meta and not has_pgp:
-            return None
-
-        palette = self.txt_extended_info.palette()
-        text_color = palette.color(QPalette.ColorRole.Text).name()
-        base_color = palette.color(QPalette.ColorRole.Base).name()
-        part_bg = QColor(base_color).lighter(115).name()
-
-        # Check show_translations for on-demand translate badges
-        from genizah_core import load_app_config as _lac
-        _show_trans = _lac().get('show_translations', False)
-        _ft_cache = {}
-        if _show_trans:
-            from desktop.gui_threads import _field_translation_cache
-            _ft_cache = _field_translation_cache
-            # Pre-populate cache with Oxford pre-computed translations for part fields
-            if part_meta:
-                try:
-                    _ox_svc = _get_title_svc()
-                    if _ox_svc and _ox_svc.oxford_available():
-                        _ox_texts = [part_meta.get(f, '').strip() for f in ('title', 'contents') if part_meta.get(f, '').strip()]
-                        if _ox_texts:
-                            _ox_batch = _ox_svc.get_oxford_translations_batch(_ox_texts)
-                            for _ox_eng, _ox_heb in _ox_batch.items():
-                                if _ox_eng == part_meta.get('title', '').strip():
-                                    _ft_cache.setdefault('rd_part_title', _ox_heb)
-                                if _ox_eng == part_meta.get('contents', '').strip():
-                                    _ft_cache.setdefault('rd_part_contents', _ox_heb)
-                except Exception:
-                    pass  # Translation lookup failed; continue without translation
-        import html as _html_mod
-        _tbadge = 'color: #0369a1; font-size: 11px; text-decoration: none; background: #e0f2fe; padding: 1px 4px; border-radius: 3px;'
-
-        _ui_lang = CURRENT_LANG  # 'he' or 'en'
-
-        def _trans_or_badge(field_key, text, label, min_len=10):
-            """Return text with translate badge or cached translation."""
-            if not _show_trans or not text or len(text.strip()) < min_len:
-                return text
-            is_he_orig = _is_hebrew_text(text)
-            # Skip if text is already in the UI language (nothing to translate)
-            if is_he_orig and _ui_lang == 'he':
-                return text
-            if not is_he_orig and _ui_lang == 'en':
-                return text
-            cached = _ft_cache.get(field_key)
-            if cached == '__translating__':
-                _loading_style = 'color: #6b7280; font-size: 11px; font-style: italic;'
-                return (
-                    f"{_html_mod.escape(text)} "
-                    f"<span style='{_loading_style}'>{tr('Translating...')}</span>"
-                )
-            if cached:
-                parent = self._app
-                _toggle = getattr(parent, '_trans_toggle_state', {}) if parent else {}
-                showing_orig = _toggle.get(field_key, False)
-                show_text = text if showing_orig else cached
-                badge_label = tr('Original') if not showing_orig else tr('Translated')
-                if is_he_orig:
-                    _dir = 'rtl' if showing_orig else 'ltr'
-                else:
-                    _dir = 'ltr' if showing_orig else 'rtl'
-                return (
-                    f"<span dir='{_dir}'>{_html_mod.escape(show_text)}</span> "
-                    f"<a href='toggle-trans:{field_key}:{_html_mod.escape(text)}' style='{_tbadge}'>{badge_label}</a>"
-                )
-            return (
-                f"{_html_mod.escape(text)} "
-                f"<a href='translate-field:{field_key}' style='{_tbadge}'>{tr('Translate')}</a>"
-            )
-
-        kti_html = ""
-        date_val = marc.get('date')
-        if date_val:
-            # Pre-populate cache with direct Hebrew date conversion (avoids Dicta errors)
-            if _show_trans and 'rd_date' not in _ft_cache and _is_hebrew_text(date_val):
-                _direct = _translate_hebrew_date(date_val)
-                if _direct:
-                    _ft_cache['rd_date'] = _direct
-            kti_html += f"<p><b>{tr('Date')}:</b> {_trans_or_badge('rd_date', date_val, tr('Date'), min_len=3)}</p>"
-
-        dims = marc.get('dimensions'); phys = meta.get('physical_desc')
-        if dims or phys:
-            phys_text = f"{phys or ''} {dims or ''}".strip()
-            kti_html += f"<p><b>{tr('Physical Description')}:</b> {_trans_or_badge('rd_phys_desc', phys_text, tr('Physical Description'))}</p>"
-
-        eng_title = marc.get('english_title')
-        if eng_title:
-            kti_html += f"<p><b>{tr('English Title')}:</b> {_trans_or_badge('rd_eng_title', eng_title, tr('English Title'))}</p>"
-
-        subjects = marc.get('subjects', [])
-        if subjects:
-            subjects_text = '; '.join(subjects)
-            kti_html += f"<p><b>{tr('Subjects')}:</b> {_trans_or_badge('rd_subjects', subjects_text, tr('Subjects'))}</p>"
-
-        notes = marc.get('notes', [])
-        if notes:
-            notes_combined = '\n'.join(notes)
-            notes_result = _trans_or_badge('rd_notes', notes_combined, tr('Notes'))
-            # If badge was applied to combined text, render as single block with line breaks
-            if notes_result != notes_combined:
-                kti_html += f"<p><b>{tr('Notes')}:</b></p>{notes_result.replace(chr(10), '<br/>')}"
-            else:
-                kti_html += f"<p><b>{tr('Notes')}:</b><ul>"
-                for n in notes:
-                    kti_html += f"<li>{_html_mod.escape(n)}</li>"
-                kti_html += "</ul></p>"
-
-        people = marc.get('people', [])
-        if people:
-            people_text = '; '.join(people)
-            kti_html += f"<p><b>{tr('People')}:</b> {_trans_or_badge('rd_people', people_text, tr('People'))}</p>"
-
-        external_html = ""
-        if part_meta:
-            part_display = self.meta_mgr.codico_mgr.get_part_display_name(oxford_part_id)
-            external_html += (
-                f"<div style='background-color: {part_bg}; color:{text_color}; padding: 10px; "
-                "margin-bottom: 10px; border-left: 3px solid #3498db; text-align: left;' dir='ltr'>"
-            )
-            external_html += f"<p><b>{tr('Codicological Part')}:</b> {part_display}</p>"
-
-            folio_range = part_meta.get('folio_range', [])
-            if len(folio_range) == 2:
-                if folio_range[0] == folio_range[1]:
-                    external_html += f"<p><b>{tr('Folio')}:</b> {folio_range[0]}</p>"
-                else:
-                    external_html += f"<p><b>{tr('Folio Range')}:</b> {folio_range[0]} - {folio_range[1]}</p>"
-
-            part_title = part_meta.get('title', '')
-            if part_title:
-                external_html += f"<p><b>{tr('Oxford Title')}:</b> {_trans_or_badge('rd_part_title', part_title, tr('Oxford Title'))}</p>"
-
-            part_contents = part_meta.get('contents', '')
-            if part_contents:
-                external_html += f"<p><b>{tr('Contents')}:</b> {_trans_or_badge('rd_part_contents', part_contents, tr('Contents'))}</p>"
-
-            external_html += "</div>"
-
-        if external_meta:
-            external_html += f"<div style='margin-bottom: 10px; text-align: left;' dir='ltr'><ul>"
-            for k, v in external_meta.items():
-                ext_key = f"rd_ext_{k}"
-                external_html += f"<li><b>{tr(k)}:</b> {_trans_or_badge(ext_key, v, k)}</li>"
-            external_html += "</ul></div>"
-
-        is_rtl = self.layoutDirection() == Qt.LayoutDirection.RightToLeft
-        dir_attr = "rtl" if is_rtl else "ltr"
-        header_align = "right" if is_rtl else "left"
-        kti_header = tr("Ktiv Info")
-        if oxford_part_id:
-            external_header = tr("Oxford Info")
-        else:
-            external_header = tr("Cambridge Info")
-
-        html = f"<div style='font-family:Arial; color:{text_color}; background-color:{base_color};'>"
-        if external_html:
-            if is_rtl:
-                first_title, first_html = kti_header, kti_html
-                second_title, second_html = external_header, external_html
-            else:
-                first_title, first_html = external_header, external_html
-                second_title, second_html = kti_header, kti_html
-
-            html += (
-                f"<table style='width:100%; border-collapse:collapse;' dir='{dir_attr}'>"
-                f"<tr>"
-                f"<th style='text-align:{header_align}; padding:4px; border-bottom:1px solid #ccc;'>{first_title}</th>"
-                f"<th style='text-align:{header_align}; padding:4px; border-bottom:1px solid #ccc;'>{second_title}</th>"
-                f"</tr>"
-                f"<tr>"
-                f"<td style='vertical-align:top; padding:6px;'>{first_html}</td>"
-                f"<td style='vertical-align:top; padding:6px;'>{second_html}</td>"
-                f"</tr></table>"
-            )
-        else:
-            html += kti_html
-
-        # Append FJMS catalog section
-        parent = self._app
-        if parent and hasattr(parent, '_build_fjms_catalog_html'):
-            fjms_catalog = parent._build_fjms_catalog_html(self.current_sys_id, text_color)
-            if fjms_catalog:
-                html += fjms_catalog
-
-        # Append PGP metadata section if available
-        pgp_doc = getattr(self, '_rd_pgp_doc', None)
-        if pgp_doc:
-            if parent and hasattr(parent, '_build_pgp_extended_info_html'):
-                pgp_html = parent._build_pgp_extended_info_html(pgp_doc, palette=palette, sys_id=getattr(self, 'current_sys_id', None))
-                if pgp_html:
-                    html += pgp_html
-
-        html += "</div>"
-        return html
-
-    def _rd_refresh_extended_info(self):
-        """Rebuild ResultDialog extended info with current toggle state."""
-        rd_meta = getattr(self, '_rd_enrichment_meta', None)
-        if not rd_meta:
-            return
-        scrollbar = self.txt_extended_info.verticalScrollBar()
-        scroll_pos = scrollbar.value() if scrollbar else 0
-
-        oxford_part_id = rd_meta.get('_part_id')
-        part_meta = rd_meta.get('_part_meta')
-        html = self._rd_build_extended_html(rd_meta, oxford_part_id, part_meta)
-        if html:
-            self.txt_extended_info.setHtml(html)
-        if scrollbar:
-            scrollbar.setValue(scroll_pos)
+            self._rd_take_pgp_address(None)
 
     def _rd_toggle_edit_mode(self):
         """Toggle edit mode in ResultDialog."""
@@ -2676,7 +1885,7 @@ class ResultDialog(QDialog):
         self.btn_rd_edit.setText(without_icon(tr("✏️ Edit")))
         self.btn_rd_edit.setToolTip(tr("Enable edit mode to make corrections"))
         set_icon(self.btn_rd_edit, "edit")
-        theme.clear_role(self.btn_rd_edit)
+        theme.set_role(self.btn_rd_edit, theme.FLAT_ROLE)
         self._rd_offer_edit(getattr(self, '_rd_edit_offered', True))   # off again on a My Library result
 
     def _rd_offer_edit(self, offered):
@@ -2847,31 +2056,10 @@ class ResultDialog(QDialog):
 
 
     def _show_catalogue_found(self, data):
-        """The lower pane for a catalogue search's row: where the search found the manuscript.
-        True for such a row: the pane is drawn now from a kept answer, or hidden until the lookup,
-        run off the GUI thread, one at a time (desktop/catalog_search.py::FoundLookupQueue),
-        answers. False for any other row, which keeps the pane's other use."""
-        from desktop.catalog_search import FoundLookupQueue, cached_found, found_lookup
-        lookup = found_lookup(data)
-        self._rd_found_lookup = lookup
-        if lookup is None:
-            return False
-        answer = cached_found(lookup)
-        if answer is not None:
-            self._fill_found_pane(answer)
-            return True
-        self.src_widget.setVisible(False)
-        self.text_src.clear()
-        if getattr(self, '_rd_found_queue', None) is None:
-            self._rd_found_queue = FoundLookupQueue(self._on_found_answered)
-        self._rd_found_queue.request(lookup)
-        return True
-
-    def _on_found_answered(self, lookup, answer):
-        """A lookup answered (and kept): drawn if its result is still the one shown."""
-        if getattr(self, '_workers_torn_down', False) or lookup != getattr(self, '_rd_found_lookup', None):
-            return
-        self._fill_found_pane(answer)
+        """Where a Catalog search found the manuscript: in Info, and in the lower pane what Info does not
+        show (desktop/catalog_in_info.py). True for such a row; False for any other, which keeps the pane's
+        other use."""
+        return self.catalog_in_info.show(data)
 
     def _fill_found_pane(self, answer):
         from desktop.catalog_search import found_html_for
@@ -2955,19 +2143,9 @@ class ResultDialog(QDialog):
         if getattr(self, '_rd_pgp_url', None):
             QDesktopServices.openUrl(QUrl(self._rd_pgp_url))
 
-    def _update_rd_pgp_button(self, pgp_doc):
-        """Show the PGP buttons only while a PGP url is actually known.
-
-        pgp_url is nullable TEXT in the sidecar, so 'this manuscript is in
-        PGP' does not guarantee 'this manuscript has a PGP url' -- the
-        buttons follow the url, not the document.
-        """
-        url = (pgp_doc or {}).get('pgp_url') or None
-        self._rd_pgp_url = url
-        for _attr in ('btn_rd_pgp', 'btn_compact_pgp'):
-            _btn = getattr(self, _attr, None)
-            if _btn is not None:
-                _btn.setVisible(bool(url))
+    def _rd_take_pgp_address(self, pgp_doc):
+        """Princeton's page of the manuscript, for "Open in"; not every document has an address."""
+        self._rd_pgp_url = (pgp_doc or {}).get('pgp_url') or None
 
     def _rd_open_local_file(self):
         """Launch the LOCAL source file in the OS default app.
@@ -3076,16 +2254,11 @@ class ResultDialog(QDialog):
         # The row itself, put back whenever the hit's own folio shows again.
         self._rd_edition_row = data if self._rd_edition_target is not None else None
 
-        # Show "Open file" button for LOCAL hits only.
+        # "Open file" is a My Library file's own.
         try:
             from shared.local_sys_id import is_local_sys_id as _is_local
             _src_id = (data.get('display', {}) or {}).get('id', '')
             _is_local_hit = bool(_src_id and _is_local(_src_id) and self._app)
-            # Not on the website: the reader's own file.
-            _on_web = not (_src_id and _is_local(_src_id))
-            for _b in (self.btn_rd_open_web, self.btn_rd_copy_web,
-                       self.btn_compact_open_web, self.btn_compact_copy_web):
-                _b.setVisible(_on_web)
             if _is_local_hit:
                 # Look up filepath from the indexer via parent app helper
                 _fp = None
@@ -3142,13 +2315,9 @@ class ResultDialog(QDialog):
                     self.lbl_shelf.setText(_fname)
                     self.lbl_shelf.setToolTip(_local_path)
                     _set_label_with_tooltip(self.lbl_title, _local_title)
-                    if hasattr(self, 'lbl_compact_shelf'):
-                        self.lbl_compact_shelf.setText(_fname)
                 else:
                     self.lbl_shelf.setText('')
                     self.lbl_title.setText('')
-                    if hasattr(self, 'lbl_compact_shelf'):
-                        self.lbl_compact_shelf.setText('')
         except Exception:
             pass
 
@@ -3158,8 +2327,6 @@ class ResultDialog(QDialog):
         # They are re-enabled when a non-LOCAL result is shown (see else branch).
         try:
             _genizah_only_btns = [
-                'btn_img',           # "Go to Ktiv"
-                'btn_add_to_puzzle', # Fragment Puzzle
                 'btn_comment',       # Comment
                 'btn_view_corrections',  # View Corrections
                 'btn_joins',         # Joins
@@ -3197,8 +2364,9 @@ class ResultDialog(QDialog):
         if not self.current_sys_id:
             # Fallback for tag search results: get sys_id from display dict
             self.current_sys_id = data.get('display', {}).get('id', '')
+        self._rd_row_left = False
         self._rd_result_sid = self.current_sys_id   # the result's own manuscript (_shown_shelfmark)
-        self._sync_lookalikes_button()
+        self._another_manuscript()
         self.current_fl_id = ids.get('fl_id')
         self.current_metadata_only = data.get('metadata_only', False)
         try: p = int(ids['p_num'])
@@ -3295,21 +2463,22 @@ class ResultDialog(QDialog):
         self.preload_meta_worker = EnrichMetadataThread(self.meta_mgr, sid)
         self.preload_meta_worker.start()
 
-    def load_by_shelfmark(self, shelfmark: str, page_num: int = 1):
-        """Load a document by shelfmark within the same dialog."""
+    def load_by_shelfmark(self, shelfmark: str, page_num: int = 1, sys_id: str = None):
+        """Load a document within the same dialog by its record, where it is known, else by shelfmark."""
         try:
             parent = self._app
             if not parent:
                 return False
 
             # Look up sys_id from shelfmark
-            if hasattr(parent, '_ensure_shelf_map'):
-                parent._ensure_shelf_map()
-            if hasattr(parent, '_normalize_shelfmark') and hasattr(parent, '_shelf_to_sys'):
-                norm = parent._normalize_shelfmark(shelfmark)
-                sys_id = parent._shelf_to_sys.get(norm) if norm else None
-            else:
-                return False
+            if not sys_id:
+                if hasattr(parent, '_ensure_shelf_map'):
+                    parent._ensure_shelf_map()
+                if not hasattr(parent, '_shelf_to_sys'):
+                    return False
+                sys_id = record_of_shelfmark(self, shelfmark, parent._shelf_to_sys, self.meta_mgr)
+                if sys_id == '':
+                    return False
 
             if not sys_id:
                 QMessageBox.warning(self, tr("Error"), tr("Document not found: {}").format(shelfmark))
@@ -3397,6 +2566,7 @@ class ResultDialog(QDialog):
         different path. Reusing that label would print the library twice and
         could make one manuscript cite differently here than on the Browse tab.
         """
+        from desktop.readings_view import credited
         from shared.transcription_credits import page_citation
         from shared.local_sys_id import is_local_sys_id as _is_local
 
@@ -3428,8 +2598,8 @@ class ResultDialog(QDialog):
         # The parent owns the ONE combo-vocabulary translation; `pgp_url` is
         # passed because it is per-surface and the parent's default is the
         # Browse tab's.
-        version_info = self._app._credit_version_info(
-            version_data, pgp_url=getattr(self, '_rd_pgp_url', None))
+        version_info = credited(getattr(self, 'rd_version_combo', None), self._app._credit_version_info(
+            version_data, pgp_url=getattr(self, '_rd_pgp_url', None)))
 
         del retrieved_on          # software citation: a version, not a date
         return page_citation(
@@ -3490,7 +2660,7 @@ class ResultDialog(QDialog):
                                     tr("This page is not on genizahsearch.com."))
             return
         QApplication.clipboard().setText(url)
-        anchor = self._visible_anchor(self.btn_rd_copy_web)
+        anchor = self.btn_rd_copy
         QToolTip.showText(anchor.mapToGlobal(anchor.rect().bottomLeft()),
                           tr("Link copied") + "\n" + url, anchor)
 
@@ -3512,7 +2682,9 @@ class ResultDialog(QDialog):
             return
         self._rd_copy_citation(citation.text)
 
-    def load_page(self, offset=0, target=None):
+    def load_page(self, offset=0, target=None, sys_id=None):
+        """Another page (``offset``), or the page ``target`` -- of the manuscript ``sys_id`` when given
+        (a step along the shelf), else of the one shown."""
         if not self.current_sys_id or not edit_mode.leave_viewer(self): return
         # Dispatch: LOCAL hits use a separate primitive
         # (get_local_browse_page vs get_browse_page). Branch BEFORE
@@ -3540,7 +2712,10 @@ class ResultDialog(QDialog):
             # Jump by number (user typed in box)
             try: p = int(target)
             except (ValueError, TypeError): p = 1
-            page_data = self.searcher.get_browse_page(self.current_sys_id, p_num=p, next_prev=0, allow_cross=True, volume_ie=self.current_volume_ie)
+            sid = sys_id or self.current_sys_id
+            page_data = self.searcher.get_browse_page(
+                sid, p_num=p, next_prev=0, allow_cross=True,
+                volume_ie=self.current_volume_ie if sid == self.current_sys_id else None)
         else:
             # Relative Navigation (Next/Prev)
             # Use internal index if we have it, otherwise rely on p_num
@@ -3564,7 +2739,7 @@ class ResultDialog(QDialog):
         if new_sys and new_sys != self.current_sys_id:
             self.current_volume_ie = None  # Reset volume on cross-manuscript nav
             self.current_sys_id = new_sys
-            self._sync_lookalikes_button()
+            self._another_manuscript()
 
         self.current_p_num = page_data['p_num']
         self.current_total_pages = page_data['total_pages']
@@ -3583,17 +2758,13 @@ class ResultDialog(QDialog):
         # scholarly transcription: see _rd_align_data_with_page).
         self._rd_align_data_with_page(page_data)
 
-        # Update Info Label
-        info_html = f"<b>{tr('Sys')}:</b> {self.current_sys_id} | <b>{tr('FL')}:</b> {self.current_fl_id or '?'}"
-        self.lbl_info.setText(info_html)
+        self.lbl_info.setText(str(self.current_sys_id))
+        tell_viewer_shown_instead(self, target, self.current_p_num)
+        self.info_pane.show_page(self.current_p_num, self.current_total_pages, self.current_volume_ie)
 
         # Update Page Controls
         self.spin_page.blockSignals(True); self.spin_page.setValue(self.current_p_num); self.spin_page.blockSignals(False)
-        self.lbl_total.setText(f"/ {page_data['total_pages']}")
-
-        # Sync compact bar page label
-        if hasattr(self, 'lbl_compact_page') and self.compact_bar.isVisible():
-            self.lbl_compact_page.setText(f"{self.current_p_num} {self.lbl_total.text()}")
+        self.lbl_total.setText(f"/ {last_number(page_data)}")
 
         # 2. Sync Image (Non-Blocking)
         if self.btn_external_view.isChecked():
@@ -3675,30 +2846,10 @@ class ResultDialog(QDialog):
                 self._rd_load_version_content(reading)
 
         # Start PGP source fetch for this page (runs in background)
-        # Reset PGP and enriched data flags for new result
         self._rd_pgp_doc = None
         self._rd_pgp_sources = []
-        self._update_rd_pgp_button(None)
-        self.btn_external_link.hide()
-        self.btn_compact_library_link.hide()
-        self._rd_enriched_data_loaded = False
-        self._rd_fjms_bib = []
-        self._rd_marc_bib = []
-        self._rd_catalog_detail = None
-        self.btn_rd_bib_fjms.setVisible(False)
-        self.btn_rd_bib_nli.setVisible(False)
-        self.btn_rd_catalog.setVisible(False)
-        self.btn_rd_catalog.setEnabled(False)
-        if hasattr(self, 'btn_compact_bib_fjms'):
-            self.btn_compact_bib_fjms.setVisible(False)
-            self.btn_compact_bib_nli.setVisible(False)
-        if hasattr(self, 'btn_compact_catalog'):
-            self.btn_compact_catalog.setVisible(False)
-        self._rd_measurements_data = None
-        self.btn_rd_measurements.setVisible(False)
-        self.btn_rd_measurements.setEnabled(False)
-        if hasattr(self, 'btn_compact_measurements'):
-            self.btn_compact_measurements.setVisible(False)
+        self._rd_take_pgp_address(None)
+        self.rd_library_links.clear()
         parent = self._app
         if parent:
             # Disconnect old worker signals first to prevent stale results
@@ -3727,8 +2878,7 @@ class ResultDialog(QDialog):
         # Update joins menu
         self._rd_update_joins_menu()
 
-        # Update Domain info + start enrichment (AFTER reset so buttons aren't wiped)
-        self._update_rd_domain_label()
+        self._rd_start_metadata()
 
     def load_local_page(self, offset=0, target=None):
         """LOCAL analog to load_page.
@@ -3750,8 +2900,7 @@ class ResultDialog(QDialog):
         fall-through on missing page — spinner stays on last valid value).
 
         PINNED widget identifiers:
-          - self.text_ms, self.btn_compact_pg_{prev,next}, self.btn_pg_{prev,next},
-            self.spin_page, self.lbl_total.
+          - self.text_ms, self.btn_pg_{prev,next}, self.spin_page, self.lbl_total.
         Render via apply_line_numbered_text + self._htmlify to preserve v7.12.0
         gutter AND HTML-escape file content.
         Skip cancel_image_thread() — Genizah-image-specific.
@@ -3761,11 +2910,10 @@ class ResultDialog(QDialog):
         if not self.current_sys_id:
             return
         # A LOCAL file has no PGP document, and this path returns before
-        # load_page's reset block, so the button has to be dropped here
-        # or it keeps pointing at the previous Genizah result.
-        self._update_rd_pgp_button(None)
-        self.btn_external_link.hide()
-        self.btn_compact_library_link.hide()
+        # load_page's reset block, so the address has to be dropped here
+        # or it keeps being the previous Genizah result's.
+        self._rd_take_pgp_address(None)
+        self.rd_library_links.clear()
 
         # Fetch the page dict from the engine primitive.
         if target is not None:
@@ -3845,14 +2993,9 @@ class ResultDialog(QDialog):
         self.spin_page.blockSignals(False)
         self.lbl_total.setText(f"/ {total}")
 
-        # Item 4+6: update BOTH full-size and compact prev/next buttons.
         # cur_idx is the 1-based position in the sorted indexed page list; it is
         # correct for boundary detection regardless of p_num sparseness.
         self._set_local_page_nav_enabled(prev=(cur_idx > 1), nxt=(cur_idx < total))
-
-        # Sync compact bar page label if present (mirrors Genizah path).
-        if hasattr(self, 'lbl_compact_page') and self.compact_bar.isVisible():
-            self.lbl_compact_page.setText(f"{self.current_p_num} {self.lbl_total.text()}")
 
         # Render the LOCAL page image for the now-shown page.
         # This is the SINGLE render trigger: both initial open and
@@ -3862,37 +3005,14 @@ class ResultDialog(QDialog):
         self._render_local_pdf_image()
 
     def _set_local_page_nav_enabled(self, prev=None, nxt=None):
-        """Shared update path for BOTH full-size and compact nav buttons.
+        """The arrows to the images beside this one: True/False to set, None to leave as it is."""
+        for button, enabled in ((self.btn_pg_prev, prev), (self.btn_pg_next, nxt)):
+            if enabled is not None:
+                button.setEnabled(enabled)
 
-        Calling convention: pass True/False to set, None to leave unchanged.
-        Updates self.btn_pg_prev / self.btn_pg_next (full-size header nav, Item 6)
-        AND self.btn_compact_pg_prev / self.btn_compact_pg_next (compact bar).
-        Having a single helper prevents the compact-only bug where the full-size
-        buttons were never updated in LOCAL state.
-        """
-        if prev is not None:
-            self.btn_pg_prev.setEnabled(prev)
-            self.btn_compact_pg_prev.setEnabled(prev)
-        if nxt is not None:
-            self.btn_pg_next.setEnabled(nxt)
-            self.btn_compact_pg_next.setEnabled(nxt)
-
-    def _update_rd_domain_label(self):
-        """Update domain info label and printed badge for the current result in ResultDialog."""
+    def _rd_start_metadata(self):
+        """The "Printed" note of the manuscript now shown, and its record: from the cache, or fetched."""
         parent = self._app
-        if not parent or not hasattr(parent, '_result_domain_map'):
-            self.lbl_rd_domains.setVisible(False)
-            self.lbl_rd_printed.setVisible(False)
-            return
-
-        domain_names = parent._result_domain_map.get(self.current_sys_id, [])
-        if domain_names:
-            display_names = [parent._domain_display_name(d) for d in domain_names] if hasattr(parent, '_domain_display_name') else domain_names
-            self.lbl_rd_domains.setText(" | " + tr("Domain") + ": " + ", ".join(display_names))
-            self.lbl_rd_domains.setVisible(True)
-        else:
-            self.lbl_rd_domains.setVisible(False)
-
         # Printed material badge — check search tab cache first, then FJMS direct lookup
         printed_ids = getattr(parent, '_printed_sys_ids', None) or getattr(parent, '_comp_printed_sys_ids', None) or set()
         is_printed = self.current_sys_id and self.current_sys_id in printed_ids
@@ -3906,7 +3026,7 @@ class ResultDialog(QDialog):
                 pass  # Cache operation failed; continue without cached data
         if is_printed:
             _printed_tag = '\u05d3\u05e4\u05d5\u05e1' if CURRENT_LANG == 'he' else 'Printed'
-            self.lbl_rd_printed.setText(f" | {_printed_tag}")
+            self.lbl_rd_printed.setText(f'<b style="color: #dc2626">{_printed_tag}</b>')
             self.lbl_rd_printed.setToolTip(tr("Printed material (not handwritten manuscript)"))
             self.lbl_rd_printed.setVisible(True)
         else:
@@ -3915,13 +3035,6 @@ class ResultDialog(QDialog):
         self.lbl_meta_loading.setVisible(False)
         self.lbl_title.setText('')
         self.lbl_img_label.setText("")
-
-        # Clear field translation cache when navigating to a new manuscript
-        from desktop.gui_threads import _field_translation_cache
-        _field_translation_cache.clear()
-        parent = self._app
-        if parent:
-            parent._trans_toggle_state = {}
 
         if self.ext_data and self.current_sys_id not in self.meta_mgr.nli_cache:
              self.ext_data = None
@@ -3944,18 +3057,47 @@ class ResultDialog(QDialog):
                     pass  # dialog deleted after close; the answer has no home
             threading.Thread(target=worker, daemon=True).start()
 
-        if _cached_meta_needs_enrichment(self.meta_mgr, self.current_sys_id, cached_meta):
-            # Disconnect old enrich worker to prevent stale signals and GC crash
-            if hasattr(self, 'enrich_worker') and self.enrich_worker is not None:
-                try:
-                    self.enrich_worker.finished_signal.disconnect(self.on_enriched_data_loaded)
-                except (TypeError, RuntimeError):
-                    pass
-            self.enrich_worker = EnrichMetadataThread(self.meta_mgr, self.current_sys_id)
-            self.enrich_worker.finished_signal.connect(self.on_enriched_data_loaded)
-            self.enrich_worker.start()
+        self._drop_enrichment()
+        if _cached_meta_needs_enrichment(self.meta_mgr, self.current_sys_id, cached_meta, self._images_volume()):
+            self.ms_viewer.let_go()         # the image on show is the page's before this one
+            self._enrich()
         else:
             self.on_enriched_data_loaded(self.current_sys_id, cached_meta)
+            if cached_meta.get('nli_images_unanswered'):        # what is known is shown, and NLI asked again now
+                self._enrich()
+
+    def _drop_enrichment(self):
+        """What is still on its way is another page's, and may be another volume's: not waited for (a
+        stale signal, and a GC crash)."""
+        if hasattr(self, 'enrich_worker') and self.enrich_worker is not None:
+            try:
+                self.enrich_worker.finished_signal.disconnect(self.on_enriched_data_loaded)
+            except (TypeError, RuntimeError):
+                pass
+
+    def _enrich(self):
+        """The catalogue record and the images of the volume on show, in the background."""
+        self._drop_enrichment()
+        self.enrich_worker = EnrichMetadataThread(
+            self.meta_mgr, self.current_sys_id, suffix=resolve_volume_suffix(self.current_sys_id, self._images_volume()))
+        self.enrich_worker.finished_signal.connect(self.on_enriched_data_loaded)
+        self.enrich_worker.start()
+
+    def _images_volume(self):
+        """The volume of the page on show, None in a manuscript of one."""
+        return self.current_volume_ie or self._rd_page_volume()
+
+    def _images_wanted(self, sid):
+        """The image list of the manuscript on show did not come a minute ago: asked for again."""
+        if sid and sid == self.current_sys_id:
+            self._enrich()
+
+    def _images_of_the_page(self, meta, shelfmark):
+        """``(meta, index, folio)`` as the image pane takes them for the page on show: what Browse shows
+        for it (``_browse_image_choice``), its volume's images and none of another's."""
+        self.ms_viewer.text_page = int(self.current_p_num or 0)
+        return self._app._browse_image_choice(
+            self.current_sys_id, meta, shelfmark, self.current_p_num, self._images_volume())
 
     def apply_metadata(self, meta):
         # 1. Update Text Labels
@@ -3966,8 +3108,6 @@ class ResultDialog(QDialog):
             library = get_library_display(library_code, short=False)
             shelf = f"{library} | {shelf}"
         self.lbl_shelf.setText(shelf)
-        if hasattr(self, 'lbl_compact_shelf'):
-            self.lbl_compact_shelf.setText(shelf)
         _set_label_with_tooltip(self.lbl_title, _resolve_display_title(
             self.current_sys_id, meta.get('title', '')
         ))
@@ -3978,51 +3118,11 @@ class ResultDialog(QDialog):
         self.fetch_image(self.current_sys_id, meta)
 
     def toggle_extended_info(self, checked):
-        self.extended_info_visible = checked
-        self.txt_extended_info.setVisible(checked)
-        label = tr('Hide Info') if checked else tr('Info')
-        self.btn_ext_info.setText(label)
-        if hasattr(self, 'btn_compact_ext_info'):
-            self.btn_compact_ext_info.blockSignals(True)
-            self.btn_compact_ext_info.setChecked(checked)
-            self.btn_compact_ext_info.setText(label)
-            self.btn_compact_ext_info.blockSignals(False)
-
-    def _on_rd_ext_link_clicked(self, url):
-        """Handle clicks on links in ResultDialog extended info."""
-        url_str = url.toString()
-        if url_str.startswith('tag:'):
-            tag = url_str[4:]
-            parent = self._app
-            if parent and hasattr(parent, '_search_by_pgp_tag'):
-                self.close()
-                parent._search_by_pgp_tag(tag)
-        elif url_str.startswith('toggle-trans:'):
-            parent = self._app
-            if parent:
-                parts = url_str[len('toggle-trans:'):].split(':', 1)
-                if len(parts) == 2:
-                    field = parts[0]
-                    if not hasattr(parent, '_trans_toggle_state'):
-                        parent._trans_toggle_state = {}
-                    parent._trans_toggle_state[field] = not parent._trans_toggle_state.get(field, False)
-                    # Rebuild this dialog's extended info
-                    self._rd_refresh_extended_info()
-        elif url_str.startswith('translate-field:'):
-            field_key = url_str[len('translate-field:'):]
-            parent = self._app
-            if parent:
-                parent._start_field_translation(field_key, 'rd', self)
-        elif url_str.startswith('toggle-always:'):
-            action = url_str[len('toggle-always:'):]
-            new_val = action == 'on'
-            save_app_config({'show_translations': new_val})
-            parent = self._app
-            if parent:
-                parent._trans_toggle_state = {}
-            self._rd_refresh_extended_info()
-        elif url_str.startswith('http'):
-            QDesktopServices.openUrl(url)
+        """The info between the text and the image: shown, or not; the next viewer opens as this is left,
+        unless a Catalog result opened it."""
+        if not self.catalog_in_info.pressing:
+            save_app_config({viewer_bars.INFO_KEY: bool(checked)})
+        self.panes.show_info(checked)
 
     def _rd_toggle_translations(self, checked):
         """Toggle show_translations from ResultDialog toolbar button."""
@@ -4031,12 +3131,7 @@ class ResultDialog(QDialog):
         self._rd_trans_syncing = True
         try:
             save_app_config({'show_translations': checked})
-            _rd_label = tr('Trans ON') if checked else tr('Trans OFF')
             self.btn_rd_translations.setChecked(checked)
-            self.btn_rd_translations.setText(_rd_label)
-            if hasattr(self, 'btn_compact_translations'):
-                self.btn_compact_translations.setChecked(checked)
-                self.btn_compact_translations.setText(_rd_label)
             # Sync Settings checkbox
             parent = self._app
             if parent:
@@ -4045,15 +3140,10 @@ class ResultDialog(QDialog):
                 # Sync browse tab button if it exists: its handler refreshes the search results' titles
                 if hasattr(parent, 'btn_b_translations'):
                     parent.btn_b_translations.setChecked(checked)    # its label is the globe
-                parent._trans_toggle_state = {}
         finally:
             self._rd_trans_syncing = False
-        self._rd_refresh_extended_info()
-        # Refresh title (may add/remove English complement)
+        self.info_pane.set_translations(checked)
         self._rd_refresh_title()
-        # Auto-translate all pending fields when toggled ON
-        if checked:
-            self._rd_auto_translate_all()
 
     def _rd_refresh_title(self):
         """Refresh the ResultDialog title label based on current translation toggle."""
@@ -4067,109 +3157,8 @@ class ResultDialog(QDialog):
         )
         _set_label_with_tooltip(self.lbl_title, _display_title)
 
-    def _rd_auto_translate_all(self):
-        """Auto-fire translations for all translatable fields that aren't cached yet."""
-        from desktop.gui_threads import _field_translation_cache
-        rd_meta = getattr(self, '_rd_enrichment_meta', None)
-        if not rd_meta:
-            return
-        parent = self._app
-        if not parent:
-            return
-        marc = rd_meta.get('marc', {})
-        part_meta = rd_meta.get('_part_meta') or {}
-
-        # Collect all translatable field keys
-        _ui_lang = CURRENT_LANG
-        field_keys = []
-        # Date — short Hebrew dates like "מאה ט״ו": try direct conversion first, Dicta fallback
-        date_val = marc.get('date', '')
-        if date_val and len(date_val.strip()) >= 3:
-            is_he = _is_hebrew_text(date_val)
-            if (is_he and _ui_lang != 'he') or (not is_he and _ui_lang != 'en'):
-                if 'rd_date' not in _field_translation_cache and is_he:
-                    _direct = _translate_hebrew_date(date_val)
-                    if _direct:
-                        _field_translation_cache['rd_date'] = _direct
-                if 'rd_date' not in _field_translation_cache:
-                    field_keys.append('rd_date')
-        if marc.get('english_title') and len(marc['english_title'].strip()) >= 10:
-            field_keys.append('rd_eng_title')
-        phys = rd_meta.get('physical_desc', '')
-        dims = marc.get('dimensions', '')
-        phys_text = f"{phys or ''} {dims or ''}".strip()
-        if phys_text and len(phys_text) >= 10:
-            field_keys.append('rd_phys_desc')
-        subjects = marc.get('subjects', [])
-        if subjects:
-            subjects_text = '; '.join(subjects)
-            if len(subjects_text.strip()) >= 10:
-                field_keys.append('rd_subjects')
-        notes = marc.get('notes', [])
-        if notes:
-            combined = '\n'.join(notes)
-            if len(combined.strip()) >= 10:
-                field_keys.append('rd_notes')
-        people = marc.get('people', [])
-        if people:
-            people_text = '; '.join(people)
-            if len(people_text.strip()) >= 10:
-                field_keys.append('rd_people')
-        if part_meta.get('title') and len(part_meta['title'].strip()) >= 10:
-            field_keys.append('rd_part_title')
-        if part_meta.get('contents') and len(part_meta['contents'].strip()) >= 10:
-            field_keys.append('rd_part_contents')
-        for k, v in rd_meta.get('external_meta', {}).items():
-            if v and len(str(v).strip()) >= 10:
-                field_keys.append(f'rd_ext_{k}')
-
-        # Fire translation for any field not already cached
-        for fk in field_keys:
-            if fk not in _field_translation_cache:
-                parent._start_field_translation(fk, 'rd', self)
-
-    def _show_rd_fjms_bib(self):
-        """Open FJMS bibliography dialog from ResultDialog."""
-        if not self._rd_fjms_bib:
-            return
-        shelf = self.meta_mgr.get_meta_for_id(self.current_sys_id)[0] if self.current_sys_id else ''
-        from desktop.dialogs_scholarly import FjmsBibliographyDialog
-        dlg = FjmsBibliographyDialog(
-            self._rd_fjms_bib,
-            sys_id=self.current_sys_id or '',
-            shelfmark=shelf,
-            parent=self,
-        )
-        dlg.exec()
-
-    def _show_rd_nli_bib(self):
-        """Open NLI bibliography dialog from ResultDialog."""
-        if not self._rd_marc_bib:
-            return
-        shelf = self.meta_mgr.get_meta_for_id(self.current_sys_id)[0] if self.current_sys_id else ''
-        from desktop.dialogs_scholarly import NliBibliographyDialog
-        dlg = NliBibliographyDialog(
-            self._rd_marc_bib,
-            sys_id=self.current_sys_id or '',
-            shelfmark=shelf,
-            parent=self,
-        )
-        dlg.exec()
-
-    def _show_rd_catalog(self):
-        """Open FJMS catalog records dialog from reading desk (lazy fetch)."""
-        # Lazy fetch: load catalog detail on first click if not yet loaded
-        if self._rd_catalog_detail is None and self.current_sys_id:
-            try:
-                from shared.fjms_service import get_fjms_service
-                fjms_svc = get_fjms_service()
-                if fjms_svc.is_available():
-                    self._rd_catalog_detail = fjms_svc.get_catalog_detail(self.current_sys_id)
-            except Exception:
-                pass  # Shelfmark lookup failed; use fallback identifier
-
-        if not self._rd_catalog_detail:
-            return
+    def _show_rd_catalog(self, detail):
+        """The catalogues side by side: "Compare" in the info."""
         shelf = self.meta_mgr.get_meta_for_id(self.current_sys_id)[0] if self.current_sys_id else ''
         # FJMS catalog feature_opened — ResultDialog open path.
         # The Browse-tab path emits from _show_fjms_catalog_dialog in genizah_app.py.
@@ -4181,44 +3170,24 @@ class ResultDialog(QDialog):
             pass  # telemetry is best-effort; never block dialog open
         from desktop.dialogs_scholarly import FjmsCatalogDialog
         dlg = FjmsCatalogDialog(
-            self._rd_catalog_detail,
+            detail,
             sys_id=self.current_sys_id or '',
             shelfmark=shelf,
             parent=self,
         )
         dlg.exec()
 
-    def _show_rd_measurements(self):
-        """Open measurements dialog from reading desk (lazy fetch on first click)."""
-        if self._rd_measurements_data is None and self.current_sys_id:
-            try:
-                from shared.fjms_service import get_fjms_service
-                fjms_svc = get_fjms_service()
-                if fjms_svc.is_available():
-                    self._rd_measurements_data = fjms_svc.get_measurements(self.current_sys_id)
-            except Exception:
-                pass  # Measurement query failed; try next source
-
-        if self._rd_measurements_data:
-            shelf = self.meta_mgr.get_meta_for_id(self.current_sys_id)[0] if self.current_sys_id else ''
-            _side = 'recto' if (self.current_p_num or 1) == 1 else 'verso'
-            from desktop.dialogs_scholarly import FjmsMeasurementsDialog
-            dlg = FjmsMeasurementsDialog(
-                self._rd_measurements_data,
-                sys_id=self.current_sys_id or '',
-                shelfmark=shelf,
-                parent=self,
-                image_side=_side,
-            )
-            dlg.exec()
-
     def toggle_external_viewer(self, checked):
         self.external_pane.setVisible(checked)
         if checked:
+            self.panes.image_asked()
             QTimer.singleShot(0, self.sync_external_view)
 
     def on_enriched_data_loaded(self, sid, meta):
-        if not meta: return
+        if not meta:
+            if sid == self.current_sys_id and not self.ms_viewer.active_list:
+                self.ms_viewer.load_images({}, None)        # not "Loading..." for good
+            return
         # Verify this data is for the currently displayed result to prevent race conditions
         if sid != self.current_sys_id:
             return
@@ -4244,8 +3213,9 @@ class ResultDialog(QDialog):
 
         shelfmark = meta.get('shelfmark') or self.meta_mgr.get_meta_for_id(sid)[0]
         # 2. Populate External / Image Viewer
-        has_images = bool(meta.get('images_nli') or meta.get('images_ext'))
-        _prev_img_visible = self.btn_toggle_image.isChecked()
+        images, initial_idx, folio_num = self._images_of_the_page(meta, shelfmark)
+        has_images = bool(images.get('images_nli') or images.get('images_ext') or images.get('nli_images_unanswered'))
+        _prev_img_visible = self.btn_toggle_image.isChecked()      # the reader's choice, or on
 
         self.btn_toggle_image.setVisible(has_images)
 
@@ -4254,134 +3224,40 @@ class ResultDialog(QDialog):
             self.external_pane.setVisible(True)
             self.btn_toggle_image.setChecked(True)
 
-            self.lbl_ext_attr.setVisible(False)
-            self.txt_ext_meta.setHtml("")
-            self.txt_ext_meta.setVisible(False)
-
             # Load images into widget
-            if meta.get('external_provider') == 'katz':
-                self.ms_viewer.set_katz_page(meta, self.current_fl_id, self.current_p_num,
+            if images.get('external_provider') == 'katz':
+                self.ms_viewer.set_katz_page(images, self.current_fl_id, self.current_p_num,
                                              metadata_only=self.current_metadata_only)
             else:
-                folio_num = _get_folio_number_from_shelfmark(shelfmark)
-                side_offset = 1 if (self.current_internal_idx or 0) % 2 == 1 else 0
-                initial_idx = _get_folio_image_index(
-                    meta,
-                    folio_num if folio_num is not None else self.current_p_num,
-                    side_offset=side_offset
-                )
-                self.ms_viewer.load_images(meta, initial_idx, target_folio=folio_num)
+                self.ms_viewer.load_images(images, initial_idx, target_folio=folio_num)
 
             # Preserve user's image toggle preference across navigation
             if not _prev_img_visible:
                 self.btn_toggle_image.setChecked(False)
                 self.external_pane.setVisible(False)
+            self.panes.fit()
         else:
+            # Its button is hidden, and stays as the reader left it: the next manuscript's image is shown.
             self.external_pane.setVisible(False)
-            self.btn_toggle_image.setChecked(False)
 
-        for button in (self.btn_external_link, self.btn_compact_library_link):
-            button.set_record(
-                meta, part_meta=part_meta, shelfmark=shelfmark,
-                position=lambda: {
-                    'page_num': self.current_p_num or 1, 'total_pages': self.current_total_pages,
-                    'folio_offset': resolve_volume_suffix(sid, self.current_volume_ie) - 1,
-                },
-            )
-
-        # 3. Populate bibliography buttons (before early-return guard)
-        marc = meta.get('marc', {})
-        fjms_bib = meta.get('bibliography', [])
-        marc_bib = marc.get('bibliography', [])
-        if fjms_bib:
-            self._rd_fjms_bib = fjms_bib
-            lbl = f"{tr('Bib FJMS')} ({len(fjms_bib)})"
-            self.btn_rd_bib_fjms.setText(lbl)
-            self.btn_rd_bib_fjms.setToolTip(tr("Bibliography FJMS"))
-            self.btn_rd_bib_fjms.setVisible(True)
-            if hasattr(self, 'btn_compact_bib_fjms'):
-                self.btn_compact_bib_fjms.setText(lbl)
-                self.btn_compact_bib_fjms.setToolTip(tr("Bibliography FJMS"))
-                self.btn_compact_bib_fjms.setVisible(True)
-        if marc_bib:
-            self._rd_marc_bib = marc_bib
-            lbl = f"{tr('Bib Ktiv')} ({len(marc_bib)})"
-            self.btn_rd_bib_nli.setText(lbl)
-            self.btn_rd_bib_nli.setToolTip(tr("Bibliography Ktiv"))
-            self.btn_rd_bib_nli.setVisible(True)
-            if hasattr(self, 'btn_compact_bib_nli'):
-                self.btn_compact_bib_nli.setText(lbl)
-                self.btn_compact_bib_nli.setToolTip(tr("Bibliography Ktiv"))
-                self.btn_compact_bib_nli.setVisible(True)
-
-        # Catalog Records button
-        # Detail is fetched lazily on button click, not during page load
-        self._rd_catalog_detail = None
-        try:
-            from shared.fjms_service import get_fjms_service
-            fjms_svc = get_fjms_service()
-            if fjms_svc.is_available():
-                source_names = fjms_svc.get_source_names(self.current_sys_id)
-                catalog_count = len(source_names)
-                self.btn_rd_catalog.setText(f"{tr('Catalog')} ({catalog_count})")
-                self.btn_rd_catalog.setEnabled(catalog_count > 0)
-                self.btn_rd_catalog.setVisible(True)
-                if hasattr(self, 'btn_compact_catalog'):
-                    self.btn_compact_catalog.setText(f"{tr('Catalog')} ({catalog_count})")
-                    self.btn_compact_catalog.setToolTip(tr("Catalog Records"))
-                    self.btn_compact_catalog.setEnabled(catalog_count > 0)
-                    self.btn_compact_catalog.setVisible(True)
-        except Exception:
-            self.btn_rd_catalog.setVisible(False)  # Feature check failed; hide button
-            if hasattr(self, 'btn_compact_catalog'):
-                self.btn_compact_catalog.setVisible(False)
-
-        # Measurements button (lazy check via has_measurements)
-        self._rd_measurements_data = None
-        try:
-            from shared.fjms_service import get_fjms_service
-            fjms_svc_m = get_fjms_service()
-            has_m = fjms_svc_m.is_available() and fjms_svc_m.has_measurements(self.current_sys_id)
-            if has_m:
-                self.btn_rd_measurements.setVisible(True)
-                self.btn_rd_measurements.setEnabled(True)
-                self.btn_rd_measurements.setText(tr('Measurements'))
-                if hasattr(self, 'btn_compact_measurements'):
-                    self.btn_compact_measurements.setVisible(True)
-                    self.btn_compact_measurements.setText(tr('Meas.'))
-            else:
-                self.btn_rd_measurements.setVisible(False)
-                if hasattr(self, 'btn_compact_measurements'):
-                    self.btn_compact_measurements.setVisible(False)
-        except Exception as e:
-            import traceback
-            traceback.print_exc()
-            self.btn_rd_measurements.setVisible(False)
-            if hasattr(self, 'btn_compact_measurements'):
-                self.btn_compact_measurements.setVisible(False)
-
-        # 4. Build Extended Info HTML (Text)
-        # Store enrichment meta for translate badge rebuild
-        self._rd_enrichment_meta = {**meta, '_part_id': oxford_part_id, '_part_meta': part_meta}
-
-        html = self._rd_build_extended_html(meta, oxford_part_id, part_meta)
-        if html is None:
-            self.btn_ext_info.setVisible(False)
-            if hasattr(self, 'btn_compact_ext_info'):
-                self.btn_compact_ext_info.setVisible(False)
-            return
-        self.txt_extended_info.setHtml(html)
-        self.btn_ext_info.setVisible(True)
-        if hasattr(self, 'btn_compact_ext_info'):
-            self.btn_compact_ext_info.setVisible(True)
-        # Store flag so PGP late-arrival handler knows enriched data was processed
-        self._rd_enriched_data_loaded = True
+        self.rd_library_links.set_record(
+            meta, part_meta=part_meta, shelfmark=shelfmark,
+            position=lambda: {
+                'page_num': self.current_p_num or 1, 'total_pages': self.current_total_pages,
+                'folio_offset': resolve_volume_suffix(sid, self.current_volume_ie) - 1,
+            },
+        )
+        marc = meta.get('marc') or {}
+        self._rd_enrichment_meta = meta
 
         # Title display: use libraries_translations.db for clean split title
         _display_title = _resolve_display_title(
             self.current_sys_id, meta.get('title', ''), marc.get('english_title', '')
         )
         _set_label_with_tooltip(self.lbl_title, _display_title)
+        self.info_pane.add(
+            sid, title=_display_title or '', meta=meta, part=part_meta,
+            part_name=self.meta_mgr.codico_mgr.get_part_display_name(oxford_part_id) if part_meta else '')
         shelf = meta.get('shelfmark')
         if shelf and shelf != "Unknown":
             # Try CSV library_code first, then MARC as fallback
@@ -4401,37 +3277,27 @@ class ResultDialog(QDialog):
                 if part_label:
                     shelf = f"{shelf} [{part_label}]"
             self.lbl_shelf.setText(shelf)
-            if hasattr(self, 'lbl_compact_shelf'):
-                self.lbl_compact_shelf.setText(shelf)
 
         thumb_url = meta.get('thumb_url')
         if thumb_url and thumb_url != getattr(self, 'current_thumb_url', None):
             self.fetch_image(self.current_sys_id, meta)
 
-        # Auto-translate fields on initial load if translations are ON
-        if load_app_config().get('show_translations', False):
-            self._rd_auto_translate_all()
-
     def sync_external_view(self):
         meta = self.meta_mgr.nli_cache.get(self.current_sys_id, {})
         if not meta:
             return
-        if meta.get('external_provider') == 'katz':
-            self.ms_viewer.set_katz_page(meta, self.current_fl_id, self.current_p_num,
+        shelfmark = meta.get('shelfmark') or self.meta_mgr.get_meta_for_id(self.current_sys_id)[0]
+        images, idx, folio_num = self._images_of_the_page(meta, shelfmark)
+        if images.get('external_provider') == 'katz':
+            self.ms_viewer.set_katz_page(images, self.current_fl_id, self.current_p_num,
                                          metadata_only=self.current_metadata_only)
             return
-        shelfmark = meta.get('shelfmark') or self.meta_mgr.get_meta_for_id(self.current_sys_id)[0]
-        folio_num = _get_folio_number_from_shelfmark(shelfmark)
-        side_offset = 1 if (self.current_internal_idx or 0) % 2 == 1 else 0
-
-        # Use viewer's images (may include dynamic images added by load_images)
+        # The viewer's images may include an Oxford folio's own, added by load_images
         viewer_images = getattr(self.ms_viewer, 'images_ext', None)
-        if viewer_images:
-            idx = _get_folio_image_index(
-                {'images_ext': viewer_images},
-                folio_num if folio_num is not None else self.current_p_num,
-                side_offset=side_offset
-            )
+        if viewer_images and self.ms_viewer.current_source == 'ext':
+            if folio_num is not None:
+                idx = _get_folio_image_index({'images_ext': viewer_images}, folio_num,
+                                             side_offset=max(0, int(self.current_p_num or 1) - 1) % 2)
             self.ms_viewer.set_page(idx)
 
     def on_metadata_loaded(self, request_id, meta):
@@ -4571,12 +3437,12 @@ class ResultDialog(QDialog):
             except Exception:  # noqa: BLE001
                 logger.exception("ResultDialog: could not stop %s", attr)
 
-        # The catalogue pane's lookups (_show_catalogue_found): a late answer must not reach a
+        # The Catalog search's lookups (_show_catalogue_found): a late answer must not reach a
         # deleted viewer.
         try:
-            queue = getattr(self, '_rd_found_queue', None)
-            if queue is not None:
-                queue.stop()
+            shown = getattr(self, 'catalog_in_info', None)
+            if shown is not None:
+                shown.stop()
         except Exception:  # noqa: BLE001
             logger.exception("ResultDialog: could not stop the catalogue lookups")
 
@@ -4656,13 +3522,6 @@ class ResultDialog(QDialog):
         self.external_pane.setVisible(True)
         self.btn_toggle_image.setVisible(True)
         self.btn_toggle_image.setChecked(True)
-        # Hide the "External Viewer" header label (matches the
-        # Genizah image path). The page image speaks for itself;
-        # the redundant header was the only thing distinguishing the LOCAL
-        # PDF pane from the Genizah image pane.
-        self.lbl_ext_attr.setVisible(False)
-        self.txt_ext_meta.setHtml("")
-        self.txt_ext_meta.setVisible(False)
         controller.request(
             self._pdf_scope,
             sys_id,
@@ -4711,7 +3570,8 @@ class ResultDialog(QDialog):
         if self.current_sys_id and not is_synthetic_sys_id(self.current_sys_id):
             # Use docid query param (not hash fragment) — hash-based URLs fail on direct navigation
             docid = f"PNX_MANUSCRIPTS{self.current_sys_id}-1"
-            if self.current_fl_id:
-                docid += f",FL{self.current_fl_id}"
+            image = viewer_bars.ktiv_image(self)
+            if image:
+                docid += f",FL{image}"
             QDesktopServices.openUrl(QUrl(f"https://www.nli.org.il/he/discover/manuscripts/hebrew-manuscripts/viewerpage?vid=MANUSCRIPTS&docid={docid}"))
 

@@ -7,12 +7,14 @@ text 279 px down in a window 1,280 px wide. Now:
 
 * **the manuscript's card** (``manuscript_card``): what is open -- its shelfmark between the arrows to
   the manuscripts beside it, its library, its number, its title and its place on the shelf -- and what
-  is done with the whole manuscript. At its far end, the way to another one: one box that takes a
+  is done with the whole manuscript. Before it, when Browse was opened from the Manuscript Viewer, the way
+  back there (``desktop/back_to_viewer.py``). At its far end, the way to another one: one box that takes a
   shelfmark, a system number or an FL number, what was viewed lately, the shelf and the lists;
 * **the page bar** (``page_bar``): which page, one, all or the Reading Desk, a citation of it; at the far end, what is
   known about it (catalogue records, bibliography, measurements, look-alikes) and its joins;
-* **the text's head** (``text_head``), in the text's pane: its version, Edit and the comments; at the
-  far end Find and the size of the letters; "#" over the line numbers it shows;
+* **the text's head** (``text_head``), in the text's pane, one row, two in a narrow pane (``TextHead``):
+  what the text shows ("#" over the line numbers it shows, the words' places, where the readings
+  differ), its version, Edit and the comments; at the far end Find and the size of the letters;
 * the image's own bar is the image viewer's (``desktop/viewers.py``); ``image_toggle`` puts Hide Image
   there.
 
@@ -22,10 +24,12 @@ With nothing open, the first line alone is shown, over a page that says how to s
 While the Reading Desk is open its bar (``desktop/reading_desk_bar.py``) takes the place of the first
 two, and the text's head keeps what the desk uses (``browse_page_parts``).
 
-Every control is in sight, none in a "More" menu: a line that is too narrow wraps whole groups
-(``Group``). A frame is left to the fields, the lists, Go, what is on, and Joins when there are some;
-the other buttons are flat (``theme.FLAT_ROLE``). A thin line parts the page's own controls from what
-is known about the manuscript, and that from its joins (``Line``).
+Every control is in sight, none in a "More" menu. A line with less room than its buttons' words ask
+shows some as their icons alone, a few at a time (``bar_lines.Line``: *steps*); each says its name when
+the pointer rests on it. Only then does it wrap whole groups (``Group``). A frame is left to the fields,
+the lists, Go, what is on, and Joins when there are some; the other buttons are flat
+(``theme.FLAT_ROLE``). A thin line parts the page's own controls from what is known about the
+manuscript, and that from its joins.
 
 The window keeps three hidden fields as Browse's address (``browse_sys_input``,
 ``browse_shelf_input``, ``browse_fl_input``): every way of opening a manuscript writes them and
@@ -36,19 +40,23 @@ The functions take the main window, whose methods and buttons they place.
 """
 from __future__ import annotations
 
-from PyQt6.QtCore import QEvent, QObject, QRectF, QTimer, Qt
+from PyQt6.QtCore import QEvent, QObject, QRect, QRectF, QSize, QTimer, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QPainter, QPalette, QPen
 from PyQt6.QtWidgets import (
     QApplication, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QSizePolicy, QToolButton, QVBoxLayout, QWidget,
 )
 
-from desktop import edit_mode, theme
+from desktop import edit_mode, shelfmark_lookup, theme
+from desktop.back_to_viewer import BackToViewer
+from desktop.bar_lines import (  # noqa: F401 - the other tabs' bars take them from here
+    GROUP_GAP, LINE_GAP, About, Group, Line, Room, Words, Yielding, draw_rules, line, words,
+)
 from desktop.ui_widgets import ElidingLabel
-from desktop.widgets import FittedLabel, grow_with_text
-from desktop.widgets.flow_layout import FlowWidget, flow_group
-from desktop.widgets.icons import set_icon
+from desktop.widgets import grow_with_text
+from desktop.widgets.flow_layout import FlowText, FlowWidget, flow_group  # noqa: F401 - as above
+from desktop.widgets.icons import icon as drawn_icon, set_icon
 from desktop.widgets.list_switch import Switch
-from desktop.widgets.tab_order import chain_layouts
+from desktop.widgets.tab_order import chain_layouts, chain_tab_order, widgets_in_layout_order
 from genizah_core import CURRENT_LANG, tr
 from shared.quick_open import quick_open_target
 
@@ -56,8 +64,6 @@ from shared.quick_open import quick_open_target
 RECENT_SHOWN = 8
 #: And how many it chooses them from: those open now, or on the desk, are left out.
 RECENT_READ = 60
-#: The room between two groups on a line, and between a line's lines.
-GROUP_GAP, LINE_GAP = 12, 3
 #: The side of an arrow to the page or the manuscript beside the one that is open: the buttons pressed
 #: most, larger than an icon beside a label.
 ARROW_SIDE = 18
@@ -108,108 +114,6 @@ class Panel(QWidget):
         painter.end()
 
 
-class Group(FlowWidget):
-    """Controls that wrap together, onto the next line as one; in a line narrower than all of them,
-    among themselves. Hidden while every one of its controls is (*watch*: every one of these), so it
-    leaves no gap."""
-
-    def __init__(self, *widgets, gap=2, watch=()):
-        super().__init__(margin=0, h_spacing=gap, v_spacing=LINE_GAP)
-        self._watched = ()
-        for widget in widgets:
-            self.add_widget(widget)
-        self.watch(*watch)
-
-    def watch(self, *widgets):
-        """Hidden, from now on, while every one of *widgets* is."""
-        self._watched = widgets
-        for widget in widgets:
-            widget.installEventFilter(self)
-        if widgets and not self._any_shown():
-            self.setVisible(False)          # told so: a new widget is only hidden until it is placed
-
-    def _any_shown(self):
-        return any(not widget.isHidden() for widget in self._watched)
-
-    def _sync(self):
-        shown = self._any_shown()
-        if self.isHidden() == shown:
-            self.setVisible(shown)
-
-    def eventFilter(self, watched, event):  # noqa: N802 - Qt API
-        if event.type() in (QEvent.Type.ShowToParent, QEvent.Type.HideToParent):
-            self._sync()
-        return super().eventFilter(watched, event)
-
-
-class About(FlowWidget):
-    """What is said of the manuscript, beside its tools: it gives way to them down to some 40
-    letters, then they take the next line."""
-
-    LEAST = 40
-
-    def __init__(self, *widgets):
-        super().__init__(margin=0, h_spacing=GROUP_GAP, v_spacing=0)
-        for widget in widgets:
-            self.add_widget(widget)
-
-    def minimumSizeHint(self):  # noqa: N802 - Qt API
-        least = super().minimumSizeHint()
-        room = min(self.sizeHint().width(), self.LEAST * self.fontMetrics().averageCharWidth())
-        least.setWidth(max(least.width(), room))
-        return least
-
-
-class Line(FlowWidget):
-    """A line of groups, with a thin upright line before each of *ruled* that has a group before it on
-    its line of the window."""
-
-    def __init__(self, ruled=()):
-        super().__init__(margin=0, h_spacing=GROUP_GAP, v_spacing=LINE_GAP)
-        self._ruled = tuple(ruled)
-
-    def rules(self):
-        """Where the upright lines stand: (x, top, bottom) of each."""
-        rtl, places = self.isRightToLeft(), []
-        shown = [item.widget().geometry() for item in map(self.flow.itemAt, range(self.flow.count()))
-                 if item.widget() is not None and not item.widget().isHidden()]
-        for group in self._ruled:
-            box = group.geometry()
-            if group.isHidden() or not any(
-                    other.top() <= box.bottom() and other.bottom() >= box.top()
-                    and (other.left() > box.right() if rtl else other.right() < box.left()) for other in shown):
-                continue
-            x = box.right() + GROUP_GAP // 2 if rtl else box.left() - GROUP_GAP // 2
-            places.append((x, box.top() + 4, box.bottom() - 4))
-        return places
-
-    def event(self, event):
-        if event.type() == QEvent.Type.LayoutRequest:       # a group came, went or changed its width
-            self.update()
-        return super().event(event)
-
-    def paintEvent(self, _event):  # noqa: N802 - Qt API
-        painter = QPainter(self)
-        painter.setPen(QPen(QColor(theme.shades(theme.is_dark(self.palette())).disabled_border)))
-        for x, top, bottom in self.rules():
-            painter.drawLine(x, top, x, bottom)
-        painter.end()
-
-
-def line(*before, after=(), ruled=()):
-    """One line of groups, *after* at its far end; what does not fit goes to the next line. *ruled*:
-    the groups with a thin line before them."""
-    row = Line(ruled)
-    for group in before:
-        row.flow.addWidget(group, 1 if isinstance(group, About) else 0)
-    if after:
-        if not any(isinstance(group, About) for group in before):
-            row.flow.addStretch()
-        for group in after:
-            row.add_widget(group)
-    return row
-
-
 def _tinted(widget):
     """*widget*'s text in the muted colour of the window's own scheme."""
     tone = QColor(theme.shades(theme.is_dark(QApplication.palette())).muted_text)
@@ -251,6 +155,20 @@ class QuietLabel(ElidingLabel):
             _tinted(self)
 
 
+class QuietText(FlowText):
+    """Muted as a QuietLabel is, for what is longer than a few words and must be read whole (a credit): it wraps."""
+
+    def __init__(self, text=""):
+        super().__init__(text)
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        _tinted(self)
+
+    def changeEvent(self, event):  # noqa: N802 - Qt API
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.PaletteChange:
+            _tinted(self)
+
+
 # -- the manuscript's card ----------------------------------------------------------------------
 
 def manuscript_card(win):
@@ -260,7 +178,7 @@ def manuscript_card(win):
                          (win.btn_next_ms, "skip_previous" if he else "skip_next")):
         flat(button, icon, side=ARROW_SIDE)
     for button, icon in ((win.btn_browse_shelf, None), (win.btn_browse_by_list, "tool:lists"),
-                         (win.btn_b_ext_info, None), (win.btn_find_parallels, None), (win.btn_b_catalog, None),
+                         (win.btn_find_parallels, None), (win.btn_b_catalog, None),
                          (win.btn_b_pgp, None), (win.btn_b_open_web, "open_in_new"), (win.btn_b_external_link, None),
                          (win.btn_browse_add_to_list, None), (win.btn_b_save, "save"),
                          (win.btn_b_copy_web, "link"), (win.btn_b_translations, None), (win.local_filter_btn_parallels, None)):
@@ -288,13 +206,20 @@ def manuscript_card(win):
     win.btn_browse_recent = menu_button("history", tr("Recently Viewed"), lambda menu: fill_recent_menu(win, menu))
 
     win.browse_name_row = flow_group(win.btn_prev_ms, win.browse_name_lbl, win.btn_next_ms)
-    named = flow_group(win.browse_library_lbl, win.browse_sys_lbl, win.btn_b_copy_ids, spacing=6)
+    named = Yielding(win.browse_library_lbl, win.browse_sys_lbl, win.btn_b_copy_ids)
     win.browse_named = named
     # In Hebrew the box and its label read from the right, "?" in the corner however the line wraps.
+    # What gives way, in order: the ways' words, "Go to:" (then said in the box) and the system number, which
+    # Copy has; then the library's name is cut.
+    way = QLabel(f"{tr('Go to')}:")
+    win.browse_back = back = BackToViewer(win)
     win.browse_row1 = first = line(
-        win.browse_name_row, named,
-        after=(flow_group(QLabel(f"{tr('Go to')}:"), box, win.btn_browse_go),
-               Group(win.btn_browse_recent, win.btn_browse_shelf, win.btn_browse_by_list)))
+        back.button, win.browse_name_row, named,
+        after=(flow_group(way, box, win.btn_browse_go),
+               Group(win.btn_browse_recent, win.btn_browse_shelf, win.btn_browse_by_list)),
+        steps=(words(win.btn_browse_shelf, win.btn_browse_by_list), words(back.button),
+               (Room(way, lambda away: box.setPlaceholderText(tr("Go to...") if away else tr("For example T-S 12.123"))),),
+               (Room(win.browse_sys_lbl),)))
     corner = QWidget()
     top = QHBoxLayout(corner)
     top.setContentsMargins(0, 0, 0, 0)
@@ -303,19 +228,30 @@ def manuscript_card(win):
     top.addWidget(win.browse_help_btn, 0, Qt.AlignmentFlag.AlignTop)
 
     sites = (win.btn_b_catalog, win.btn_b_pgp, win.btn_b_open_web, win.btn_b_external_link)
+    # The sites keep their names: their icon is the same.
+    open_in = QuietLabel(tr("Open in:"), whole=True)
     win.browse_row2 = second = line(
         About(win.browse_info_lbl, win.browse_shelf_place),
-        after=(Group(win.btn_b_ext_info, win.btn_find_parallels, win.local_filter_btn_parallels,
-                     win.local_filter_inactive_lbl_parallels),
-               Group(QuietLabel(tr("Open in:"), whole=True), *sites, watch=sites),
-               Group(win.btn_browse_add_to_list, win.btn_b_save, win.btn_b_copy_web, win.btn_b_translations, gap=0)))
-    card = Panel(corner, second, win.browse_found_view, win.txt_b_extended_info, card=True)
+        after=(Group(win.btn_find_parallels, win.local_filter_btn_parallels, win.local_filter_inactive_lbl_parallels),
+               Group(open_in, *sites, watch=sites),
+               Group(win.btn_browse_add_to_list, win.btn_b_save, win.btn_b_copy_web, win.btn_b_translations, gap=0)),
+        steps=(words(win.btn_b_translations), words(win.btn_find_parallels), (Room(open_in),)),
+        always=words(win.btn_browse_add_to_list, win.btn_b_save, win.btn_b_copy_web))
+    card = Panel(corner, second, win.browse_found_view, card=True)
     win.browse_name_row.setVisible(False)            # nothing is open yet
     named.setVisible(False)
     if he:
         win.browse_name_lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
     chain_layouts(card.layout())
     return card
+
+
+def leaf_place(folios, sys_id, otherwise=0):
+    """The place of a record among the leaves of its Oxford part, *otherwise* where it is not there. A second
+    record of a leaf (arch. O.d.8/23) is not listed: its place is that of the leaf itself (MS heb. d.32/23)."""
+    from shared.same_manuscript import with_pages
+    leaf = with_pages(sys_id)
+    return folios.index(leaf) if leaf in folios else otherwise
 
 
 def part_name(name, part_id, folio_range):
@@ -498,7 +434,8 @@ def go(win):
     if target is None:
         win.browse_go_box.setFocus(Qt.FocusReason.OtherFocusReason)
         return
-    if target[0] == "shelfmark" and _wait_for_catalogue(win):
+    if target[0] == "shelfmark" and (
+            _wait_for_catalogue(win) or shelfmark_lookup.ask(win, win.browse_go_box, lambda: go(win), target[1])):
         return
     # The question about an unsaved edit comes first: "Keep editing" leaves the page as it is.
     if not win.searcher or not edit_mode.leave_browse(win):
@@ -555,24 +492,27 @@ def page_bar(win):
     flat(win.btn_b_cite, "format_quote")
     win.btn_b_print = menu_button("print", tr("Print / Save as PDF"), lambda menu: _fill_print_menu(win, menu),
                                   label=tr("Print"))
-    for button in (win.btn_b_catalog_records, win.btn_b_bibliography_fjms, win.btn_b_bibliography_nli,
-                   win.btn_b_measurements, win.btn_b_lookalikes, win.btn_b_find_joins, win.btn_b_add_to_puzzle,
-                   win.browse_open_file_btn, win.browse_open_file_location_btn):
+    for button in (win.btn_b_lookalikes, win.btn_b_find_joins, win.btn_b_add_to_puzzle,
+                   win.browse_open_file_btn, win.browse_open_file_location_btn,
+                   win.btn_b_toggle_text, win.btn_b_ext_info, win.btn_b_toggle_img):
         flat(button)
-    bibliography = Group(QuietLabel(f"{tr('Bibliography')}:", whole=True), win.btn_b_bibliography_fjms, win.btn_b_bibliography_nli,
-                         watch=(win.btn_b_bibliography_fjms, win.btn_b_bibliography_nli))
-    known = Group(win.btn_b_catalog_records, bibliography, win.btn_b_measurements, win.btn_b_lookalikes,
-                  watch=(win.btn_b_catalog_records, bibliography, win.btn_b_measurements, win.btn_b_lookalikes))
-    joins = Group(win.btn_b_joins, win.btn_b_find_joins, win.btn_b_add_to_puzzle)
+    joins = Group(win.btn_b_joins, win.btn_b_find_joins, win.btn_b_lookalikes, win.btn_b_add_to_puzzle)
+    show = QuietLabel(tr("Show:"), whole=True)
     win.browse_nav_row = row = line(
         flow_group(win.btn_b_prev, win.lbl_browse_folio, win.combo_browse_page, win.lbl_browse_page_count,
                    win.btn_b_next, spacing=2),
         win.combo_browse_volume,
+        flow_group(show,
+                   Switch(win.btn_b_toggle_text, win.btn_b_ext_info, win.btn_b_toggle_img)),
         Switch(win.btn_b_all.page, win.btn_b_all, win.btn_b_desk),
         Group(win.btn_b_cite, win.btn_b_print, gap=0),
         Group(win.browse_open_file_btn, win.browse_open_file_location_btn,
               watch=(win.browse_open_file_btn, win.browse_open_file_location_btn)),
-        after=(known, joins), ruled=(known, joins))
+        after=(joins,), ruled=(joins,),
+        steps=(words(win.btn_b_joins, win.btn_b_find_joins, win.btn_b_lookalikes, win.btn_b_add_to_puzzle),
+               words(win.btn_b_cite, win.btn_b_print),
+               (Room(show), *words(win.btn_b_toggle_text, win.btn_b_ext_info, win.btn_b_toggle_img)),
+               (Room(win.lbl_browse_page_count),)))        # the list of the pages shows them
     bar = Panel(row)
     chain_layouts(bar.layout())
     return bar
@@ -588,10 +528,10 @@ def show_local_file(win, shown):
     records: the page list and what was known of the last manuscript are hidden. A manuscript's own
     come back as they arrive."""
     win.combo_browse_page.setVisible(not shown)
+    win.btn_b_ext_info.setVisible(not shown)
+    win.browse_info.away(win.browse_info.FILE, shown)
     if shown:
-        for widget in (win.lbl_browse_folio, win.combo_browse_volume, win.btn_b_catalog_records,
-                       win.btn_b_bibliography_fjms, win.btn_b_bibliography_nli, win.btn_b_measurements,
-                       win.btn_b_ext_info, win.txt_b_extended_info, win.btn_b_pgp):
+        for widget in (win.lbl_browse_folio, win.combo_browse_volume, win.btn_b_pgp):
             widget.setVisible(False)
         show_joins(win.btn_b_joins)
 
@@ -606,83 +546,254 @@ def show_joins(button, count=0):
 # -- the text's head ----------------------------------------------------------------------------
 
 class FindBox(QLineEdit):
-    """The find box: as wide as its greatest width where its line has the room, narrower beside
-    "Find:" where it has not (a narrow window at the largest text)."""
+    """The find box. It may be away behind its icon (``Finder``): asked for the keyboard (Ctrl+F), it comes first."""
+
+    asked = pyqtSignal()
+
+    def setFocus(self, *reason):  # noqa: N802 - Qt API
+        self.asked.emit()
+        super().setFocus(*reason)
 
     def sizeHint(self):  # noqa: N802 - Qt API
         hint = super().sizeHint()
-        if self.maximumWidth() < 16777215:              # QWIDGETSIZE_MAX: no greatest width
-            hint.setWidth(self.maximumWidth())
+        hint.setWidth(round(FIND_WIDTH * theme.text_grown()))
         return hint
+
+
+class Finder(QWidget):
+    """Find in the text: its icon, and once that is pressed its box, which stays while something is typed in it or it has
+    the keyboard. *held* open, there is the box alone (a narrow pane's second row)."""
+
+    #: How long the box waits before it goes, in milliseconds: a press beside it is over by then.
+    WAITS = 300
+    changed = pyqtSignal()                      # it opened or closed: the bar may now be one row, or two
+
+    def __init__(self, box, nav):
+        super().__init__()
+        self.box, self.nav, self.open, self._held = box, nav, bool(box.text()), False
+        self.button = flat(QPushButton(), "search", tip=f"{tr('Find in the text')} (Ctrl+F)", name=tr("Find in the text"))
+        self.button.clicked.connect(lambda: box.setFocus(Qt.FocusReason.OtherFocusReason))
+        box.setPlaceholderText(tr("Find"))
+        self._glass = box.addAction(drawn_icon("search", box), QLineEdit.ActionPosition.LeadingPosition)
+        for glass in box.findChildren(QToolButton):
+            glass.setAccessibleName(tr("Find in the text"))
+        box.asked.connect(lambda: self._set(True))
+        box.textChanged.connect(lambda text: self._set(self.open or bool(text)))
+        self._going = QTimer(self, singleShot=True)
+        self._going.timeout.connect(self._leave)
+        box.installEventFilter(self)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(4)
+        row.addWidget(self.button)
+        row.addWidget(box, 1)
+        row.addWidget(nav)
+        self._show()
+
+    def _set(self, is_open: bool) -> None:
+        was, self.open = self.open, is_open
+        self._show()
+        if was != is_open:
+            self.changed.emit()
+
+    def hold(self, held: bool) -> None:
+        if held != self._held:
+            self._held = held
+            self._show()
+
+    def _show(self) -> None:
+        shown = self.open or self._held
+        for widget, seen in ((self.button, not shown), (self.box, shown), (self.nav, shown and bool(self.box.text()))):
+            if widget.isHidden() == seen:
+                widget.setVisible(seen)
+
+    def width_of(self, is_open: bool) -> int:
+        if not is_open:
+            return self.button.sizeHint().width()
+        return self.box.sizeHint().width() + (self.nav.sizeHint().width() + 4 if self.box.text() else 0)
+
+    def _leave(self) -> None:
+        if not self.box.text() and not self.box.hasFocus():
+            self._set(False)
+
+    def eventFilter(self, box, event):  # noqa: N802 - Qt API
+        if event.type() == QEvent.Type.FocusOut:
+            self._going.start(self.WAITS)
+        return False
+
+
+class TextHead(QWidget):
+    """The bar over the text. One row: what the text shows (*toggles*, over the line numbers), its version and edits
+    (*lead*), and at the far end Find and the letters' size (*tail*). Where that is too narrow, two: the version and the
+    edits, and under them the rest, the find box open."""
+
+    _TOP, _UNDER = 2, 6                         # the text begins where the image does
+
+    def __init__(self, numbers, lead, tail, finder):
+        super().__init__()
+        self.toggles, self.lead, self.tail, self.finder = QWidget(), lead, tail, finder
+        self._numbers = numbers
+        row = QHBoxLayout(self.toggles)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(2)
+        row.addWidget(numbers)
+        for part in (lead, tail, self.toggles):
+            part.setParent(self)
+        policy = QSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
+        policy.setHeightForWidth(True)
+        self.setSizePolicy(policy)
+        finder.changed.connect(self._again)
+        self._rule = None                       # between the toggles and the version, on one row
+        self._first = CURRENT_LANG == "he"      # the toggles: the line numbers are on the right in both languages
+        self._chain()
+
+    def add_toggle(self, button) -> None:
+        """*button*, as its icon, on the inner side of "#", which stays over the line numbers it shows."""
+        row = self.toggles.layout()
+        at = row.indexOf(self._numbers)
+        row.insertWidget(at + 1 if self._first else at, flat(button))
+        Words(button).put(True)
+        self._chain()
+
+    def _chain(self) -> None:
+        """Tab goes along the head as it is read: the toggles first in Hebrew, last in English."""
+        parts = (self.toggles, self.lead, self.tail) if self._first else (self.lead, self.tail, self.toggles)
+        chain_tab_order([widget for part in parts for widget in widgets_in_layout_order(part.layout())])
+
+    def _tail_width(self, is_open: bool) -> int:
+        return self.tail.wanted() - self.finder.sizeHint().width() + self.finder.width_of(is_open)
+
+    def _one_row(self) -> int:
+        """The width everything on one row asks for."""
+        lead = self.lead.wanted()
+        return self.toggles.sizeHint().width() + GROUP_GAP + (lead + GROUP_GAP if lead else 0) + self._tail_width(self.finder.open)
+
+    def _plan(self, width: int):
+        """Whether it is one row at *width*; where each part stands (left to right); and the height."""
+        toggles, lead = self.toggles.sizeHint(), self.lead.wanted()
+        one = not lead or self._one_row() <= width
+        rest = max(0, width - toggles.width() - GROUP_GAP)
+        far = min(rest, self._tail_width(self.finder.open)) if one else rest
+        after = self.tail.sizeHint().height() if one and lead else self.tail.heightForWidth(far)
+        near = max(0, rest - far - GROUP_GAP) if one else width
+        over = self.lead.heightForWidth(near) if lead else 0
+        top, high = self._TOP, max(toggles.height(), after, over if one else 0)
+        places = []
+        if not one:
+            places.append((self.lead, QRect(0, top, width, over)))
+            top += over + LINE_GAP
+        elif lead:
+            left = toggles.width() + GROUP_GAP if self._first else 0
+            places.append((self.lead, QRect(left, top + (high - over) // 2, near, over)))
+        at = 0 if self._first else width - toggles.width()
+        wrapped = after >= 2 * toggles.height()                    # then level with its last row
+        places.append((self.toggles, QRect(at, top + (high - toggles.height()) // (1 if wrapped else 2), toggles.width(),
+                                           toggles.height())))
+        at = width - far if self._first else width - toggles.width() - GROUP_GAP - far
+        places.append((self.tail, QRect(at, top + (high - after) // 2, far, after)))
+        return one, places, top + high + self._UNDER
+
+    def _place(self) -> None:
+        one, places, _height = self._plan(self.width())
+        self.finder.hold(not one)
+        for part, rect in places:
+            part.setGeometry(rect.translated(self.width() - rect.left() - rect.right() - 1, 0) if self.isRightToLeft() else rect)
+        self._rule = one and len(places) == 3
+        self.update()
+
+    def resizeEvent(self, event):  # noqa: N802 - Qt API
+        super().resizeEvent(event)
+        self._place()
+
+    def event(self, event):
+        done = super().event(event)
+        if event.type() in (QEvent.Type.LayoutRequest, QEvent.Type.LayoutDirectionChange):
+            self._again()
+        return done
+
+    def _again(self) -> None:
+        self.updateGeometry()                   # its height follows its parts'
+        self._place()
+
+    def hasHeightForWidth(self):  # noqa: N802 - Qt API
+        return True
+
+    def heightForWidth(self, width):  # noqa: N802 - Qt API
+        return self._plan(width)[2]
+
+    def sizeHint(self):  # noqa: N802 - Qt API
+        width = self._one_row()
+        return QSize(width, self._plan(width)[2])
+
+    def minimumSizeHint(self):  # noqa: N802 - Qt API
+        width = max(self.lead.minimumSizeHint().width(),
+                    self.toggles.sizeHint().width() + GROUP_GAP + self.tail.minimumSizeHint().width())
+        return QSize(width, self.toggles.sizeHint().height() + self._TOP + self._UNDER)
+
+    def paintEvent(self, _event):  # noqa: N802 - Qt API
+        if self._rule:
+            box, before = self.toggles.geometry(), self._first == self.isRightToLeft()
+            x = box.left() - GROUP_GAP // 2 if before else box.right() + GROUP_GAP // 2
+            draw_rules(self, [(x, box.top() + 4, box.bottom() - 4)])
+
+
+def head_over_text(numbers, version, edit, *, always, finder, size) -> TextHead:
+    """The head of a text, Browse's and the Manuscript Viewer's: *numbers* ("#"), its *version*, what is done
+    with it (*edit*, of which *always* are icons alone), *finder*, and what sets the letters' *size*."""
+    size = Group(*size, gap=0)
+    tail = Line(ruled=(size,))
+    tail.flow.addWidget(finder, 1)
+    tail.add_widget(size)
+    return TextHead(numbers, line(version, edit, ruled=(edit,), always=always), tail, finder)
 
 
 def text_head(win):
     for button in (win.btn_b_edit, win.btn_b_comment, win.btn_b_view_corrections, win.btn_b_line_numbers,
-                   win.btn_b_text_smaller, win.btn_b_text_larger, win.btn_b_toggle_img):
+                   win.btn_b_text_smaller, win.btn_b_text_larger):
         flat(button)
-    grow_with_text(win.browse_find_input, FIND_WIDTH, greatest=True)
-    # The count and the arrows between the matches come with something to find.
-    win.browse_find_nav.setVisible(bool(win.browse_find_input.text()))
-    win.browse_find_input.textChanged.connect(lambda text: win.browse_find_nav.setVisible(bool(text)))
-    # In the narrowest pane at the largest text the label gives way, not the version's name.
-    label = FittedLabel(tr("Version:"))
-    label.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
-    version = flow_group(label, win.browse_version_combo, win.btn_b_marks_legend)
+    win.browse_version_combo.setAccessibleName(tr("Version"))
+    version = Yielding(win.browse_version_combo, win.btn_b_marks_legend, whole=False)
     edit = Group(win.btn_b_edit, win.btn_b_comment, win.btn_b_view_corrections, win.btn_b_view_comments)
     win.browse_page_parts = [version, edit]         # one page's own: not in sight on the Reading Desk
-    win.browse_text_head = head = line(
-        version, edit,
-        after=(Group(flow_group(QLabel(tr("Find:")), win.browse_find_input), win.browse_find_nav,
-                     Group(win.btn_b_text_smaller, win.btn_b_text_larger, win.btn_b_toggle_img, gap=0), gap=4),))
-    # "#" over the line numbers it shows, which are on the right in both languages: outside the line
-    # that wraps, level with its last row.
-    bar = QWidget()
-    row = QHBoxLayout(bar)
-    row.setContentsMargins(0, 2, 0, 6)              # the text begins where the image does
-    row.setSpacing(GROUP_GAP)
-    row.addWidget(head, 1)
-    row.insertWidget(0 if CURRENT_LANG == "he" else 1, win.btn_b_line_numbers, 0, Qt.AlignmentFlag.AlignBottom)
-    chain_layouts(row)
-    return bar
+    win._browse_desk_images = desk_images(win)
+    # The count and the arrows between the matches come with something to find.
+    win.browse_finder = finder = Finder(win.browse_find_input, win.browse_find_nav)
+    win.browse_text_head = head_over_text(
+        win.btn_b_line_numbers, version, edit, always=(
+            Words(win.btn_b_edit, keep=lambda: getattr(win, "browse_edit_mode", False)),    # "Exit Edit" says so
+            *words(win.btn_b_comment, win.btn_b_view_corrections)),
+        finder=finder, size=(win.btn_b_text_smaller, win.btn_b_text_larger, win._browse_desk_images.show))
+    return win.browse_text_head
 
 
 def beside_line_numbers(win, button):
-    """*button* on the inner side of "#", which stays over the line numbers it shows."""
-    row = win.btn_b_line_numbers.parentWidget().layout()
-    at = row.indexOf(win.btn_b_line_numbers)
-    row.insertWidget(at + 1 if CURRENT_LANG == "he" else at, flat(button), 0, Qt.AlignmentFlag.AlignBottom)
-    chain_layouts(row)
+    """*button* beside Browse's "#" (``TextHead.add_toggle``)."""
+    win.browse_text_head.add_toggle(button)
 
 
-class image_toggle(QObject):  # noqa: N801 - called as a function
-    """Hide Image, in the image's own bar; the window's Show/Hide Image button, whose checked state is
-    the image's, is shown in the text's head while there is no such bar: the image hidden, or All pages'
-    images in its place. The Reading Desk's images have a Hide Image of their own (``stand_in``)."""
+class desk_images(QObject):  # noqa: N801 - called as a function
+    """The way back to the Reading Desk's images, in the text's head, while they are hidden: they have a Hide
+    Image of their own, and the page bar, whose Image button shows and hides Browse's, is not in sight."""
 
-    def __init__(self, win, viewer):
-        super().__init__(viewer)
-        self.viewer, self.button, self._pane = viewer, win.btn_b_toggle_img, None
-        self.hide = flat(QPushButton(), "visibility_off", tip=tr("Hide Image"))
-        self.hide.clicked.connect(self.button.click)
-        viewer.add_tool(self.hide)
-        viewer.installEventFilter(self)
-        self.button.installEventFilter(self)
-        self.sync()
+    _pane = None                             # so once Python's collector has emptied it, before its widgets go
 
-    def stand_in(self, pane=None):
-        """*pane* is in the viewer's place, with a Hide Image of its own; None: the viewer again."""
+    def __init__(self, win):
+        super().__init__(win.btn_b_toggle_img)
+        self.show = flat(QPushButton(), "image", tip=tr("Show Image"))
+        self.show.clicked.connect(win.btn_b_toggle_img.click)
+        self.show.setVisible(False)
+
+    def beside(self, pane=None):
+        """*pane* is the desk's images; None: the desk is left."""
         self._pane = pane
         if pane is not None:
             pane.installEventFilter(self)
-        self.sync()
+        self._sync()
 
-    def sync(self):
-        self.hide.setEnabled(self.button.isEnabled())
-        wanted = (self._pane or self.viewer).isHidden()
-        if self.button.isHidden() == wanted:
-            self.button.setVisible(wanted)
+    def _sync(self):
+        self.show.setVisible(self._pane is not None and self._pane.isHidden())
 
     def eventFilter(self, watched, event):  # noqa: N802 - Qt API
-        if event.type() in (QEvent.Type.ShowToParent, QEvent.Type.HideToParent, QEvent.Type.EnabledChange):
-            self.sync()
+        if watched is self._pane and event.type() in (QEvent.Type.ShowToParent, QEvent.Type.HideToParent):
+            self._sync()
         return False

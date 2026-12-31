@@ -39,7 +39,7 @@ def _image_card(user):
 
 def test_the_image_stays_full_screen_on_the_next_page():
     async def driver(user):
-        await _open_browse(user, lambda texts: 'Show Metadata' in texts)
+        await _open_browse(user, lambda texts: 'Parallels Search' in texts)
         card = _image_card(user)
         assert 'fullscreen-mode' not in card.classes
         assert 'width=400' in _image_markup(user), 'the stub page draws an NLI image with its preview'
@@ -49,7 +49,7 @@ def test_the_image_stays_full_screen_on_the_next_page():
 
         # Next (what the arrow keys click): a new card, still full screen.
         _click(user, _action_button(user, 'next'))
-        await _wait_until(lambda: _image_card(user) is not card and 'Show Metadata' in [b.text for b in _buttons(user)])
+        await _wait_until(lambda: _image_card(user) is not card and 'Parallels Search' in [b.text for b in _buttons(user)])
         rebuilt = _image_card(user)
         assert rebuilt is not card, 'the page was not rebuilt'
         assert 'fullscreen-mode' in rebuilt.classes
@@ -62,7 +62,7 @@ def test_the_image_stays_full_screen_on_the_next_page():
         _click(user, _action_button(user, 'fullscreen'))
         assert 'fullscreen-mode' not in rebuilt.classes
         _click(user, _action_button(user, 'next'))
-        await _wait_until(lambda: _image_card(user) is not rebuilt and 'Show Metadata' in [b.text for b in _buttons(user)])
+        await _wait_until(lambda: _image_card(user) is not rebuilt and 'Parallels Search' in [b.text for b in _buttons(user)])
         assert _image_card(user) is not rebuilt, 'the page was not rebuilt'
         assert 'fullscreen-mode' not in _image_card(user).classes
         assert 'width=400' in _image_markup(user), 'out of full screen the preview comes first, as before'

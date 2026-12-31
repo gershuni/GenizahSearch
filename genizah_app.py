@@ -57,8 +57,8 @@ if _CORE_IMPORT_ERROR:
 from shared.responsa import _MAX_GAP_TOKEN
 from shared.search_engine import PHASE_LOCAL_SEARCH, MAX_WORD_GAP, _validate_word_gap, clean_query as clean_search_query
 from shared.metadata_manager import OXFORD_IMAGE_CREDIT_EN
-from shared.new_readings import exported_name, is_new, month_name, result_text, row_reading
-from shared.transcription_credits import MIDRASH_V08_NAME, READING_SOURCE, shown_source_name
+from shared.new_readings import exported_name, is_new, month_name, page_note, result_text, row_reading
+from shared.transcription_credits import MIDRASH_V08_NAME, PUBLISHED_SOURCE, READING_SOURCES, shown_source_name
 from desktop.startup_work import StartupWork, shelfmark_completer_rows
 from desktop.search_scope import (COMPOSITION, SEARCH, TABS, scope_of, scope_property, scope_rows,
                                   tab_for_index)
@@ -67,7 +67,8 @@ from desktop.search_row1 import fit_search_slot, tabular_search_button
 from desktop.regex_switch import REGEX_CHOICE, SyntaxChoice, advanced_row_shown
 from desktop.variant_choice import DEFAULT_LEVEL, FUZZY_CHOICE, FuzzyChoice, show_level, variant_row_shown
 import desktop.result_view as rv
-from desktop import all_pages, browse_bars, browse_hit, browse_idle, browse_toolbar, edit_mode, reading_desk_bar, readings_view
+from desktop import (all_pages, back_to_viewer, browse_bars, browse_hit, browse_idle, browse_info, browse_toolbar, edit_mode,
+                     reading_desk_bar, readings_view, shelfmark_lookup)
 from desktop.search_export import EXPORT_IN_BACKGROUND, ExportJob, ExportThread, export_order
 from desktop.gui_threads import SearchThread, LabSearchThread, IndexerThread, ShelfmarkLoaderThread, CompositionThread, MultiWitnessCompositionThread, CompoundCompositionThread, LabCompositionThread, GroupingThread, StartupThread, EnrichMetadataThread, UpdateCheckerThread, PGPSourceWorker, ReadingDeskWorker, PGPBadgeWorker, PrintedBadgeWorker, PGPTagsWorker, PGPTagSearchWorker, FilterCountWorker, RefinementReplayThread, ChainCompletionThread, _keep_until_finished, _retire_worker
 from desktop.widgets import (
@@ -75,13 +76,14 @@ from desktop.widgets import (
     ActionsHoverWidget, ElidingButton, FittedLabel, LibraryLinkButton, show_list_state,
     FindNavigator, apply_find_highlight, markers_to_bold_html, mark_pattern_hits, text_lines_to_html,
     exact_hit_at, mark_hits, page_text_shown, result_hit, WrappedValue,
-    _get_folio_number_from_shelfmark,
+    folio_of_page,
     _get_folio_image_index, _get_folio_side_image_index,
     _get_initial_image_index,
     ShelfmarkCompleter, grow_with_text, on_font_change,
 )
 from desktop.column_chooser import ColumnChooser, ColumnFitter
 from desktop import result_table  # the results table's hits, selected row, snippet and widths
+from desktop.row_icons import RowIcons
 from desktop.single_instance import (relaunch_if_requested, relaunch_looks_possible, request_restart,
                                      restart_requested, restarted_from)
 from desktop import data_location_gate
@@ -115,6 +117,7 @@ from desktop.widgets.side_nav import (
 )
 from desktop.go_to_dialog import GoToDialog
 from desktop.top_go_to import TopGoTo, as_row_icon
+from desktop.shelfmark_picker import record_of_shelfmark
 from desktop.shortcuts_dialog import ShortcutsDialog, arrow_keys, key_label
 from desktop.help_button import help_button, shape_help_button
 # Pick from the shelf, the place on the shelf, previous / next in shelf order.
@@ -128,9 +131,11 @@ from shared.shelfmark_tree_view import (crumbs as shelf_crumbs, display_name as 
                                         place_of as shelf_place_of, placement_request_is_spent,
                                         position as shelf_position, step_from as shelf_step_from)
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
+from shared.text_corrections import stamp as corrections_stamp, without_corrected
 from shared.title_filter import MODE_LABELS, PHRASE, title_mode
 from shared.url_hosts import CAMBRIDGE_HOSTS, is_on_host
 from shared.quick_open import quick_open_target
+from shared.joins_manager import joined_directly, next_record, records_by_name
 from shared.keyboard_layout import layout_suggestion
 from desktop.widgets.line_number_text_edit import (
     apply_line_numbered_text,
@@ -139,14 +144,12 @@ from desktop.widgets.line_number_text_edit import (
     refresh_visibility as refresh_line_number_visibility,
 )
 from desktop.title_helpers import (
-    _get_title_svc, _truncate_title, _is_hebrew_text,
-    _translate_hebrew_date, _resolve_display_title,
+    _truncate_title, _resolve_display_title,
 )
 from desktop.image_loader import ImageLoaderThread
 from desktop.result_dialog import (ResultDialog, reading_text_size,
                                    TEXT_PT_DEFAULT, TEXT_PT_MAX, TEXT_PT_MIN, TEXT_PT_STEP)
-from desktop import comp_view_filter as _cvf, image_scale, word_places, word_places_views
-from desktop.dialogs_scholarly import FjmsBibliographyDialog, FjmsCatalogDialog, FjmsMeasurementsDialog, NliBibliographyDialog  # noqa: F401
+from desktop import comp_view_filter as _cvf, image_scale, reading_differences, word_places, word_places_views
 from desktop.dialogs_filter import ExcludeDialog, DomainFilterDialog, PreSearchFilterDialog, LibraryFilterDialog, library_apply_selection  # noqa: F401
 from desktop.viewers import ZoomableScrollArea, FullscreenImageWindow, ManuscriptViewerWidget, _make_scrollable_row, _generate_oxford_dynamic_url  # noqa: F401
 from desktop.puzzle import PuzzleFragmentItem, PuzzleCanvasView, PuzzleExportThread, PuzzlePublishThread, PuzzleCanvasWindow  # noqa: F401
@@ -195,8 +198,10 @@ from shared_export_utils import clean_text_single_line, coerce_img_page_cell
 from shared.reading_desk_model import (
     DESK_SESSION_CHOICES, ReadingDeskEntry, ReadingDeskState, desk_from_session, desk_session_state,
 )
-from shared.editions_search import result_sys_ids, row_sys_ids
+from shared.editions_search import manuscripts_found, result_sys_ids, row_sys_ids
 from shared.results_count import in_shelfmarks_text, results_text, searching_within_text
+from shared.same_manuscript import is_second_record
+from shared.shown_shelfmark import former_of, shelfmark_map
 from shared.refinement import RefinementStep, compute_effective_restrict, truncate_chain, replay_chain, scope_signature, enrich_snippet_with_chain_terms, compute_all_terms_filter, chain_needs_completion, only_partial, step_partial, saved_cutoff
 from shared.document_service import pgp_join_snippet, select_pgp_page_entry
 from shared.exclusion_service import (
@@ -962,7 +967,7 @@ def _page_text_for_export(res, fetcher=None):
     *fetcher*: ``uid -> str``, or None.
     """
     uid = res.get('uid', '')
-    if (res.get('display') or {}).get('source') == READING_SOURCE:    # not in the main index
+    if (res.get('display') or {}).get('source') in READING_SOURCES:    # not in the main index
         return res.get('full_text') or result_text(res) or ''
 
     def _fetch():
@@ -2323,8 +2328,6 @@ class GenizahGUI(QMainWindow):
         self.title_items_by_sid = {}
         self.comp_thread = None 
         self.comp_worker = None
-        self.hovered_row = -1
-        self.lists_hovered_row = -1
         self.results_loaded = 0
         self.snippet_queue = []
 
@@ -2527,7 +2530,8 @@ class GenizahGUI(QMainWindow):
                 self._editions_index = EditionsIndex(lambda: self.searcher, readers_busy=self._index_readers_busy,
                                                      on_ready=self._refresh_sources_combo, parent=self)
                 self._readings_index = ReadingsIndex(lambda: self.searcher, readers_busy=self._index_readers_busy,
-                                                     leader=self._editions_index, parent=self)
+                                                     leader=self._editions_index, parent=self,
+                                                     on_pages=lambda: browse_toolbar.pages_changed(self))
             except Exception:
                 logger.exception("The scholarly transcriptions' index could not be set up; "
                                  "searches read the automatic transcriptions")
@@ -3388,6 +3392,8 @@ class GenizahGUI(QMainWindow):
         Use this helper instead of bare self.tabs.setCurrentWidget/setCurrentIndex for
         all programmatic (non-user-click) tab switches.
         """
+        if target is getattr(self, 'browse_tab', None) and self.tabs.currentWidget() is not target:
+            back_to_viewer.forget(self)              # Browse is opened from somewhere else
         self._programmatic_tab_change = True
         try:
             if isinstance(target, int):
@@ -3493,12 +3499,13 @@ class GenizahGUI(QMainWindow):
                 self._sync_telemetry_identity()
             except Exception:
                 pass
+            edit_mode.signed_in(self)
 
     def _do_logout(self):
         """Sign out. Returns at once: the last list upload runs on the runner, and the
         sign-out finishes (_finish_logout) when it ends or after LOGOUT_SYNC_BUDGET_S,
-        whichever comes first."""
-        if self._logout_pending:
+        whichever comes first. An unsaved correction is asked about first."""
+        if self._logout_pending or not edit_mode.leave_windows(self):
             return
         self._logout_pending = True
         self._logout_generation += 1
@@ -3585,6 +3592,7 @@ class GenizahGUI(QMainWindow):
             ("cancelling the last upload", lambda: runner is not None and job is not None and runner.cancel(job)),
             ("turning list sync off", lambda: self.lists_mgr is not None and forget_sync()),
             ("signing out", lambda: self.corrections_client.logout(revoke='background')),
+            ("the drafts in Browse and the Manuscript Viewer", lambda: edit_mode.signed_out(self)),
             ("the drafts in the Joins Lab", lambda: self._join_workbench is not None and self._join_workbench.signed_out()),
             ("resetting the telemetry identity", reset_telemetry),
         )
@@ -4597,7 +4605,7 @@ class GenizahGUI(QMainWindow):
                 self._browse_display_version_text(content)
             return
 
-        if source in ("pgp_edition", "fgp_edition", READING_SOURCE):
+        if source in ("pgp_edition", "fgp_edition", *READING_SOURCES, PUBLISHED_SOURCE):
             prefix = 'fgp' if source == 'fgp_edition' else 'pgp'
             # Edition content is stored directly in version_data
             content = version_data.get('content', '')
@@ -5086,7 +5094,6 @@ class GenizahGUI(QMainWindow):
         self._browse_pgp_sources = []
         self._browse_pgp_doc = {}
         self._update_browse_pgp_button(None)
-        self._browse_enriched_html = ''
         self.browse_version_combo.blockSignals(True)
         named = self.browse_version_combo.currentData()
         self.browse_version_combo.clear()
@@ -5230,7 +5237,8 @@ class GenizahGUI(QMainWindow):
                 self.browse_version_combo.setEnabled(True)
 
                 # If there's a current default that's not V0.8, select it (All pages has no one page's version)
-                if current_default and current_default.get('source') != 'V0.8' and not all_pages.is_open(self):
+                if (current_default and current_default.get('source') != 'V0.8' and not all_pages.is_open(self)
+                        and not edit_mode.text_stays(self)):
                     default_id = current_default.get('id')
                     for i in range(self.browse_version_combo.count()):
                         data = self.browse_version_combo.itemData(i)
@@ -5274,7 +5282,7 @@ class GenizahGUI(QMainWindow):
             self, self.corrections_client,
             document_id=doc_id,
             shelfmark=shelfmark,
-            on_view_result=lambda s: self._open_document_result_dialog(shelfmark=s),
+            on_view_result=lambda s: self._open_document_result_dialog(shelfmark=s, sys_id=doc_id),
             on_browse=lambda s: self._browse_document_by_shelfmark(s)
         )
         dialog.exec()
@@ -5394,7 +5402,7 @@ class GenizahGUI(QMainWindow):
 
         # Fall back to shelfmark-based lookup if no results with document_id
         if (not connected or connected.get('total_fragments', 0) <= 1) and self.joins_mgr:
-            connected = self.joins_mgr.get_connected_fragments(shelfmark)
+            connected = self.joins_mgr.get_connected_fragments(shelfmark, document_id)
 
         if not connected or connected.get('total_fragments', 0) <= 1:
             # Check PGP multi-fragment joins as fallback (use cached data to avoid sync Supabase calls on UI thread)
@@ -5484,33 +5492,16 @@ class GenizahGUI(QMainWindow):
         header_action.setEnabled(False)
         self.joins_menu.addSeparator()
 
-        # Build set of directly connected fragments
-        joins_list = connected.get('joins', [])
-        fragment_details = connected.get('fragment_details', [])
-        direct_fragments = set()
-        for join in joins_list:
-            frag_a = join.get('fragment_a', '') if isinstance(join, dict) else getattr(join, 'fragment_a', '')
-            frag_b = join.get('fragment_b', '') if isinstance(join, dict) else getattr(join, 'fragment_b', '')
-            if frag_a.upper() == shelfmark.upper():
-                direct_fragments.add(frag_b.upper())
-            elif frag_b.upper() == shelfmark.upper():
-                direct_fragments.add(frag_a.upper())
-
-        # Build map of shelfmark -> document_id from fragment_details for title lookup
-        shelfmark_to_docid = {}
-        for fd in fragment_details:
-            shelf = fd.get('shelfmark', '') if isinstance(fd, dict) else getattr(fd, 'shelfmark', '')
-            doc_id = fd.get('document_id') if isinstance(fd, dict) else getattr(fd, 'document_id', None)
-            if shelf and doc_id:
-                shelfmark_to_docid[shelf.upper()] = doc_id
+        direct = joined_directly(connected.get('joins'), shelfmark, document_id)
+        named = records_by_name(connected.get('fragment_details'))      # for the titles
 
         # Add each connected fragment
         for frag in connected.get('fragments', []):
-            is_direct = frag.upper() in direct_fragments
+            frag_doc_id = joined_id = next_record(named, frag)
+            is_direct = not direct.isdisjoint((joined_id, frag.upper()))
 
             # Get title for display
             title_preview = ""
-            frag_doc_id = shelfmark_to_docid.get(frag.upper())
 
             # Fallback: use _shelf_to_sys map from csv_bank
             if not frag_doc_id and self._shelf_to_sys:
@@ -5529,7 +5520,7 @@ class GenizahGUI(QMainWindow):
                 except (KeyError, AttributeError, IndexError):
                     pass
 
-            if frag.upper() == shelfmark.upper():
+            if frag.upper() == shelfmark.upper() and joined_id in (None, str(document_id)):
                 # Current fragment - mark but don't make clickable
                 label = f"• {frag}"
                 if title_preview:
@@ -5545,7 +5536,7 @@ class GenizahGUI(QMainWindow):
                     label += f" ({tr('direct')})"
                 action = self.joins_menu.addAction(label)
                 action.setData(frag)
-                action.triggered.connect(lambda checked, f=frag: self._navigate_to_joined_fragment(f))
+                action.triggered.connect(lambda checked, f=frag, sid=joined_id: self._navigate_to_joined_fragment(f, sid))
 
         # Merge FJMS scholarly joins into existing dropdown
         try:
@@ -5607,10 +5598,12 @@ class GenizahGUI(QMainWindow):
         # Update menu with current data
         self._update_joins_dropdown()
 
-    def _navigate_to_joined_fragment(self, shelfmark: str):
-        """Navigate to a joined fragment in browse tab."""
+    def _navigate_to_joined_fragment(self, shelfmark: str, sys_id: str = None):
+        """Navigate to a joined fragment in browse tab, by its record where the join names it."""
         self.browse_shelf_input.setText(shelfmark)
-        self._set_last_browse_field("shelf")
+        if sys_id:
+            self.browse_sys_input.setText(sys_id)
+        self._set_last_browse_field("sys" if sys_id else "shelf")
         self.browse_load()
 
     # === Search Results Context Menu ===
@@ -5773,7 +5766,7 @@ class GenizahGUI(QMainWindow):
             self, self.corrections_client,
             document_id=doc_id,
             shelfmark=shelfmark,
-            on_view_result=lambda s: self._open_document_result_dialog(shelfmark=s),
+            on_view_result=lambda s: self._open_document_result_dialog(shelfmark=s, sys_id=doc_id),
             on_browse=lambda s: self._browse_document_by_shelfmark(s)
         )
         dialog.exec()
@@ -6320,7 +6313,7 @@ class GenizahGUI(QMainWindow):
             flex_share=result_table.SNIPPET_SHARE)
         result_table.install(self)   # the selected row's tint; widths from contents and window
 
-        self.results_table.setMouseTracking(True)
+        self.results_icons = RowIcons(self.results_table, self.COL_ACTIONS)     # on the row under the pointer
         self.results_table.cellEntered.connect(self.on_table_cell_entered)
         self.results_table.cellClicked.connect(self._on_results_cell_clicked)
         self.results_table.installEventFilter(self)
@@ -7021,7 +7014,7 @@ class GenizahGUI(QMainWindow):
         self._browse_shelf_for = None    # the manuscript whose place is read ...
         self._browse_shelf = None        # ... and that place: leaf, crumbs, position, prev, next
 
-        self.btn_find_parallels = QPushButton(tr('Parallels'))
+        self.btn_find_parallels = QPushButton(tr('Search for parallels'))
         set_icon(self.btn_find_parallels, "tool:parallels", emoji="\U0001F50D")
         self.btn_find_parallels.setToolTip(tr("Search for parallels"))
         self.btn_find_parallels.clicked.connect(self.browse_search_parallels)
@@ -7127,10 +7120,8 @@ class GenizahGUI(QMainWindow):
 
         self.btn_b_ext_info = QPushButton(tr('Info'))
         set_icon(self.btn_b_ext_info, "info")
-        self.btn_b_ext_info.setToolTip(tr("Show Extended Info"))
+        self.btn_b_ext_info.setToolTip(tr("What is known about the manuscript: catalogues, bibliography, measurements"))
         self.btn_b_ext_info.setCheckable(True)
-        self.btn_b_ext_info.toggled.connect(self._browse_toggle_extended_info)
-        self.btn_b_ext_info.setVisible(False)
 
         # Translation toggle button (browse tab) - compact icon
         self.btn_b_translations = QPushButton(tr("Translations"))
@@ -7140,26 +7131,6 @@ class GenizahGUI(QMainWindow):
         _trans_on_b = load_app_config().get('show_translations', False)
         self.btn_b_translations.setChecked(_trans_on_b)
         self.btn_b_translations.toggled.connect(self._browse_toggle_translations)
-
-        # Bibliography and catalog buttons
-        self.btn_b_bibliography_fjms = QPushButton()
-        self.btn_b_bibliography_fjms.setVisible(False)
-        self.btn_b_bibliography_fjms.clicked.connect(self._show_fjms_bibliography_dialog)
-        self.btn_b_bibliography_nli = QPushButton()
-        self.btn_b_bibliography_nli.setVisible(False)
-        self.btn_b_bibliography_nli.clicked.connect(self._show_nli_bibliography_dialog)
-        self.btn_b_catalog_records = QPushButton(f"{tr('Catalog Records')} (0)")
-        self.btn_b_catalog_records.setEnabled(False)
-        self.btn_b_catalog_records.setVisible(False)
-        self.btn_b_catalog_records.clicked.connect(self._show_fjms_catalog_dialog)
-
-        self.btn_b_measurements = QPushButton(tr('Measurements'))
-        set_icon(self.btn_b_measurements, "straighten")
-        self.btn_b_measurements.setToolTip(tr("Physical Measurements"))
-        self.btn_b_measurements.setEnabled(False)
-        self.btn_b_measurements.setVisible(False)
-        self.btn_b_measurements.clicked.connect(self._show_browse_measurements_dialog)
-        self._browse_measurements_data = None
 
         # External link button (browse tab) - populated dynamically per manuscript
         self.btn_b_external_link = LibraryLinkButton(icon="open_in_new")
@@ -7173,17 +7144,6 @@ class GenizahGUI(QMainWindow):
         theme.follow_text_size(self.local_filter_inactive_lbl_parallels, -0.75)
         self.local_filter_inactive_lbl_parallels.setVisible(False)
         self._update_local_filter_btn_parallels()
-
-        self._browse_fjms_bib = []
-        self._browse_marc_bib = []
-        self._browse_catalog_detail = None
-
-        self.txt_b_extended_info = QTextBrowser()
-        self.txt_b_extended_info.setVisible(False)
-        self.txt_b_extended_info.setMaximumHeight(200)
-        self.txt_b_extended_info.setStyleSheet("border: 1px solid #ccc; padding: 5px;")
-        self.txt_b_extended_info.setOpenLinks(False)
-        self.txt_b_extended_info.anchorClicked.connect(self._on_browse_ext_link_clicked)
 
         # --- Main Splitter (Left: List Panel, Center: Text, Right: Images) ---
         self.browse_splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -7252,7 +7212,7 @@ class GenizahGUI(QMainWindow):
         self.combo_browse_volume.currentIndexChanged.connect(self._on_browse_volume_changed)
 
         # Image Toggle
-        self.btn_b_toggle_img = QPushButton()
+        self.btn_b_toggle_img = QPushButton(tr("Image"))
         set_icon(self.btn_b_toggle_img, "image")
         self.btn_b_toggle_img.setToolTip(tr("Show/Hide Image"))
         self.btn_b_toggle_img.setCheckable(True)
@@ -7290,7 +7250,6 @@ class GenizahGUI(QMainWindow):
         # PGP source state for current document
         self._browse_pgp_sources = []
         self._browse_pgp_doc = {}
-        self._browse_enriched_html = ''
         self._browse_pgp_worker = None
 
         # Edit Mode button (for inline corrections)
@@ -7464,9 +7423,9 @@ class GenizahGUI(QMainWindow):
         
         # Right: Image Viewer. Its links are in the card already.
         self.browse_viewer = ManuscriptViewerWidget()
+        self.browse_viewer.images_wanted.connect(self._browse_images_wanted)
         self.browse_viewer.site_links.setVisible(False)
-        self._browse_image_toggle = browse_bars.image_toggle(self, self.browse_viewer)
-        self.browse_word_places = word_places.browse_places(self)
+        self.browse_word_places, self.browse_reading_differences = reading_differences.browse_marks(self)
         image_scale.browse_scale(self)
 
         # single shared on-demand PDF page render worker (4-doc LRU),
@@ -7476,14 +7435,16 @@ class GenizahGUI(QMainWindow):
         self._pdf_image_controller = PdfImageController(self._pdf_render_worker)
 
         self.browse_splitter.addWidget(self.browse_lists_panel)
-        self.browse_splitter.addWidget(text_widget)
+        self.browse_info = browse_info.BrowseInfo(self, text_widget)       # the text, and what is known beside it
+        self.browse_splitter.addWidget(self.browse_info.side)
         self.browse_splitter.addWidget(self.browse_viewer)
         self.browse_splitter.setStretchFactor(0, 0)
         self.browse_splitter.setStretchFactor(1, 1)
         self.browse_splitter.setStretchFactor(2, 1)
         self.browse_splitter.setSizes([0, 580, 420])    # else the wide head over the text takes the image's room
         if CURRENT_LANG == 'he':                        # from right to left Qt puts the text's pane 1 px past
-            self.browse_splitter.setContentsMargins(0, 0, 1, 0)     # the edge, and its border was cut
+            for splitter in (self.browse_splitter, self.browse_info.side):     # the edge, and its border was cut
+                splitter.setContentsMargins(0, 0, 1, 0)
         self.browse_lists_panel.setVisible(False)
 
         self.browse_page_parts += [browse_bars.manuscript_card(self), browse_bars.page_bar(self)]
@@ -7740,6 +7701,45 @@ class GenizahGUI(QMainWindow):
             info_text += f"{' | ' if info_text else ''}<span style='color: #dc2626; font-weight: bold;'>{_printed_tag}</span>"
         return info_text
 
+    @staticmethod
+    def _browse_volume_of(sid, page_data):
+        """The volume (IE) a page is of, None in a manuscript of one."""
+        page_ie = (page_data or {}).get('volume_ie') or (page_data or {}).get('ie_id')
+        if not page_ie:
+            return None
+        from genizah_core import get_volumes_for_sys_id
+        return page_ie if len(get_volumes_for_sys_id(sid)) > 1 else None
+
+    @staticmethod
+    def _library_images_of(sid, volume_ie, images_ext):
+        """The library's own images that are this volume's: its list has every volume's in turn. None
+        where the list ends before the volume begins."""
+        from genizah_core import get_volumes_for_sys_id, resolve_volume_suffix
+        volumes, suffix = get_volumes_for_sys_id(sid), resolve_volume_suffix(sid, volume_ie)
+        if not volumes or not suffix or suffix < 1:
+            return images_ext
+        before = sum(v.get('transcription_pages', 0) for v in volumes if v.get('suffix', 1) < suffix)
+        pages = sum(v.get('transcription_pages', 0) for v in volumes if v.get('suffix', 1) == suffix)
+        return images_ext[before:before + pages] if pages and before + pages <= len(images_ext) else images_ext[before:]
+
+    def _browse_let_images_go(self, sid):
+        """The images on show go before another manuscript's text, *sid*'s, or another volume's stands
+        beside them. No blank where the next image is drawn at once (``_browse_hold_image``)."""
+        if self.browse_reading_desk_active:
+            return
+        if sid != self.current_browse_sid and self._browse_fresh_meta(sid) is not None:
+            self._browse_hold_image()
+        self.browse_viewer.let_go()
+
+    def _browse_images_wanted(self, sid):
+        """The image list of the manuscript on show did not come a minute ago: asked for again."""
+        if not sid or sid != self.current_browse_sid:
+            return
+        if self.browse_reading_desk_active:
+            self._browse_viewer_owed = sid      # drawn, and waited for again, when the desk is left
+        else:
+            self._start_browse_enrichment(sid, is_part=bool(self.current_browse_part_id))
+
     def _start_browse_enrichment(self, sid, is_part=False):
         """Centralized enrichment launch — disconnects stale worker, bumps generation counter,
         clears Part state when entering non-Part context, resets stale UI state."""
@@ -7752,6 +7752,7 @@ class GenizahGUI(QMainWindow):
         if controller is not None:
             controller.cancel("browse", silent=True)
         self._browse_enrich_gen += 1
+        self.browse_info.manuscript(sid)
         # Clear Part state when loading a non-Part manuscript to prevent stale Oxford context
         if not is_part:
             self.current_browse_part_id = None
@@ -7825,12 +7826,16 @@ class GenizahGUI(QMainWindow):
     # WARNING logs at most once per sys_id per process lifetime.
     _desktop_nli_fallback_warned: set = set()
 
-    def _build_nli_iiif_url_for_page(self, sys_id, page_idx, width=2000):
+    def _build_nli_iiif_url_for_page(self, sys_id, page_idx, width=2000, listed=None):
         """Build a direct NLI IIIF URL for (sys_id, page_idx).
+
+        *listed*: NLI's images of the page's volume, where the caller has them (what a manuscript's
+        metadata holds, also [] when there are none): the page's is taken from them, and nothing is
+        fetched on the UI thread. Without it:
 
         FL id source: NLI IIIF manifest canvas_map (authoritative). We
         fetch via meta_mgr.fetch_iiif_manifest(sys_id, suffix) and pick
-        the page_idx-th FL digit (numerically-sorted for determinism).
+        the page_idx-th of them, in the manifest's order.
 
         Suffix policy:
           - When self.current_browse_volume_ie is set, suffix =
@@ -7844,6 +7849,9 @@ class GenizahGUI(QMainWindow):
         not be fetched or page_idx is out of range. Never raises.
         """
         from genizah_core import resolve_volume_suffix
+
+        if listed is not None:
+            return f"{listed[page_idx]['url']}/full/{width},/0/default.jpg" if 0 <= page_idx < len(listed) else None
 
         vol_ie = getattr(self, 'current_browse_volume_ie', None)
         if vol_ie:
@@ -7876,14 +7884,8 @@ class GenizahGUI(QMainWindow):
         if not canvas_map:
             return None
 
-        # canvas_map is {fl_digits: label, ...} in NLI manifest order.
-        # Numeric-sort for determinism across platforms; falls back to
-        # insertion order if keys aren't numeric.
-        try:
-            fl_keys = sorted(canvas_map.keys(), key=lambda k: int(k))
-        except (TypeError, ValueError):
-            fl_keys = list(canvas_map.keys())
-
+        # {fl_digits: label, ...} in the manifest's order, which is the pages'; by number it is not always.
+        fl_keys = list(canvas_map)
         if page_idx < 0 or page_idx >= len(fl_keys):
             return None
         fl_digits = fl_keys[page_idx]
@@ -7968,7 +7970,7 @@ class GenizahGUI(QMainWindow):
         # Path B: resolver returned None → NLI fallback with a synthetic
         # canvas entry appended on a COPY of display_meta.
         if resolved is None:
-            nli_url = self._build_nli_iiif_url_for_page(sys_id, page_idx)
+            nli_url = self._build_nli_iiif_url_for_page(sys_id, page_idx, listed=display_meta.get('images_nli'))
             if nli_url:
                 display_meta_copy = dict(display_meta)  # shallow copy
                 display_meta_copy['images_ext'] = (
@@ -7983,13 +7985,9 @@ class GenizahGUI(QMainWindow):
                 # Mirror 'images' alias (same pattern as L6948, L9117).
                 display_meta_copy['images'] = display_meta_copy['images_ext']
                 return (display_meta_copy, len(display_meta_copy['images_ext']) - 1)
-            # Could not build an NLI URL → legacy positional.
-            idx = _get_initial_image_index(
-                display_meta,
-                folio_num=folio_num,
-                page_num=page_num if folio_num is None else None,
-            )
-            return (display_meta, idx)
+            # Cambridge did not photograph this side, and NLI's image of it is not known now: none.
+            # The image at the page's place in Cambridge's list is another side's.
+            return (display_meta, None)
 
         # Path C: resolver returned {'degraded': True} OR _nli_svc is None
         # → legacy positional behavior.
@@ -8015,7 +8013,7 @@ class GenizahGUI(QMainWindow):
         ``_restore_browse_viewer_to_ext``).
 
         Returns True when the switch happened, False when the viewer
-        doesn't have an NLI list to fall back to.
+        doesn't have an NLI list to fall back to, or the page is not in it.
         """
         viewer = getattr(self, 'browse_viewer', None)
         if viewer is None or not getattr(viewer, 'images_nli', None):
@@ -8026,7 +8024,7 @@ class GenizahGUI(QMainWindow):
         except (TypeError, ValueError):
             zero_idx = 0
         if zero_idx >= len(viewer.images_nli):
-            zero_idx = len(viewer.images_nli) - 1
+            return False        # not in NLI's list either: its last image is another page's
 
         # Flip the combo without firing _on_source_changed (we update
         # active_list/current_idx ourselves).
@@ -8048,8 +8046,36 @@ class GenizahGUI(QMainWindow):
         viewer.set_page(zero_idx)
         return True
 
+    def _show_cambridge_page(self, meta, page):
+        """Browse's viewer, on Cambridge's list or put on NLI's for a page Cambridge has not, shows *page*: found by
+        its side, for Cambridge's list is not always the pages'."""
+        viewer = self.browse_viewer
+        ext = [image for image in viewer.images_ext or [] if not image.get('is_nli_fallback')]
+        shown, idx = self._resolve_cambridge_page_or_fallback(
+            self.current_browse_sid, page, {**meta, 'images_ext': ext, 'images_nli': viewer.images_nli}, None)
+        if idx is not None and idx < len(ext):
+            if not self._restore_browse_viewer_to_ext(idx + 1):
+                viewer.set_page(idx)
+        elif self._switch_browse_viewer_to_nli_for_page(page):
+            pass        # Cambridge has not this page: NLI's list, at the page's place
+        elif len(shown['images_ext']) > len(ext):
+            viewer.load_images(shown, idx)
+        else:
+            viewer.set_page(None)
+
+    def _browse_volume_meta(self, sid, meta, volume_ie):
+        """*meta* with NLI's list of the volume on show, as known now: the entry holds one volume's list, the last
+        one asked for."""
+        from genizah_core import resolve_volume_suffix
+        from shared.metadata_manager import images_volume
+        suffix = resolve_volume_suffix(sid, volume_ie) if meta and volume_ie else None
+        if suffix is None or images_volume(sid, meta) == suffix:
+            return meta
+        return {**meta, 'images_nli': self.meta_mgr.nli_images_of(sid, suffix), 'images_nli_volume': suffix,
+                'nli_images_unanswered': False}
+
     def _restore_browse_viewer_to_ext(self, page_1indexed):
-        """Restore the browse viewer to CUDL after an auto-fallback.
+        """Restore the browse viewer to CUDL, at image *page_1indexed* of its list, after an auto-fallback.
 
         Called when navigating back to a transcription page within CUDL
         coverage after ``_switch_browse_viewer_to_nli_for_page`` flipped
@@ -8123,7 +8149,8 @@ class GenizahGUI(QMainWindow):
         page_idx = (self.current_browse_p or 0) - 1
         if page_idx < 0:
             return (None, None)
-        nli_url = self._build_nli_iiif_url_for_page(sys_id, page_idx)
+        nli_url = self._build_nli_iiif_url_for_page(sys_id, page_idx,
+                                                    listed=getattr(self.browse_viewer, 'images_nli', None))
         if not nli_url:
             return (None, None)
 
@@ -8262,7 +8289,7 @@ class GenizahGUI(QMainWindow):
         shelf = self._browse_display_shelf(sid, meta)
         display_meta, idx, _folio = self._browse_image_choice(sid, meta, shelf, 1, None)
         pages = default_page_list(display_meta)
-        if not (0 <= idx < len(pages)):
+        if idx is None or not (0 <= idx < len(pages)):
             return []
         page = pages[idx]
         base = page.get('url') or ''
@@ -8276,49 +8303,30 @@ class GenizahGUI(QMainWindow):
         prefetch (desktop/browse_prefetch.py), which fetches the same image."""
         # For multi-IE manuscripts, filter external images to the active volume
         display_meta = meta
-        if volume_ie and meta.get('images_ext'):
+        folio_num = folio_of_page(sid, shelf, volume_ie)
+        # An Oxford record's list is its whole part's: the page's is found there by its folio.
+        if volume_ie and meta.get('images_ext') and folio_num is None:
             import copy as _copy
             display_meta = _copy.copy(meta)
-            from genizah_core import get_volumes_for_sys_id, resolve_volume_suffix
-            _volumes = get_volumes_for_sys_id(sid)
-            _suffix = resolve_volume_suffix(sid, volume_ie)
-            if _volumes and _suffix > 0:
-                _offset = 0
-                _vol_pages = 0
-                for _v in _volumes:
-                    if _v.get('suffix', 1) < _suffix:
-                        _offset += _v.get('transcription_pages', 0)
-                    elif _v.get('suffix', 1) == _suffix:
-                        _vol_pages = _v.get('transcription_pages', 0)
-                all_ext = meta['images_ext']
-                if _vol_pages > 0 and _offset + _vol_pages <= len(all_ext):
-                    display_meta['images_ext'] = all_ext[_offset:_offset + _vol_pages]
-                elif _offset < len(all_ext):
-                    display_meta['images_ext'] = all_ext[_offset:]
-                if display_meta.get('images_ext'):
-                    # 260419-cfx / 260421-aln: prefer NLI when CUDL is
-                    # misaligned per classify_cambridge_alignment (count
-                    # OR per-position mismatch). CUDL stays available for
-                    # manual switch. Fall back to legacy length check
-                    # when the verdict was not computed (non-CUL Cambridge
-                    # or sidecar unavailable).
-                    _ext_list = display_meta.get('images_ext') or []
-                    _nli_list = display_meta.get('images_nli') or []
-                    _align = display_meta.get('cambridge_alignment') or {}
-                    _misaligned = (
-                        _align.get('verdict') == 'misaligned'
-                        or (
-                            not _align
-                            and _nli_list
-                            and len(_ext_list) != len(_nli_list)
-                        )
-                    )
-                    if _misaligned:
-                        display_meta['images'] = _nli_list
-                    else:
-                        display_meta['images'] = _ext_list
+            _ext_list = display_meta['images_ext'] = self._library_images_of(sid, volume_ie, meta['images_ext'])
+            # 260419-cfx / 260421-aln: prefer NLI when CUDL is
+            # misaligned per classify_cambridge_alignment (count
+            # OR per-position mismatch). CUDL stays available for
+            # manual switch. Fall back to legacy length check
+            # when the verdict was not computed (non-CUL Cambridge
+            # or sidecar unavailable).
+            _nli_list = display_meta.get('images_nli') or []
+            _align = display_meta.get('cambridge_alignment') or {}
+            _misaligned = (
+                _align.get('verdict') == 'misaligned'
+                or (
+                    not _align
+                    and _nli_list
+                    and len(_ext_list) != len(_nli_list)
+                )
+            )
+            display_meta['images'] = _nli_list if _misaligned or not _ext_list else _ext_list
 
-        folio_num = _get_folio_number_from_shelfmark(shelf)
         # 260419-cfx / 260421-aln: when the active source is Cambridge
         # CUDL, consult the folio+side resolver. It may inject a
         # synthetic NLI fallback canvas on a shallow copy of
@@ -8327,12 +8335,13 @@ class GenizahGUI(QMainWindow):
         # Skip the resolver when CUDL is misaligned at the manuscript
         # level — the viewer defaults to NLI in that case and per-page
         # resolution is unnecessary (and would synthesize images_ext
-        # entries that defeat the NLI default).
+        # entries that defeat the NLI default). Not where NLI's list is
+        # missing: Cambridge's is shown then, and its places are not the pages'.
         _ext_count = len(display_meta.get('images_ext') or [])
         _nli_count = len(display_meta.get('images_nli') or [])
         _align = display_meta.get('cambridge_alignment') or {}
         _skip_cambridge_resolver = (
-            _align.get('verdict') == 'misaligned'
+            (_align.get('verdict') == 'misaligned' and _nli_count > 0)
             or (
                 not _align
                 and _nli_count > 0 and _ext_count > 0 and _ext_count != _nli_count
@@ -8347,17 +8356,32 @@ class GenizahGUI(QMainWindow):
                 sid, page, display_meta, folio_num,
             )
         else:
-            idx = _get_initial_image_index(
-                display_meta,
-                folio_num=folio_num,
-                page_num=page if folio_num is None else None,
-            )
+            idx = _get_folio_image_index(
+                display_meta, folio_num, side_offset=max(0, int(page or 1) - 1) % 2,
+            ) if folio_num is not None else _get_initial_image_index(display_meta, page_num=page)
+        if folio_num is None and idx is not None and self._past_the_library_images(display_meta, idx):
+            idx = None
         return display_meta, idx, folio_num
+
+    def _past_the_library_images(self, display_meta, idx):
+        """Whether the library's own images are shown and end before the page at *idx*."""
+        from desktop.viewers import default_source, detect_external_provider
+        ext, nli = display_meta.get('images_ext') or [], display_meta.get('images_nli') or []
+        return bool(ext) and idx >= len(ext) and default_source(
+            display_meta, ext, nli, detect_external_provider(display_meta)) == 'ext'
 
     def _browse_show_images(self, sid, meta, shelf):
         """Browse's viewer shows the manuscript's images (``meta``: its enriched metadata) at the
         page Browse is on: from on_browse_enriched_loaded, or when the desk is left with the image
-        still owed (``_browse_viewer_owed``)."""
+        still owed (``_browse_viewer_owed``). Where *meta* has another volume's images (asked for before
+        the page's volume was known, or the last ones asked for), this volume's are fetched."""
+        self._browse_image_missed = False
+        from genizah_core import resolve_volume_suffix
+        from shared.metadata_manager import images_volume
+        volume_ie = self.current_browse_volume_ie
+        if volume_ie and images_volume(sid, meta) != resolve_volume_suffix(sid, volume_ie):
+            self._refresh_browse_images_for_volume(volume_ie)
+            return
         display_meta, idx, folio_num = self._browse_image_choice(
             self.current_browse_sid, meta, shelf, self.current_browse_p, self.current_browse_volume_ie)
         if display_meta.get('external_provider') == 'katz':
@@ -8378,7 +8402,10 @@ class GenizahGUI(QMainWindow):
         # The first manuscript shown is complete (its images are asked for below): the
         # startup queue's second phase may begin, after this slot (desktop/startup_work.py).
         QTimer.singleShot(0, lambda: _open_startup_gate(self))
-        if not meta: return
+        if not meta:
+            if gen == self._browse_enrich_gen and not self.browse_reading_desk_active:
+                self.browse_viewer.load_images({})      # nothing is on its way any more
+            return
         # Generation guard: reject stale enrichment from a previous browse action
         if gen is not None and gen != self._browse_enrich_gen: return
         if sid != self.current_browse_sid: return
@@ -8386,32 +8413,8 @@ class GenizahGUI(QMainWindow):
         if expected_vol_ie is not None and expected_vol_ie != self.current_browse_volume_ie: return
         if self.current_browse_sid not in self.meta_mgr.nli_cache: return
 
-        # Clear field translation cache for new manuscript
-        from desktop.gui_threads import _field_translation_cache
-        for k in list(_field_translation_cache):
-            if k.startswith('br_'):
-                del _field_translation_cache[k]
-        self._trans_toggle_state = {}
-
-        # Reset extended info panel for new manuscript — preserve user's open/close preference
-        _ext_info_was_open = self.btn_b_ext_info.isChecked()
-        self.btn_b_ext_info.setVisible(False)
-        self.btn_b_ext_info.setChecked(False)
-        self.txt_b_extended_info.setVisible(False)
-        self.txt_b_extended_info.setHtml("")
-        self._browse_ext_info_restore = _ext_info_was_open  # restore after enrichment populates
-        self.btn_b_bibliography_fjms.setVisible(False)
-        self.btn_b_bibliography_nli.setVisible(False)
-        self.btn_b_catalog_records.setVisible(False)
-        self.btn_b_catalog_records.setEnabled(False)
-        self.btn_b_measurements.setVisible(False)
-        self.btn_b_measurements.setEnabled(False)
-        self._browse_measurements_data = None
         self.btn_b_external_link.setVisible(False)
         self._update_browse_pgp_button(None)
-        self._browse_fjms_bib = []
-        self._browse_marc_bib = []
-        self._browse_catalog_detail = None
 
         # Store folio images for page combo labels
         self._browse_folio_images = meta.get('folio_images', [])
@@ -8472,6 +8475,7 @@ class GenizahGUI(QMainWindow):
             self._browse_show_images(sid, meta, shelf)
         else:
             self._browse_viewer_owed = sid
+        self.browse_info.record(sid, title, meta, part_id, part_meta)
 
         # 3. Enable buttons
         self.btn_b_catalog.setEnabled(True)
@@ -8510,93 +8514,8 @@ class GenizahGUI(QMainWindow):
         # Check for comments and corrections FIRST (resets PGP state and version combo)
         self._check_document_community_status()
 
-        # Build enrichment extended info (KTI/Oxford/Cambridge)
-        marc = meta.get('marc', {})
-        part_id_for_ext = self.current_browse_part_id or self.meta_mgr.get_part_for_folio(sid)
-        part_meta_ext = self.meta_mgr.get_part_metadata(part_id_for_ext) if part_id_for_ext else None
-        external_meta = meta.get('external_meta', {})
-
-        # Store enrichment meta for translate badge rebuild
-        self._browse_enrichment_meta = {**meta, '_part_id': part_id_for_ext, '_part_meta': part_meta_ext}
-
-        palette = self.txt_b_extended_info.palette()
-        text_color = palette.color(QPalette.ColorRole.Text).name()
-        base_color = palette.color(QPalette.ColorRole.Base).name()
-
-        physical_metadata = meta.get('physical_metadata')
-        library_viewer_url = meta.get('library_viewer_url')
-
-        enriched_html = self._build_browse_enriched_html(
-            marc, part_id_for_ext, part_meta_ext, external_meta, text_color, base_color,
-            physical_metadata=physical_metadata, library_viewer_url=library_viewer_url
-        )
-
-        # Build FJMS domain and catalog HTML and prepend to enriched HTML
-        fjms_catalog_html = self._build_fjms_catalog_html(sid, text_color)
-        fjms_domain_html = self._build_fjms_domain_html(sid, text_color)
-
-        # Build metadata HTML (catalog refs, secondary metadata)
-        catalog_refs_html = self._build_catalog_refs_html(meta, text_color)
-        secondary_meta_html = self._build_secondary_metadata_html(meta, text_color)
-
-        # Separate bibliography buttons (FJMS / NLI)
-        fjms_bib = meta.get('bibliography', [])
-        marc_bib = marc.get('bibliography', [])
-        if fjms_bib:
-            self._browse_fjms_bib = fjms_bib
-            self.btn_b_bibliography_fjms.setText(f"FJMS ({len(fjms_bib)})")   # after "Bibliography:"
-            self.btn_b_bibliography_fjms.setVisible(True)
-        else:
-            self._browse_fjms_bib = []
-            self.btn_b_bibliography_fjms.setVisible(False)
-        if marc_bib:
-            self._browse_marc_bib = marc_bib
-            self.btn_b_bibliography_nli.setText(f"{tr('Ktiv')} ({len(marc_bib)})")
-            self.btn_b_bibliography_nli.setVisible(True)
-        else:
-            self._browse_marc_bib = []
-            self.btn_b_bibliography_nli.setVisible(False)
-
-        # Catalog Records button (FJMS catalog detail dialog)
-        # Detail is fetched lazily on button click, not during page load
-        self._browse_catalog_detail = None
-        try:
-            from shared.fjms_service import get_fjms_service
-            fjms_svc = get_fjms_service()
-            if fjms_svc.is_available():
-                source_names = fjms_svc.get_source_names(sid)
-                catalog_count = len(source_names)
-                self.btn_b_catalog_records.setText(f"{tr('Catalog Records')} ({catalog_count})")
-                self.btn_b_catalog_records.setEnabled(catalog_count > 0)
-                self.btn_b_catalog_records.setVisible(True)
-        except Exception:
-            self.btn_b_catalog_records.setVisible(False)  # Feature check failed; hide button
-
-        # Measurements button
-        self._browse_measurements_data = None
-        try:
-            if fjms_svc and fjms_svc.is_available() and fjms_svc.has_measurements(sid):
-                self.btn_b_measurements.setVisible(True)
-                self.btn_b_measurements.setEnabled(True)
-            else:
-                self.btn_b_measurements.setVisible(False)
-        except Exception:
-            self.btn_b_measurements.setVisible(False)  # Feature check failed; hide button
-
-        enriched_html = fjms_domain_html + fjms_catalog_html + catalog_refs_html + secondary_meta_html + enriched_html
-
-        self._browse_enriched_html = enriched_html
-
-        if enriched_html.strip():
-            full_html = f"<div style='font-family:Arial; color:{text_color}; background-color:{base_color};'>{enriched_html}</div>"
-            self.txt_b_extended_info.setHtml(full_html)
-            self.btn_b_ext_info.setVisible(True)
-            # Restore extended info open state from previous manuscript
-            if getattr(self, '_browse_ext_info_restore', False):
-                self.btn_b_ext_info.setChecked(True)
-                self._browse_ext_info_restore = False
-        # Note: do NOT clear _browse_ext_info_restore here if enrichment was empty —
-        # PGP callback may still make the panel visible and needs the flag.
+        # Kept for the title, when Translations is turned on or off (_refresh_browse_title)
+        self._browse_enrichment_meta = meta
 
         # Update joins dropdown menu (PGP joins will be added when PGP worker completes)
         self._update_joins_dropdown()
@@ -8647,31 +8566,7 @@ class GenizahGUI(QMainWindow):
         self._browse_pgp_doc = pgp_doc
         self._update_browse_pgp_button(pgp_doc)
 
-        # Update extended info panel with PGP metadata combined with enrichment
-        pgp_html = self._build_pgp_extended_info_html(pgp_doc, sys_id=self.current_browse_sid) or ''
-        enriched_html = getattr(self, '_browse_enriched_html', '') or ''
-
-        combined = enriched_html + pgp_html
-        if combined.strip():
-            palette = self.txt_b_extended_info.palette()
-            text_color = palette.color(QPalette.ColorRole.Text).name()
-            base_color = palette.color(QPalette.ColorRole.Base).name()
-            full_html = f"<div style='font-family:Arial; color:{text_color}; background-color:{base_color};'>{combined}</div>"
-            self.txt_b_extended_info.setHtml(full_html)
-            was_hidden = not self.btn_b_ext_info.isVisible()
-            self.btn_b_ext_info.setVisible(True)
-            # If PGP is the first content making extended info available,
-            # restore the user's open preference from the previous manuscript
-            if was_hidden and getattr(self, '_browse_ext_info_restore', False):
-                self.btn_b_ext_info.setChecked(True)
-                self._browse_ext_info_restore = False
-        else:
-            self.btn_b_ext_info.setVisible(False)
-            self.btn_b_ext_info.setChecked(False)
-            self.txt_b_extended_info.setVisible(False)
-        # PGP is the last async step — clear restore flag unconditionally
-        # to prevent leaking into a later manuscript
-        self._browse_ext_info_restore = False
+        self.browse_info.pane.add(sys_id, princeton=pgp_doc)
 
         # Refresh joins dropdown now that PGP data is available
         self._update_joins_dropdown()
@@ -8738,631 +8633,6 @@ class GenizahGUI(QMainWindow):
         if sys_id == self.current_browse_sid:
             self._update_browse_pgp_button(None)
 
-    def _build_pgp_extended_info_html(self, pgp_doc, palette=None, sys_id=None):
-        """Build HTML for PGP metadata section in extended info panels.
-
-        Args:
-            pgp_doc: dict from PGPSourceWorker (document metadata)
-            palette: optional QPalette for text color; defaults to app palette
-            sys_id: optional sys_id for translation lookup
-
-        Returns:
-            HTML string for the PGP section, or empty string if no PGP data.
-        """
-        if not pgp_doc:
-            return ""
-
-        if palette is None:
-            palette = self.palette()
-        text_color = palette.color(QPalette.ColorRole.Text).name()
-
-        # Check if translations should be shown
-        show_trans = load_app_config().get('show_translations', False)
-        trans_data = None
-        if show_trans and sys_id:
-            try:
-                from shared.translation_service import TranslationService
-                trans_svc = TranslationService()
-                if trans_svc.is_available():
-                    trans_map = trans_svc.get_pgp_translations_by_sys_ids([sys_id])
-                    trans_data = trans_map.get(sys_id)
-                    trans_svc.close()
-            except Exception:
-                pass  # Translation lookup failed; continue without translation
-
-        pgp_html = (
-            f"<div style='background-color: transparent; color:{text_color}; "
-            "padding: 10px; margin-bottom: 10px; "
-            "border-left: 3px solid #27ae60; text-align: left;' dir='ltr'>"
-        )
-        pgp_html += f"<p style='margin-top:0;'><b>Princeton Geniza Project</b></p>"
-
-        import html as html_mod
-        _toggle = getattr(self, '_trans_toggle_state', {})
-        _badge_style = 'color: #0369a1; font-size: 11px; text-decoration: none; background: #e0f2fe; padding: 1px 4px; border-radius: 3px;'
-
-        doc_type = pgp_doc.get('document_type')
-        if doc_type:
-            if show_trans and CURRENT_LANG == 'he' and trans_data and trans_data.get('document_type_he'):
-                _esc_orig_type = html_mod.escape(doc_type)
-                _doctype_toggled = _toggle.get('doctype', False)
-                _show_text = doc_type if _doctype_toggled else trans_data['document_type_he']
-                _badge_label = tr('Original') if _doctype_toggled else tr('Translated')
-                pgp_html += (
-                    f"<p><b>{tr('Document Type')}:</b> {html_mod.escape(_show_text)} "
-                    f"<a href='toggle-trans:doctype:{_esc_orig_type}' "
-                    f"style='{_badge_style}'>{_badge_label}</a></p>"
-                )
-            else:
-                pgp_html += f"<p><b>{tr('Document Type')}:</b> {doc_type}</p>"
-
-        tags = pgp_doc.get('tags', [])
-        if tags:
-            tag_links = []
-            for tag in tags:
-                tag_links.append(
-                    f"<a href='tag:{tag}' style='color: #27ae60; text-decoration: underline;'>{tag}</a>"
-                )
-            pgp_html += f"<p><b>{tr('Tags')}:</b> {', '.join(tag_links)}</p>"
-
-        description = pgp_doc.get('description')
-        if description:
-            if show_trans and CURRENT_LANG == 'he' and trans_data and trans_data.get('description_he'):
-                _esc_orig_desc = html_mod.escape(description)
-                _desc_toggled = _toggle.get('desc', False)
-                _show_desc = description if _desc_toggled else trans_data['description_he']
-                _desc_dir = 'ltr' if _desc_toggled else 'rtl'
-                _desc_badge = tr('Original') if _desc_toggled else tr('Translated')
-                pgp_html += (
-                    f"<p dir='{_desc_dir}'><b>{tr('Description')}:</b> "
-                    f"{html_mod.escape(_show_desc)} "
-                    f"<a href='toggle-trans:desc:{_esc_orig_desc}' "
-                    f"style='{_badge_style}'>{_desc_badge}</a></p>"
-                )
-            else:
-                pgp_html += f"<p><b>{tr('Description')}:</b> {description}</p>"
-
-        date = pgp_doc.get('inferred_date_display') or pgp_doc.get('doc_date_standard')
-        if date:
-            pgp_html += f"<p><b>{tr('Date')}:</b> {date}</p>"
-
-        pgp_url = pgp_doc.get('pgp_url')
-        if pgp_url:
-            pgp_html += (
-                f"<p><a href='{pgp_url}' style='color: #27ae60; text-decoration: underline;'>"
-                f"{tr('View on PGP')}</a></p>"
-            )
-
-        pgp_html += "</div>"
-        return pgp_html
-
-    def _build_fjms_domain_html(self, sys_id, text_color):
-        """Build HTML for FJMS domain classifications in extended info."""
-        from shared.fjms_service import get_fjms_service, qualify_domain_name
-        fjms = get_fjms_service()
-        if not fjms.is_available():
-            return ""
-
-        domains = fjms.get_domains(sys_id)
-        if not domains:
-            return ""
-
-        # Deduplicate: skip parent if child already shown
-        all_domain_names = {d['domain'] for d in domains}
-        filtered = []
-        for dom in domains:
-            parent = dom.get('parent_domain')
-            if parent and parent in all_domain_names and parent != dom['domain']:
-                continue
-            filtered.append(dom)
-
-        if not filtered:
-            return ""
-
-        html = (
-            f"<div style='color:{text_color}; padding: 5px 0; margin-bottom: 8px; "
-            "border-left: 3px solid #9b59b6;' dir='ltr'>"
-            f"<p style='margin: 0 0 4px 10px;'><b>{tr('Subject Domains')}</b></p>"
-            "<p style='margin: 0 0 0 10px;'>"
-        )
-
-        links = []
-        for dom in filtered:
-            domain_name = dom['domain']
-            display_name = dom.get('domain_heb', domain_name) if CURRENT_LANG == 'he' else domain_name
-            # Clickable link that navigates to search with domain filter
-            links.append(
-                f"<a href='domain:{qualify_domain_name(domain_name, dom.get('parent_domain'))}' style='color: #9b59b6; "
-                f"text-decoration: underline;'>{display_name}</a>"
-            )
-        html += ", ".join(links)
-        html += "</p></div>"
-        return html
-
-    def _build_fjms_catalog_html(self, sys_id, text_color):
-        """Build HTML for FJMS catalog metadata in extended info."""
-        from shared.fjms_service import get_fjms_service, merge_catalog_records, parse_textual_frame
-        fjms = get_fjms_service()
-        if not fjms.is_available():
-            return ""
-
-        records = fjms.get_catalog_records(sys_id)
-        if not records:
-            return ""
-
-        merged = merge_catalog_records(records)
-
-        html = (
-            f"<div style='color:{text_color}; padding: 10px; margin-bottom: 10px; "
-            "border-left: 3px solid #9b59b6; text-align: left;' dir='ltr'>"
-            f"<p style='margin-top:0;'><b>{tr('FJMS Catalog')}</b></p>"
-        )
-
-        # Title (language-aware, with gap-fill translation when show_translations is on)
-        title = merged.get('title_heb') if CURRENT_LANG == 'he' else merged.get('title')
-        if (not title or not title.strip()) and CURRENT_LANG == 'he':
-            # Gap-fill: try English title when Hebrew is missing
-            eng_title = merged.get('title')
-            if eng_title and eng_title.strip():
-                from genizah_core import load_app_config as _lac_fjms
-                if _lac_fjms().get('show_translations', False):
-                    try:
-                        from shared.translation_service import TranslationService
-                        ts = TranslationService(thread_safe=True)
-                        he_title = ts.get_fjms_translation(sys_id, 'Title')
-                        ts.close()
-                        if he_title:
-                            title = he_title
-                        else:
-                            title = eng_title  # Fallback to English
-                    except Exception:
-                        title = eng_title  # Translation failed; use English title
-        if title and title.strip():
-            html += f"<p><b>{tr('Title')}:</b> {title}</p>"
-
-        # Author (clickable link to catalog browse)
-        if merged.get('author_text') and merged['author_text'].strip():
-            author_text = merged['author_text']
-            html += (
-                f"<p><b>{tr('Author')}:</b> "
-                f"<a href='author:{author_text}' style='color: #9b59b6; "
-                f"text-decoration: underline;'>{author_text}</a></p>"
-            )
-
-        # Date and Place
-        date = merged.get('copy_date')
-        place = merged.get('copy_place')
-        if date or place:
-            parts = []
-            if date:
-                parts.append(f"<b>{tr('Copy Date')}:</b> {date}")
-            if place:
-                parts.append(f"<b>{tr('Place')}:</b> {place}")
-            html += f"<p>{' &nbsp;|&nbsp; '.join(parts)}</p>"
-
-        # Content Identifications (TextualFrames)
-        frames = merged.get('textual_frames', [])
-        if frames:
-            html += f"<p style='margin-bottom:4px;'><b>{tr('Content Identification')}:</b></p>"
-
-            html += "<ul style='margin-top:2px; padding-left:20px;'>"
-            for frame in frames:
-                text = frame.get('heb') if CURRENT_LANG == 'he' else frame.get('eng')
-                if not text or not text.strip():
-                    text = frame.get('eng') if CURRENT_LANG == 'he' else frame.get('heb')
-                if text and text.strip():
-                    category, content = parse_textual_frame(text)
-                    source = frame.get('source_name_heb') if CURRENT_LANG == 'he' else frame.get('source_name')
-                    if category:
-                        li = f"<b style='color:#9b59b6;'>{category}:</b> {content}"
-                    else:
-                        li = text
-                    if source and source.strip():
-                        li += f" <span style='color:gray; font-size:0.85em;'>({source})</span>"
-                    html += f"<li>{li}</li>"
-            html += "</ul>"
-
-        html += "</div>"
-        return html
-
-    def _build_catalog_refs_html(self, meta, text_color):
-        """Build HTML for FIST catalog cross-references in extended info."""
-        cat_refs = meta.get('catalog_refs', [])
-        if not cat_refs:
-            return ""
-
-        html = (
-            f"<div style='color:{text_color}; padding: 10px; margin-bottom: 10px; "
-            "border-left: 3px solid #1abc9c; text-align: left;' dir='ltr'>"
-            f"<p style='margin-top:0;'><b>{tr('Catalog References')}</b></p>"
-        )
-
-        html += "<ul style='margin-top:2px; padding-left:20px;'>"
-        for ref in cat_refs:
-            acronym = ref.get('cat_acronym', '')
-            entry = ref.get('catalog_entry', '')
-            display = f"{acronym} #{entry}" if entry else acronym
-            html += f"<li>{display}</li>"
-        html += "</ul></div>"
-        return html
-
-    def _build_secondary_metadata_html(self, meta, text_color):
-        """Build HTML for secondary metadata (source names, collection, storage)."""
-        source_names = meta.get('source_names', [])
-        coll_storage = meta.get('collection_storage')
-
-        if not source_names and not coll_storage:
-            return ""
-
-        html = (
-            f"<div style='color:{text_color}; padding: 5px 0; margin-bottom: 8px; "
-            "border-left: 3px solid #bdc3c7; text-align: left;' dir='ltr'>"
-        )
-
-        if source_names:
-            html += f"<p style='margin: 0 0 4px 10px;'><b>{tr('Scholarly Sources')}:</b> "
-            html += ', '.join(source_names) + "</p>"
-
-        if coll_storage:
-            parts = []
-            coll = coll_storage.get('collection_name', '')
-            if coll:
-                parts.append(coll)
-            storage = []
-            box = coll_storage.get('ob_box', '')
-            vol = coll_storage.get('ob_volume', '')
-            folio = coll_storage.get('ob_folio', '')
-            if box:
-                storage.append(f'Box {box}')
-            if vol:
-                storage.append(f'Vol. {vol}')
-            if folio:
-                storage.append(f'Fol. {folio}')
-            if storage:
-                parts.append(', '.join(storage))
-            if parts:
-                html += f"<p style='margin: 0 0 0 10px;'><b>{tr('Collection & Storage')}:</b> {' — '.join(parts)}</p>"
-
-        html += "</div>"
-        return html
-
-    def _build_browse_enriched_html(self, marc, part_id, part_meta, external_meta, text_color, base_color,
-                                     physical_metadata=None, library_viewer_url=None):
-        """Build HTML for KTI/Oxford/Cambridge enrichment data in Browse extended info.
-
-        Mirrors the enrichment HTML builder in ResultDialog.on_enriched_data_loaded.
-
-        Args:
-            marc: dict from MARC metadata
-            part_id: Oxford part ID (if applicable)
-            part_meta: Oxford part metadata dict
-            external_meta: External metadata dict (Cambridge, etc.)
-            text_color: CSS text color
-            base_color: CSS background color
-            physical_metadata: dict with material, num_folio, num_bifolio, size from NLI crossref
-            library_viewer_url: dict with url, label for library digital collection link
-
-        Returns:
-            HTML string for enrichment section, or empty string.
-        """
-        if not marc and not part_meta and not external_meta and not physical_metadata and not library_viewer_url:
-            return ""
-
-        part_bg = QColor(base_color).lighter(115).name()
-
-        # Physical metadata from NLI crossref
-        phys_html = ""
-        if physical_metadata:
-            material = physical_metadata.get('material', '')
-            num_folio = physical_metadata.get('num_folio', '')
-            num_bifolio = physical_metadata.get('num_bifolio', '')
-            size = physical_metadata.get('size', '')
-
-            if material or num_folio or num_bifolio or size:
-                phys_html += f"<p style='margin-bottom:4px;'><b>{tr('Physical Description')}:</b></p>"
-                if material:
-                    phys_html += f"<p style='margin-left:12px;'><b>{tr('Material')}:</b> {tr(material)}</p>"
-                folio_parts = []
-                if num_folio and num_folio != '0':
-                    folio_parts.append(f"{num_folio} {tr('Folios')}")
-                if num_bifolio and num_bifolio != '0':
-                    folio_parts.append(f"{num_bifolio} {tr('Bifolios')}")
-                if folio_parts:
-                    phys_html += f"<p style='margin-left:12px;'><b>{tr('Folios')}:</b> {' + '.join(folio_parts)}</p>"
-                if size:
-                    phys_html += f"<p style='margin-left:12px;'><b>{tr('Size')}:</b> {size}</p>"
-
-        # Library viewer link
-        if library_viewer_url and library_viewer_url.get('url'):
-            lib_label = library_viewer_url.get('label', tr('View in Library Catalog'))
-            lib_url = library_viewer_url['url']
-            phys_html += f"<p style='margin-left:12px;'><a href='{lib_url}' style='color:#1976d2;'>{lib_label}</a></p>"
-
-        # Check show_translations for on-demand translate badges
-        from genizah_core import load_app_config as _lac2
-        _show_trans = _lac2().get('show_translations', False)
-        _ft_cache = {}
-        if _show_trans:
-            from desktop.gui_threads import _field_translation_cache
-            _ft_cache = _field_translation_cache
-            # Pre-populate cache with Oxford pre-computed translations for part fields
-            if part_meta:
-                try:
-                    _ox_svc = _get_title_svc()
-                    if _ox_svc and _ox_svc.oxford_available():
-                        _ox_texts = [part_meta.get(f, '').strip() for f in ('title', 'contents') if part_meta.get(f, '').strip()]
-                        if _ox_texts:
-                            _ox_batch = _ox_svc.get_oxford_translations_batch(_ox_texts)
-                            for _ox_eng, _ox_heb in _ox_batch.items():
-                                if _ox_eng == part_meta.get('title', '').strip():
-                                    _ft_cache.setdefault('br_part_title', _ox_heb)
-                                if _ox_eng == part_meta.get('contents', '').strip():
-                                    _ft_cache.setdefault('br_part_contents', _ox_heb)
-                except Exception:
-                    pass  # Translation lookup failed; continue without translation
-        import html as _html_mod
-        _tbadge = 'color: #0369a1; font-size: 11px; text-decoration: none; background: #e0f2fe; padding: 1px 4px; border-radius: 3px;'
-        _toggle = getattr(self, '_trans_toggle_state', {})
-        _ui_lang_b = CURRENT_LANG  # 'he' or 'en'
-
-        def _trans_or_badge_b(field_key, text, label, min_len=10):
-            """Return text with translate badge or cached translation (browse)."""
-            if not _show_trans or not text or len(text.strip()) < min_len:
-                return text
-            is_he_orig = _is_hebrew_text(text)
-            # Skip if text is already in the UI language (nothing to translate)
-            if is_he_orig and _ui_lang_b == 'he':
-                return text
-            if not is_he_orig and _ui_lang_b == 'en':
-                return text
-            cached = _ft_cache.get(field_key)
-            if cached == '__translating__':
-                _loading_style = 'color: #6b7280; font-size: 11px; font-style: italic;'
-                return (
-                    f"{_html_mod.escape(text)} "
-                    f"<span style='{_loading_style}'>{tr('Translating...')}</span>"
-                )
-            if cached:
-                showing_orig = _toggle.get(field_key, False)
-                show_text = text if showing_orig else cached
-                badge_label = tr('Original') if not showing_orig else tr('Translated')
-                if is_he_orig:
-                    _dir = 'rtl' if showing_orig else 'ltr'
-                else:
-                    _dir = 'ltr' if showing_orig else 'rtl'
-                return (
-                    f"<span dir='{_dir}'>{_html_mod.escape(show_text)}</span> "
-                    f"<a href='toggle-trans:{field_key}:{_html_mod.escape(text)}' style='{_tbadge}'>{badge_label}</a>"
-                )
-            return (
-                f"{_html_mod.escape(text)} "
-                f"<a href='translate-field:{field_key}' style='{_tbadge}'>{tr('Translate')}</a>"
-            )
-
-        kti_html = ""
-        date_val = marc.get('date')
-        if date_val:
-            # Pre-populate cache with direct Hebrew date conversion (avoids Dicta errors)
-            if _show_trans and 'br_date' not in _ft_cache and _is_hebrew_text(date_val):
-                _direct = _translate_hebrew_date(date_val)
-                if _direct:
-                    _ft_cache['br_date'] = _direct
-            kti_html += f"<p><b>{tr('Date')}:</b> {_trans_or_badge_b('br_date', date_val, tr('Date'), min_len=3)}</p>"
-
-        dims = marc.get('dimensions')
-        phys = marc.get('physical_desc') or marc.get('physical_description')
-        if dims or phys:
-            phys_text_b = f"{phys or ''} {dims or ''}".strip()
-            kti_html += f"<p><b>{tr('Physical Description')}:</b> {_trans_or_badge_b('br_phys_desc', phys_text_b, tr('Physical Description'))}</p>"
-
-        eng_title = marc.get('english_title')
-        if eng_title:
-            kti_html += f"<p><b>{tr('English Title')}:</b> {_trans_or_badge_b('br_eng_title', eng_title, tr('English Title'))}</p>"
-
-        subjects = marc.get('subjects', [])
-        if subjects:
-            subjects_text = '; '.join(subjects)
-            kti_html += f"<p><b>{tr('Subjects')}:</b> {_trans_or_badge_b('br_subjects', subjects_text, tr('Subjects'))}</p>"
-
-        notes = marc.get('notes', [])
-        if notes:
-            notes_combined = '\n'.join(notes)
-            notes_result = _trans_or_badge_b('br_notes', notes_combined, tr('Notes'))
-            if notes_result != notes_combined:
-                kti_html += f"<p><b>{tr('Notes')}:</b></p>{notes_result.replace(chr(10), '<br/>')}"
-            else:
-                kti_html += f"<p><b>{tr('Notes')}:</b><ul>"
-                for n in notes:
-                    kti_html += f"<li>{_html_mod.escape(n)}</li>"
-                kti_html += "</ul></p>"
-
-        people = marc.get('people', [])
-        if people:
-            people_text = '; '.join(people)
-            kti_html += f"<p><b>{tr('People')}:</b> {_trans_or_badge_b('br_people', people_text, tr('People'))}</p>"
-
-        external_html = ""
-        if part_meta:
-            part_display = self.meta_mgr.codico_mgr.get_part_display_name(part_id) if hasattr(self.meta_mgr, 'codico_mgr') else part_id
-            external_html += (
-                f"<div style='background-color: {part_bg}; color:{text_color}; padding: 10px; "
-                "margin-bottom: 10px; border-left: 3px solid #3498db; text-align: left;' dir='ltr'>"
-            )
-            external_html += f"<p><b>{tr('Codicological Part')}:</b> {part_display}</p>"
-
-            folio_range = part_meta.get('folio_range', [])
-            if len(folio_range) == 2:
-                if folio_range[0] == folio_range[1]:
-                    external_html += f"<p><b>{tr('Folio')}:</b> {folio_range[0]}</p>"
-                else:
-                    external_html += f"<p><b>{tr('Folio Range')}:</b> {folio_range[0]} - {folio_range[1]}</p>"
-
-            part_title = part_meta.get('title', '')
-            if part_title:
-                external_html += f"<p><b>{tr('Oxford Title')}:</b> {_trans_or_badge_b('br_part_title', part_title, tr('Oxford Title'))}</p>"
-
-            part_contents = part_meta.get('contents', '')
-            if part_contents:
-                external_html += f"<p><b>{tr('Contents')}:</b> {_trans_or_badge_b('br_part_contents', part_contents, tr('Contents'))}</p>"
-
-            external_html += "</div>"
-
-        if external_meta:
-            external_html += f"<div style='margin-bottom: 10px; text-align: left;' dir='ltr'><ul>"
-            for k, v in external_meta.items():
-                ext_key = f"br_ext_{k}"
-                external_html += f"<li><b>{tr(k)}:</b> {_trans_or_badge_b(ext_key, v, k)}</li>"
-            external_html += "</ul></div>"
-
-        is_rtl = self.layoutDirection() == Qt.LayoutDirection.RightToLeft
-        dir_attr = "rtl" if is_rtl else "ltr"
-        header_align = "right" if is_rtl else "left"
-        kti_header = tr("Ktiv Info")
-        if part_id:
-            external_header = tr("Oxford Info")
-        else:
-            external_header = tr("Cambridge Info")
-
-        html = ""
-        if external_html:
-            if is_rtl:
-                first_title, first_html = kti_header, kti_html
-                second_title, second_html = external_header, external_html
-            else:
-                first_title, first_html = external_header, external_html
-                second_title, second_html = kti_header, kti_html
-
-            html += (
-                f"<table style='width:100%; border-collapse:collapse;' dir='{dir_attr}'>"
-                f"<tr>"
-                f"<th style='text-align:{header_align}; padding:4px; border-bottom:1px solid #ccc;'>{first_title}</th>"
-                f"<th style='text-align:{header_align}; padding:4px; border-bottom:1px solid #ccc;'>{second_title}</th>"
-                f"</tr>"
-                f"<tr>"
-                f"<td style='vertical-align:top; padding:6px;'>{first_html}</td>"
-                f"<td style='vertical-align:top; padding:6px;'>{second_html}</td>"
-                f"</tr></table>"
-            )
-        elif kti_html:
-            html += kti_html
-
-        return phys_html + html
-
-    def _browse_toggle_extended_info(self, checked):
-        """Toggle browse tab extended info panel visibility."""
-        self.txt_b_extended_info.setVisible(checked)
-        self.btn_b_ext_info.setText(
-            tr('Hide Info') if checked else tr('Info')
-        )
-
-    def _show_fjms_bibliography_dialog(self):
-        """Open the FJMS bibliography dialog."""
-        if not self._browse_fjms_bib:
-            return
-        shelf = self.meta_mgr.get_meta_for_id(self.current_browse_sid)[0] if self.current_browse_sid else ''
-        dlg = FjmsBibliographyDialog(
-            self._browse_fjms_bib,
-            sys_id=self.current_browse_sid or '',
-            shelfmark=shelf,
-            parent=self,
-        )
-        dlg.exec()
-
-    def _show_nli_bibliography_dialog(self):
-        """Open the NLI bibliography dialog."""
-        if not self._browse_marc_bib:
-            return
-        shelf = self.meta_mgr.get_meta_for_id(self.current_browse_sid)[0] if self.current_browse_sid else ''
-        dlg = NliBibliographyDialog(
-            self._browse_marc_bib,
-            sys_id=self.current_browse_sid or '',
-            shelfmark=shelf,
-            parent=self,
-        )
-        dlg.exec()
-
-    def _show_fjms_catalog_dialog(self):
-        """Open the FJMS catalog records dialog from Browse tab (lazy fetch)."""
-        # Lazy fetch: load catalog detail on first click if not yet loaded
-        if self._browse_catalog_detail is None and self.current_browse_sid:
-            self.statusBar().showMessage(tr("Loading catalog data..."), 3000)
-            try:
-                from shared.fjms_service import get_fjms_service
-                fjms_svc = get_fjms_service()
-                if fjms_svc.is_available():
-                    self._browse_catalog_detail = fjms_svc.get_catalog_detail(self.current_browse_sid)
-            except Exception:
-                pass  # Shelfmark lookup failed; use fallback identifier
-            self.statusBar().clearMessage()
-
-        if not self._browse_catalog_detail or not self._browse_catalog_detail.get("records"):
-            # Still try to show if we have free_descriptions or other data
-            if not self._browse_catalog_detail:
-                return
-        shelf = self.meta_mgr.get_meta_for_id(self.current_browse_sid)[0] if self.current_browse_sid else ''
-        # FJMS catalog feature_opened — Browse-tab open path
-        self._emit_feature_opened(dialog_name='fjms_catalog')
-        dlg = FjmsCatalogDialog(
-            self._browse_catalog_detail,
-            sys_id=self.current_browse_sid or '',
-            shelfmark=shelf,
-            parent=self,
-        )
-        dlg.exec()
-
-    def _show_browse_measurements_dialog(self):
-        """Open measurements dialog from Browse tab (lazy fetch on first click)."""
-        if self._browse_measurements_data is None and self.current_browse_sid:
-            try:
-                from shared.fjms_service import get_fjms_service
-                fjms_svc = get_fjms_service()
-                if fjms_svc.is_available():
-                    self._browse_measurements_data = fjms_svc.get_measurements(self.current_browse_sid)
-            except Exception:
-                pass  # Measurement query failed; try next source
-
-        if self._browse_measurements_data:
-            shelf = self.meta_mgr.get_meta_for_id(self.current_browse_sid)[0] if self.current_browse_sid else ''
-            _side = 'recto' if (self.current_browse_p or 1) == 1 else 'verso'
-            dlg = FjmsMeasurementsDialog(
-                self._browse_measurements_data,
-                sys_id=self.current_browse_sid or '',
-                shelfmark=shelf,
-                parent=self,
-                image_side=_side,
-            )
-            dlg.exec()
-
-    def _on_browse_ext_link_clicked(self, url):
-        """Handle clicks on links in browse tab extended info."""
-        url_str = url.toString()
-        if url_str.startswith('tag:'):
-            tag = url_str[4:]
-            self._search_by_pgp_tag(tag)
-        elif url_str.startswith('domain:'):
-            domain = url_str[7:]
-            self._navigate_to_catalog_browse(domain=domain)
-        elif url_str.startswith('author:'):
-            author = url_str[7:]
-            self._navigate_to_catalog_browse(author=author)
-        elif url_str.startswith('toggle-trans:'):
-            self._handle_toggle_trans(self.txt_b_extended_info, url_str)
-        elif url_str.startswith('translate-field:'):
-            field_key = url_str[len('translate-field:'):]
-            self._start_field_translation(field_key, 'browse')
-        elif url_str.startswith('toggle-always:'):
-            # "Always show translations" / "Don't show translations" from context
-            action = url_str[len('toggle-always:'):]
-            new_val = action == 'on'
-            save_app_config({'show_translations': new_val})
-            # Sync the settings checkbox if it exists
-            if hasattr(self, 'chk_show_translations'):
-                self.chk_show_translations.setChecked(new_val)
-            # Reset per-field toggle state and refresh
-            self._refresh_browse_extended_info(reset_toggles=True)
-        elif url_str.startswith('http'):
-            QDesktopServices.openUrl(url)
-
     def _refresh_search_titles(self):
         """Refresh title column in search results to reflect translation state."""
         if not hasattr(self, 'results_table'):
@@ -9391,10 +8661,9 @@ class GenizahGUI(QMainWindow):
             # Sync Settings checkbox
             if hasattr(self, 'chk_show_translations'):
                 self.chk_show_translations.setChecked(checked)
-            self._trans_toggle_state = {}
         finally:
             self._b_trans_syncing = False
-        self._refresh_browse_extended_info(reset_toggles=True)
+        self.browse_info.pane.set_translations(checked)
         # Also refresh browse title with english_title complement
         self._refresh_browse_title()
         # And the search results' titles: Settings and the Viewer reach them through the globe.
@@ -9410,187 +8679,6 @@ class GenizahGUI(QMainWindow):
             return
         # Re-run on_browse_enriched_loaded which rebuilds the info label
         self.on_browse_enriched_loaded(sid, stored_meta)
-
-    def _handle_toggle_trans(self, text_browser, url_str):
-        """Toggle translated/original text by rebuilding the PGP HTML section.
-
-        URL format: toggle-trans:<field>:<original_text>
-        Toggles per-field state and rebuilds the extended info panel.
-        """
-        parts = url_str[len('toggle-trans:'):].split(':', 1)
-        if len(parts) != 2:
-            return
-        field = parts[0]
-
-        # Track toggle state per field
-        if not hasattr(self, '_trans_toggle_state'):
-            self._trans_toggle_state = {}
-        old = self._trans_toggle_state.get(field, False)
-        self._trans_toggle_state[field] = not old
-
-        # Rebuild the entire extended info panel
-        self._refresh_browse_extended_info()
-
-    def _refresh_browse_extended_info(self, reset_toggles=False):
-        """Refresh the browse extended info panel (after toggling show_translations)."""
-        if reset_toggles:
-            self._trans_toggle_state = {}
-
-        scrollbar = self.txt_b_extended_info.verticalScrollBar()
-        scroll_pos = scrollbar.value() if scrollbar else 0
-        palette = self.txt_b_extended_info.palette()
-        text_color = palette.color(QPalette.ColorRole.Text).name()
-        base_color = palette.color(QPalette.ColorRole.Base).name()
-
-        # Rebuild enrichment HTML if stored meta is available (for translate badge updates)
-        stored_meta = getattr(self, '_browse_enrichment_meta', None)
-        if stored_meta:
-            marc = stored_meta.get('marc', {})
-            part_id = stored_meta.get('_part_id')
-            part_meta = stored_meta.get('_part_meta')
-            external_meta = stored_meta.get('external_meta', {})
-            physical_metadata = stored_meta.get('physical_metadata')
-            library_viewer_url = stored_meta.get('library_viewer_url')
-            enriched_html = self._build_browse_enriched_html(
-                marc, part_id, part_meta, external_meta, text_color, base_color,
-                physical_metadata=physical_metadata, library_viewer_url=library_viewer_url
-            )
-            # Prepend FJMS/catalog sections (rebuilt from stored sid)
-            sid = self.current_browse_sid
-            fjms_catalog_html = self._build_fjms_catalog_html(sid, text_color) if sid else ''
-            fjms_domain_html = self._build_fjms_domain_html(sid, text_color) if sid else ''
-            catalog_refs_html = self._build_catalog_refs_html(stored_meta, text_color)
-            secondary_meta_html = self._build_secondary_metadata_html(stored_meta, text_color)
-            enriched_html = fjms_domain_html + fjms_catalog_html + catalog_refs_html + secondary_meta_html + enriched_html
-            self._browse_enriched_html = enriched_html
-        else:
-            enriched_html = getattr(self, '_browse_enriched_html', '') or ''
-
-        pgp_doc = getattr(self, '_browse_pgp_doc', None)
-        pgp_html = self._build_pgp_extended_info_html(pgp_doc, sys_id=self.current_browse_sid) if pgp_doc else ''
-        combined = enriched_html + (pgp_html or '')
-        if combined.strip():
-            full_html = f"<div style='font-family:Arial; color:{text_color}; background-color:{base_color};'>{combined}</div>"
-            self.txt_b_extended_info.setHtml(full_html)
-        if scrollbar:
-            scrollbar.setValue(scroll_pos)
-
-    def _start_field_translation(self, field_key, context, rd_dialog=None):
-        """Start an on-demand field translation via Dicta API.
-
-        Args:
-            field_key: Cache key like 'rd_eng_title', 'br_note_0', 'rd_ext_Abstract'
-            context: 'rd' for ResultDialog, 'browse' for browse tab
-            rd_dialog: ResultDialog instance (when context='rd')
-        """
-        from desktop.gui_threads import _field_translation_cache, TranslateTextThread
-
-        # Already cached — just refresh
-        if field_key in _field_translation_cache:
-            if context == 'rd' and rd_dialog:
-                rd_dialog._rd_refresh_extended_info()
-            else:
-                self._refresh_browse_extended_info()
-            return
-
-        # Extract original text from stored meta
-        text = self._get_field_original_text(field_key, context, rd_dialog)
-        if not text:
-            return
-
-        # Show inline loading indicator by setting sentinel in cache + refreshing UI
-        _field_translation_cache[field_key] = '__translating__'
-        if context == 'rd' and rd_dialog:
-            try:
-                rd_dialog._rd_refresh_extended_info()
-            except RuntimeError:
-                pass
-        else:
-            self._refresh_browse_extended_info()
-
-        # Determine translation direction: translate toward UI language
-        is_he = _is_hebrew_text(text)
-        direction = 'he2en' if is_he else 'en2he'
-        thread = TranslateTextThread(field_key, text, direction)
-        thread.finished_signal.connect(
-            lambda fk, orig, translated: self._on_field_translated(fk, orig, translated, context, rd_dialog)
-        )
-        # Store reference to prevent GC
-        if not hasattr(self, '_translate_threads'):
-            self._translate_threads = []
-        self._translate_threads.append(thread)
-        thread.finished.connect(lambda: self._translate_threads.remove(thread) if thread in self._translate_threads else None)
-        thread.start()
-
-    def _get_field_original_text(self, field_key, context, rd_dialog=None):
-        """Extract the original English text for a field key from stored metadata."""
-        if context == 'rd':
-            meta = getattr(rd_dialog, '_rd_enrichment_meta', None) if rd_dialog else None
-        else:
-            meta = getattr(self, '_browse_enrichment_meta', None)
-        if not meta:
-            return None
-
-        marc = meta.get('marc', {})
-        part_meta = meta.get('_part_meta') or {}
-
-        # Determine field from key (strip prefix rd_/br_)
-        suffix = field_key[3:] if field_key.startswith(('rd_', 'br_')) else field_key
-        if suffix == 'date':
-            return marc.get('date', '')
-        elif suffix == 'eng_title':
-            return marc.get('english_title', '')
-        elif suffix == 'subjects':
-            subjects = marc.get('subjects', [])
-            return '; '.join(subjects) if subjects else None
-        elif suffix == 'people':
-            people = marc.get('people', [])
-            return '; '.join(people) if people else None
-        elif suffix == 'phys_desc':
-            phys = meta.get('physical_desc', '') or marc.get('physical_desc', '') or marc.get('physical_description', '')
-            dims = marc.get('dimensions', '')
-            return f"{phys or ''} {dims or ''}".strip() or None
-        elif suffix == 'notes':
-            notes = marc.get('notes', [])
-            return '\n'.join(notes) if notes else None
-        elif suffix.startswith('note_'):
-            idx = int(suffix[5:]) if suffix[5:].isdigit() else -1
-            notes = marc.get('notes', [])
-            return notes[idx] if 0 <= idx < len(notes) else None
-        elif suffix == 'part_title':
-            return part_meta.get('title', '')
-        elif suffix == 'part_contents':
-            return part_meta.get('contents', '')
-        elif suffix.startswith('ext_'):
-            ext_key = suffix[4:]
-            return meta.get('external_meta', {}).get(ext_key, '')
-        return None
-
-    def _on_field_translated(self, field_key, original, translated, context, rd_dialog=None):
-        """Handle completed field translation — refresh the relevant panel."""
-        self.statusBar().clearMessage()
-        from desktop.gui_threads import _field_translation_cache
-        if not translated:
-            # Remove sentinel so badge reverts to "Translate"
-            _field_translation_cache.pop(field_key, None)
-            self.statusBar().showMessage(tr("Translation failed"), 3000)
-            # Refresh to remove "Translating..." indicator
-            if context == 'rd' and rd_dialog:
-                try:
-                    rd_dialog._rd_refresh_extended_info()
-                except RuntimeError:
-                    pass
-            else:
-                self._refresh_browse_extended_info()
-            return
-        if context == 'rd' and rd_dialog:
-            # Rebuild ResultDialog extended info
-            try:
-                rd_dialog._rd_refresh_extended_info()
-            except RuntimeError:
-                pass  # Dialog may have been closed
-        else:
-            self._refresh_browse_extended_info()
 
     def _navigate_to_catalog_browse(self, domain=None, author=None, work=None):
         """Navigate to the catalog browse tab with the specified filter pre-set.
@@ -9806,6 +8894,7 @@ class GenizahGUI(QMainWindow):
         self.btn_b_all.setChecked(False)
         all_pages.close(self)
         self.browse_reading_desk_active = True
+        self._browse_rd_asked = {}          # (sys_id, volume) -> how often its missing image list was asked for again
         self.browse_reading_desk_pgpid = pgpid
         # A desk opened now replaces one still waiting to be restored (_restore_browse_reading_desk)
         self._browse_rd_restore_pending = None
@@ -9906,13 +8995,13 @@ class GenizahGUI(QMainWindow):
         self.browse_viewer.setVisible(False)
         splitter.addWidget(pane)
         self._browse_rd_image_scroll = pane
-        self._browse_image_toggle.stand_in(pane)
+        self._browse_desk_images.beside(pane)
         index = splitter.indexOf(pane)
         splitter.setStretchFactor(index, 1)
         sizes = splitter.sizes()
         lists = sizes[0] if self.browse_lists_panel.isVisible() else 0
         room = max(0, sum(self._browse_rd_sizes_before) - lists)
-        text_index = splitter.indexOf(self.browse_text.parentWidget()) if self.browse_text.parentWidget() else 1
+        text_index = 1                                   # after the lists, with what is known beside it
         new = [0] * len(sizes)
         new[0] = lists
         new[text_index] = room - room // 2
@@ -9933,9 +9022,20 @@ class GenizahGUI(QMainWindow):
         """
         if not sys_id:
             return
+        # Prefer the caller-supplied volume_ie; fall back to the currently browsed
+        # manuscript's volume when the sid matches. Otherwise let resolve_volume_suffix
+        # pick the primary IE — this is a best-effort for fragments added by shelfmark
+        # where the desk does not know which volume the user wants.
+        effective_volume_ie = volume_ie
+        if effective_volume_ie is None and sys_id == (self.current_browse_sid or ''):
+            effective_volume_ie = getattr(self, 'current_browse_volume_ie', None)
+
+        from genizah_core import resolve_volume_suffix
+        suffix = resolve_volume_suffix(sys_id, effective_volume_ie) or 1
+
         # Image lists held and current: nothing to fetch (the same test the shelf's confirm
         # makes before the desk's room is counted, _browse_rd_images_known).
-        if self._browse_rd_images_known(sys_id):
+        if self._browse_rd_images_known(sys_id, suffix):
             return
 
         # Initialise the tracking dict lazily — create_browse_tab also does this
@@ -9951,17 +9051,6 @@ class GenizahGUI(QMainWindow):
         if existing is not None and existing.isRunning():
             return
 
-        # Prefer the caller-supplied volume_ie; fall back to the currently browsed
-        # manuscript's volume when the sid matches. Otherwise let resolve_volume_suffix
-        # pick the primary IE — this is a best-effort for fragments added by shelfmark
-        # where the desk does not know which volume the user wants.
-        effective_volume_ie = volume_ie
-        if effective_volume_ie is None and sys_id == (self.current_browse_sid or ''):
-            effective_volume_ie = getattr(self, 'current_browse_volume_ie', None)
-
-        from genizah_core import resolve_volume_suffix
-        suffix = resolve_volume_suffix(sys_id, effective_volume_ie) or 1
-
         thread = EnrichMetadataThread(self.meta_mgr, sys_id, suffix=suffix)
         self._browse_rd_enrich_threads[sys_id] = thread
 
@@ -9972,6 +9061,10 @@ class GenizahGUI(QMainWindow):
                     self._browse_rd_enrich_threads.pop(_sid, None)
             except (AttributeError, KeyError):
                 pass
+            if (_data or {}).get('nli_images_unanswered'):
+                self._browse_rd_ask_again(_sid, volume_ie)
+            elif _data:
+                self._browse_rd_asked.pop((_sid, volume_ie), None)
             if self.browse_reading_desk_active:
                 try:
                     if reading_desk_bar.name_entries(self):
@@ -9983,6 +9076,26 @@ class GenizahGUI(QMainWindow):
 
         thread.finished_signal.connect(_on_enriched)
         thread.start()
+
+    def _browse_rd_ask_again(self, sys_id, volume_ie):
+        """NLI did not send a desk manuscript's image list: asked for again a minute later, as many
+        times as Browse does, while the manuscript is on the desk."""
+        from desktop.viewers import LIST_RETRIES, LIST_RETRY_MS
+        asked, wanted = self._browse_rd_asked, (sys_id, volume_ie)
+        if asked.get(wanted, 0) >= LIST_RETRIES:
+            return
+        asked[wanted] = asked.get(wanted, 0) + 1
+
+        entry = next((e for e in self.browse_reading_desk_state.entries if e.sys_id == sys_id), None)
+
+        def again():        # for the same entry: put on a desk again since, the manuscript may be in another volume
+            if any(e is entry for e in self.browse_reading_desk_state.entries):
+                self._browse_rd_enrich_entry(sys_id, volume_ie=volume_ie)
+        timer = QTimer(self)            # the window's: it goes with it
+        timer.setSingleShot(True)
+        timer.timeout.connect(again)
+        timer.timeout.connect(timer.deleteLater)
+        timer.start(LIST_RETRY_MS)
 
     def _browse_rd_on_sources_loaded(self, results):
         """Handle PGP sources loaded from ReadingDeskWorker."""
@@ -10126,7 +9239,8 @@ class GenizahGUI(QMainWindow):
                     'p_num': p.get('p_num', 1),
                     'text': p.get('text', ''),
                     'full_header': p.get('full_header', ''),
-                    'fl_id': p.get('fl_id', '')
+                    'fl_id': p.get('fl_id', ''),
+                    'reading': p.get('reading'),
                 })
 
         if sequence_order is None:
@@ -10158,7 +9272,7 @@ class GenizahGUI(QMainWindow):
     def _browse_rd_add_by_shelfmark(self):
         """Add what the bar's box names to the reading desk (a shelfmark, a system or an FL number)."""
         text = self.browse_rd_shelf_input.text().strip()
-        if not text:
+        if not text or shelfmark_lookup.ask(self, self.browse_rd_shelf_input, self._browse_rd_add_by_shelfmark):
             return
 
         found = reading_desk_bar.resolve(self, text)
@@ -10168,7 +9282,7 @@ class GenizahGUI(QMainWindow):
     def _browse_rd_resolve_shelfmark(self, text):
         """``(sys_id, shelfmark)`` of a typed shelfmark, asking which when it names several; None when
         it names none (said) or the question was cancelled."""
-        shelf_res = self.meta_mgr.resolve_system_by_shelfmark(text)
+        shelf_res = shelfmark_lookup.answer(self, text)
         sid = shelf_res.get('sys_id')
 
         if not sid and shelf_res.get('options'):
@@ -10245,17 +9359,9 @@ class GenizahGUI(QMainWindow):
         """How many images the desktop desk draws for a manuscript (``_browse_rd_render_images``):
         every image its metadata lists, else one FL image; not known yet, the web's two. The desk's
         page limit counts a manuscript at least this much (``desk_pages_function``'s fallback)."""
+        from desktop.reading_desk_images import fragment_image_list
         meta = (getattr(getattr(self, 'meta_mgr', None), 'nli_cache', None) or {}).get(sys_id) or {}
-        nli, ext = meta.get('images_nli') or [], meta.get('images_ext') or []
-        images = nli if (ext and nli and len(ext) != len(nli)) else (ext or nli)
-        if images:
-            return len(images)
-        fl_ids = meta.get('fl_ids') or []
-        if isinstance(fl_ids, str):
-            fl_ids = [fl_ids]
-        if any(re.sub(r"\D", "", str(fl or "")) for fl in fl_ids):
-            return 1
-        return UNTRANSCRIBED_DESK_PAGES
+        return len(fragment_image_list(meta)) or UNTRANSCRIBED_DESK_PAGES
 
     def _browse_rd_pick_several(self, service):
         """The desk toolbar's shelf button: the picker in its multiple-choice mode (purpose
@@ -10441,8 +9547,8 @@ class GenizahGUI(QMainWindow):
                 progress.deleteLater()
         return pages
 
-    def _browse_rd_images_known(self, sys_id):
-        """Whether the catalogue holds a manuscript's image lists, and they are current: what
+    def _browse_rd_images_known(self, sys_id, volume=1):
+        """Whether the catalogue holds the image lists of this volume, and they are current: what
         _browse_rd_enrich_entry asks before fetching them. An entry cached before the record's
         current Cambridge decision may hold another item's images (shared/cudl_identity.py), and a
         Katz or Oxford entry may be due a refresh: the desk fetches those again right after the
@@ -10450,7 +9556,8 @@ class GenizahGUI(QMainWindow):
         one. The decision checked is this entry's own, not a re-read of the cache."""
         meta_mgr = getattr(self, 'meta_mgr', None)
         meta = (getattr(meta_mgr, 'nli_cache', None) or {}).get(sys_id) or {}
-        if not (meta.get('images_nli') or meta.get('images_ext')):
+        from shared.metadata_manager import images_volume
+        if not (meta.get('images_nli') or meta.get('images_ext')) or images_volume(sys_id, meta) != volume:
             return False
         from shared.codicological import bodleian_cache_needs_refresh
         from shared.cudl_identity import entry_decision_stale
@@ -10515,7 +9622,7 @@ class GenizahGUI(QMainWindow):
         """A manuscript's pages as the desk keeps them (what _browse_rd_add_entry builds)."""
         pages = self._browse_rd_full_manuscript(sys_id)
         return [{'p_num': p.get('p_num', 1), 'text': p.get('text', ''), 'full_header': p.get('full_header', ''),
-                 'fl_id': p.get('fl_id', '')} for p in (pages or [])]
+                 'fl_id': p.get('fl_id', ''), 'reading': p.get('reading')} for p in (pages or [])]
 
     def _browse_rd_add_entries(self, items):
         """Several manuscripts onto the open desk at once, ``[(sys_id, shelfmark), ...]``: their
@@ -10572,7 +9679,7 @@ class GenizahGUI(QMainWindow):
         if self.joins_mgr:
             connected = self.joins_mgr.get_connected_fragments_by_id(document_id)
         if (not connected or connected.get('total_fragments', 0) <= 1) and self.joins_mgr:
-            connected = self.joins_mgr.get_connected_fragments(shelfmark)
+            connected = self.joins_mgr.get_connected_fragments(shelfmark, document_id)
 
         if not connected or connected.get('total_fragments', 0) <= 1:
             QMessageBox.information(
@@ -10581,22 +9688,11 @@ class GenizahGUI(QMainWindow):
             return
 
         # Build fragments_info from connected fragments
-        fragments = connected.get('fragments', [])
-        fragment_details = connected.get('fragment_details', [])
-        shelfmark_to_docid = {}
-        for fd in fragment_details:
-            shelf = fd.get('shelfmark', '') if isinstance(fd, dict) else getattr(fd, 'shelfmark', '')
-            doc_id = fd.get('document_id') if isinstance(fd, dict) else getattr(fd, 'document_id', None)
-            sid = fd.get('sys_id') if isinstance(fd, dict) else getattr(fd, 'sys_id', None)
-            if shelf:
-                if sid:
-                    shelfmark_to_docid[shelf.upper()] = sid
-                elif doc_id:
-                    shelfmark_to_docid[shelf.upper()] = str(doc_id)
-
-        fragments_info = []
-        for idx, frag in enumerate(fragments):
-            frag_sid = shelfmark_to_docid.get(frag.upper())
+        named = records_by_name(connected.get('fragment_details'))
+        fragments_info, on_desk = [], set()
+        for frag in dict.fromkeys(connected.get('fragments', [])):
+            frag_sids = named.get(frag.upper()) or []       # all of that shelfmark
+            frag_sid = frag_sids[0] if frag_sids else None
             # Fallback 1: use _shelf_to_sys map
             if not frag_sid and self._shelf_to_sys:
                 norm = self._normalize_shelfmark(frag) if hasattr(self, '_normalize_shelfmark') else None
@@ -10610,12 +9706,10 @@ class GenizahGUI(QMainWindow):
                         frag_sid = result.get('sys_id')
                 except Exception:
                     pass  # Shelfmark lookup failed; use fallback identifier
-            if frag_sid:
-                fragments_info.append({
-                    'sys_id': frag_sid,
-                    'shelfmark': frag,
-                    'sequence_order': idx
-                })
+            for sid in frag_sids or [frag_sid]:
+                if sid and sid not in on_desk:
+                    on_desk.add(sid)
+                    fragments_info.append({'sys_id': sid, 'shelfmark': frag, 'sequence_order': len(fragments_info)})
 
         if not fragments_info:
             QMessageBox.information(
@@ -10672,8 +9766,8 @@ class GenizahGUI(QMainWindow):
 
     def _browse_rd_image_lists(self):
         """sys_id -> the images of each fragment on the desk (from the metadata cache)."""
-        from desktop.reading_desk_images import fragment_image_list
-        return {e.sys_id: fragment_image_list(self.meta_mgr.nli_cache.get(e.sys_id, {}))
+        from desktop.reading_desk_images import known_images
+        return {e.sys_id: known_images(e.sys_id, self.meta_mgr.nli_cache.get(e.sys_id, {}))
                 for e in self.browse_reading_desk_state.entries}
 
     def _browse_rd_document_desk(self):
@@ -10701,9 +9795,13 @@ class GenizahGUI(QMainWindow):
     def _browse_rd_shown_image(self):
         """The image on show in "One at a time" (None in the other views): the text side
         shows its fragment alone."""
-        from desktop.reading_desk_images import desk_shown_image
-        return desk_shown_image(self.browse_reading_desk_state, self._browse_rd_image_lists(),
-                                self._browse_rd_is_document(), self.current_browse_sid or '')
+        from desktop.reading_desk_images import desk_shown_image, place_in_volume
+        shown = desk_shown_image(self.browse_reading_desk_state, self._browse_rd_image_lists(),
+                                 self._browse_rd_is_document(), self.current_browse_sid or '')
+        if shown is not None:
+            sid = shown['sys_id']
+            shown['in_volume'] = place_in_volume(sid, self.meta_mgr.nli_cache.get(sid) or {}, shown['index'])
+        return shown
 
     def _browse_rd_render_text(self):
         """The text pane (desktop/reading_desk_text.py): a PGP document's own edition or
@@ -10848,7 +9946,9 @@ class GenizahGUI(QMainWindow):
         pane = self._browse_rd_image_scroll
         pane.set_desk(state, self._browse_rd_image_lists(), current_sys_id=self.current_browse_sid or '',
                       document_desk=self._browse_rd_is_document(),
-                      pending=[sid for sid, t in self._browse_rd_enrich_threads.items() if not t.isFinished()])
+                      pending=[sid for sid, t in self._browse_rd_enrich_threads.items() if not t.isFinished()],
+                      silent=[e.sys_id for e in state.entries
+                              if (self.meta_mgr.nli_cache.get(e.sys_id) or {}).get('nli_images_unanswered')])
         pane.setVisible(self.btn_b_toggle_img.isChecked())  # hidden by the image toggle stays hidden
         if text_too and pane.current_view() == VIEW_ONE:
             self._browse_rd_render_text()
@@ -10990,7 +10090,7 @@ class GenizahGUI(QMainWindow):
         """Hide reading desk image scroll and restore normal viewer."""
         if self._browse_rd_image_scroll is not None:
             self._browse_rd_disconnect_sync()
-            self._browse_image_toggle.stand_in()
+            self._browse_desk_images.beside()
             # Its image loaders let go before it goes (a running QThread must not be freed)
             self._browse_rd_image_scroll.shutdown()
             # Remove from splitter and destroy
@@ -11074,6 +10174,7 @@ class GenizahGUI(QMainWindow):
         if not ie_id or ie_id == self.current_browse_volume_ie or not edit_mode.leave_browse(self):
             return
         self.current_browse_volume_ie = ie_id
+        self._browse_let_images_go(self.current_browse_sid)
         # Reload page 1 for the new volume
         page_data = self.searcher.get_browse_page(
             self.current_browse_sid, p_num=1, volume_ie=ie_id
@@ -11081,8 +10182,11 @@ class GenizahGUI(QMainWindow):
         if page_data:
             self.browse_render_page(page_data)
             self._browse_refresh_pgp_for_page()
-        # Trigger async image refresh for the new volume (lightweight, no full enrichment)
-        self._refresh_browse_images_for_volume(ie_id)
+        if 'marc' in (self.meta_mgr.nli_cache.get(self.current_browse_sid) or {}):
+            # Trigger async image refresh for the new volume (lightweight, no full enrichment)
+            self._refresh_browse_images_for_volume(ie_id)
+        else:       # the record is still on its way: asked for with this volume's images
+            self._start_browse_enrichment(self.current_browse_sid, is_part=bool(self.current_browse_part_id))
 
     def _refresh_browse_images_for_volume(self, ie_id):
         """Launch lightweight manifest-only worker for volume switch (no full enrichment)."""
@@ -11122,83 +10226,26 @@ class GenizahGUI(QMainWindow):
 
         # Update the cached metadata's NLI images with the new volume's images
         meta = self.meta_mgr.nli_cache.get(sid, {})
-        if not meta:
+        if not meta:        # let go of meanwhile: fetched again, with this volume's images
+            self._start_browse_enrichment(sid, is_part=bool(self.current_browse_part_id))
             return
 
         # Create a copy to avoid polluting the canonical cache for non-primary volumes
         import copy
         display_meta = copy.copy(meta)
-        if data and data.get('images_nli'):
-            display_meta['images_nli'] = data['images_nli']
-            if display_meta.get('oxford_part_metadata'):
-                display_meta['oxford_volume_suffix'] = data['suffix']
-
-        # Filter external images (Manchester/Cambridge/JTS) to the active volume.
-        # External canvases span all volumes sequentially, so we slice by offset.
-        all_ext = meta.get('images_ext', [])
-        if all_ext and ie_id:
-            from genizah_core import get_volumes_for_sys_id, resolve_volume_suffix
-            volumes = get_volumes_for_sys_id(sid)
-            suffix = resolve_volume_suffix(sid, ie_id)
-            if volumes and suffix > 0:
-                # Compute offset = sum of transcription_pages of preceding volumes
-                offset = 0
-                vol_pages = 0
-                for v in volumes:
-                    if v.get('suffix', 1) < suffix:
-                        offset += v.get('transcription_pages', 0)
-                    elif v.get('suffix', 1) == suffix:
-                        vol_pages = v.get('transcription_pages', 0)
-                if vol_pages > 0 and offset + vol_pages <= len(all_ext):
-                    display_meta['images_ext'] = all_ext[offset:offset + vol_pages]
-                elif offset < len(all_ext):
-                    display_meta['images_ext'] = all_ext[offset:]
-
-        # If no external images, use NLI; otherwise prefer external
-        # 260419-cfx / 260421-aln: when CUDL is misaligned per the
-        # cambridge_alignment verdict (count OR per-position mismatch),
-        # default to NLI for the whole manuscript. CUDL remains available
-        # for manual switch. Legacy length fallback kept for metadata
-        # that predates the verdict (non-CUL Cambridge, sidecar missing).
-        _ext_list = display_meta.get('images_ext') or []
-        _nli_list = display_meta.get('images_nli') or []
-        _align = display_meta.get('cambridge_alignment') or {}
-        _misaligned = (
-            _align.get('verdict') == 'misaligned'
-            or (not _align and _nli_list and _ext_list and len(_ext_list) != len(_nli_list))
-        )
-        if not _ext_list:
-            display_meta['images'] = _nli_list
-        elif _misaligned:
-            display_meta['images'] = _nli_list
+        display_meta['sys_id'] = sid        # the catalogue file's own entry has none: the list is asked for again by it
+        # This volume's list, also when it did not come: the entry's may be another volume's.
+        data = data or {'unanswered': True}
+        display_meta['images_nli'] = data.get('images_nli') or []
+        from genizah_core import resolve_volume_suffix
+        display_meta['images_nli_volume'] = resolve_volume_suffix(sid, ie_id)
+        display_meta['nli_images_unanswered'] = bool(data.get('unanswered'))
+        if data.get('images_nli') and display_meta.get('oxford_part_metadata'):
+            display_meta['oxford_volume_suffix'] = data['suffix']
+        if self.browse_reading_desk_active:
+            self._browse_viewer_owed = sid      # drawn when the desk is left
         else:
-            display_meta['images'] = _ext_list
-
-        # Reload images in viewer
-        if hasattr(self, 'browse_viewer') and not self.browse_reading_desk_active:
-            shelfmark, _ = self.meta_mgr.get_meta_for_id(sid)
-            folio_num = _get_folio_number_from_shelfmark(shelfmark)
-            # 260419-cfx / 260421-aln: folio+side resolver for CUDL
-            # shelfmarks. Skip when the alignment verdict says the manuscript
-            # is misaligned — viewer defaults to NLI in that case and the
-            # resolver would synthesize images_ext entries that defeat the
-            # NLI default.
-            _skip_cambridge_resolver = _misaligned
-            if (
-                self._is_cambridge_display(display_meta)
-                and display_meta.get('images_ext')
-                and not _skip_cambridge_resolver
-            ):
-                display_meta, idx = self._resolve_cambridge_page_or_fallback(
-                    sid, self.current_browse_p, display_meta, folio_num,
-                )
-            else:
-                idx = _get_initial_image_index(
-                    display_meta,
-                    folio_num=folio_num,
-                    page_num=self.current_browse_p if folio_num is None else None,
-                )
-            self.browse_viewer.load_images(display_meta, idx, target_folio=folio_num)
+            self._browse_show_images(sid, display_meta, self._browse_display_shelf(sid, meta))
 
     def toggle_browse_image(self):
         self._browse_show_image_side()
@@ -11214,6 +10261,16 @@ class GenizahGUI(QMainWindow):
             pane.setVisible(shown)
         elif not all_pages.view(self).show_images(shown):
             self.browse_viewer.setVisible(shown)
+            if shown:
+                self._browse_show_missed_image()
+
+    def _browse_show_missed_image(self):
+        """The image pane was hidden while the reader turned pages: the page's image, not the last seen."""
+        missed, self._browse_image_missed = getattr(self, '_browse_image_missed', False), False
+        sid = self.current_browse_sid if missed else None
+        meta = (getattr(self.meta_mgr, 'nli_cache', None) or {}).get(sid) if sid else None
+        if meta:
+            self._browse_show_images(sid, meta, self._browse_display_shelf(sid, meta))
 
     def _set_browse_image_pane_visible(self, visible: bool):
         """helper — programmatic equivalent of toggle_browse_image.
@@ -11256,7 +10313,7 @@ class GenizahGUI(QMainWindow):
              # Current Page, as it is on screen: the version chosen (an FGP or PGP edition, a
              # correction), else its automatic transcription (_browse_text_for_parallels).
              if self.current_browse_internal_idx is not None:
-                 pd = self.searcher.get_browse_page(self.current_browse_sid, absolute_index=self.current_browse_internal_idx, volume_ie=self.current_browse_volume_ie)
+                 pd = self.searcher.get_browse_page(self.current_browse_sid, p_num=self.current_browse_p, absolute_index=self.current_browse_internal_idx, volume_ie=self.current_browse_volume_ie)
                  text_content = self._browse_text_for_parallels(pd['text'] if pd else '')
 
         if text_content:
@@ -11420,7 +10477,7 @@ class GenizahGUI(QMainWindow):
         
         with open(path, 'w', encoding='utf-8') as f:
             # Header
-            f.write(self._get_credit_header())
+            f.write(self._get_credit_header(rows=pages))
             f.write(f"System ID: {self.current_browse_sid}\n")
             # Add Library field
             library_code = self.meta_mgr.get_library_for_id(self.current_browse_sid)
@@ -11431,7 +10488,7 @@ class GenizahGUI(QMainWindow):
             f.write("="*50 + "\n\n")
             
             for p in pages:
-                f.write(f"--- Page {p['p_num']} ---\n")
+                f.write(f"--- Page {p['p_num']}{page_note(p)} ---\n")
                 f.write(p['text'])
                 f.write("\n\n")
             lab_config = self._get_lab_config_block()
@@ -12176,8 +11233,7 @@ class GenizahGUI(QMainWindow):
         self.lists_items_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.lists_items_table.itemClicked.connect(self.lists_on_item_clicked)
         self.lists_items_table.itemChanged.connect(self.lists_on_item_checkbox_changed)
-        self.lists_items_table.setMouseTracking(True)
-        self.lists_items_table.cellEntered.connect(self.on_lists_table_cell_entered)
+        self.lists_icons = RowIcons(self.lists_items_table, 6)
         self.lists_items_table.installEventFilter(self)
         main_layout.addWidget(self.lists_items_table, 1)
 
@@ -12602,9 +11658,9 @@ class GenizahGUI(QMainWindow):
             sys_id = item.get('sys_id')
             is_unidentified = item.get('shelfmark_override') is not None
 
-            # Apply filter
+            # Apply filter: by the shelfmark it was shown by before, too
             if filter_text:
-                searchable = f"{shelfmark} {title} {' '.join(tags)} {img or ''}".lower()
+                searchable = f"{shelfmark} {former_of(sys_id)} {title} {' '.join(tags)} {img or ''}".lower()
                 if filter_text not in searchable:
                     continue
 
@@ -13469,7 +12525,7 @@ class GenizahGUI(QMainWindow):
             }
         }
 
-        self._show_result_dialog([result], 0)
+        browse_hit.tell_viewer_shown_instead(self._show_result_dialog([result], 0), img, page_data.get('p_num'))
 
     def lists_browse_item(self):
         """Browse the current item in the Browse tab."""
@@ -13504,9 +12560,9 @@ class GenizahGUI(QMainWindow):
             if not sys_id and shelfmark:
                 logger.debug("Looking up sys_id from shelfmark")
                 self._ensure_shelf_map()
-                norm = self._normalize_shelfmark(shelfmark)
-                sys_id = self._shelf_to_sys.get(norm) if norm else None
-                logger.debug("Normalized: %s, sys_id: %s", norm, sys_id)
+                sys_id = record_of_shelfmark(self, shelfmark, self._shelf_to_sys, self.meta_mgr)
+                if sys_id == '':
+                    return
 
             if not sys_id:
                 logger.debug("No sys_id found")
@@ -13998,6 +13054,7 @@ class GenizahGUI(QMainWindow):
                 previous.activateWindow()
                 return
             previous.close()
+        back_to_viewer.forget(self)
         dlg = ResultDialog(self, results, index, self.meta_mgr, self.searcher)
         if filter_summary is not None:
             # Composition: the frozen summary of the result-list filters that shaped
@@ -14457,6 +13514,8 @@ class GenizahGUI(QMainWindow):
                 shelf = getattr(self, 'browse_go_box', None)
                 if tab == 'browse_tab' and getattr(self, 'current_browse_sid', None) is None and shelf is not None:
                     field = shelf
+                elif tab == 'browse_tab':
+                    self.browse_info.show_text()
                 # PGP Tags mode hides the query row: the tag box is the search box.
                 mode = getattr(self, 'mode_combo', None)
                 tags = getattr(self, 'tag_search_combo', None)
@@ -15103,7 +14162,7 @@ class GenizahGUI(QMainWindow):
         the Browse tab's url to the dialog's manuscript. Defaults to the Browse
         tab's, so existing callers are unchanged.
         """
-        from shared.transcription_credits import HTR_SOURCES, READING_SOURCE
+        from shared.transcription_credits import HTR_SOURCES, READING_SOURCES
 
         data = version_data or {}
         source = data.get('source')
@@ -15121,7 +14180,7 @@ class GenizahGUI(QMainWindow):
         # disagree about what counts as the automatic text.
         if source == 'header' or source in HTR_SOURCES:
             return None
-        if source == READING_SOURCE:        # MiDRASH-Dicta, with the month its text was added
+        if source in READING_SOURCES:       # with the month its text was added
             return {'source': source, 'added': data['added']}
 
         # Per-DOCUMENT, not per-item: `_populate_pgp_combo` does not thread the
@@ -15202,6 +14261,7 @@ class GenizahGUI(QMainWindow):
         rather than a locator. The library, shelfmark and folio ARE the locator,
         and the module falls back to naming the site without an address.
         """
+        from desktop.readings_view import credited
         from shared.transcription_credits import page_citation
 
         # BOTH imported locally. `is_synthetic_sys_id` is imported at module
@@ -15267,7 +14327,7 @@ class GenizahGUI(QMainWindow):
 
         del retrieved_on          # software citation: a version, not a date
         return page_citation(
-            self._credit_version_info(version_data),
+            credited(combo, self._credit_version_info(version_data)),
             lang=self._citation_lang(),
             library=library,
             shelfmark=shelfmark,
@@ -17206,6 +16266,7 @@ class GenizahGUI(QMainWindow):
         self._clear_comp_chunk_notice()
         self.comp_raw_items = comp.get('results', [])
         self.comp_raw_filtered = comp.get('filtered_results', [])
+        self._comp_corrections = corrections_stamp()
         # The chunk stamp is cleared rather than reconstructed: the export's
         # live-widget fallback reads the very widgets this restore populated
         # from the same saved file.
@@ -20884,7 +19945,7 @@ class GenizahGUI(QMainWindow):
         self.chk_search_header.set_filter_active(self.COL_PRINTED, False)
         for b in self.export_buttons: b.setEnabled(False)
         self.result_row_by_sys_id = {}
-        self.hovered_row = -1
+        back_to_viewer.forget(self)
         self._update_load_more_button()
 
         # Build Responsa options if Responsa mode is selected in combo
@@ -21352,7 +20413,7 @@ class GenizahGUI(QMainWindow):
         self._search_cutoff = None
         self.last_search_query = ""
         self.results_loaded = 0
-        self.hovered_row = -1
+        back_to_viewer.forget(self)
         for b in self.export_buttons:
             b.setEnabled(False)
         if hasattr(self, 'btn_add_to_list'):
@@ -22046,7 +21107,7 @@ class GenizahGUI(QMainWindow):
             search_idle.refresh(self)
             return
 
-        self.last_results = results
+        self.last_results, self._results_corrections = results, corrections_stamp()
         _pt.append(('pre', time.perf_counter()))
         # prime the LOCAL filepath cache in one batched query before
         # rendering/filtering iterate per-row (prevents the ~10s UI-thread freeze).
@@ -22124,7 +21185,7 @@ class GenizahGUI(QMainWindow):
         # ...or when a scholarly transcription matched (results grouped by page).
         edition_match = any(r.get('edition_match') for r in (self.last_results or []))
         self.results_table.setColumnHidden(self.COL_SRC,
-                                           not (row_sources & {'V0.7', 'LOCAL', READING_SOURCE} or edition_match))
+                                           not (row_sources & {'V0.7', 'LOCAL', *READING_SOURCES} or edition_match))
         _pt.append(('setup', time.perf_counter()))
         # update LOCAL filter button visibility after search results land.
         self._update_local_filter_visibility_search()
@@ -23112,7 +22173,7 @@ class GenizahGUI(QMainWindow):
     def _in_shelfmarks_note(self):
         """', in M shelfmarks' after a results total (shared/results_count.py): the shelfmarks
         the results are in, which Search within searches; '' with no results."""
-        where = in_shelfmarks_text(len(result_sys_ids(getattr(self, 'last_results', None) or [])),
+        where = in_shelfmarks_text(manuscripts_found(getattr(self, 'last_results', None) or []),
                                    tr, self._shown_results_capped(), sep=True)
         return ', ' + where if where else ''
 
@@ -23591,7 +22652,7 @@ class GenizahGUI(QMainWindow):
         self.chk_search_header.setChecked(False)
         self.chk_search_header.blockSignals(False)
 
-        self.last_results = formatted
+        self.last_results, self._results_corrections = formatted, corrections_stamp()
         self._last_search_params = None   # a tag search: no refinement params
         self._search_cutoff = None
         # batch-prime LOCAL filepath cache (see on_search_finished).
@@ -24246,45 +23307,11 @@ class GenizahGUI(QMainWindow):
             self._update_search_row_list_indicator(row)
 
     def on_table_cell_entered(self, row, col):
-        # Hand cursor over a PGP badge that is a real link. This runs BEFORE
-        # the same-row early return below, because the pointer moves between
-        # the columns of one row and the cursor has to follow.
+        # Hand cursor over a PGP badge that is a real link.
         if col == self.COL_PGP and self._pgp_url_for_cell(row):
             self.results_table.viewport().setCursor(Qt.CursorShape.PointingHandCursor)
         else:
             self.results_table.viewport().unsetCursor()
-
-        if row == self.hovered_row:
-            return
-
-        # Hide previous
-        if self.hovered_row != -1:
-            w = self.results_table.cellWidget(self.hovered_row, self.COL_ACTIONS)
-            if isinstance(w, ActionsHoverWidget):
-                w.set_buttons_visible(False)
-
-        self.hovered_row = row
-
-        # Show new
-        w = self.results_table.cellWidget(row, self.COL_ACTIONS)
-        if isinstance(w, ActionsHoverWidget):
-            w.set_buttons_visible(True)
-
-    def on_lists_table_cell_entered(self, row, col):
-        if not hasattr(self, "lists_items_table"):
-            return
-        if row == self.lists_hovered_row:
-            return
-
-        if self.lists_hovered_row != -1:
-            w = self.lists_items_table.cellWidget(self.lists_hovered_row, 6)
-            if isinstance(w, ActionsHoverWidget):
-                w.set_buttons_visible(False)
-
-        self.lists_hovered_row = row
-        w = self.lists_items_table.cellWidget(row, 6)
-        if isinstance(w, ActionsHoverWidget):
-            w.set_buttons_visible(True)
 
     def eventFilter(self, source, event):
         # Down arrow in search bar → open history dropdown
@@ -24371,18 +23398,6 @@ class GenizahGUI(QMainWindow):
                         return True
             QToolTip.hideText()
             return True
-        if hasattr(self, 'results_table') and source == self.results_table and event.type() == QEvent.Type.Leave:
-            if self.hovered_row != -1:
-                w = self.results_table.cellWidget(self.hovered_row, self.COL_ACTIONS)
-                if isinstance(w, ActionsHoverWidget):
-                    w.set_buttons_visible(False)
-                self.hovered_row = -1
-        if hasattr(self, "lists_items_table") and source == self.lists_items_table and event.type() == QEvent.Type.Leave:
-            if self.lists_hovered_row != -1:
-                w = self.lists_items_table.cellWidget(self.lists_hovered_row, 6)
-                if isinstance(w, ActionsHoverWidget):
-                    w.set_buttons_visible(False)
-                self.lists_hovered_row = -1
         return super().eventFilter(source, event)
 
     def _results_to_export(self):
@@ -26211,6 +25226,7 @@ class GenizahGUI(QMainWindow):
                     from openpyxl.styles import Alignment, Font, PatternFill
                     from openpyxl.cell.rich_text import TextBlock, CellRichText
                     from openpyxl.cell.text import InlineFont
+                    from shared.export_utils import append_excel_text
                     wb = openpyxl.Workbook()
                     ws_report = wb.active
                     ws_report.title = tr("Report View")
@@ -26311,16 +25327,16 @@ class GenizahGUI(QMainWindow):
                     # Query Information sheet
                     ws_query.column_dimensions['A'].width = 22
                     ws_query.column_dimensions['B'].width = 120
-                    ws_query.append([tr("Search Text"), query_text])
+                    append_excel_text(ws_query, tr("Search Text"), query_text)
                     ws_query.append([])
                     ws_query.append([tr("Search Settings"), ""])
                     for line in comp_settings_lines:
                         label, _, value = line.partition(":")
-                        ws_query.append([label.strip(), value.strip()])
+                        append_excel_text(ws_query, label.strip(), value.strip())
                     for row in ws_query.iter_rows(min_row=1, max_row=ws_query.max_row, min_col=1, max_col=2):
                         for cell in row:
                             cell.alignment = Alignment(wrap_text=True, vertical="top")
-                            if cell.column == 1 and cell.row in (1, 3):
+                            if cell.column == 1 and cell.value in (tr("Search Text"), tr("Search Settings")):
                                 cell.font = Font(bold=True)
 
                     # Report View sheet (hierarchical)
@@ -27246,20 +26262,10 @@ class GenizahGUI(QMainWindow):
         self._shelf_to_sys = {}
         if not self.meta_mgr:
             return
-        # Build mapping from csv_bank
-        for sys_id, meta in self.meta_mgr.csv_bank.items():
-            shelf = meta.get("shelfmark")
-            if shelf:
-                norm = self._normalize_shelfmark(shelf)
-                if norm and norm not in self._shelf_to_sys:
-                    self._shelf_to_sys[norm] = sys_id
-        # Also add from nli_cache
-        for sys_id, meta in self.meta_mgr.nli_cache.items():
-            shelf = meta.get("shelfmark")
-            if shelf:
-                norm = self._normalize_shelfmark(shelf)
-                if norm and norm not in self._shelf_to_sys:
-                    self._shelf_to_sys[norm] = sys_id
+        # Build mapping from csv_bank, then from nli_cache
+        self._shelf_to_sys = shelfmark_map(
+            self.meta_mgr.csv_bank, self._normalize_shelfmark,
+            [(sys_id, meta.get("shelfmark")) for sys_id, meta in self.meta_mgr.nli_cache.items()])
 
     def _get_meta_for_header(self, raw_header):
         """Return (sys_id, p_num, shelfmark, title) preferring metadata bank for shelfmarks."""
@@ -28387,7 +27393,7 @@ class GenizahGUI(QMainWindow):
 
         self.comp_raw_items = manuscripts
         self.comp_raw_filtered = filtered_manuscripts
-        
+        self._comp_corrections = corrections_stamp()
         self.comp_known = known_manuscripts 
 
         if (not manuscripts and not filtered_manuscripts and not known_manuscripts
@@ -30265,7 +29271,7 @@ class GenizahGUI(QMainWindow):
             folios = self.meta_mgr.get_folios_for_part(part_id) or []
             self.current_browse_part_id = part_id
             self.current_browse_part_folios = folios
-            self.current_browse_part_folio_idx = folios.index(sid) if sid in folios else 0
+            self.current_browse_part_folio_idx = browse_bars.leaf_place(folios, sid)
         else:
             self.current_browse_part_id = None
             self.current_browse_part_folios = []
@@ -30380,19 +29386,7 @@ class GenizahGUI(QMainWindow):
             label.clear()
             label.setVisible(False)
             return
-        import html as _html
-        rtl = CURRENT_LANG == 'he'
-        # Each name in its own direction, and every separator held to the line's: in Hebrew,
-        # "T-S AS › T-S AS 1-50" would otherwise run together left to right, in reverse order.
-        # (Between right-to-left marks "›" is drawn mirrored, pointing on to the volume.)
-        mark = '\u200f' if rtl else '\u200e'
-        parts = [f'<a href="node:{_html.escape(nid, quote=True)}">'
-                 f'{_html.escape(shelf_picker.own_direction(name, rtl))}</a>' for nid, name in shown['crumbs']]
-        text = mark + f"{mark} › {mark}".join(parts)     # the first mark: the line's own direction
-        if shown['position'] is not None:
-            text += f"{mark} · {mark}" + _html.escape(tr('{index} of {total}').format(
-                index=f"{shown['position'].index:,}", total=f"{shown['position'].total:,}"))
-        label.setText(text)
+        label.setText(shelf_picker.place_line(shown, CURRENT_LANG == 'he'))
         label.setVisible(True)
 
     def _on_browse_shelf_link(self, href):
@@ -30474,7 +29468,7 @@ class GenizahGUI(QMainWindow):
         fits = limit.take(ids)
         if fits:
             anchor = (getattr(dialog, 'action_buttons', None) or {}).get('list')
-            self.show_add_to_list_menu([{'sys_id': sid} for sid in fits], source='shelf', anchor_widget=anchor)
+            self.show_add_to_list_menu(browse_hit.list_entries(self, fits, entries), source='shelf', anchor_widget=anchor)
         if len(fits) < len(ids):
             refusal = limit.refusal(fits, fits + [ids[len(fits)]])
             return refusal_message(refusal, tr) if refusal is not None else None
@@ -30522,14 +29516,11 @@ class GenizahGUI(QMainWindow):
         return [first['sys_id']] + list(self._browse_rd_take_from_shelf(picks[1:], label, opened=1))
 
     def _browse_open_shelf_pick(self, selection):
-        """The picker's adapter: ``{sys_id, shelfmark, placement_id}`` opens through the
-        path a typed system number takes in Go to (``_browse_open_field``: the fields, the Oxford
+        """The picker's adapter: ``{sys_id, shelfmark, placement_id}``, and ``image`` where one was chosen,
+        opens through the path a typed system number takes in Go to (``_browse_open_field``: the Oxford
         Part check, the Reading Desk), with the placement asked for kept for the place on the shelf."""
         sid = self._shelf_place_sid((selection or {}).get('sys_id'))
-        if sid is None:
-            return None
-        self._browse_shelf_want = (sid, selection.get('placement_id'))
-        return self._browse_open_field('sys_id', sid)
+        return browse_hit.open_shelf_pick(self, sid, selection) if sid is not None else None
 
     def _browse_shelf_step(self, sid):
         """(previous, next) on the shelf from the manuscript Browse shows, by the placement shown,
@@ -30716,7 +29707,7 @@ class GenizahGUI(QMainWindow):
             if field == "shelf":
                 if not shelf_query:
                     continue
-                shelf_res = self.meta_mgr.resolve_system_by_shelfmark(shelf_query)
+                shelf_res = shelfmark_lookup.answer(self, shelf_query)
                 if shelf_res['sys_id']:
                     sid = shelf_res['sys_id']
                     if shelf_res['selected_shelfmark']:
@@ -30763,7 +29754,7 @@ class GenizahGUI(QMainWindow):
         # reading desk is open: then the folio is added to the desk below, as any other manuscript
         # is (the Part view would replace the desk's page and add nothing).
         part_for_sid = self.meta_mgr.get_part_for_folio(sid)
-        if part_for_sid and not self.browse_reading_desk_active:
+        if part_for_sid and not self.browse_reading_desk_active and not is_second_record(sid):
             self._browse_load_part(part_for_sid, target_folio=sid)
             return
 
@@ -30771,7 +29762,8 @@ class GenizahGUI(QMainWindow):
         self._sync_browse_cite_button()  # Cite + website buttons follow the document
         self.current_browse_p = page_data['p_num'] if page_data else browse_hit.image_to_open(self)
         self.current_browse_internal_idx = None
-        self.current_browse_volume_ie = None  # Reset volume on new manuscript
+        # The page's own volume, before its images are asked for: a new manuscript opens at its first.
+        self.current_browse_volume_ie = self._browse_volume_of(sid, page_data or browse_hit.volume_to_open(self, sid))
 
         # Add to Recently Viewed
         if self.lists_mgr and not tour_examples.opening(self):
@@ -30828,12 +29820,7 @@ class GenizahGUI(QMainWindow):
         self.current_browse_part_folios = folios
 
         # Determine starting folio index
-        if target_folio and target_folio in folios:
-            folio_idx = folios.index(target_folio)
-        elif from_end:
-            folio_idx = len(folios) - 1
-        else:
-            folio_idx = 0
+        folio_idx = browse_bars.leaf_place(folios, target_folio, otherwise=len(folios) - 1 if from_end else 0)
 
         self.current_browse_part_folio_idx = folio_idx
 
@@ -30841,7 +29828,7 @@ class GenizahGUI(QMainWindow):
         target_sid = folios[folio_idx]
         self.current_browse_sid = target_sid
         self._sync_browse_cite_button()  # Cite + website buttons follow the document
-        self.current_browse_p = None
+        self.current_browse_p = browse_hit.image_to_open(self) if target_sid == target_folio else None
         self.current_browse_internal_idx = None
         self.current_browse_volume_ie = None  # Reset volume for Part navigation
 
@@ -30899,7 +29886,7 @@ class GenizahGUI(QMainWindow):
             } for img in part_images]
             # Get target folio number first
             shelf_for_folio, _ = self.meta_mgr.get_meta_for_id(target_sid)
-            folio_num = _get_folio_number_from_shelfmark(shelf_for_folio)
+            folio_num = folio_of_page(target_sid, shelf_for_folio)
             image_idx = _get_initial_image_index({'images_ext': images_ext}, folio_num)
             # Load images with target_folio for dynamic generation if needed
             self.browse_viewer.load_images({
@@ -30958,6 +29945,7 @@ class GenizahGUI(QMainWindow):
         new_sid = page_data.get('sys_id', self.current_browse_sid)
         is_new_manuscript = new_sid != self.current_browse_sid
         if is_new_manuscript:
+            self._browse_let_images_go(new_sid)
             self.current_browse_volume_ie = None  # Reset volume on cross-manuscript nav
             self.current_browse_sid = new_sid
             self._sync_browse_cite_button()  # Cite + website buttons follow the document
@@ -30980,34 +29968,10 @@ class GenizahGUI(QMainWindow):
             self._browse_refresh_pgp_for_page()
     
     def _update_browse_found(self, sid):
-        """Show above the Browse page where the catalogue search Browse was opened from found
-        *sid*: at once from a kept answer, or once the lookup, run off the GUI thread
-        (desktop/catalog_search.py::CatalogFoundWorker), answers; hidden for any other manuscript."""
-        view = getattr(self, 'browse_found_view', None)
-        if view is None:
-            return
-        from desktop.catalog_search import FoundLookupQueue, cached_found, found_lookup
+        """Show in Info, and above the Browse page what Info does not show, where the Catalog search
+        that Browse was opened from found *sid* (desktop/catalog_in_info.py); none for any other manuscript."""
         row = getattr(self, '_browse_catalogue_row', None)
-        lookup = found_lookup(row) if (row and sid and (row.get('display') or {}).get('id') == sid) else None
-        if lookup is not None and getattr(self, '_browse_found_lookup', None) == lookup:
-            return      # this manuscript's box is shown, or its lookup is running
-        self._browse_found_lookup = lookup
-        view.setHtml('')
-        view.setVisible(False)
-        if lookup is None:
-            return
-        answer = cached_found(lookup)
-        if answer is not None:
-            self._fill_browse_found(answer)
-            return
-        if getattr(self, '_browse_found_queue', None) is None:
-            self._browse_found_queue = FoundLookupQueue(self._on_browse_found_answered, self)
-        self._browse_found_queue.request(lookup)
-
-    def _on_browse_found_answered(self, lookup, answer):
-        """A Browse lookup answered (and kept): drawn if Browse still shows its manuscript."""
-        if lookup == getattr(self, '_browse_found_lookup', None):
-            self._fill_browse_found(answer)
+        self.browse_info.catalog.show(row if row and sid and (row.get('display') or {}).get('id') == sid else None)
 
     def _fill_browse_found(self, answer):
         body = ''
@@ -31039,13 +30003,9 @@ class GenizahGUI(QMainWindow):
             self.current_browse_internal_idx = pd.get('current_idx', 1) - 1
 
         # Absorb volume_ie from page data (auto-detect IE from page header)
-        page_ie = pd.get('volume_ie') or pd.get('ie_id')
-        if page_ie and not self.current_browse_volume_ie:
+        if not self.current_browse_volume_ie:
             # Auto-detect on first page load (only set if not already explicitly chosen)
-            from genizah_core import get_volumes_for_sys_id
-            volumes = get_volumes_for_sys_id(self.current_browse_sid or pd.get('sys_id', ''))
-            if len(volumes) > 1:
-                self.current_browse_volume_ie = page_ie
+            self.current_browse_volume_ie = self._browse_volume_of(self.current_browse_sid or pd.get('sys_id', ''), pd)
 
         # If we are rendering a page, we are not in View All mode
         if self.btn_b_all.isChecked():
@@ -31151,6 +30111,7 @@ class GenizahGUI(QMainWindow):
 
         # Update Combo with folio labels when available
         total = pd['total_pages']
+        self.browse_info.page(self.current_browse_sid, self.current_browse_p, total)
         curr_idx = pd['current_idx'] # 1-based index
 
         # synthetic / metadata-only records have no Tantivy pages
@@ -31174,52 +30135,7 @@ class GenizahGUI(QMainWindow):
                 self.current_browse_p = curr_idx
                 self.current_browse_internal_idx = curr_idx - 1
 
-        # Get folio images from enriched metadata (if available)
-        # Only use crossref folio labels when the image count matches the
-        # page count from the search index.  When they differ the labels
-        # would map to the wrong pages (e.g. crossref starts at leaf 4
-        # while search-index pages start at 1).
-        folio_images = self._browse_folio_images
-        has_folio_labels = (
-            bool(folio_images)
-            and len(folio_images) > 0
-            and len(folio_images) == total
-        )
-
-        self.combo_browse_page.blockSignals(True)
-        # Always repopulate — stale labels persist when consecutive MSs have same page count
-        self.combo_browse_page.clear()
-        if has_folio_labels:
-            # Use folio labels from crossref service
-            for i, img in enumerate(folio_images):
-                label = img.get('folio_label', str(i + 1))
-                self.combo_browse_page.addItem(label)
-        else:
-            items = [str(i) for i in range(1, total + 1)]
-            self.combo_browse_page.addItems(items)
-        browse_toolbar.fit_page_list(self.combo_browse_page)   # as wide as its longest row, at the text size
-
-        if 0 < curr_idx <= total:
-            self.combo_browse_page.setCurrentIndex(curr_idx - 1)
-        self.combo_browse_page.blockSignals(False)
-
-        # Update folio label display
-        folio_label_text = ''
-        if has_folio_labels and 0 < curr_idx <= len(folio_images):
-            folio_label_text = folio_images[curr_idx - 1].get('folio_label', '')
-        if folio_label_text:
-            self.lbl_browse_folio.setText(tr('Folio'))        # its name is the list's row
-            self.lbl_browse_folio.setVisible(True)
-        else:
-            self.lbl_browse_folio.setVisible(False)
-
-        # Update page count label
-        effective_count = len(folio_images) if has_folio_labels else total
-        if effective_count > 0:
-            self.lbl_browse_page_count.setText(f"{tr('of')} {effective_count} {tr('pages')}")
-            self.lbl_browse_page_count.setVisible(True)
-        else:
-            self.lbl_browse_page_count.setVisible(False)
+        browse_toolbar.fill_pages(self, total, curr_idx)
 
         # Update volume selector for multi-IE manuscripts
         from genizah_core import get_volumes_for_sys_id
@@ -31234,16 +30150,19 @@ class GenizahGUI(QMainWindow):
         parsed = self.meta_mgr.parse_full_id_components(full_header)
         metadata_only = pd.get('metadata_only', False)
         self._browse_displayed_scan = (self.current_browse_sid, self.current_browse_p, parsed.get('fl_id'), metadata_only)
+        self.browse_viewer.text_page = int(self.current_browse_p or 0)
         if parsed.get('fl_id'):
             self.browse_fl_input.setText(f"FL{parsed['fl_id']}")
         else:
             self.browse_fl_input.setText("")
             
         # This tells the large image viewer on the right to jump to the correct index
+        self._browse_image_missed = hasattr(self, 'browse_viewer') and not self.browse_viewer.isVisible()
         if hasattr(self, 'browse_viewer') and self.browse_viewer.isVisible():
-            meta = self.meta_mgr.nli_cache.get(self.current_browse_sid, {})
+            meta = self._browse_volume_meta(
+                self.current_browse_sid, self.meta_mgr.nli_cache.get(self.current_browse_sid, {}), self.current_browse_volume_ie)
             shelfmark, _ = self.meta_mgr.get_meta_for_id(self.current_browse_sid)
-            folio_num = _get_folio_number_from_shelfmark(shelfmark)
+            folio_num = folio_of_page(self.current_browse_sid, shelfmark, self.current_browse_volume_ie)
             side_offset = 1 if (self.current_browse_internal_idx or 0) % 2 == 1 else 0
 
             # Use active_list (includes both images_ext and images_nli depending on source)
@@ -31293,9 +30212,9 @@ class GenizahGUI(QMainWindow):
                         idx = _get_folio_image_index({'images_ext': viewer_images}, folio_num=folio_num, side_offset=side_offset, page_num=self.current_browse_p if folio_num is None else None)
                         self.browse_viewer.set_page(idx)
             elif viewer_images:
-                # 260421-aln: handle CUL CUDL fallback transitions when the
-                # shelfmark has no folio (e.g. T-S NS 158.112). Two cases:
-                #   (a) past-CUDL: user was on CUDL and navigated to a page
+                # 260421-aln: handle CUL CUDL fallback transitions (e.g.
+                # T-S NS 158.112). Two cases (_show_cambridge_page):
+                #   (a) user was on CUDL and navigated to a page
                 #       with no CUDL canvas → flip to NLI, hide combo.
                 #   (b) auto-restore: user was on an NLI auto-fallback page
                 #       and navigated back into CUDL coverage → flip back
@@ -31312,38 +30231,10 @@ class GenizahGUI(QMainWindow):
                     except (TypeError, ValueError):
                         _page_zero_idx = None
 
-                if (
-                    is_cambridge_nav
-                    and folio_num is None
-                    and _page_zero_idx is not None
-                    and _page_zero_idx >= len(viewer_images)
-                ):
-                    # Case (a): past-CUDL — flip to NLI.
-                    if self._switch_browse_viewer_to_nli_for_page(self.current_browse_p):
-                        pass
-                    else:
-                        idx = _get_folio_image_index({'images_ext': viewer_images}, folio_num=folio_num, side_offset=side_offset, page_num=self.current_browse_p if folio_num is None else None)
-                        self.browse_viewer.set_page(idx)
-                elif (
-                    _fallback_active
-                    and _cul_cambridge_provider
-                    and folio_num is None
-                    and _page_zero_idx is not None
-                    and _page_zero_idx < len(_ext_images)
-                ):
-                    # Case (b): auto-restore CUDL.
-                    self._restore_browse_viewer_to_ext(self.current_browse_p)
-                elif is_cambridge_nav:
-                    nav_meta, idx = self._resolve_cambridge_navigation_index(
-                        self.current_browse_sid, viewer_images, folio_num, side_offset,
-                    )
-                    if nav_meta is None and idx is not None:
-                        self.browse_viewer.set_page(idx)
-                    elif nav_meta is not None:
-                        self.browse_viewer.load_images(nav_meta, idx, target_folio=folio_num)
-                    else:
-                        idx = _get_folio_image_index({'images_ext': viewer_images}, folio_num=folio_num, side_offset=side_offset, page_num=self.current_browse_p if folio_num is None else None)
-                        self.browse_viewer.set_page(idx)
+                if is_cambridge_nav or (_cul_cambridge_provider and _fallback_active and _ext_images):
+                    self._show_cambridge_page(meta, self.current_browse_p)
+                elif _page_zero_idx is not None and _page_zero_idx >= len(viewer_images):
+                    self.browse_viewer.set_page(None)
                 else:
                     idx = _get_folio_image_index({'images_ext': viewer_images}, folio_num=folio_num, side_offset=side_offset, page_num=self.current_browse_p if folio_num is None else None)
                     self.browse_viewer.set_page(idx)
@@ -32652,7 +31543,7 @@ class GenizahGUI(QMainWindow):
         # only its ids here left the label and the dialog showing another list.
 
         # A snapshot found under the old measurement filters is not shown; it re-runs.
-        results = [] if old_measurements else state.get('results', [])
+        results = [] if old_measurements else without_corrected(state, 'results').get('results', [])
         if results:
             # Legacy entry with a stored snapshot — restore instantly.
             self.last_results = results
@@ -32748,8 +31639,8 @@ class GenizahGUI(QMainWindow):
         # Switch to composition tab so the user sees the (re-run) search.
         self._set_active_tab(self.composition_tab)
 
-        results = state.get('results', [])
-        filtered = state.get('filtered_results', [])
+        state = without_corrected(state, 'results', 'filtered_results')
+        results, filtered = state.get('results', []), state.get('filtered_results', [])
         if (results or filtered) and (old_measurements or _snapshot_has_compound_rows(results, filtered)):
             # Rows judged by conditions are never re-shown from a snapshot, nor
             # rows found under the old measurement filters.
@@ -32757,8 +31648,8 @@ class GenizahGUI(QMainWindow):
         if results or filtered:
             # Legacy entry with a stored snapshot — restore instantly.
             self._clear_compound_results()
-            self.comp_raw_items = results
-            self.comp_raw_filtered = filtered
+            self.comp_raw_items, self.comp_raw_filtered = results, filtered
+            self._comp_corrections = corrections_stamp()
             self.comp_has_grouped_results = False
             self.comp_grouped_main = results
             self.comp_grouped_appendix = {}
@@ -33160,6 +32051,7 @@ class GenizahGUI(QMainWindow):
                     'text_position': self.text_position_combo.currentIndex() if hasattr(self, 'text_position_combo') else 0,
                     'variant_preset': getattr(self, '_current_variant_preset', DEFAULT_LEVEL),
                     'results': _session_rows(getattr(self, 'last_results', [])[:5000]),
+                    'corrections': getattr(self, '_results_corrections', None),
                     # The restored count shows "+" if the search was cut off or the
                     # snapshot above drops rows.
                     'search_cutoff': saved_cutoff(getattr(self, '_search_cutoff', None),
@@ -33226,6 +32118,7 @@ class GenizahGUI(QMainWindow):
                                 else getattr(self, 'comp_raw_items', [])[:5000]),
                     'filtered_results': ([] if getattr(self, '_comp_compound', None) is not None
                                          else getattr(self, 'comp_raw_filtered', [])[:5000]),
+                    'corrections': getattr(self, '_comp_corrections', None),
                     'compound_results_withheld': getattr(self, '_comp_compound', None) is not None,
                     'conditions': [c.to_dict() for c in getattr(self, 'comp_conditions', None) or []],
                     'domain_exclusions': sorted(getattr(self, '_comp_domain_exclusions', set())),
@@ -33388,8 +32281,8 @@ class GenizahGUI(QMainWindow):
                 return
 
             # Check if there's anything meaningful to restore
-            reg = state.get('regular_search', {})
-            comp = state.get('composition_search', {})
+            reg = without_corrected(state.get('regular_search', {}), 'results')
+            comp = without_corrected(state.get('composition_search', {}), 'results', 'filtered_results')
             browse = state.get('browse_shelfmark', {})
             cat = state.get('browse_catalog', {})
             desk = desk_from_session(state.get('browse_reading_desk'))  # None: no desk was open
@@ -34313,8 +33206,7 @@ class GenizahGUI(QMainWindow):
             all_pages.close(self)
             if getattr(self, 'browse_viewer', None):
                 self.browse_viewer.stop_threads()
-            if getattr(self, 'browse_word_places', None) is not None:
-                self.browse_word_places.stop()
+            reading_differences.stop_browse(self)
             if getattr(self, '_browse_prefetch', None) is not None:
                 self._browse_prefetch.stop()
             # Stop browse thumbnail threads
@@ -34693,7 +33585,7 @@ class GenizahGUI(QMainWindow):
             return
         meta = self.meta_mgr.nli_cache.get(self.current_browse_sid, {})
         shelfmark, _ = self.meta_mgr.get_meta_for_id(self.current_browse_sid)
-        folio_num = _get_folio_number_from_shelfmark(shelfmark)
+        folio_num = folio_of_page(self.current_browse_sid, shelfmark, self.current_browse_volume_ie)
         side_offset = 1 if (self.current_browse_internal_idx or 0) % 2 == 1 else 0
 
         # Use active_list (includes both images_ext and images_nli depending on source)
@@ -34893,8 +33785,8 @@ if __name__ == "__main__":
     try:
         import ctypes
         if hasattr(ctypes, 'windll'):
-            myappid = f'genizah.search.pro.{APP_VERSION}'
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(myappid)
+            # The same in every version, and in the .iss: Windows keeps a taskbar pin by it.
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('genizah.search.pro.12.7.0')
     except (ImportError, AttributeError):
         pass
 

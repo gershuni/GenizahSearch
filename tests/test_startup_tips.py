@@ -377,8 +377,10 @@ def test_every_show_me_and_wire_names_what_the_window_has():
              "settings", "search_settings", "menu", "recent_list", "tab", "search", "composition", "browse",
              "catalog", "catalog_mode", "title_fuzzy", "window"}
     # Put on the window by the modules that build them, and pointed at by What's New too (tests/test_show_me_qt.py).
-    elsewhere = {stop.show for stop in DESKTOP} | {"browse:btn_b_print"}
-    assert "win.btn_b_print = " in (Path(show_me.__file__).parent / "browse_bars.py").read_text(encoding="utf-8")
+    in_bars = ("btn_b_print", "browse_finder")
+    elsewhere = {stop.show for stop in DESKTOP} | {f"browse:{name}" for name in in_bars}
+    bars = (Path(show_me.__file__).parent / "browse_bars.py").read_text(encoding="utf-8")
+    assert all(f"win.{name} = " in bars for name in in_bars)
     for tip in TIPS:
         if not tip.show:
             continue

@@ -9,6 +9,7 @@ the other existing picker sites keep their own copy in this step.
 from PyQt6.QtWidgets import QInputDialog
 
 from genizah_core import tr
+from shared.browse_map_utils import normalize_shelfmark
 
 
 def option_label(opt, idx):
@@ -20,6 +21,19 @@ def option_label(opt, idx):
     if len(label) > 60:
         label = label[:57] + "..."
     return label
+
+
+def record_of_shelfmark(parent, shelfmark, shelf_map, meta_mgr):
+    """The record *shelfmark* names: the map's, else the lookup's, the reader choosing where it finds several (the map
+    leaves out a shelfmark that is not known to be one record's, shared/shown_shelfmark.py). None: there is none;
+    '': the reader chose none."""
+    found = (shelf_map or {}).get(normalize_shelfmark(shelfmark))
+    if found:
+        return found
+    answer = meta_mgr.resolve_system_by_shelfmark(shelfmark) or {}
+    if answer.get('sys_id') or not answer.get('options'):
+        return answer.get('sys_id') or None
+    return (pick_shelfmark_option(parent, answer['options']) or {}).get('sys_id') or ''
 
 
 def pick_shelfmark_option(parent, options):

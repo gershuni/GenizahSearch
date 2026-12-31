@@ -721,6 +721,16 @@ class _AddFragmentRecorder:
         return None
 
 
+async def _on_the_canvas(calls, fl_id='FL990000000000990001'):
+    """Whether the fragment comes on the canvas, within 15 seconds: a busy machine is slower than the page's own delays."""
+    for _ in range(300):
+        if any(fl_id in call for call in calls):
+            await asyncio.sleep(0.5)        # what follows it in the page's restore step
+            return True
+        await asyncio.sleep(0.05)
+    return False
+
+
 def _add_fragment_calls(user):
     recorder = _AddFragmentRecorder()
     user.javascript_rules[recorder] = lambda m: None
@@ -758,8 +768,7 @@ def test_tab_canvas_is_restored_only_for_the_visitor_who_left_it(shared_svc, fir
         # The same visitor reopening the tab gets it back (the control).
         calls.clear()
         await a.open('/puzzle')
-        await asyncio.sleep(1.5)
-        assert any('FL990000000000990001' in c for c in calls)
+        assert await _on_the_canvas(calls)
         assert 'First visitor draft' in _texts(a)
 
         # Someone else in the same tab gets an empty canvas ...
@@ -829,10 +838,9 @@ def _signed_out_canvas_then_sign_in(shared_svc, *, connect_late):
                 nicegui_user._on_handshake = real_handshake
         else:
             await a.open('/puzzle')
-        await asyncio.sleep(1.5)
 
         # The canvas came along, with its draft: both drafts are the account's now.
-        assert any('FL990000000000990001' in c for c in calls)
+        assert await _on_the_canvas(calls)
         assert _tab(a).get('puzzle_doc_id') == 'doc-first'
         assert 'Browser draft' in _texts(a)
         assert {d['id'] for d in shared_svc.list_documents(owner_key='u:acct-a')} == {'doc-first', 'doc-second'}

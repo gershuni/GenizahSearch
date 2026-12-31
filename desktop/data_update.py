@@ -45,6 +45,7 @@ import os
 import shutil
 import sqlite3
 import threading
+import time
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, NamedTuple, Optional
 from urllib.parse import urlparse
@@ -341,15 +342,18 @@ def check_manifest(get=None, versions: Optional[Callable[[str], Optional[str]]] 
                    keys=None, revoked=None, shipped_floor: Optional[int] = None,
                    app_version: str = APP_VERSION,
                    absent: Optional[Callable[[str], bool]] = None,
-                   identical: Optional[Callable[[str, object], bool]] = None) -> ManifestCheck:
+                   identical: Optional[Callable[[str, object], bool]] = None,
+                   completes: Optional[Callable[[str], bool]] = None) -> ManifestCheck:
     """Read and verify the newest signed list and list the databases newer than the installed
     ones (never an older one: ``version_allows``). A database whose file is ``absent`` (no file
-    on disk: ``data_catalog.missing``) is not offered; one that is there without a readable
+    on disk: ``data_catalog.missing``) is not offered, unless it ``completes`` data that is here
+    (``data_catalog.completes_installed``: "not installed"); one that is there without a readable
     version is, as "installed (version unknown)", unless it is ``identical`` to the list's file
     (``same_as_offer``)."""
     from shared import data_manifest
     versions = versions or local_version
     absent = absent or data_catalog.missing
+    completes = completes or data_catalog.completes_installed
     if state_file is None:
         state_file = data_state.state_path(user_data_dir())
     if identical is None:
@@ -364,16 +368,17 @@ def check_manifest(get=None, versions: Optional[Callable[[str], Optional[str]]] 
         spec = data_catalog.spec(name)
         if spec is not None and spec.kind == data_catalog.FILE:
             return versions(name) is not None   # offered at startup only once it is installed
-        return spec is not None and spec.kind == data_catalog.SQLITE and not absent(name)
+        return spec is not None and spec.kind == data_catalog.SQLITE and (not absent(name) or completes(name))
 
     updates = []
     for name, offer in data_manifest.offers(result.manifest, app_version, known).items():
         current = versions(name)
         if not version_allows(offer.version, current, repair=False):
             continue
-        if current is None and identical(name, offer):
+        here = data_catalog.spec(name).kind == data_catalog.FILE or not absent(name)
+        if current is None and here and identical(name, offer):
             continue
-        updates.append(offer.as_update(data_catalog.spec(name).subdir, current, installed=True))
+        updates.append(offer.as_update(data_catalog.spec(name).subdir, current, installed=here))
     return ManifestCheck('updates' if updates else 'none', updates, manifest=result.manifest,
                          sequence=result.sequence)
 
@@ -659,12 +664,37 @@ def _fetch_verified(item, tmp_path, get, progress, stage, cancelled):
         raise DownloadCancelled()
 
 
+def while_in_use(change: Callable[[], None]) -> None:
+    """Do *change* (replace or remove a file), again for a moment where the file is open: a search that is
+    running can open it once more after it was closed (``release_sidecar_handles``)."""
+    for wait in (0.05, 0.1, 0.2, 0.3):
+        try:
+            return change()
+        except PermissionError:
+            time.sleep(wait)
+    return change()
+
+
+def read_again(name: str) -> None:
+    """The file *name* was replaced or removed. What a running search read of it in between goes too (a small
+    file is read whole, shared/text_corrections.py)."""
+    spec = data_catalog.spec(name)
+    if spec is None or not spec.reset or name in SIDECARS:
+        return
+    import importlib
+    module, _, func = spec.reset.partition(':')
+    try:
+        getattr(importlib.import_module(module), func)()
+    except Exception:
+        logger.exception("Data update: closing %s failed", name)
+
+
 def install_verified(tmp_path: str, target: str) -> None:
     """Replace ``target`` with the verified ``tmp_path`` in one step. On failure the
     installed file is untouched and ``tmp_path`` removed. Every connection to ``target``
     must be closed first (Windows refuses to replace an open file)."""
     try:
-        os.replace(tmp_path, target)
+        while_in_use(lambda: os.replace(tmp_path, target))
     except PermissionError as e:
         _remove(tmp_path)
         raise UpdateError(tr("The installed file is in use. Restart the app and update again."),
@@ -1019,6 +1049,7 @@ class DataUpdateRun(QObject):
                 try:
                     self._release()   # anything reopened since the start lets go first
                     install_verified(detail, self.target(item))
+                    read_again(item.name)
                     item.state = REPLACED
                     self._record(item)
                     if item.name == data_catalog.CORPUS_NAME:

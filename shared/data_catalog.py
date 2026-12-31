@@ -25,6 +25,12 @@ every database the installer used to carry, except visual similarity): the first
 (``desktop/first_run_data.py``) ticks those, and Settings lists them with an "Install ..." button
 when one is missing. Visual similarity and the corpus are one click in the Data Manager.
 
+``ArtifactSpec.follows`` is for a small database that completes another artifact and that the list may
+gain after the app came out (the corrections of the transcriptions follow the search index). The update
+check offers it to a computer that has what it follows and not it (:func:`completes_installed`), and a
+new installation takes it with the recommended databases when the list has it. Until the list has one it
+is nowhere named as missing: nothing opens for it, and its row in the Data Manager is hidden.
+
 The corpus (``Transcriptions.txt``, CC BY) is listed as a download for the local index build: a
 copy beside the program wins over a downloaded one (``shared/config.py``). The dictionaries
 (Blau, Lane, Friedman) and the discovery data are not listed: the desktop does
@@ -103,10 +109,16 @@ class ArtifactSpec:
     bundle_root: str = 'internal'   # where a copy in the program's folder is: 'internal' (the
                                     # bundle, Config.INTERNAL_DIR) or 'base' (beside the program)
     recommended: bool = False       # offered, ticked, to a new installation (desktop/first_run_data.py)
+    follows: str = ''               # the artifact this database completes (see the module docstring)
 
     @property
     def filename(self) -> str:
         return self.name
+
+    @property
+    def with_the_databases(self) -> bool:
+        """Taken together with the recommended ones, under their one tickbox."""
+        return self.recommended or bool(self.follows)
 
 
 SPECS: Tuple[ArtifactSpec, ...] = (
@@ -133,17 +145,22 @@ SPECS: Tuple[ArtifactSpec, ...] = (
                  'Friedberg Genizah Project transcriptions and the scholarly transcriptions search',
                  subdir='fgp_data', version_tables=('fgp_meta', 'meta'),
                  reset='shared.fgp_service:reset_fgp_service', recommended=True),
-    # Recommended (offered to every reader at the start) once the update list offers it: before that
-    # each start would name it as missing.
     ArtifactSpec('readings.db', 'New automatic readings (MiDRASH-Dicta)',
                  'Newer automatic transcriptions, searched and shown beside MiDRASH-v0.8',
                  subdir='readings_data', version_tables=('meta',), check='shared.readings_data:_validate',
-                 reset='shared.new_readings:close_installed'),
-    # As readings.db: recommended once the update list offers it.
+                 reset='shared.new_readings:close_installed', recommended=True),
+    ArtifactSpec('new_pages.db', 'Pages without a MiDRASH-v0.8 text',
+                 'New automatic readings of pages that MiDRASH-v0.8 has no transcription of',
+                 subdir='readings_data', version_tables=('meta',), check='shared.new_pages:_validate',
+                 reset='shared.new_pages:close_installed', follows='readings.db'),
+    ArtifactSpec('text_corrections.db', 'Corrections to the transcriptions',
+                 "Takes out of a page's transcription a text that belongs to another manuscript",
+                 subdir='text_corrections_data', version_tables=('meta',), check='shared.text_corrections:_validate',
+                 reset='shared.text_corrections:reset_text_corrections', follows='main-index'),
     ArtifactSpec('word_positions.db', 'Word places on the images',
                  'On Browse, point at a word to see it on the image, or at the image to find its word',
                  subdir='word_positions_data', check='shared.word_positions_service:_validate',
-                 reset='shared.word_positions_service:reset_word_positions_service'),
+                 reset='shared.word_positions_service:reset_word_positions_service', recommended=True),
     ArtifactSpec('catalog_text.db', 'Catalogue text', 'Catalog mode: search in catalogue descriptions',
                  subdir='catalog_data', check='shared.catalog_text_service:_validate',
                  reset='shared.catalog_text_service:reset_catalog_text_service', recommended=True),
@@ -225,6 +242,16 @@ def missing(name: str, data_dir: Optional[str] = None) -> bool:
         from shared.config import Config
         return not os.path.isfile(getattr(Config, 'FILE_V8', '') or '')
     return True
+
+
+def completes_installed(name: str) -> bool:
+    """Is ``name`` a database that completes an artifact on this computer (``ArtifactSpec.follows``)? The
+    index is looked at on disk: off the UI thread."""
+    s = spec(name)
+    if s is None or not s.follows:
+        return False
+    other = BY_NAME[s.follows]
+    return inspect_artifact(other).present if other.kind in INDEX_KINDS else not missing(other.name)
 
 
 def _resolve(dotted: str) -> Callable:

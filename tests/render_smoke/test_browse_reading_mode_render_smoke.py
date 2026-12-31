@@ -72,12 +72,12 @@ def _switch(user):
 
 
 def _page_ready(user):
-    return 'Show Metadata' in [b.text for b in _buttons(user)]
+    return 'Parallels Search' in [b.text for b in _buttons(user)]
 
 
 def test_the_button_turns_the_mode_on_and_exit_turns_it_off():
     async def driver(user):
-        await _open_browse(user, lambda texts: 'Show Metadata' in texts)
+        await _open_browse(user, lambda texts: 'Parallels Search' in texts)
         await _wait_until(lambda: _chooser_place(user) is not None)
         root = _root(user)
         assert reading.READING_CLASS not in root.classes
@@ -219,7 +219,7 @@ def _is_new(button):
 
 def test_the_button_is_new_until_the_reader_first_turns_the_mode_on():
     async def driver(user):
-        await _open_browse(user, lambda texts: 'Show Metadata' in texts)
+        await _open_browse(user, lambda texts: 'Parallels Search' in texts)
         button = _toggle(user)
         assert _is_new(button) and button.text == 'New! Reading mode'
         assert 'round' not in button.props and 'no-caps' in button.props
@@ -259,7 +259,7 @@ def test_the_promotion_ends_by_itself_after_its_date():
     from unittest.mock import patch
 
     async def driver(user):
-        await _open_browse(user, lambda texts: 'Show Metadata' in texts)
+        await _open_browse(user, lambda texts: 'Parallels Search' in texts)
         assert not _is_new(_toggle(user)) and _toggle(user).text == ''
 
     with patch.object(reading, '_today', return_value=reading.NEW_UNTIL + timedelta(days=1)):

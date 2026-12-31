@@ -81,22 +81,23 @@ def _extract_method(source, method_name):
 # Test 1: Browse combo uses folio labels from crossref
 # ---------------------------------------------------------------------------
 
-def test_browse_combo_folio_label_population(genizah_app_source):
-    """Verify that combo_browse_page population references folio labels."""
-    render_method = _extract_method(genizah_app_source, 'browse_render_page')
-    assert render_method, "browse_render_page method not found"
-
-    # Should reference folio_images for label population
-    assert '_browse_folio_images' in render_method, \
-        "browse_render_page should use _browse_folio_images for combo labels"
-
-    # Should use folio_label from the image data
-    assert 'folio_label' in render_method, \
-        "browse_render_page should reference folio_label"
-
-    # Should have fallback to generic page numbers
-    assert 'range(1, total + 1)' in render_method, \
-        "browse_render_page should have fallback to generic page numbers"
+@pytest.mark.parametrize("names, rows, folio", [
+    (["1r", "1v", "2r"], ["1r", "1v", "2r"], True),
+    (["1r", "", "2r"], ["1r", "", "2r"], False),          # the page on show has no name
+    (["1r", "1v"], ["1", "2", "3"], False),               # another number of images: a name would stand by another page
+    ([], ["1", "2", "3"], False),
+])
+def test_browse_combo_folio_label_population(monkeypatch, names, rows, folio):
+    """The page list's rows are the folios' names where there is one for each page, else the pages' numbers."""
+    from unittest.mock import MagicMock
+    from desktop import browse_toolbar
+    monkeypatch.setattr(browse_toolbar, "fit_page_list", lambda _combo: None)
+    win = MagicMock(_browse_folio_images=[{"folio_label": name} for name in names])
+    browse_toolbar.fill_pages(win, 3, 2)
+    win.combo_browse_page.addItems.assert_called_once_with(rows)
+    win.combo_browse_page.setCurrentIndex.assert_called_once_with(1)
+    win.lbl_browse_folio.setVisible.assert_called_once_with(folio)
+    assert "3" in win.lbl_browse_page_count.setText.call_args[0][0]
 
 
 # ---------------------------------------------------------------------------
@@ -162,14 +163,11 @@ def test_folio_label_in_browse_nav(genizah_app_source):
     assert 'lbl_browse_page_count' in genizah_app_source, \
         "Browse nav should have lbl_browse_page_count label"
 
-    # Check the folio label is updated in browse_render_page
+    # Check browse_render_page fills the bar's page list, which sets the folio label
+    # (tests/test_text_fits_its_room_qt.py reads both on the real bar)
     render_method = _extract_method(genizah_app_source, 'browse_render_page')
-    assert 'lbl_browse_folio' in render_method, \
-        "browse_render_page should update lbl_browse_folio"
-
-    # Check "Folio" text is used
-    assert "Folio" in render_method, \
-        "browse_render_page should display 'Folio' prefix"
+    assert 'browse_toolbar.fill_pages(self, total, curr_idx)' in render_method, \
+        "browse_render_page should fill the page list and the folio label"
 
 
 # ---------------------------------------------------------------------------

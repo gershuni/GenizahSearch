@@ -403,7 +403,7 @@ def _render_catalog_table(teams, running_titles, sizes, fields,
                 _tsvc_tf = TranslationService(thread_safe=True)
                 if _tsvc_tf.fjms_available():
                     _tf_lookup = _tsvc_tf.get_fjms_translations_by_text(
-                        'TextualFrame', [alma_id]
+                        'TextualFrame', [alma_id], 'he2en'
                     )
                     _tf_trans_map = {k: v[0] for k, v in _tf_lookup.get(alma_id, {}).items()}
                 _tsvc_tf.close()
@@ -440,7 +440,7 @@ def _render_catalog_table(teams, running_titles, sizes, fields,
             _tsvc_gt = TranslationService(thread_safe=True)
             if _tsvc_gt.fjms_available():
                 _gt_lookup = _tsvc_gt.get_fjms_translations_by_text(
-                    'Title', [alma_id]
+                    'Title', [alma_id], 'he2en'
                 )
                 _title_trans_map = {k: v[0] for k, v in _gt_lookup.get(alma_id, {}).items()}
             _tsvc_gt.close()

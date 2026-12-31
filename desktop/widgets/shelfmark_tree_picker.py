@@ -59,7 +59,8 @@ from PyQt6.QtWidgets import (
     QAbstractItemView, QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFrame,
     QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit, QListView, QListWidget, QListWidgetItem,
     QPushButton, QScrollArea, QSizePolicy, QStackedWidget, QStyle, QStyledItemDelegate, QStyleOption,
-    QStyleOptionViewItem, QTableWidget, QTableWidgetItem, QTextEdit, QToolButton, QVBoxLayout, QWidget,
+    QStyleOptionViewItem, QTableWidget, QTableWidgetItem, QTextEdit, QToolButton, QToolTip, QVBoxLayout,
+    QWidget,
 )
 
 import genizah_core
@@ -75,15 +76,15 @@ from shared.shelfmark_tree_details import (
     look_width, opening_image, page_image_urls, sized_image_url, thumbnail_url,
 )
 from shared.shelfmark_tree_rows import (
-    COLUMNS, DETAILS_KEY, HEADER_TIPS, SIZE_LABELS, SIZES, STORAGE_KEY, choice_value, details_shown, folds_columns, normal_size, normal_view,
-    read_choice, row_details, shown_columns, wanted,
+    COLUMNS, DETAILS_KEY, HEADER_TIPS, SIZE_LABELS, SIZES, STORAGE_KEY, choice_value, details_shown, every_images, folds_columns, normal_size,
+    normal_view, read_choice, read_every, row_details, shown_columns, wanted,
 )
 from shared.shelfmark_tree_selection import (
     ALL, CHOOSABLE_KINDS, DIRECT, NODE, Chip, Selection, members_function, scope_for,
 )
 from shared.shelfmark_tree_limits import SelectionLimit, chip_name, chosen_text, refusal_message
 from shared.shelfmark_tree_signs import SIGNS, signs_text
-from shared.shelfmark_tree_view import PAGE_SIZE, direct_index, display_name, start_at
+from shared.shelfmark_tree_view import PAGE_SIZE, direct_index, display_name, number_at, start_at
 
 logger = logging.getLogger("genizah." + __name__)
 
@@ -125,6 +126,11 @@ _JOIN_SOURCE_NAMES = {'pgp': 'PGP', 'fjms': 'FJMS', 'community': 'Community'}
 _THUMB_ROLE = Qt.ItemDataRole.UserRole + 2
 #: A thumbnail tile's title (the catalogue's), whose start is drawn under the shelfmark.
 _TITLE_ROLE = Qt.ItemDataRole.UserRole + 3
+#: Every image: which of its manuscript's images a tile shows, from 0 (None: not known yet), and what stands
+#: for it after the shelfmark, ``(label, "2/4")``; ``_MORE_ROLE``: the "+42 more" tile's words.
+_IMAGE_ROLE = Qt.ItemDataRole.UserRole + 4
+_NTH_ROLE = Qt.ItemDataRole.UserRole + 5
+_MORE_ROLE = Qt.ItemDataRole.UserRole + 6
 #: The lines of the title a tile shows.
 TILE_TITLE_LINES = 2
 
@@ -224,6 +230,28 @@ def read_tile_number(sys_id: str, meta_mgr) -> int:
     return _tile_numbers[sys_id]
 
 
+#: Every image: the pictures of the manuscripts' images by their address (``page_image_urls``), each with
+#: the width it was asked for at, kept for the run as ``_thumb_cache`` is.
+PAGE_PICTURES = 300
+_page_pictures: "OrderedDict[str, tuple]" = OrderedDict()
+
+
+def cached_page(url: str) -> tuple:
+    """``(QImage or None, the width it was asked for at)`` of a kept image."""
+    kept = _page_pictures.get(url)
+    if kept is None:
+        return None, 0
+    _page_pictures.move_to_end(url)
+    return kept
+
+
+def keep_page(url: str, image: QImage, width: int) -> None:
+    if cached_page(url)[1] <= width:
+        _page_pictures[url] = (image, width)
+        while len(_page_pictures) > PAGE_PICTURES:
+            _page_pictures.popitem(last=False)
+
+
 def cached_width(sys_id: str) -> int:
     """The width the kept picture of a manuscript was asked for at (0: none kept)."""
     return _thumb_width.get(sys_id, 0) if sys_id in _thumb_cache else 0
@@ -277,9 +305,17 @@ def save_details_choice(shown: bool) -> None:
         logger.warning("Shelf picker: the details choice could not be saved", exc_info=True)
 
 
-def save_view_choice(view: str, size: str) -> None:
+def load_every_choice() -> bool:
+    """Whether the reader's thumbnails show every image (the app's settings), one a manuscript otherwise."""
     try:
-        genizah_core.save_app_config({STORAGE_KEY: choice_value(view, size)})
+        return read_every((genizah_core.load_app_config() or {}).get(STORAGE_KEY))
+    except Exception:  # noqa: BLE001 -- the default
+        return False
+
+
+def save_view_choice(view: str, size: str, every: bool = False) -> None:
+    try:
+        genizah_core.save_app_config({STORAGE_KEY: choice_value(view, size, every)})
     except Exception:  # noqa: BLE001 -- kept for this session only
         logger.warning("Shelf picker: the view could not be saved", exc_info=True)
 
@@ -355,6 +391,25 @@ def own_direction(text: str, rtl: bool) -> str:
         return f"{_LRM}{text}{_LRM}"
     if not rtl and first in ("R", "AL"):
         return f"{_RLM}{text}{_RLM}"
+    return text
+
+
+def place_line(shown: dict, rtl: bool) -> str:
+    """Browse's place on the shelf, as rich text: ``shown``'s crumbs (links, ``node:<id>``), the shelfmark
+    as it stands there, and the position. Each name in its own direction, and every separator held to the
+    line's: in Hebrew, "T-S AS › T-S AS 1-50" would otherwise run together left to right, in reverse
+    order. (Between right-to-left marks "›" is drawn mirrored, pointing on to the volume.)"""
+    mark = _RLM if rtl else _LRM
+    steps = [f'<a href="node:{html.escape(nid, quote=True)}">{html.escape(own_direction(name, rtl))}</a>'
+             for nid, name in shown['crumbs']]
+    number = number_at(shown.get('leaf'))
+    if number:
+        steps.append(html.escape(own_direction(number, rtl)))
+    text = mark + f"{mark} \u203a {mark}".join(steps)      # the first mark: the line's own direction
+    position = shown['position']
+    if position is not None:
+        text += f"{mark} \u00b7 {mark}" + html.escape(tr('{index} of {total}').format(
+            index=f"{position.index:,}", total=f"{position.total:,}"))
     return text
 
 
@@ -722,7 +777,9 @@ class _ThumbPool(QObject):
     width to ask at now (the gallery's size), read as each load starts. ``stop()`` (the dialog
     closing): nothing more is started or delivered, the running loads are asked to stop and none is
     waited for (a network call). Browse by Identification has a pool of its own
-    (``desktop/catalog_list.py``): ``meta()`` is its catalogue."""
+    (``desktop/catalog_list.py``): ``meta()`` is its catalogue. Beside a sys_id, the gallery that shows
+    every image waits for ``('list', sys_id)``, a manuscript's image list, and ``('page', url)``, one of
+    its images (``_fetched``)."""
 
     def __init__(self, on_image: Callable[[str, object, int], None], parent=None,
                  skip: Optional[Callable[[str], bool]] = None, width: Optional[Callable[[], int]] = None,
@@ -766,7 +823,7 @@ class _ThumbPool(QObject):
             if sid in self.running() or (self._skip is not None and self._skip(sid)):
                 continue
             meta, width = self._meta() if self._meta is not None else catalogue, self._width()
-            job = _Job(self._gen, lambda s=sid, m=meta, w=width: (s, _thumbnail_image(s, m, w), w),
+            job = _Job(self._gen, lambda s=sid, m=meta, w=width: (s, _fetched(s, m, w), w),
                        QApplication.instance())
             job.done.connect(self._done)
             job.finished.connect(self._finished)
@@ -1168,7 +1225,8 @@ class _TileDelegate(QStyledItemDelegate):
         painter.save()
         rect = option.rect.adjusted(3, 3, -3, -3)
         palette = option.palette
-        selected = bool(option.state & QStyle.StateFlag.State_Selected)
+        # every tile of the manuscript chosen is framed, whichever of its images was clicked
+        selected = bool(option.state & QStyle.StateFlag.State_Selected) or self.panel.is_current(index.data(_ROW))
         ticked = index.data(Qt.ItemDataRole.CheckStateRole) == Qt.CheckState.Checked
         if ticked:
             painter.fillRect(rect, palette.color(QPalette.ColorRole.AlternateBase))
@@ -1187,7 +1245,11 @@ class _TileDelegate(QStyledItemDelegate):
             painter.drawPixmap(x, y, picture)
         else:
             painter.fillRect(pic, palette.color(QPalette.ColorRole.Button))
-            if picture is False:                   # none to show: a dash, not an endless grey
+            more = index.data(_MORE_ROLE)
+            if more:
+                painter.setPen(palette.color(QPalette.ColorRole.Link))
+                painter.drawText(pic, int(Qt.AlignmentFlag.AlignCenter), more)
+            elif picture is False:                   # none to show: a dash, not an endless grey
                 painter.setPen(palette.color(QPalette.ColorRole.PlaceholderText))
                 painter.drawText(pic, int(Qt.AlignmentFlag.AlignCenter), '—')
         check = index.data(Qt.ItemDataRole.CheckStateRole)
@@ -1208,8 +1270,16 @@ class _TileDelegate(QStyledItemDelegate):
         text_rect = (caption.adjusted(room, 0, 0, 0) if option.direction == Qt.LayoutDirection.RightToLeft
                      else caption.adjusted(0, 0, -room, 0))
         painter.setPen(palette.color(QPalette.ColorRole.Text))
-        text = QFontMetrics(option.font).elidedText(index.data(Qt.ItemDataRole.DisplayRole) or '',
-                                                    Qt.TextElideMode.ElideRight, text_rect.width())
+        metrics = QFontMetrics(option.font)
+        nth = index.data(_NTH_ROLE)
+        if nth:                                    # the shelfmark is cut before its image's number is
+            label, number = nth[0], f" · {nth[1]}"
+            text = own_direction(metrics.elidedText(label, Qt.TextElideMode.ElideRight, text_rect.width()
+                                                    - metrics.horizontalAdvance(number)) + number,
+                                 option.direction == Qt.LayoutDirection.RightToLeft)
+        else:
+            text = metrics.elidedText(index.data(Qt.ItemDataRole.DisplayRole) or '',
+                                      Qt.TextElideMode.ElideRight, text_rect.width())
         painter.drawText(text_rect, int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeading), text)
         if marks:
             sign = QStyleOptionViewItem(option)
@@ -1520,10 +1590,25 @@ class _LeafPanel(QWidget):
         self.table_rows: dict = {}                 # sys_id -> the table's rows
         self.tiles: dict = {}                      # sys_id -> tiles
         self.view, self.size = load_view_choice()
+        self.every = load_every_choice()           # the thumbnails show each manuscript's every image
+        self.pictures: dict = {}                   # an image's address -> its tiles (every image)
+        self._gallery_gen = 0
+        self._guesses: dict = {}                   # sys_id -> the text index's pages: places until its list comes
+        self._opened: set = set()                  # sys_ids whose "+42 more" was clicked: every image is a tile
+        self.opened_at = 0.0                       # when the last was (time.monotonic)
+        self._guess_loads = _Loads(self._guessed, self)
         self._anchor: Optional[str] = None         # a view switch: the shelfmark to bring to the top
         # the place a view was entered with, kept until the reader scrolls it (``_moved``)
         self._entered: Optional[str] = None
         self._moved = False
+        # what ``scroll_to`` went for, the scroll value and the room it left: gone for again when the view
+        # gets another room and nothing has scrolled it since (``_room_changed``)
+        self._aim: Optional[tuple] = None
+        self._aimed: tuple = (0, None)
+        self._aim_timer = QTimer(self)
+        self._aim_timer.setSingleShot(True)
+        self._aim_timer.setInterval(0)
+        self._aim_timer.timeout.connect(self._go_again)
         self._need = LEAF_MIN_WIDTH
         self._row_height = self.fontMetrics().height() + 12
         layout = QVBoxLayout(self)
@@ -1560,6 +1645,14 @@ class _LeafPanel(QWidget):
         self.size_box.setAccessibleName(tr('Thumbnail size'))
         self.size_box.activated.connect(lambda i: self.set_size(self.size_box.itemData(i)))
         head.addWidget(self.size_box)
+        self.images_box = QComboBox(self)
+        self.images_box.addItem(tr('One image'), False)
+        self.images_box.addItem(tr('All images'), True)
+        self.images_box.setObjectName('shelfThumbImages')
+        self.images_box.setToolTip(tr('One image of each manuscript, or all of its images'))
+        self.images_box.setAccessibleName(tr('One image of each manuscript, or all of its images'))
+        self.images_box.activated.connect(lambda i: self.set_every(self.images_box.itemData(i)))
+        head.addWidget(self.images_box)
         head.addStretch(1)
         self.filter = _FilterBox(dialog._filter_typed, dialog._filter_load, self)
         self.filter.escape_to = lambda: self.active()
@@ -1608,6 +1701,7 @@ class _LeafPanel(QWidget):
         self.gallery.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.gallery.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.gallery.setItemDelegate(_TileDelegate(self))
+        self.gallery.currentItemChanged.connect(lambda *_a: self.gallery.viewport().update())
         self.stack = QStackedWidget(self)
         for widget in (self.grid, self.table, self.gallery):
             self.stack.addWidget(widget)
@@ -1622,7 +1716,7 @@ class _LeafPanel(QWidget):
         self._thumb_timer.timeout.connect(self.queue_visible)
         self.gallery.verticalScrollBar().valueChanged.connect(lambda _v: self._thumb_timer.start())
         for widget in (self.grid, self.table, self.gallery):     # the reader's own scrolling (not ours)
-            widget.verticalScrollBar().actionTriggered.connect(lambda _a: setattr(self, '_moved', True))
+            widget.verticalScrollBar().actionTriggered.connect(self._reader_scrolls)
         self.more = QPushButton()
         self.more.setAutoDefault(False)
         self.more.clicked.connect(lambda: dialog._show_more(self.key, PAGE_SIZE))
@@ -1641,6 +1735,8 @@ class _LeafPanel(QWidget):
             button.setChecked(key == self.view)
         self.size_box.setCurrentIndex(SIZES.index(self.size))
         self.size_box.setVisible(self.view == 'gallery')
+        self.images_box.setCurrentIndex(1 if self.every else 0)
+        self.images_box.setVisible(self.view == 'gallery')
         self.stack.setCurrentIndex(self.VIEW_INDEX[self.view])
 
     def set_view(self, view: str) -> None:
@@ -1650,14 +1746,18 @@ class _LeafPanel(QWidget):
         if view == self.view:
             self._show_view_parts()
             return
-        # the reader's place in the view being left: the one it was entered with while the reader has not
-        # scrolled it (a table showing all its rows has its first at the top), else what is at its top
-        if self._entered is not None and not self._moved:
+        # the reader's place in the view being left: the shelfmark chosen, when it is in sight; else the one
+        # it was entered with while the reader has not scrolled it (a table showing all its rows has its
+        # first at the top), else what is at its top
+        chosen = self.dialog._chosen_leaf
+        if chosen is not None and self._in_sight(chosen.id):
+            place = chosen.id
+        elif self._entered is not None and not self._moved:
             place = self._entered
         else:
             place = getattr(self.top_leaf(), 'id', None)
         self.view = view
-        save_view_choice(self.view, self.size)
+        save_view_choice(self.view, self.size, self.every)
         # its pixel offset means nothing in another view: the next drawing brings that shelfmark to the top
         self.dialog._scroll.pop(self.key, None)
         self._anchor = self._entered = place
@@ -1673,7 +1773,20 @@ class _LeafPanel(QWidget):
         if size == self.size:
             return
         self.size = size
-        save_view_choice(self.view, self.size)
+        self._drawn_anew()
+
+    def set_every(self, every: bool) -> None:
+        """One image a manuscript, or all of them: kept in the app's settings."""
+        if bool(every) == self.every:
+            return
+        self.every = bool(every)
+        self.images_box.setCurrentIndex(1 if self.every else 0)
+        self._drawn_anew()
+
+    def _drawn_anew(self) -> None:
+        """The thumbnails' size or images changed: kept, and the tiles drawn again at the reader's place."""
+        save_view_choice(self.view, self.size, self.every)
+        self._aim = None
         if self.leaves is not None and self.view == 'gallery':
             top = self.top_tile()                        # the reader's place, kept across the new sizes
             self.fill(self.leaves)
@@ -1700,6 +1813,15 @@ class _LeafPanel(QWidget):
             if view.visualItemRect(item).intersects(sight):
                 return item.data(_ROW)
         return None
+
+    def _in_sight(self, leaf_id: str) -> bool:
+        """Whether a row or tile of this shelfmark is in sight in the view shown."""
+        view = self.active()
+        sight = view.viewport().rect()
+        items = ((view.item(r, 0) for r in range(view.rowCount())) if isinstance(view, QTableWidget)
+                 else (view.item(i) for i in range(view.count())))
+        return any(view.visualItemRect(item).intersects(sight) for item in items
+                   if item is not None and getattr(item.data(_ROW), 'id', None) == leaf_id)
 
     def _bring_to_top(self, leaf_id: str) -> bool:
         view = self.active()
@@ -1751,6 +1873,8 @@ class _LeafPanel(QWidget):
 
     def eventFilter(self, obj, event):
         if event.type() == QEvent.Type.Resize:
+            if obj is self.active().viewport():
+                self._room_changed()
             if obj is self.grid.viewport():
                 self.fit()
             elif obj is self.gallery.viewport():
@@ -1803,7 +1927,7 @@ class _LeafPanel(QWidget):
         self.dialog._thumb_pool.want([])
         self.title.setText(self.title_text(leaves))
         self.chosen = None
-        self.items_by_sid, self.table_rows, self.tiles = {}, {}, {}
+        self.items_by_sid, self.table_rows, self.tiles, self.pictures = {}, {}, {}, {}
         multi = self.dialog.multi
         known = self.dialog._paint_state if multi else None    # the last answer, until the next one
         for view in self.views():
@@ -2054,6 +2178,8 @@ class _LeafPanel(QWidget):
         rtl = self.isRightToLeft()
         highlight = self.dialog._highlight
         gallery = self.gallery
+        self._gallery_gen += 1
+        self.pictures = {}
         gallery.setUpdatesEnabled(False)
         gallery.clear()
         tile = self.tile_size()
@@ -2078,11 +2204,152 @@ class _LeafPanel(QWidget):
                 self.chosen = item
             gallery.addItem(item)
             self.tiles.setdefault(leaf.sys_id, []).append(item)
+            if self.every:
+                self._draw_images(item, row)
+        if self.every and page_count_of is not None:
+            counted, sids = page_count_of, [row['leaf'].sys_id for row in leaves['rows']]
+            sids = [s for s in sids if s not in self._guesses]
+            if sids:
+                self._guess_loads.request(self._gallery_gen, lambda: {s: int(counted(s) or 0) for s in sids})
         if self.chosen is not None:
             gallery.setCurrentItem(self.chosen)
         gallery.setUpdatesEnabled(True)
 
+    # -- every image ------------------------------------------------------------------------
+
+    def is_current(self, leaf) -> bool:
+        """Whether ``leaf``'s are the tiles of the shelfmark chosen (every image: more than one)."""
+        if not self.every or leaf is None:
+            return False
+        now = self.gallery.currentItem()
+        return now is not None and now.isSelected() and getattr(now.data(_ROW), 'id', None) == leaf.id
+
+    def _draw_images(self, first, row: dict) -> None:
+        """The tiles of a manuscript after its ``first``: its images once its list is known
+        (``every_images``: the first eight, then "+42 more"), until then grey places for as many as the text
+        index has pages, so what is under them hardly moves when the images come."""
+        gallery, leaf = self.gallery, row['leaf']
+        sid, at = leaf.sys_id, gallery.row(first) + 1
+        while at < gallery.count() and gallery.item(at).data(_ROW) is leaf:   # the places drawn before
+            if gallery.item(at) is gallery.currentItem():
+                gallery.setCurrentItem(first)
+            old = gallery.takeItem(at)
+            for items in (self.tiles.get(sid, []), self.items_by_sid.get(sid, []), *self.pictures.values()):
+                if any(item is old for item in items):
+                    items[:] = [item for item in items if item is not old]
+        found = self.dialog.image_list(sid)
+        pages = found[0] if found is not None else []
+        shown, left = every_images(len(pages) if found is not None else self._guesses.get(sid, 1),
+                                   bool(pages) and sid in self._opened)
+        if pages:
+            first.setData(_IMAGE_ROLE, shown[0])
+            if len(pages) > 1:
+                first.setData(_NTH_ROLE, (row['label'], f"{shown[0] + 1}/{len(pages)}"))
+            if image_index(pages, found[1]) != shown[0]:
+                # the catalogue's thumbnail, or a microfilm's middle image: the tile takes the one it is numbered
+                self.pictures.setdefault(pages[shown[0]], []).append(first)
+                self._put_page(first, pages[shown[0]])
+        more = bool(pages) and left > 0
+        for k, n in enumerate(shown[1:] + ([len(shown)] if more else [])):        # the last: the first not shown
+            item = QListWidgetItem(first.text())
+            item.setData(_ROW, leaf)
+            item.setSizeHint(self.tile_size())
+            item.setFlags(_BOX_FLAGS)
+            last = more and k == len(shown) - 1
+            if last:
+                item.setData(_MORE_ROLE, tr('+{n} more').format(n=f"{left:,}"))
+                item.setToolTip(f"{first.text()}\n{tr('See the other images')}")
+            elif pages:
+                item.setData(_NTH_ROLE, (row['label'], f"{n + 1}/{len(pages)}"))
+                item.setToolTip(f"{first.text()}\n{tr('Image {n} of {total}').format(n=n + 1, total=len(pages))}")
+            if pages:
+                item.setData(_IMAGE_ROLE, n)
+            if not last and first.data(Qt.ItemDataRole.CheckStateRole) is not None:
+                item.setCheckState(first.checkState())
+                self.items_by_sid.setdefault(sid, []).append(item)
+            if pages and not last:
+                self.pictures.setdefault(pages[n], []).append(item)
+                self._put_page(item, pages[n])
+            gallery.insertItem(at + k, item)
+
+    def show_rest(self, item):
+        """"+42 more" (``item``) clicked: the rest of the manuscript's images, in place among the thumbnails;
+        they stay while this picker is open. Returns the tile now where the reader clicked, or None."""
+        leaf, n = item.data(_ROW), item.data(_IMAGE_ROLE)
+        self._opened.add(leaf.sys_id)
+        self.opened_at = time.monotonic()
+        self.draw_images([leaf.sys_id])
+        tiles = (self.gallery.item(i) for i in range(self.gallery.count()))
+        return next((t for t in tiles if t.data(_ROW) is leaf and t.data(_IMAGE_ROLE) == n), None)
+
+    def draw_images(self, sids) -> None:
+        """These manuscripts' tiles drawn again (their lists or counts came), the tile at the top staying there."""
+        if self.view != 'gallery' or not self.every or self.leaves is None:
+            return
+        gallery, bar = self.gallery, self.gallery.verticalScrollBar()
+        aimed = bar.value() == self._aimed[0]
+        sight = gallery.viewport().rect()
+        top = next((gallery.item(i) for i in range(gallery.count())
+                    if gallery.visualItemRect(gallery.item(i)).intersects(sight)), None)
+        while top is not None and gallery.row(top) > 0 and top.data(_ROW) is gallery.item(gallery.row(top) - 1).data(_ROW):
+            top = gallery.item(gallery.row(top) - 1)     # its manuscript's own tile: never replaced
+        was = gallery.visualItemRect(top).top() if top is not None else 0
+        rows = {row['leaf'].id: row for row in self.leaves['rows']}
+        gallery.setUpdatesEnabled(False)
+        for sid in sids:
+            for first in [t for t in self.tiles.get(sid, ())]:
+                self._draw_images(first, rows[first.data(_ROW).id])
+        gallery.doItemsLayout()
+        if top is not None and bar.value() > 0:
+            bar.setValue(bar.value() + gallery.visualItemRect(top).top() - was)
+        if aimed:                                    # still where ``scroll_to`` left it
+            self._aimed = (bar.value(), self._aimed[1])
+        gallery.setUpdatesEnabled(True)
+        self._thumb_timer.start()
+
+    def _guessed(self, gen: int, out) -> None:
+        if not isinstance(out, dict):
+            return
+        self._guesses.update(out)
+        if gen == self._gallery_gen:
+            self.draw_images([s for s, n in out.items() if n > 1 and self.dialog.image_list(s) is None])
+
+    def _put_page(self, item, url: str) -> None:
+        """An image's picture on its tile: when it is here; a dash when it has none or did not come."""
+        image, _width = cached_page(url)
+        if image is None:
+            key = ('page', url)
+            item.setData(_THUMB_ROLE, False if key in self.dialog._no_picture or key in self.dialog._thumb_tries
+                         else None)
+            return
+        width, height = self.picture_size()
+        item.setData(_THUMB_ROLE, QPixmap.fromImage(image).scaled(
+            width, height, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+
+    def show_page(self, url: str) -> None:
+        for item in self.pictures.get(url, ()):
+            self._put_page(item, url)
+
+    def _wanted_of(self, item, sid: str) -> list:
+        """What a tile in sight still waits for: its picture, and its manuscript's image list (a grey place
+        asks for the list too: a reader can stop below the manuscript's own tile)."""
+        found = self.dialog.image_list(sid) if self.every else None
+        n = item.data(_IMAGE_ROLE)
+        own = self.tiles.get(sid, ())
+        if any(item is t for t in own):
+            if found is not None and n is not None and any(item is t for t in self.pictures.get(found[0][n], ())):
+                return [('page', found[0][n])]
+            return [sid] + ([('list', sid)] if self.every and sid not in self.dialog._image_lists else [])
+        if found is None:
+            return [('list', sid)] if self.every else []
+        if n is None or item.data(_MORE_ROLE):
+            return []
+        return [('page', found[0][n])]
+
     def _put_picture(self, item, sid: str) -> None:
+        found, n = self.dialog.image_list(sid) if self.every else None, item.data(_IMAGE_ROLE)
+        if found is not None and n is not None and any(item is t for t in self.pictures.get(found[0][n], ())):
+            return                                 # it shows its own numbered image (_draw_images)
         known, image = self.dialog.known_thumb(sid)
         if not known:                              # on its way; one that did not come: the dash, till it does
             item.setData(_THUMB_ROLE, False if sid in self.dialog._thumb_tries else None)
@@ -2104,9 +2371,8 @@ class _LeafPanel(QWidget):
         for i in range(self.gallery.count()):
             item = self.gallery.item(i)
             leaf = item.data(_ROW)
-            if (leaf is not None and self.gallery.visualItemRect(item).intersects(sight)
-                    and not self.dialog.thumb_sharp(leaf.sys_id)):
-                want.append(leaf.sys_id)
+            if leaf is not None and self.gallery.visualItemRect(item).intersects(sight):
+                want += [key for key in self._wanted_of(item, leaf.sys_id) if not self.dialog.thumb_sharp(key)]
         self.dialog._thumb_pool.want(want)
 
     def show_picture(self, sid: str) -> None:
@@ -2121,10 +2387,12 @@ class _LeafPanel(QWidget):
                 self._fill_row(r, row, self.dialog._row_details.get(row['leaf'].sys_id))
             return
         view = self.active()
-        for i, row in enumerate(rows[:view.count()]):
-            marks = _signs_of(row['leaf'].sys_id)
-            if marks:
-                item = view.item(i)
+        by_id = {}
+        for i in range(view.count()):              # its own tile first (every image: more than one)
+            by_id.setdefault(view.item(i).data(_ROW).id, view.item(i))
+        for row in rows:
+            marks, item = _signs_of(row['leaf'].sys_id), by_id.get(row['leaf'].id)
+            if marks and item is not None:
                 item.setData(_SIGNS_ROLE, marks)
                 item.setToolTip(_with_signs(leaf_tooltip(row) or row['label'], marks))
 
@@ -2142,6 +2410,11 @@ class _LeafPanel(QWidget):
                     return
             return
         view = self.active()
+        now = view.currentItem()
+        if now is not None and getattr(now.data(_ROW), 'id', None) == leaf.id:
+            view.setCurrentItem(now)               # one of its tiles is chosen: that one stays
+            now.setSelected(True)
+            return
         for i in range(view.count()):
             item = view.item(i)
             if getattr(item.data(_ROW), 'id', None) == leaf.id:
@@ -2195,11 +2468,38 @@ class _LeafPanel(QWidget):
         if self.grid.gridSize() != size:
             self.grid.setGridSize(size)
 
+    def _reader_scrolls(self, _action) -> None:
+        self._moved, self._aim = True, None
+
+    def _room_changed(self) -> None:
+        """The view got another size: the columns beside it went (a switch to the thumbnails), or the dialog
+        is shown. ``scroll_to`` ran in the room before, so the tiles are laid out anew under its scroll and
+        the shelfmark it went for is elsewhere: gone for again once Qt has laid them out. Without the scroll
+        bar's room, which comes and goes with the layout itself."""
+        view = self.active()
+        if self._aim is None or view.maximumViewportSize() == self._aimed[1]:
+            return
+        if self._aim_timer.isActive() or view.verticalScrollBar().value() == self._aimed[0]:
+            self._aim_timer.start()
+
+    def _go_again(self) -> None:
+        # Qt's new layout only takes the scroll back to what it holds: further on, it was scrolled meanwhile
+        if self._aim is not None and self.active().verticalScrollBar().value() <= self._aimed[0]:
+            self._go_for()
+
     def scroll_to(self, saved: Optional[int]) -> None:
-        anchor, self._anchor = self._anchor, None
+        self._aim, self._anchor = (self._anchor, saved), None
+        self._go_for()
+
+    def _go_for(self) -> None:
+        self._put_in_sight(*self._aim)
+        view = self.active()
+        self._aimed = (view.verticalScrollBar().value(), view.maximumViewportSize())
+        if self.view == 'gallery':
+            self._thumb_timer.start()
+
+    def _put_in_sight(self, anchor: Optional[str], saved: Optional[int]) -> None:
         if anchor is not None and self._bring_to_top(anchor):   # a view switch keeps the reader's place
-            if self.view == 'gallery':
-                self._thumb_timer.start()
             return
         view = self.active()
         if isinstance(view, QListWidget):
@@ -2215,8 +2515,6 @@ class _LeafPanel(QWidget):
                 view.scrollToItem(self.chosen, QAbstractItemView.ScrollHint.PositionAtCenter)
         else:
             view.scrollToTop()
-        if self.view == 'gallery':
-            self._thumb_timer.start()
 
 
 def _box_off(item: QTableWidgetItem, off: bool, tip: str, limit_tip: str) -> None:
@@ -2237,6 +2535,19 @@ def _thumbnail_image(sys_id: str, meta_mgr, width: int = THUMB_WIDTH):
     its address not found). Asks NLI's image server through its circuit breaker, as the Join Workbench's
     thumbnails do (``desktop/join_workbench.py``)."""
     image, settled = _load_image(_tile_url(sys_id, meta_mgr, width))
+    return image if settled else NOT_COME
+
+
+def _fetched(key, meta_mgr, width: int):
+    """What a ``_ThumbPool`` key stands for (its docstring), on the worker: a picture as ``_thumbnail_image``
+    answers it, or ``_image_list``'s answer (``NOT_COME``: no list this time)."""
+    if not isinstance(key, tuple):
+        return _thumbnail_image(key, meta_mgr, width)
+    kind, what = key
+    if kind == 'list':
+        found = _image_list(what, meta_mgr)
+        return found if found[0] else NOT_COME
+    image, settled = _load_image(sized_image_url(what, width))
     return image if settled else NOT_COME
 
 
@@ -2359,7 +2670,9 @@ class _DetailsPane(QFrame):
     that ticks it as the lists do, its shelfmark a link that goes to it in the columns, the sources
     small); and its links. The local part is read off the UI thread (``item_details``) and drawn
     first; then the community's joins and comments (fields and joins drawn again) and the image, each
-    off the UI thread too; a newer click wins. All of it scrolls: nothing is cut when it is long."""
+    off the UI thread too; a newer click wins. All of it but the shelfmark scrolls: nothing is cut when it
+    is long. The shelfmark stands over the rest between the arrows to its neighbours (``step_leaf``), which
+    stay in place from one shelfmark to the next."""
 
     WIDTH = 300
     IMAGE_HEIGHT = 220
@@ -2375,6 +2688,10 @@ class _DetailsPane(QFrame):
         self._gen = 0
         self.leaf_id: Optional[str] = None
         self.leaf = None                           # the shelfmark shown (a ShelfLeaf)
+        self.want: Optional[tuple] = None          # (placement id, image) of the tile clicked (every image)
+        self._clicked_at: Optional[int] = None     # ... for the shelfmark shown
+        self._chosen_page: Optional[int] = None         # the image the reader chose: that tile, or by the arrows
+        self._own_text: Optional[tuple] = None     # (image, its text box) once an image's own text is read
         self.pending = None                        # clicked while the reader hides the pane: shown later
         self.pages: list = []                      # the image addresses of the manuscript shown (its pages)
         self._thumb_page: Optional[int] = 0        # which of the pages the thumbnail on show is (None: none)
@@ -2387,14 +2704,30 @@ class _DetailsPane(QFrame):
         self.join_links: dict = {}                 # sys_id -> a join partner's link
         self._places: dict = {}                    # sys_id -> its first place's ShelfLeaf, or None
         self._text_loads = _Loads(self._text_done, self)
+        self._image_text_loads = _Loads(self._image_text_done, self)        # one image's text, the newest's
         self._community_loads = _Loads(self._community_done, self)
         self._pages_loads = _Loads(self._pages_done, self)        # the image list (a manifest)
         self._sharp_loads = _Loads(self._sharp_done, self)        # a zoomed picture's sharper copy
         self._sharp: "OrderedDict[tuple, QImage]" = OrderedDict()
         self._sharp_asked: set = set()
         self._page_loads = _Loads(self._page_done, self)          # one page's image at a time
+        self._step_loads = _Loads(self._step_done, self)          # past the list's ends: the shelf's order
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        self.head = QWidget(self)
+        self.leaf_prev = QToolButton(self.head)
+        self.leaf_next = QToolButton(self.head)
+        for button, step, tip, name in ((self.leaf_prev, -1, 'Previous shelfmark', 'shelfLeafPrev'),
+                                        (self.leaf_next, 1, 'Next shelfmark', 'shelfLeafNext')):
+            button.setLayoutDirection(Qt.LayoutDirection.LeftToRight)      # as the images' arrows, below
+            button.setAutoRaise(True)
+            button.setToolTip(tr(tip))
+            button.setAccessibleName(tr(tip))
+            button.setObjectName(name)
+            button.clicked.connect(lambda _c=False, d=step: self.step_leaf(d))
+        self.head.setVisible(False)
+        outer.addWidget(self.head)
         self.scroll = QScrollArea(self)
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -2477,14 +2810,20 @@ class _DetailsPane(QFrame):
         bar.addWidget(self.zoom_in)
         bar.addWidget(self.look_button)
         self.image_bar.setVisible(False)
-        self.shelfmark = QLabel(body)
+        self.shelfmark = QLabel(self.head)
         bold = self.shelfmark.font()
         bold.setBold(True)
         bold.setPointSizeF(bold.pointSizeF() * 1.1)
         self.shelfmark.setFont(bold)
         self.shelfmark.setWordWrap(True)
         self.shelfmark.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.shelfmark.setVisible(False)
+        self.shelfmark.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        named = QHBoxLayout(self.head)
+        named.setContentsMargins(6, 8, 6, 0)
+        named.setSpacing(4)
+        named.addWidget(self.leaf_prev)
+        named.addWidget(self.shelfmark, 1)
+        named.addWidget(self.leaf_next)
         self.fields = {name: self._rich_label(body) for name in ('others', 'title')}
         # the text as stored, read-only, scrolling: about eleven lines high
         self.textbox = QTextEdit(body)
@@ -2525,7 +2864,7 @@ class _DetailsPane(QFrame):
         self.joins_box.setVisible(False)
         self.links = self._rich_label(body)
         self.links.setOpenExternalLinks(True)
-        for widget in (self.empty, self.image, self.image_bar, self.shelfmark, self.fields['others'], self.fields['title'],
+        for widget in (self.empty, self.image, self.image_bar, self.fields['others'], self.fields['title'],
                        self.textbox, self.lines_box, self.joins_head, self.joins_box, self.links):
             layout.addWidget(widget)
         layout.addStretch(1)
@@ -2551,6 +2890,9 @@ class _DetailsPane(QFrame):
             self.pending = leaf
             return
         self.pending = None
+        want, self.want = self.want, None
+        self._clicked_at = want[1] if want is not None and want[0] == leaf.id else None
+        self._chosen_page, self._own_text = self._clicked_at, None
         self._gen += 1
         gen = self._gen
         self.leaf_id = leaf.id
@@ -2565,7 +2907,11 @@ class _DetailsPane(QFrame):
         if known and image is not None:            # fetched already (the gallery, an earlier click): at once
             self._show_image(image)
         self.shelfmark.setText(own_direction(leaf.label or leaf.shelfmark or leaf.sys_id, self.isRightToLeft()))
-        self.shelfmark.setVisible(True)
+        rtl = self.isRightToLeft()                 # known by now, not yet when the pane is made
+        right, left = Qt.ArrowType.RightArrow, Qt.ArrowType.LeftArrow
+        self.leaf_prev.setArrowType(right if rtl else left)
+        self.leaf_next.setArrowType(left if rtl else right)
+        self.head.setVisible(True)
         for label in (*self.fields.values(), self.links, self.joins_title):
             label.setVisible(False)
         self.textbox.clear()
@@ -2581,19 +2927,25 @@ class _DetailsPane(QFrame):
         best = best_texts
         self._text_loads.request(gen, lambda: item_details(service, leaf, lang, meta_mgr=meta, page_count=pages_of,
                                                            page_texts=texts_of, best=best))
+        if self._chosen_page is not None:
+            self._ask_text(self._chosen_page)
+        found = self.dialog.image_list(leaf.sys_id) if self._clicked_at is not None else None
+        if found is not None:                      # one of its images was clicked, its list known: at once
+            self._pages_done(gen, found)
 
     def clear(self) -> None:
         """No shelfmark: the hint again, as at the opening. What is still being read for the one that
         was shown is not drawn (a newer generation)."""
         self._gen += 1
         self.leaf_id, self.leaf, self.text = None, None, None
+        self._chosen_page, self._own_text = None, None
         self.pending = None
         self.image.clear()
         self.image.setVisible(False)
         self.image_bar.setVisible(False)
         self._no_pages()
         self.shelfmark.clear()
-        self.shelfmark.setVisible(False)
+        self.head.setVisible(False)
         for label in (*self.fields.values(), self.links, self.joins_title):
             label.setVisible(False)
         self.textbox.clear()
@@ -2616,7 +2968,7 @@ class _DetailsPane(QFrame):
             self._put('others', [(tr('Other shelfmarks'), ', '.join(out['others']))])
         if out.get('title'):
             self._put('title', [(tr('Title'), out['title'])])
-        self._draw_text(out.get('text') or [])
+        self._fill_text()
         self._draw_lines()
         self._draw_joins()
         links = [link for link in out.get('links') or () if link.get('url')]
@@ -2633,13 +2985,40 @@ class _DetailsPane(QFrame):
         # answer comes back through the dialog (_thumb_done -> show_known_image)
         if meta is not None and sid and not self.dialog.known_thumb(sid)[0]:
             self.dialog._thumb_pool.fetch(sid)
-        if meta is not None and sid:
+        if meta is not None and sid and not self.pages:
             self._pages_loads.request(gen, lambda: _image_list(sid, meta))
 
     def _put(self, name: str, pairs: list) -> None:
         label = self.fields[name]
         label.setText(_field_html(pairs, self.isRightToLeft()))
         label.setVisible(True)
+
+    def chosen_image(self, leaf) -> Optional[int]:
+        """The image of the shelfmark the reader chose (from 1): its tile clicked, or this pane's arrows;
+        None when they chose none (a microfilm's middle image is only where the pane opens)."""
+        if self.want is not None and self.want[0] == leaf.id:      # clicked while the pane is hidden
+            return self.want[1] + 1
+        return self._chosen_page + 1 if self.leaf_id == leaf.id and self._chosen_page is not None else None
+
+    def _ask_text(self, image: int) -> None:
+        """The text of one image (from 0), read off the UI thread; the newest asked for wins."""
+        best, sid, lang = best_texts, self.leaf.sys_id, self.dialog._lang
+        if best is not None:
+            self._image_text_loads.request(self._gen, lambda: (image, best.of_image(sid, image + 1, lang)))
+
+    def _image_text_done(self, gen: int, out) -> None:
+        if gen == self._gen and isinstance(out, tuple) and out[1] is not None:
+            self._own_text = out
+            self._fill_text()
+
+    def _fill_text(self) -> None:
+        """The text box: the text of the image on show; where the pane opens by itself and that image has
+        none, the first page that has one."""
+        image, own = self._own_text or (None, None)
+        if image is not None and image == self.page and (own or self._chosen_page is not None):
+            self._draw_text(own or [{'page': image + 1, 'text': tr('No text for this page')}])
+        elif self._chosen_page is None and self.text is not None:
+            self._draw_text(self.text.get('text') or [])
 
     def _draw_text(self, pages: list) -> None:
         """Each page's text as stored (no line folded or cut), under a small "Page N" and whose text it
@@ -2883,9 +3262,17 @@ class _DetailsPane(QFrame):
         self.pages = pages
         at = image_index(pages, thumb)
         self._thumb_page = at
+        start = start if self._clicked_at is None else self._clicked_at         # the image clicked (every image)
         self.page = start if 0 <= start < len(pages) else 0     # a microfilm: its middle (opening_image)
         self._draw_nav()
-        if at != self.page:
+        if self._chosen_page is None and self.page:
+            self._ask_text(self.page)
+        else:
+            self._fill_text()                      # its text may have come before the list
+        here = self._page_image(self.page) if at != self.page else None
+        if here is not None:
+            self._show_image(here)
+        elif at != self.page:
             self._ask_page(self.page)              # shown when it comes, in the thumbnail's place
         self._prefetch(self.page + 1)
 
@@ -2905,6 +3292,31 @@ class _DetailsPane(QFrame):
         self.page_label.setText(tr('Image {n} of {total}').format(n=self.page + 1, total=total))
         self.page_nav.setVisible(total > 1)
 
+    def step_leaf(self, step: int) -> None:
+        """The arrows beside the shelfmark: the list's previous / next one; past its ends (or for one
+        outside it) the shelf's previous / next manuscript, the picker going to its group."""
+        leaf, service = self.leaf, self.dialog._service
+        if leaf is None:
+            return
+        rows = self.dialog.listed_leaves()
+        at = next((i for i, lf in enumerate(rows) if lf.id == leaf.id), -1)
+        if at >= 0 and 0 <= at + step < len(rows):
+            self.dialog.step_to(rows[at + step])
+        else:
+            self._step_loads.request(self._gen, lambda: (step, service.neighbours(leaf.id)))
+
+    def _step_done(self, gen: int, out) -> None:
+        if gen != self._gen or not isinstance(out, tuple):
+            return                                 # another shelfmark was chosen meanwhile
+        step, pair = out
+        target = pair[1 if step > 0 else 0]
+        if target is not None:
+            self.dialog.step_to(target)
+        else:
+            button = self.leaf_next if step > 0 else self.leaf_prev
+            QToolTip.showText(button.mapToGlobal(button.rect().bottomLeft()),
+                              tr('At the end of the shelf') if step > 0 else tr('At the start of the shelf'), button)
+
     def step_page(self, step: int) -> None:
         """Previous / next image of the manuscript shown: at once when fetched already, else when it
         comes (the newest step wins); the one after it is fetched meanwhile."""
@@ -2913,7 +3325,8 @@ class _DetailsPane(QFrame):
         page = max(0, min(len(self.pages) - 1, self.page + step))
         if page == self.page:
             return
-        self.page = page
+        self.page = self._chosen_page = page
+        self._ask_text(page)
         self._draw_nav()
         image = self._page_image(page)
         if image is not None:
@@ -2930,6 +3343,8 @@ class _DetailsPane(QFrame):
         image = self._page_images.get(self.pages[page]) if 0 <= page < len(self.pages) else None
         if image is not None:
             self._page_images.move_to_end(self.pages[page])
+        elif 0 <= page < len(self.pages):
+            image = cached_page(self.pages[page])[0]                 # a tile's (every image)
         return image
 
     def _prefetch(self, page: int) -> None:
@@ -2980,6 +3395,8 @@ class _DetailsPane(QFrame):
         # tree must not be read after its dialog has gone); the image is not, it may take seconds to
         # come over the network (never freeze the close) and it reads no tree
         self._text_loads.stop()
+        self._image_text_loads.stop(wait_ms=0)
+        self._step_loads.stop()
         self._community_loads.stop(wait_ms=0)
         self._pages_loads.stop(wait_ms=0)
         self._page_loads.stop(wait_ms=0)
@@ -3019,6 +3436,7 @@ class _QuickLook(QFrame):
         self._images: "OrderedDict[tuple, QImage]" = OrderedDict()   # (image_key, width) -> picture
         self._sharp_asked: set = set()
         self._thumb_urls: dict = {}                # sys_id -> the address of the image it opens on (its first)
+        self._at_page: Optional[int] = None                   # the image it is opened at (``open_on``)
         self._urls_loads = _Loads(self._urls_done, self)      # a shelfmark's image list
         self._image_loads = _Loads(self._image_done, self)    # the picture wanted now
         self._ahead_loads = _Loads(self._ahead_done, self)    # the next one, before it is wanted
@@ -3099,9 +3517,9 @@ class _QuickLook(QFrame):
 
     # -- opening and closing
 
-    def open_on(self, leaf, pane: Optional["_DetailsPane"] = None) -> None:
+    def open_on(self, leaf, pane: Optional["_DetailsPane"] = None, page: Optional[int] = None) -> None:
         """Show ``leaf`` filling the picker; from the pane (``pane``, showing that shelfmark) at its page,
-        its turn and its image list."""
+        its turn and its image list; at ``page`` when given ("+42 more")."""
         if leaf is None:
             return
         self.setGeometry(self.dialog.rect())
@@ -3110,6 +3528,7 @@ class _QuickLook(QFrame):
         self.layout().activate()                   # its picture's size known now, for the width asked
         self.setFocus(Qt.FocusReason.ShortcutFocusReason)
         same = pane is not None and pane.leaf is not None and pane.leaf.id == leaf.id
+        self._at_page = page
         self.show_leaf(leaf, pane if same else None)
 
     def close_look(self) -> None:
@@ -3130,8 +3549,7 @@ class _QuickLook(QFrame):
 
     def rows(self) -> list:
         """The shelfmarks of the list under the quick look, in its order (its rows drawn so far)."""
-        leaves = self.dialog.leaf_panel.leaves or {}
-        return [row['leaf'] for row in leaves.get('rows') or () if row.get('leaf') is not None]
+        return self.dialog.listed_leaves()
 
     def _at(self) -> int:
         rows = self.rows()
@@ -3141,6 +3559,8 @@ class _QuickLook(QFrame):
         self._gen += 1
         gen = self._gen
         self.leaf = leaf
+        at, self._at_page = self._at_page, None    # another shelfmark opens where it opens
+        self.chosen = pane._chosen_page if pane is not None else at         # the image the reader chose, if any
         self.pages, self.page, self._thumb_page = [], 0, 0
         self._sharp_asked = set()
         self.image.clear()
@@ -3157,6 +3577,10 @@ class _QuickLook(QFrame):
                 start = source
             if pane.image.rotation:
                 self.image.rotation = pane.image.rotation
+        found = self.dialog.image_list(leaf.sys_id) if at is not None else None
+        if found is not None and at < len(found[0]):
+            self.pages, self.page, self._thumb_page = list(found[0]), at, image_index(found[0], found[1])
+            self._draw_nav()
         if start is None:
             known, image = self.dialog.known_thumb(leaf.sys_id)
             start = self._kept(self._thumb_urls.get(leaf.sys_id, '')) or (image if known else None)
@@ -3272,7 +3696,7 @@ class _QuickLook(QFrame):
         page = max(0, min(len(self.pages) - 1, self.page + step))
         if not self.pages or page == self.page:
             return
-        self.page = page
+        self.page = self.chosen = page
         self._draw_nav()
         self._sharp_asked = set()
         self.image.zoom = 1.0                      # another page opens fitted (it keeps the turn)
@@ -3439,7 +3863,7 @@ class _QuickLook(QFrame):
             self.dialog._enter_several(leaf)
         else:
             self.hide()
-            self.dialog._pick(leaf)
+            self.dialog._pick(leaf, self.chosen)
 
     # -- the keyboard
 
@@ -3532,6 +3956,7 @@ class ShelfPickerDialog(QDialog):
         self._actions = list(actions or ())        # "Add to List", "Add to Puzzle"
         self._outcome = None                       # (key, entries) of an action that closed the picker
         self._chosen_leaf = None                   # single choice: the shelfmark a click chose
+        self._step_focus = None                    # the pane's arrow that keeps the keyboard past a list's end
         self._since: Optional[set] = None          # chosen while a confirm is with the host (None: none is)
         self._sel = store.load(purpose) if (self._can_multi and store is not None) else Selection()
         self._pruned_once = False                  # the kept choice brought up to the tree (on showing it)
@@ -3575,6 +4000,8 @@ class ShelfPickerDialog(QDialog):
         self._rows_gen = 0
         self._closing = False
         self._thumbs: dict = {}
+        self._image_lists: dict = {}                # sys_id -> ``_image_list``'s answer (every image)
+        self._no_picture: set = set()               # what the gallery asked for and there is none of
         self._thumb_tries: dict = {}                # sys_id -> (the tries that did not come, the last's time)
         self._retry_timer = QTimer(self)
         self._retry_timer.setSingleShot(True)
@@ -3738,9 +4165,9 @@ class ShelfPickerDialog(QDialog):
     def path(self) -> tuple:
         return self._path
 
-    def _pick(self, leaf) -> None:
+    def _pick(self, leaf, at: Optional[int] = None) -> None:
         """Take a shelfmark: in the single choice the act button's work (it closes the picker with
-        it), in the multiple choice its box."""
+        it), in the multiple choice its box. *at*: the image (from 0) chosen in the quick look."""
         if leaf is None:
             return
         if self.multi:                             # a shelfmark's box: ticked or unticked
@@ -3749,8 +4176,13 @@ class ShelfPickerDialog(QDialog):
             return
         if self._selection is not None:
             return
-        self._selection = leaf.as_selection()
+        self._selection = self._handed_on(leaf, at)
         self.accept()
+
+    def _handed_on(self, leaf, at: Optional[int] = None) -> dict:
+        """What the host gets: the shelfmark, and the image chosen (``image``, from 1)."""
+        image = at + 1 if at is not None else self.details.chosen_image(leaf)
+        return {**leaf.as_selection(), **({'image': image} if image else {})}
 
     def _enter_several(self, leaf) -> None:
         """Enter in the multiple choice is the Open button (Space ticks): what is ticked opens; with
@@ -3860,6 +4292,7 @@ class ShelfPickerDialog(QDialog):
                 job.finished.connect(job.deleteLater)
         self.details.stop()
         self.look.stop()
+        self.leaf_panel._guess_loads.stop(wait_ms=0)       # the text index, never the tree
         self._loads.stop()
         self._state_loads.stop()
         self._work_loads.stop()
@@ -3890,7 +4323,9 @@ class ShelfPickerDialog(QDialog):
             self._eat_release = obj
             # single choice: a double click on a shelfmark is its act button; the first click
             # chose it already
-            if obj in self.leaf_panel.viewports() and not self.multi:
+            if time.monotonic() - self.leaf_panel.opened_at < QApplication.doubleClickInterval() / 1000:
+                pass                               # on "+42 more": an image is under the pointer by now
+            elif obj in self.leaf_panel.viewports() and not self.multi:
                 leaf = self.leaf_panel.leaf_at(obj, event.position().toPoint())
                 if leaf is not None:
                     self._pick(leaf)
@@ -3915,7 +4350,8 @@ class ShelfPickerDialog(QDialog):
                     # single choice: Space chooses, Enter takes (the act button); multiple: Space its
                     # box, Enter the Open button
                     if event.key() == Qt.Key.Key_Space:
-                        self._select(leaf)
+                        item = obj.currentItem()
+                        self._clicked_leaf(item) if isinstance(item, QListWidgetItem) else self._select(leaf)
                     elif self.multi:
                         self._enter_several(leaf)
                     else:
@@ -4022,20 +4458,7 @@ class ShelfPickerDialog(QDialog):
         """Back from the quick look: the list at the shelfmark looked at last, chosen as a click chooses
         it (several at once: shown in the pane, its box as it was), the keyboard in it."""
         panel = self.leaf_panel
-        in_list = leaf is not None and any(row.get('leaf') is not None and row['leaf'].id == leaf.id
-                                           for row in (panel.leaves or {}).get('rows') or ())
-        if in_list:
-            if self.multi:
-                panel.mark(leaf)
-                if self.details.leaf_id != leaf.id:
-                    self.details.show_leaf(leaf)
-            elif self._chosen_leaf is None or self._chosen_leaf.id != leaf.id:
-                self._select(leaf)
-            else:
-                panel.mark(leaf)
-            item = panel.active().currentItem()
-            if item is not None:
-                panel.active().scrollToItem(item)
+        in_list = leaf is not None and self._show_in_list(leaf)
         if leaf is not None and not in_list:
             self.reveal(leaf.id)                   # past the list: the picker goes to its group, chosen there
             return
@@ -4046,6 +4469,39 @@ class ShelfPickerDialog(QDialog):
             last = getattr(self, '_last_list', None)
             if lists:
                 self._focus_list(last if last in lists else lists[-1])
+
+    def listed_leaves(self) -> list:
+        """The shelfmarks of the list, in its order (its rows drawn so far)."""
+        return [row['leaf'] for row in (self.leaf_panel.leaves or {}).get('rows') or () if row.get('leaf') is not None]
+
+    def _show_in_list(self, leaf) -> bool:
+        """A shelfmark come to other than by a click on its row (the quick look, the pane's arrows): chosen
+        as a click chooses it (several at once: shown in the pane, its box as it was), its row in sight.
+        False when the list does not have it."""
+        panel = self.leaf_panel
+        if not any(lf.id == leaf.id for lf in self.listed_leaves()):
+            return False
+        if self.multi:
+            panel.mark(leaf)
+            if self.details.leaf_id != leaf.id:
+                self.details.show_leaf(leaf)
+        elif self._chosen_leaf is None or self._chosen_leaf.id != leaf.id:
+            self._select(leaf)
+        else:
+            panel.mark(leaf)
+        item = panel.active().currentItem()
+        if item is not None:
+            panel.active().scrollToItem(item)
+        return True
+
+    def step_to(self, leaf) -> None:
+        """The pane's arrows: to ``leaf`` in the list, else the picker goes to its group, chosen there. An
+        arrow pressed from the keyboard keeps it."""
+        if self._show_in_list(leaf):
+            return
+        focus = QApplication.focusWidget()
+        self._step_focus = focus if focus in (self.details.leaf_prev, self.details.leaf_next) else None
+        self.reveal(leaf.id)
 
     #: Windows' virtual keys of [ and ]: the keys, not the letters a layout gives them (a Hebrew
     #: keyboard types them the other way round)
@@ -4182,7 +4638,17 @@ class ShelfPickerDialog(QDialog):
         self._open_row(column, row)
 
     def _clicked_leaf(self, item) -> None:
-        self._select(item.data(_ROW))
+        """A click on a shelfmark. Every image: the pane opens on the image of the tile clicked, and
+        "+42 more" shows the rest in place first (several at once: and ticks nothing)."""
+        leaf, n = item.data(_ROW), item.data(_IMAGE_ROLE)
+        if item.data(_MORE_ROLE):
+            tile = self.leaf_panel.show_rest(item)
+            if tile is not None:
+                self.leaf_panel.gallery.setCurrentItem(tile)
+            if self.multi:
+                return
+        self.details.want = (leaf.id, n) if leaf is not None and n is not None else None
+        self._select(leaf)
 
     def _open_row(self, column: "_NodeColumn", row: int, act: bool = False) -> None:
         """A row clicked (or Enter, ``act``): a node opens; a shelfmark (a filter found it) is chosen,
@@ -4232,6 +4698,9 @@ class ShelfPickerDialog(QDialog):
             self._footer()
         self.leaf_panel.mark(leaf)
         self.details.show_leaf(leaf)
+        focus, self._step_focus = self._step_focus, None
+        if focus is not None and focus.isVisibleTo(self):
+            focus.setFocus(Qt.FocusReason.OtherFocusReason)
 
     def _tick_partner(self, sys_id: str, on: bool) -> None:
         """A join partner's box in the pane: as its box in the lists, and ticking it ticks the
@@ -4732,6 +5201,9 @@ class ShelfPickerDialog(QDialog):
         if image is NOT_COME:
             self._thumb_not_come(sys_id)
             return
+        if isinstance(sys_id, tuple):
+            self._gallery_got(sys_id, image, width)
+            return
         self.thumb_known(sys_id, image, width)
         if image is not None and width < self.leaf_panel.fetch_width():
             # asked before the tiles grew (it was under way, so the larger size's queue left it out):
@@ -4740,15 +5212,46 @@ class ShelfPickerDialog(QDialog):
         if self.details.leaf is not None and self.details.leaf.sys_id == sys_id and image is not None:
             self.details.show_known_image()
 
+    def image_list(self, sys_id: str) -> Optional[tuple]:
+        """A manuscript's images as the gallery that shows every one read them (``_image_list``: the
+        addresses, its tile's, the one it opens on), none while it did not come; None: not asked yet."""
+        found = self._image_lists.get(sys_id)
+        return ([], '', 0) if found is None and ('list', sys_id) in self._thumb_tries else found
+
+    def _gallery_got(self, key: tuple, out, width: int) -> None:
+        """Every image: a manuscript's image list, or one of its images, for the gallery."""
+        self._thumb_tries.pop(key, None)
+        if key[0] == 'list':
+            self._image_lists[key[1]] = out
+            self.leaf_panel.draw_images([key[1]])
+            return
+        if isinstance(out, QImage) and not out.isNull():
+            keep_page(key[1], out, width)
+        else:
+            self._no_picture.add(key)
+        self.leaf_panel.show_page(key[1])
+        if width < self.leaf_panel.fetch_width():   # asked before the tiles grew
+            self.leaf_panel._thumb_timer.start()
+
     def _thumb_not_come(self, sys_id: str) -> None:
         """A picture's fetch failed for now: its tile shows none, and it is asked for again in a while
         (``THUMB_RETRY_S``); after ``THUMB_TRIES`` it counts as none in this picker."""
         tries = self._thumb_tries.get(sys_id, (0, 0.0))[0] + 1
         self._thumb_tries[sys_id] = (tries, time.monotonic())
-        if tries >= THUMB_TRIES:
+        if isinstance(sys_id, tuple):              # every image: an image list, or one image
+            if tries >= THUMB_TRIES:
+                self._no_picture.add(sys_id)
+            if sys_id[0] == 'page':
+                self.leaf_panel.show_page(sys_id[1])
+            else:                                  # its own tile alone, for now
+                self.leaf_panel.draw_images([sys_id[1]])
+            if tries >= THUMB_TRIES:
+                return
+        elif tries >= THUMB_TRIES:
             self.thumb_known(sys_id, None)
             return
-        self.leaf_panel.show_picture(sys_id)
+        else:
+            self.leaf_panel.show_picture(sys_id)
         if not self._retry_timer.isActive():
             self._retry_timer.start(int(THUMB_RETRY_S * 1000) + 50)
 
@@ -4792,7 +5295,13 @@ class ShelfPickerDialog(QDialog):
 
     def thumb_sharp(self, sys_id: str) -> bool:
         """The picture of a manuscript is here at the width the tiles want now (or it has none): not
-        asked for again; nor is one that did not come just now, yet."""
+        asked for again; nor is one that did not come just now, yet. ``sys_id``: a ``_ThumbPool`` key."""
+        if isinstance(sys_id, tuple):
+            when = self._thumb_tries.get(sys_id, (0, 0.0))[1]
+            if sys_id in self._no_picture or (when and time.monotonic() - when < THUMB_RETRY_S):
+                return True
+            return (sys_id[1] in self._image_lists if sys_id[0] == 'list'
+                    else cached_page(sys_id[1])[1] >= self.leaf_panel.fetch_width())
         known, image = self.known_thumb(sys_id)
         tries, when = self._thumb_tries.get(sys_id, (0, 0.0))
         if tries and time.monotonic() - when < THUMB_RETRY_S:
@@ -4879,7 +5388,7 @@ class ShelfPickerDialog(QDialog):
             return
         if not self.multi:
             if self._chosen_leaf is not None:
-                self._action_on(action, [self._chosen_leaf.as_selection()])
+                self._action_on(action, [self._handed_on(self._chosen_leaf)])
             return
         if not len(self._sel):
             return

@@ -319,6 +319,41 @@ def test_the_path_line_begins_with_the_pages_name_which_starts_over():
     assert pressed == [1]
     seen = _draw(None, draw=lambda: toolbars.card_foot(on_shelf, None, lambda _n: None))
     assert [e.text for e in seen['elements'] if isinstance(e, ui.link)] == ['Cambridge', 'T-S 12']
+    assert not _testid(seen['elements'], 'shelf-place-number')
+
+
+def test_the_path_line_ends_with_the_whole_shelfmark():
+    # "New York, JTS > MS - 142 of 146" read as a number cut short: MS is the collection's name
+    from shared.shelfmark_tree_view import Position
+    from web.pages import browse_toolbars as toolbars
+    leaf = SimpleNamespace(label='MS 9690', shelfmark='Ms. 9690')
+    on_shelf = {'crumbs': [('lib:1', 'JTS'), ('col:2', 'MS')], 'position': Position(142, 146), 'leaf': leaf}
+    seen = _draw(None, draw=lambda: toolbars.card_foot(on_shelf, None, lambda _n: None))
+    said = [e.text for e in seen['elements'] if isinstance(e, ui.label) or isinstance(e, ui.link)]
+    assert said == ['JTS', toolbars.CRUMB_SEP, 'MS', toolbars.CRUMB_SEP, 'MS 9690']
+    assert [e.text for e in _testid(seen['elements'], 'shelf-place-number')] == ['MS 9690']
+    # the place among the shelf's manuscripts is between previous and next, beside the shelfmark
+    on_shelf |= {'prev': None, 'next': leaf}
+    seen = _draw(None, draw=lambda: toolbars.card_pager(on_shelf, lambda _step: None))
+    assert [e.text for e in seen['elements'] if isinstance(e, ui.tooltip)] == [
+        tr('At the start of the shelf'), tr('Next on the shelf: {shelfmark}').format(shelfmark='Ms. 9690')]
+    assert [e.text for e in _testid(seen['elements'], 'shelf-place-position')] == [tr('{index} of {total}').format(index=142, total=146)]
+    for nowhere in (None, {**on_shelf, 'position': None}):
+        assert not _testid(_draw(None, draw=lambda: toolbars.card_pager(nowhere, lambda _step: None))['elements'], 'shelf-place-position')
+
+
+@pytest.mark.parametrize('label, codes, heading, repeated', [
+    ('T-S A24.32', ['CUL'], 'Ms. T-S A 24.32', ['repeats-library', 'repeats-number']),
+    ('Sassoon 222', ['Sassoon'], 'Ms. 9690', []),            # at a former owner's place, both are said
+    ('ENA 2538', ['CUL'], 'Ms. 2538', ['repeats-library']),
+    ('29', [], 'Ms. 129', []), ('', [], 'Ms. 129', [])])
+def test_only_what_the_heading_says_too_is_marked_as_repeated(label, codes, heading, repeated):
+    from web.pages import browse_toolbars as toolbars
+    on_shelf = {'crumbs': [('lib:1', 'A library')], 'position': None, 'codes': codes,
+                'leaf': SimpleNamespace(label=label, shelfmark='')}
+    seen = _draw(None, draw=lambda: toolbars.card_foot(on_shelf, None, lambda _n: None, heading=heading, library_code='CUL'))
+    [path] = _testid(seen['elements'], 'shelf-place')
+    assert [c for c in path.classes if c.startswith('repeats-')] == repeated
 
 
 def test_every_string_is_translated():
@@ -334,11 +369,14 @@ def test_every_string_is_translated():
 # --- the Browse page ------------------------------------------------------------------------------
 
 
-def _browse_page(monkeypatch, initial_sys_id=None, act=None, record_only=False, signed_in=False):
+def _browse_page(monkeypatch, initial_sys_id=None, act=None, record_only=False, signed_in=False, address=None,
+                 transcribed=()):
     """Open /browse (on ``initial_sys_id``, or with nothing open); the start page's marks, the
     elements, the sys_ids recorded for a guest and the background tasks started. ``act``: given the
     elements, the ones to click. ``record_only``: the manuscript has no transcription, shown from its
-    record alone. ``signed_in``: a signed-in reader's."""
+    record alone. ``signed_in``: a signed-in reader's. ``address``: more of the page's address.
+    ``transcribed``: the images that have a transcription, when not all do; the index answers another
+    with the one before it, or with the first."""
     from tests.test_browse_image_first_draw import _Meta
     from web.services import BrowsePage
     from web.state import state as app_state
@@ -354,7 +392,10 @@ def _browse_page(monkeypatch, initial_sys_id=None, act=None, record_only=False, 
         is_ready = True
 
         def get_browse_page(self, sys_id, p_num=1, direction=0, volume_ie=None, **_kwargs):
-            return None if record_only else page(p_num or 1)
+            asked = p_num or 1
+            if transcribed:
+                asked = max((p for p in transcribed if p <= asked), default=min(transcribed))
+            return None if record_only else page(asked)
 
         def get_metadata_only_browse_page(self, sys_id, p_num=None):
             return page(1)
@@ -395,7 +436,7 @@ def _browse_page(monkeypatch, initial_sys_id=None, act=None, record_only=False, 
     async def _run():
         core.loop = asyncio.get_running_loop()
         with Client(ui.page(f'/_browse_start_page_{next(_paths)}')) as client:
-            browse.create_browse_page(initial_sys_id=initial_sys_id)
+            browse.create_browse_page(initial_sys_id=initial_sys_id, **(address or {}))
         await asyncio.sleep(1.0)
         elements = list(client.elements.values())
         seen['elements'] = elements
@@ -409,6 +450,8 @@ def _browse_page(monkeypatch, initial_sys_id=None, act=None, record_only=False, 
                         out = listener.handler(SimpleNamespace(args={}, sender=element, client=client))
                         if asyncio.iscoroutine(out):
                             await out
+        if act:
+            await asyncio.sleep(0.1)  # an async click handler runs as a task of its own
 
     asyncio.run(_run())
     return seen, remembered
@@ -457,14 +500,15 @@ def test_a_manuscript_shown_from_its_record_alone_is_in_recently_viewed_too(monk
 @pytest.mark.parametrize('outcome', ['kept', 'failed'])
 def test_start_over_keeps_an_unwritten_correction_first_and_stays_if_it_cannot(monkeypatch, outcome):
     import web.pages.browse as browse
+    from web.pages import browse_correction_edit
     held = SimpleNamespace(page=SimpleNamespace(key=lambda: ('k',)))
     done = []
 
     async def keep(kept, **_kw):
         done.append(('keep', kept))
         return outcome, ('offline' if outcome == 'failed' else {})
-    monkeypatch.setattr(browse, 'edits_to_keep', lambda _state: [held])
-    monkeypatch.setattr(browse, 'keep_draft', keep)
+    monkeypatch.setattr(browse_correction_edit, 'edits_to_keep', lambda _state: [] if done else [held])
+    monkeypatch.setattr(browse_correction_edit, 'keep_draft', keep)
     monkeypatch.setattr(browse, 'clear_browse_snapshot', lambda **kw: done.append(('cleared', kw)))
     monkeypatch.setattr(ui.navigate, 'to', lambda target, *a, **k: done.append(('to', target)))
     monkeypatch.setattr(browse.ui, 'notify', lambda text, **k: done.append(('notify', text)))

@@ -138,14 +138,6 @@ def test_quick_view_full_screen_on_a_phone_puts_the_text_over_the_image():
     assert 'html[dir="rtl"] .qv-text-tail,' in top and '.qv-text-tail { display: contents; }' in top
 
 
-def test_browse_metadata_button_names_the_action_it_performs():
-    browse = _read('web/pages/browse.py')
-    assert "_meta_label = tr('Hide Metadata') if show_metadata['value'] else tr('Show Metadata')" in browse
-    assert 'aria-label="{_meta_label}"' in browse
-    assert '.tooltip(_meta_label)' in browse
-    assert 'aria-label="{tr("Show Metadata")}"' not in browse
-
-
 def test_the_viewer_handles_touch_pinch_and_drag():
     js = _read('web/static/manuscript_viewer.js')
     for handler in ('onTouchStart', 'onTouchMove', 'onTouchEnd'):
@@ -380,13 +372,10 @@ def test_browse_rules_name_every_class_the_page_sets_and_reach_the_inline_image_
     assert '.image-container { height: auto !important;' in rules
     # The transcription pane is un-scrolled the way the print rules do it.
     assert 'contain: none !important;' in rules
-    # From 1024px the green card is one line only when it fits: beside the
-    # 280px drawer a 1024px screen leaves 744px, so the row
-    # may wrap and the title's box has a zero basis with a floor.
-    laptop = page_css[page_css.index('@media (min-width: 1024px) {'):]
-    laptop = laptop[:laptop.index('\n    }')]
-    assert '.browse-header-center {' in laptop and 'flex-wrap: nowrap' not in laptop
-    assert '.browse-header-center > *:has(> .browse-header-title) { flex: 1 1 0%; min-width: 160px; }' in laptop
+    # The green card is laid out by its own width, not the window's: beside the 280px drawer a 1024px
+    # screen leaves 744px (tests/test_browse_card_browser.py measures it in a browser).
+    assert '.browse-header-card { container-type: inline-size;' in page_css
+    assert '@container (max-width: 760px) {' in page_css
 
 
 def _media_block(css: str, prefix: str) -> str:

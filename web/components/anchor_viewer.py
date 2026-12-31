@@ -1109,7 +1109,7 @@ class AnchorViewer:
         # Update page label
         self._p_num = page.p_num
         if page.total_pages:
-            self._page_label.set_text(f"{page.p_num} / {page.total_pages}")
+            self._page_label.set_text(f"{page.p_num} / {getattr(page, 'last_number', page.total_pages)}")
         else:
             self._page_label.set_text(str(page.p_num))
 

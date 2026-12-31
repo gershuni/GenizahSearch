@@ -54,7 +54,7 @@ _QUIET = '''
 try { localStorage.setItem('gs-used-controls', JSON.stringify(MARKS)); } catch (e) {}
 addEventListener('DOMContentLoaded', function () {
   var quiet = document.createElement('style');
-  quiet.textContent = '[data-tour="how-to-cite"], .q-notifications, .q-tooltip { display: none !important }'
+  quiet.textContent = '.citation-chip, .q-notifications, .q-tooltip { display: none !important }'
     + '*, *::before, *::after { transition: none !important; animation: none !important; caret-color: transparent !important }';
   document.head.appendChild(quiet);
 });

@@ -36,6 +36,11 @@ Placement (one leaf per placement; a manuscript may sit at two places):
      manuscripts, takes its leftovers;
   4. otherwise "Other shelfmarks" under the code's library (its own fallback node when FIST has
      none).
+* **By its own library's number** (``own:<sys_id>``; not for ``COLLECTOR_CODES``). FGP's shelfmark, or
+  the one a call number of the record gave, may be a former owner's or a catalogue's: JTS Ms. 9690 is
+  FGP's "Sassoon 222" alone, JTS Ms. 6741 its "MS R929". Where no place of a record bears a number that
+  its call numbers give under its library's name (``shared.shown_shelfmark``), the shelfmark the apps
+  show it by is a place too, in the collection it names; the others stay beside it.
 
 Order: libraries by size (``TOP_LIBRARY_MIN`` manuscripts or more, largest first), then the rest
 alphabetically (D9). An Oxford leaf carries its Neubauer Part (``libraries.csv`` column 1) as
@@ -77,6 +82,9 @@ if str(ROOT) not in sys.path:
 
 from shared.browse_map_utils import LIBRARY_CODES, natural_sort_key  # noqa: E402
 from shared.catalog_shelfmark import head_codes  # noqa: E402
+from shared.current_shelfmarks import current_shelfmark  # noqa: E402
+from shared.shown_shelfmark import key as number_key  # noqa: E402
+from shared.shown_shelfmark import own_numbers, shortest, shown_shelfmark  # noqa: E402
 
 #: The sidecar schema; shared/shelfmark_tree_service.py serves only this version.
 SCHEMA_VERSION = "1.1.0"      # 1.1.0: leaf.aliases
@@ -376,16 +384,6 @@ def institution_head(variant: str) -> Optional[str]:
     return " ".join(m.group("head").lower().split()) if m else None
 
 
-def display_shelfmark(variants: list[str]) -> str:
-    """The shelfmark the apps show: the shortest call number, the first on a tie
-    (``MetadataManager``'s CSV loader)."""
-    shelf = variants[0] if variants else ""
-    for v in variants:
-        if v and len(v) < len(shelf):
-            shelf = v
-    return shelf
-
-
 @functools.lru_cache(maxsize=1)
 def _institution_names() -> tuple:
     names = {" ".join(str(n).lower().split()) for c, n in LIBRARY_CODES.items() if c != "LOCAL"}
@@ -417,7 +415,7 @@ def clean_label(variants: list[str]) -> str:
             plain.append(v)
     out = [v for v in (plain or cut) if v]
     if not out:
-        return display_shelfmark(variants)
+        return shortest(variants)
     # A bare "Ms. 391" is a catalogue number (Gaster's); a call number with its own prefix ("Or.
     # 10112D") is what the shelf is written with.
     with_number = [v for v in out if re.search(r"\d", v)]       # "more" or "Gaster" alone is no shelfmark
@@ -644,6 +642,7 @@ class Leaf:
     label: str = ""           # what the picker shows: FGP's shelfmark, else ``clean_label``
     held: bool = False        # held back on purpose (its long form names another institution)
     aliases: str = ""         # the record's other call numbers (libraries.csv), " | ": found by a filter
+    own: tuple = ()           # a place by its own library's number: the call numbers that say where it is
 
 
 class BuildError(RuntimeError):
@@ -716,7 +715,7 @@ def build_tree(fist_path, libraries_path, log=print):
     for sid, code, variants, part, _title in records:
         if sid in LEFT_OUT or sid in by_sys:
             continue
-        shown_as[sid] = display_shelfmark(variants)
+        shown_as[sid] = shown_shelfmark(code, variants, current_shelfmark(sid))     # as MetadataManager shows it
         by_sys[sid] = (code or RECORD_LIBRARY.get(sid, ""), [after_colon(v) for v in variants])
         parts[sid] = part
     lib_of_collection = {cid: v[0] for cid, v in collections.items()}
@@ -947,9 +946,23 @@ def build_tree(fist_path, libraries_path, log=print):
         for i in iids:
             held_collections[lib_of_collection[inventory[i][0]]].add(inventory[i][0])
 
-    for sid, (code, variants) in by_sys.items():
+    def place_by_own_number(sid, numbers):
+        """A further place of a record, by the number of the library that holds it (``numbers``: as shown,
+        and as the file writes it out): in the library's one collection, else under its "Other
+        shelfmarks", from where ``cohere`` brings it to the collection its number names (JTS "MS")."""
+        code = by_sys[sid][0]
+        label, single = clean_label(numbers[:1]), single_collection(code)
+        target = other_node(code) if single is None else collection_node(single)
+        target.leaves.append((((9,), tuple(natural_sort_key(label))), Leaf(
+            f"own:{sid}", sid, shown_as[sid], "", None, "other" if single is None else "single", parts[sid],
+            label, own=numbers)))
+
+    def place(sid, called=""):
+        """A record's places: FGP's, else the one the rules find. ``called``: the shelfmark to write a
+        record of "Other shelfmarks" by, where its shortest call number is another owner's."""
+        code, variants = by_sys[sid]
         shown = shown_as[sid]
-        label = clean_label(variants)
+        label = called or clean_label(variants)
         if not variants:
             label = sid                  # no call number at all: by its system number
         nat = tuple(natural_sort_key(label))
@@ -961,7 +974,7 @@ def build_tree(fist_path, libraries_path, log=print):
                                                                     parts[sid], shelf or label)))
             stats["fist"] += 1
             stats["fist_placements"] += len(placed[sid])
-            continue
+            return
         leaf = Leaf(f"sys:{sid}", sid, shown, "", None, "other", parts[sid], label)
         foreign = foreign_heads(code, variants)
         target, sort = None, ((9,), nat)
@@ -1028,8 +1041,26 @@ def build_tree(fist_path, libraries_path, log=print):
         stats[leaf.how] += 1
         target.leaves.append((sort, leaf))
 
-    for k, v in cohere(nodes, {sid: cv[1] for sid, cv in by_sys.items()}).items():
-        stats[k] += v
+    def arrange(own, called):
+        """Every record's places, then the arrangement: afresh, as a place more may make a volume more."""
+        nodes.clear()
+        stats.clear()
+        foreign_seen.clear()
+        for sid in by_sys:
+            place(sid, called.get(sid, ""))
+        for sid, numbers in own.items():
+            place_by_own_number(sid, numbers)
+        for k, v in cohere(nodes, {sid: cv[1] for sid, cv in by_sys.items()}).items():
+            stats[k] += v
+
+    arrange({}, {})
+    own, called = without_own_number(nodes, by_sys, shown_as, tied)
+    spent = set(own) | set(called)
+    while spent:
+        arrange(own, called)
+        spent = own_places_adding_nothing(nodes)
+        own = {sid: numbers for sid, numbers in own.items() if sid not in spent}
+    stats["own_number_places"] = len(own)
 
     # -- groups: volumes of a large collection, the shelfmarks of "Other shelfmarks" ------------------
     order_volumes(nodes)
@@ -1177,6 +1208,55 @@ def _number_groups(nodes, parent, members, prefix, base_id, fixed=()):
     return out, left
 
 
+def first_number(text: str) -> Optional[int]:
+    m = re.search(r"\d+", text or "")
+    return int(m.group(0)) if m else None
+
+
+def without_own_number(nodes: dict, by_sys: dict, shown_as: dict, tied: dict) -> tuple[dict, dict]:
+    """The records that no place of theirs has under a number of the library that holds them, where the
+    file gives the shelfmark they are shown by as one: ``(own, called)``. ``own`` get a place by it
+    (``{sys_id: (the shelfmark shown, the library's long form of it)}``). ``called`` stand under "Other
+    shelfmarks" alone, and are written by it there (``{sys_id: the shelfmark shown}``)."""
+    places = defaultdict(list)
+    for node in nodes.values():
+        for _k, leaf in node.leaves:
+            places[leaf.sys_id].append((node, leaf))
+    own, called = {}, {}
+    for sid, (code, variants) in by_sys.items():
+        numbers, shown = own_numbers(code, variants), shown_as[sid]
+        have = {first_number(written) for written in numbers.values()} - {None}
+        if (number_key(shown) not in numbers or not have
+                or any(first_number(leaf.label) in have for _node, leaf in places[sid])):
+            continue
+        if all(node.kind == "other" for node, _leaf in places[sid]):
+            called[sid] = shown
+        elif code not in COLLECTOR_CODES and tied.get(code) and not any(
+                leaf.held and not leaf.shelf_label for _node, leaf in places[sid]):
+            own[sid] = (shown, numbers[number_key(shown)])
+    return own, called
+
+
+def own_places_adding_nothing(nodes: dict) -> set:
+    """The records whose place by their own library's number is where they are already: in the same
+    volume or collection as another place of theirs, or only under the "Other shelfmarks" of a library
+    that has them elsewhere."""
+    def library_of(node):
+        while node.parent:
+            node = nodes[node.parent]
+        return node.id
+
+    own, others = {}, defaultdict(list)
+    for node in nodes.values():
+        for _k, leaf in node.leaves:
+            if leaf.own:
+                own[leaf.sys_id] = node
+            else:
+                others[leaf.sys_id].append(node)
+    return {sid for sid, node in own.items() if any(
+        other is node or (node.kind == "other" and library_of(other) == library_of(node)) for other in others[sid])}
+
+
 def cohere(nodes: dict, variants_of: Optional[dict] = None) -> Counter:
     """Make the arrangement read as one system (plan §10.15), before the groups and ranges:
 
@@ -1223,6 +1303,11 @@ def cohere(nodes: dict, variants_of: Optional[dict] = None) -> Counter:
         received.add(dst)
 
     variants_of = variants_of or {}
+
+    def calls(leaf):
+        """The call numbers that say where an entry is: its record's, or its own library's alone."""
+        return leaf.own or variants_of.get(leaf.sys_id, ())
+
     library_rules = defaultdict(set)               # (library, bare form) -> {(collection, its writing)}
 
     def respell(cid):
@@ -1289,7 +1374,7 @@ def cohere(nodes: dict, variants_of: Optional[dict] = None) -> Counter:
             # The record's fullest call number of this number decides: a bare "Ms. 9160" is ENA's by
             # ENA's rule, but "The Jewish Theological Seminary of America Ms. 9160" is JTS MS 9160,
             # and "Adler, Elkan Nathan Ms. 88" is ENA 88. A form two collections rewrite settles nothing.
-            forms = {bare_name(fa)} | {bare_name(f) for f, r in map(split_form, variants_of.get(leaf.sys_id, ()))
+            forms = {bare_name(fa)} | {bare_name(f) for f, r in map(split_form, calls(leaf))
                                        if r and bare_name(r) == bare_name(rest)}
             rule = None
             for form in sorted(forms, key=lambda f: (-len(f), f)):
@@ -1401,7 +1486,7 @@ def cohere(nodes: dict, variants_of: Optional[dict] = None) -> Counter:
             # the record's other call numbers (libraries.csv) may name its volume where its label does
             # not, or names only the collection it is in (FGP's "ENA 2b" is also "ENA 2557.1")
             by_alias = {}
-            for v in variants_of.get(kl[1].sys_id, ()):
+            for v in calls(kl[1]):
                 hit = best(lib, _match_tokens(v), within=within)
                 if hit is not None and hit != src:
                     by_alias.setdefault(hit, v)
@@ -1431,7 +1516,7 @@ def cohere(nodes: dict, variants_of: Optional[dict] = None) -> Counter:
             if dst is None and not kl[1].shelf_label:
                 # an alias in that form: JTS "Ms. II 573" is also "Ms. 10617", so JTS MS, as "MS 10617"
                 by_name = {}
-                for v in variants_of.get(kl[1].sys_id, ()):
+                for v in calls(kl[1]):
                     hit = by_form.get((lib, bare_name(form_of(v))), [])
                     if len(hit) == 1 and split_form(v)[1]:
                         by_name.setdefault(hit[0], v)
@@ -1457,8 +1542,9 @@ def cohere(nodes: dict, variants_of: Optional[dict] = None) -> Counter:
         gone[src].add(id(kl))
         if kl[1].how == "other" and nodes[dst].kind != "other":
             kl[1].how = "name"
-            stats["other"] -= 1
-            stats["name"] += 1
+            if not kl[1].own:                      # a record is counted once, by its other place
+                stats["other"] -= 1
+                stats["name"] += 1
         nodes[dst].leaves.append(kl)
         moved.add(id(kl))
         received.add(dst)
@@ -1995,7 +2081,7 @@ def tell_apart(nodes: dict, variants_of: dict) -> int:
             want, rest = bare_name(label), bare_name(split_form(label)[1])
             for _k, leaf in kls:
                 spelled, numbered = Counter(), Counter()
-                for v in dict.fromkeys([leaf.shelfmark, *variants_of.get(leaf.sys_id, ())]):
+                for v in dict.fromkeys([leaf.shelfmark, *(leaf.own or variants_of.get(leaf.sys_id, ()))]):
                     if not v or _FILE_NAME.search(v):
                         continue
                     for m in re.finditer(r"[A-Za-z0-9]+", v):
@@ -2021,8 +2107,8 @@ def tell_apart(nodes: dict, variants_of: dict) -> int:
 def mark_same_labels(nodes: dict) -> int:
     """Two records under one shelfmark in a node (the library catalogued it twice, or FGP has two
     rows for it) stay two rows, the second marked: "MS L45", "MS L45 [2]". The
-    record FGP links comes first. Square brackets: round ones are part of shelfmarks ("T-S F1(2)").
-    Answers how many were marked."""
+    record FGP links comes first, one that has another place too last. Square brackets: round ones
+    are part of shelfmarks ("T-S F1(2)"). Answers how many were marked."""
     count = 0
     for node in nodes.values():
         groups = defaultdict(list)
@@ -2031,7 +2117,7 @@ def mark_same_labels(nodes: dict) -> int:
         for label, kls in groups.items():
             if len(kls) < 2 or not label:
                 continue
-            kls.sort(key=lambda kl: (kl[1].how not in ("fist", CATALOGUE), kl[1].id))
+            kls.sort(key=lambda kl: (kl[1].how not in ("fist", CATALOGUE), bool(kl[1].own), kl[1].id))
             for n, kl in enumerate(kls[1:], 2):
                 kl[1].label = f"{label} [{n}]"
                 count += 1
@@ -2440,6 +2526,7 @@ def write(nodes, order, stats, out_path, inputs: dict, codes: dict):
         "top_library_min": str(TOP_LIBRARY_MIN),
         **{f"placed_{h}": str(stats.get(h, 0)) for h in HOW},
         "catalogue_placements": str(stats.get("catalogue_placements", 0)),
+        "own_number_places": str(stats.get("own_number_places", 0)),
         **{k: str(v) for k, v in inputs.items()},
     }
     tmp = Path(str(out_path) + ".tmp")

@@ -655,7 +655,7 @@ def test_open_file_and_its_location_are_plain_buttons_as_tall_as_their_row(monke
         for name in ("btn_rd_open_file", "btn_rd_open_file_location"):
             button = getattr(dlg, name)
             assert button.isVisible(), name
-            assert button.styleSheet() == "" and theme.role_of(button) is None, name
+            assert theme.role_of(button) == theme.FLAT_ROLE, name
             assert button.height() == beside.height(), name
     finally:
         dlg.close()
@@ -698,18 +698,19 @@ def test_a_toggle_paints_off_and_on_and_keeps_its_width(themed):
         box.deleteLater()
 
 
-def test_the_viewers_translations_buttons_are_toggles_as_tall_as_their_row(monkeypatch, themed):
+def test_the_viewers_translations_button_shows_that_it_is_on_and_is_as_tall_as_its_row(monkeypatch, themed):
     monkeypatch.setattr(result_dialog.ResultDialog, "load_result_by_index", lambda self, i: None)
     dlg = result_dialog.ResultDialog(MagicMock(), [{}], 0, MagicMock(), MagicMock())
     _shown(dlg, 1280, 800)
     try:
-        for name in ("btn_rd_translations", "btn_compact_translations"):
-            button = getattr(dlg, name)
-            assert theme.role_of(button) == theme.TOGGLE_ROLE, name
-            assert button.styleSheet() == theme.build_stylesheet(theme._scheme["dark"]), name
-        assert dlg.btn_rd_translations.height() == dlg.btn_add_to_list.height()
-        on = dlg.btn_rd_translations.isChecked()
-        assert _fill(dlg.btn_rd_translations) == (themed.toggle_on_bg if on else themed.quiet_bg)
+        button = dlg.btn_rd_translations
+        assert theme.role_of(button) == theme.FLAT_ROLE and button.height() == dlg.btn_add_to_list.height()
+        button.setChecked(True)
+        _settle()
+        assert _fill(button) == themed.toggle_on_bg
+        button.setChecked(False)
+        _settle()
+        assert _fill(button) != themed.toggle_on_bg
     finally:
         dlg.close()
         dlg.deleteLater()
@@ -751,12 +752,12 @@ def test_the_globe_refreshes_the_search_results_titles(window, monkeypatch):  # 
     """Settings' Show translations and the Viewer's button reach the results through the globe's
     handler, now that the Search tab's own button, which refreshed them, is gone."""
     calls = []
+    window.browse_info = SimpleNamespace(pane=SimpleNamespace(set_translations=calls.append))
     monkeypatch.setattr(window, "_refresh_search_titles", lambda: calls.append("titles"))
-    monkeypatch.setattr(window, "_refresh_browse_extended_info", lambda **_k: None)
     monkeypatch.setattr(window, "_refresh_browse_title", lambda: None)
     monkeypatch.setattr(app, "save_app_config", lambda _values: None)
     window._browse_toggle_translations(True)
-    assert calls == ["titles"]
+    assert calls == [True, "titles"]
 
 
 def test_a_marked_tool_button_with_a_menu_paints_the_toggles_on_look(themed):
@@ -789,16 +790,15 @@ def test_a_marked_tool_button_with_a_menu_paints_the_toggles_on_look(themed):
         box.deleteLater()
 
 
-def test_the_viewers_joins_start_off_and_cite_and_copy_link_are_plain(monkeypatch):
+def test_the_viewers_joins_start_off_and_its_menus_are_flat(monkeypatch):
     monkeypatch.setattr(result_dialog.ResultDialog, "load_result_by_index", lambda self, i: None)
     dlg = result_dialog.ResultDialog(MagicMock(), [{}], 0, MagicMock(), MagicMock())
     _shown(dlg, 1280, 800)
     try:
         dark = theme._scheme["dark"]
-        for name in ("btn_joins", "btn_compact_joins"):
-            assert getattr(dlg, name).styleSheet() == theme.marked_sheet(True, dark, False), name
-        for name in ("btn_cite", "btn_compact_cite", "btn_rd_copy_web"):
-            assert getattr(dlg, name).styleSheet() == "", name
+        assert dlg.btn_joins.styleSheet() == theme.marked_sheet(True, dark, False, flat=True)
+        for name in ("btn_rd_open_in", "btn_rd_copy"):
+            assert theme.role_of(getattr(dlg, name)) == theme.FLAT_ROLE, name
     finally:
         dlg.close()
         dlg.deleteLater()
@@ -831,13 +831,13 @@ def test_the_viewers_edit_reads_exit_edit_in_red_and_gives_the_text_back(monkeyp
         dlg.text_ms.setPlainText("an edit that was not saved")
         edit.click()
         _settle()
-        assert not dlg._rd_edit_mode and edit.text() == without_icon(tr("✏️ Edit"))
+        assert not dlg._rd_edit_mode and (edit.text(), edit.accessibleName()) == ("", without_icon(tr("✏️ Edit")))
         assert edit.icon().name() == "edit"
         assert edit.toolTip() == tr("Enable edit mode to make corrections")
         assert dlg.text_ms.toPlainText().strip().endswith("the page as it is")
         assert "not saved" not in dlg.text_ms.toPlainText()
         assert dlg.text_ms.isReadOnly()
-        assert theme.role_of(edit) is None and edit.styleSheet() == "" and _fill(edit) == at_rest
+        assert theme.role_of(edit) == theme.FLAT_ROLE and _fill(edit) == at_rest
     finally:
         dlg.close()
         dlg.deleteLater()
@@ -860,9 +860,9 @@ def test_the_viewers_exit_edit_leaves_edit_mode_after_a_sign_out(monkeypatch, th
         edit.click()                                            # Exit Edit, signed out
         _settle()
         assert not warned.called
-        assert not dlg._rd_edit_mode and edit.text() == without_icon(tr("✏️ Edit"))
+        assert not dlg._rd_edit_mode and (edit.text(), edit.accessibleName()) == ("", without_icon(tr("✏️ Edit")))
         assert dlg.text_ms.toPlainText().strip().endswith("the page as it is")
-        assert dlg.text_ms.isReadOnly() and theme.role_of(edit) is None
+        assert dlg.text_ms.isReadOnly() and theme.role_of(edit) == theme.FLAT_ROLE
         edit.click()                                            # Edit, signed out: refused
         _settle()
         assert warned.called and not dlg._rd_edit_mode
@@ -931,8 +931,7 @@ def test_after_a_correction_is_sent_the_viewers_edit_is_plain_again(monkeypatch,
         _settle()
         assert client.create_correction.call_args.kwargs["status"] == "pending"
         assert not dlg._rd_edit_mode and dlg.text_ms.isReadOnly()
-        assert edit.text() == without_icon(tr("✏️ Edit")) and theme.role_of(edit) is None
-        assert edit.styleSheet() == ""
+        assert edit.accessibleName() == without_icon(tr("✏️ Edit")) and theme.role_of(edit) == theme.FLAT_ROLE
     finally:
         dlg.close()
         dlg.deleteLater()
@@ -976,13 +975,13 @@ def test_the_viewers_exit_edit_stays_usable_on_a_my_library_result(monkeypatch, 
         assert dlg._rd_edit_mode
         dlg.text_ms.setPlainText("an edit that was not saved")
         _show_result(monkeypatch, dlg, "970012345601234567")
-        assert not dlg.btn_img.isEnabled()                       # the result's Genizah-only actions
+        assert not dlg.btn_joins.isEnabled()                     # the result's Genizah-only actions
         assert edit.isEnabled() and edit.text() == without_icon(tr("❌ Exit Edit"))
         edit.click()
         _settle()
         assert not dlg._rd_edit_mode and dlg.text_ms.isReadOnly()
         assert "not saved" not in dlg.text_ms.toPlainText()
-        assert not edit.isEnabled() and edit.text() == without_icon(tr("✏️ Edit"))
+        assert not edit.isEnabled() and edit.accessibleName() == without_icon(tr("✏️ Edit"))
         _show_result(monkeypatch, dlg, "990000000000001")
         assert edit.isEnabled()
     finally:

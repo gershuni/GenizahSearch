@@ -321,8 +321,7 @@ def test_result_dialog_disables_buttons_for_local_hits():
                 "button enabling — Issue 3 fix missing"
             )
             # Verify specific buttons are covered
-            for btn_name in ('btn_img', 'btn_add_to_puzzle',
-                             'btn_comment', 'btn_view_corrections', 'btn_joins'):
+            for btn_name in ('btn_comment', 'btn_view_corrections', 'btn_joins'):
                 assert btn_name in body_src, (
                     f"load_result_by_index does not reference {btn_name} — "
                     f"Genizah button disabling may be incomplete"

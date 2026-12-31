@@ -23,8 +23,7 @@ from tests.render_smoke.test_browse_button_icons_render_smoke import (
 
 # View All keeps its words on a phone now ("All pages", browse-icon-wide);
 # tests/render_smoke/test_browse_phone_top_render_smoke.py.
-# The green card's are short: "Parallels Search", "Metadata" (whose name says the
-# action, "Show Metadata": tests/render_smoke/test_browse_phone_top_render_smoke.py).
+# The green card's are short: "Parallels Search".
 FOLDING = ('Parallels Search', 'Edit', 'Comment or ask')
 
 

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""MiDRASH-Dicta in Browse and the Manuscript Viewer: its item in the "Version" chooser, when the
-page opens on it, and its search hits marked.
+"""The newer readings (MiDRASH-Dicta, Dicta) in Browse and the Manuscript Viewer: a reading's item in the
+"Version" chooser, when the page opens on it, and its search hits marked.
 
 The chooser keeps the reading of the page it is for (``set_page``, before it is filled), so whatever
 fills it again adds the reading above V0.8 (``add_automatic``). The choice is the website's
@@ -14,9 +14,11 @@ import re
 from typing import Any, Dict, NamedTuple, Optional, Tuple
 
 from desktop.widgets import mark_hits
-from shared.new_readings import (SOURCE, found_in, is_default, only_inside_words, reading_for, row_reading,
-                                 with_pointed)
-from shared.transcription_credits import MIDRASH_V08_NAME
+from genizah_core import tr
+from shared.new_readings import (SOURCES, found_in, is_default, name_of, only_inside_words, reading_for, row_reading,
+                                 version_info, with_pointed)
+from shared.text_corrections import published_text
+from shared.transcription_credits import KIND_PENDING, KIND_USER, MIDRASH_V08_NAME, PUBLISHED_SOURCE
 
 _HIT_RE = re.compile(r"\*([^*]+)\*")
 
@@ -32,6 +34,7 @@ def set_page(combo, uid: Optional[str], *, snippet: Optional[str] = None, patter
              found: Optional[str] = None, on_hit: bool = False) -> None:
     """The page *combo* is for from now on: its reading, and the search whose result it shows
     (*snippet*, *pattern*; *found*: the row's ``reading['in']``; *on_hit*: the page is the hit's own)."""
+    combo.published = published_text(uid) if uid else None
     reading = reading_for(uid) if uid else None
     if not reading:
         combo.page_reading = None
@@ -54,15 +57,32 @@ def _held(combo) -> Optional[PageReading]:
 
 
 def _item(held: PageReading) -> Dict[str, Any]:
-    return {"source": SOURCE, "content": held.reading["text"], "added": held.reading["added"]}
+    return {**version_info(held.reading), "content": held.reading["text"]}
 
 
 def add_automatic(combo) -> None:
-    """The page's automatic transcriptions at the end of *combo*: its reading, and V0.8."""
-    held = _held(combo)
+    """The page's automatic transcriptions at the end of *combo*: its reading, a corrected page's text as
+    MiDRASH published it, and V0.8, unless the reading is all it has (shared/new_pages.py)."""
+    held, published = _held(combo), getattr(combo, "published", None)
     if held:
-        combo.addItem(SOURCE, _item(held))
-    combo.addItem(MIDRASH_V08_NAME, {"source": "original"})
+        combo.addItem(name_of(held.reading), _item(held))
+    if held and held.reading.get("only"):
+        return
+    if published:
+        combo.addItem(f"{MIDRASH_V08_NAME} ({tr('Original')})", {"source": PUBLISHED_SOURCE, "content": published})
+    combo.addItem(f"{MIDRASH_V08_NAME} ({tr('Corrected')})" if published else MIDRASH_V08_NAME, {"source": "original"})
+
+
+def credited(combo, info: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """*info*, what a citation credits for the text *combo* names, which says too that it is corrected: MiDRASH's
+    own text, of a corrected page (``transcription_credits.shown_info``, by the page the chooser is for). And what a
+    reader corrected, where the page has no text of MiDRASH's."""
+    held = _held(combo)
+    if info and info.get("source") in (KIND_USER, KIND_PENDING) and held and held.reading.get("only"):
+        return {**info, "of": version_info(held.reading)}
+    data = combo.currentData() if combo is not None else None
+    corrected = info is None and data == {"source": "original"} and getattr(combo, "published", None)
+    return {**data, "corrected": True} if corrected else info
 
 
 def offer(combo) -> None:
@@ -72,7 +92,9 @@ def offer(combo) -> None:
         return
     at = next((i for i in range(combo.count()) if (combo.itemData(i) or {}).get("source") == "original"), 0)
     was = combo.blockSignals(True)
-    combo.insertItem(at, SOURCE, _item(held))
+    combo.insertItem(at, name_of(held.reading), _item(held))
+    if held.reading.get("only"):
+        combo.removeItem(at + 1)
     combo.blockSignals(was)
 
 
@@ -86,7 +108,7 @@ def find(combo) -> Optional[int]:
 
 def on_screen(combo) -> bool:
     """Does the chooser name the page's reading?"""
-    return (combo.currentData() or {}).get("source") == SOURCE
+    return (combo.currentData() or {}).get("source") in SOURCES
 
 
 def phrase(combo) -> Optional[str]:

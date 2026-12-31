@@ -5,7 +5,7 @@ the same values.
 
 The pane shows a node's shelfmarks as a list (the picker as it was), a table (the desktop search
 results table's columns -- Shelfmark, Title, Snippet, Domain, Pages, Printed, PGP, Edition) or
-thumbnails (each manuscript's first image, in the Joins Lab's three sizes). ``normal_view`` and
+thumbnails (each manuscript's first image, or every one: ``every_images``). ``normal_view`` and
 ``normal_size`` read a stored choice: anything unknown is the list and the medium size, never an error.
 
 ``row_details`` answers, for a page of shelfmarks at once (the picker pages its leaves,
@@ -134,9 +134,29 @@ def read_choice(raw: Any) -> tuple:
     return normal_view(raw.get('view')), normal_size(raw.get('size'))
 
 
-def choice_value(view: str, size: str) -> dict:
-    """What is stored for a choice."""
-    return {'view': normal_view(view), 'size': normal_size(size)}
+def choice_value(view: str, size: str, every: bool = False) -> dict:
+    """What is stored for a choice. ``every``: the thumbnails show each manuscript's every image."""
+    return {'view': normal_view(view), 'size': normal_size(size), **({'images': 'all'} if every else {})}
+
+
+def read_every(raw: Any) -> bool:
+    """Whether the thumbnails show every image, from what was stored; one a manuscript otherwise."""
+    return isinstance(raw, Mapping) and raw.get('images') == 'all'
+
+
+#: The most images of one manuscript the thumbnails show of themselves; what is past them is one tile
+#: ("+42 more"), so a codex does not push the shelfmarks beside it out of sight. A click on it shows them all.
+EVERY_MAX = 8
+
+
+def every_images(total: int, whole: bool = False) -> tuple:
+    """Which of a manuscript's ``total`` images its tiles show when they show every one, and how many are
+    not shown: ``(indexes from 0, left)``. Always in order from the first, a microfilm's too, whose one tile
+    shows its middle image (``opening_image``): begun there, the images before it were missed. At most
+    ``EVERY_MAX``; one more than that is shown too (its tile takes no more room than "+1 more"). ``whole``:
+    "+42 more" was clicked, so all of them."""
+    shown = total if whole or total <= EVERY_MAX + 1 else EVERY_MAX
+    return list(range(shown)), total - shown
 
 
 def folds_columns(view: str, has_leaves: bool) -> bool:

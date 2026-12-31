@@ -23,6 +23,7 @@ from unittest.mock import patch
 from urllib.parse import urlsplit
 
 import web.components.candidate_grid as cgrid
+from web.translations import using_language
 
 # Aliases for convenience
 build_thumbnail_url = cgrid.build_thumbnail_url
@@ -732,7 +733,10 @@ def test_look_alikes_are_cards_and_a_searchs_pages_are_rows():
 
 def test_the_bar_says_how_many_or_the_searchs_own_words():
     cands = _candidates(2)
-    assert _marked(_drawn(cands), "joins-count")[0].text == cgrid.results_count_text(2)
+    for lang, one, two in (("en", "1 result", "2 results"), ("he", "תוצאה אחת", "2 תוצאות")):
+        with using_language(lang):
+            assert _marked(_drawn(cands), "joins-count")[0].text == two
+            assert _marked(_drawn(cands[:1]), "joins-count")[0].text == one
     said = _drawn(cands, look=cgrid.ResultsLook(count_text="2 pages where a line ends with these words"))
     assert _marked(said, "joins-count")[0].text == "2 pages where a line ends with these words"
 

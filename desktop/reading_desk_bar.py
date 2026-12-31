@@ -179,6 +179,7 @@ def show_desk(win, shown):
         start.leave()
     for part in win.browse_page_parts:
         part.setVisible(not shown)
+    win.browse_info.away(win.browse_info.DESK, shown)
     win.browse_rd_bar.setVisible(shown)
     win.browse_rd_shelf_input.clear()
     if start is not None and not shown:
@@ -240,6 +241,10 @@ def show_added(win, sys_id, shelfmark, new=True):
 
 # -- the text's links ---------------------------------------------------------------------------------
 
+#: The property of a text pane's viewport while the pointer is on something there that a press opens and that is no link.
+PRESSABLE = "pressable"
+
+
 class LinkPointer(QObject):
     """A hand over the text's links (a manuscript's name, its version), as over any link: the text pane
     is an editor, whose pointer over them stayed a cursor."""
@@ -252,6 +257,6 @@ class LinkPointer(QObject):
 
     def eventFilter(self, viewport, event):  # noqa: N802 - Qt API
         if event.type() == QEvent.Type.MouseMove and not event.buttons():
-            link = self._text.anchorAt(event.position().toPoint()).startswith("genizah://")
-            viewport.setCursor(Qt.CursorShape.PointingHandCursor if link else Qt.CursorShape.IBeamCursor)
+            hand = viewport.property(PRESSABLE) or self._text.anchorAt(event.position().toPoint()).startswith("genizah://")
+            viewport.setCursor(Qt.CursorShape.PointingHandCursor if hand else Qt.CursorShape.IBeamCursor)
         return False

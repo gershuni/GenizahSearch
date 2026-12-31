@@ -495,9 +495,8 @@ def _on_viewer(viewer: Any, text: Any, page: Callable[[], tuple], pages: Callabl
     scale = viewer.image_scale = ImageScale(viewer.scroll_area, viewer_photo(viewer, page, pages),
                                             credit=viewer.lbl_attribution, parent=viewer)
     text.textChanged.connect(scale.look_soon)       # the page's text is drawn after its image, or with no new one
-    tools = viewer._image_tools.layout()
     for tool in _tools(scale):
-        tools.insertWidget(tools.indexOf(viewer.btn_adjust), tool.button)
+        viewer.add_measuring_tool(tool.button)
         viewer.layout().addWidget(tool.row)
     return scale
 

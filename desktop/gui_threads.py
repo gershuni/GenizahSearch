@@ -1548,38 +1548,6 @@ def few_shot_data_dir() -> str:
     )
 
 
-_field_translation_cache: dict = {}  # Module-level cache: {field_key: translated_text}
-
-
-class TranslateTextThread(QThread):
-    """Translate a single text field via Dicta API in the background."""
-
-    finished_signal = pyqtSignal(str, str, str)  # field_key, original_text, translated_text
-
-    def __init__(self, field_key: str, text: str, direction: str = 'en2he'):
-        super().__init__()
-        self.field_key = field_key
-        self.text = text
-        self.direction = direction
-
-    def run(self):
-        try:
-            from shared.dicta_client import translate_text, load_few_shot_template, build_few_shot_prompt
-            template_name = 'few_shot_en2he_scholarly.json' if self.direction == 'en2he' else 'few_shot_he2en_scholarly.json'
-            data_dir = few_shot_data_dir()
-            template = load_few_shot_template(os.path.join(data_dir, template_name))
-            prompt = build_few_shot_prompt(template, self.direction)
-            result = translate_text(self.text, prompt, self.direction)
-            if result:
-                _field_translation_cache[self.field_key] = result
-                self.finished_signal.emit(self.field_key, self.text, result)
-            else:
-                self.finished_signal.emit(self.field_key, self.text, '')
-        except Exception as e:
-            logger.warning("TranslateTextThread error for %s: %s", self.field_key, e)
-            self.finished_signal.emit(self.field_key, self.text, '')
-
-
 class UpdateCheckerThread(QThread):
     """Check for updates on GitHub."""
 
@@ -2022,10 +1990,11 @@ class ShelfmarkResolveThread(QThread):
     Used where a dialog falls back to the shared resolver after its own quick lookup
     missed (the Puzzle's add box, the Joins dialog's fragment B). The first lookup of a session
     builds the shelfmark index, which takes seconds. ``resolved`` carries the
-    resolver's result dict unchanged.
+    resolver's result dict unchanged, and ``found`` keeps it for who waited for the end.
     """
     resolved = pyqtSignal(object)
     failed = pyqtSignal(str)
+    found = None
 
     def __init__(self, meta_mgr, text: str):
         super().__init__()
@@ -2033,11 +2002,16 @@ class ShelfmarkResolveThread(QThread):
         self.text = text
 
     def run(self):
+        # The startup builds it does not wait for give way to it, as to a search.
+        background_work.user_work_started(self.isRunning)
         try:
-            self.resolved.emit(self.meta_mgr.resolve_system_by_shelfmark(self.text))
+            self.found = self.meta_mgr.resolve_system_by_shelfmark(self.text)
+            self.resolved.emit(self.found)
         except Exception as e:
             logger.error("Shelfmark lookup failed for %r: %s", self.text, e)
             self.failed.emit(str(e))
+        finally:
+            background_work.user_work_ended()
 
 
 class CatalogFormsThread(QThread):
@@ -2123,6 +2097,9 @@ class PuzzleMetaLoaderThread(QThread):
                     })
                 self.meta_ready.emit(self.sys_id, self.shelfmark, folio_list)
                 return
+            if data and data.get('nli_images_unanswered'):
+                self.meta_failed.emit(self.sys_id, tr("The library's image server is not answering."))
+                return
             # Last resort: NLI fetch_nli_data directly
             nli_data = self.meta_mgr.fetch_nli_data(self.sys_id)
             if nli_data and nli_data.get('fl_ids'):
@@ -2167,7 +2144,8 @@ class PuzzleMetaLoaderThread(QThread):
             # as /api/oxford_image's _extract_folio_number
             folio_num = 0
             if self.shelfmark:
-                m = _re.search(r'/(\d+)', self.shelfmark)
+                from shared.codicological import current_oxford_shelfmark
+                m = _re.search(r'/(\d+)', current_oxford_shelfmark(self.shelfmark))
                 if m:
                     folio_num = int(m.group(1))
             if folio_num > 0:

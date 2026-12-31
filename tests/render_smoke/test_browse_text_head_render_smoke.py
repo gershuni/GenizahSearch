@@ -242,7 +242,7 @@ def test_the_texts_tools_are_by_the_text():
     assert seen['tools'] == ['browse-copy-text', 'browse-print', 'browse-edit']
     labels = [label for label, _js in seen['print']]
     assert labels == ['Print this page image and text', 'Print this page image', 'Print this page text',
-                      'Print all manuscript pages (3)']
+                      'Print all manuscript pages (3)', 'Export the text (Word)']
     js = dict(seen['print'])
     assert js['Print this page image and text'] == [browse._print_js()]
     assert "classList.add('gs-print-image')" in js['Print this page image'][0]
@@ -342,9 +342,8 @@ def test_a_catalogue_only_record_with_an_image_prints_it_alone():
         [prt] = [e for e in _all_elements(user) if e.props.get('data-testid') == 'browse-print']
         seen['wide_only'] = 'browse-wide-only' in prt.classes
         seen['named'] = (prt.text, 'browse-bar-label' in prt.classes)
-        # no text's head here: Show image, in words, is the page's bar's
-        seen['show'] = [(e.text, 'browse-bar-label' in e.classes) for e in _all_elements(user)
-                        if e.props.get('data-testid') in ('browse-show-image', 'browse-text-show-image')]
+        # no text's head here: the page's bar has the switch of the image, Info and the text
+        seen['switch'] = [e for e in _all_elements(user) if 'browse-pane-slot' in e.classes]
         seen['menu'] = [(' '.join(d.text for d in m.descendants() if isinstance(d, ui.item_section) and d.text),
                          'disable' in m.props,
                          [ls.js_handler for ls in m._event_listeners.values() if ls.type == 'click' and ls.js_handler])
@@ -353,10 +352,10 @@ def test_a_catalogue_only_record_with_an_image_prints_it_alone():
     _run_browse(page, driver)
     assert seen['wide_only'] is False
     assert seen['named'] == ('Print', True)                              # named, like the bar's other tools
-    assert seen['show'] == [('Show image', True)]
+    assert len(seen['switch']) == 1
     prints = {label: (off, js) for label, off, js in seen['menu']}
     assert list(prints) == ['Print this page image and text', 'Print this page image', 'Print this page text',
-                            'Print all manuscript pages (3)'], list(prints)
+                            'Print all manuscript pages (3)', 'Export the text (Word)'], list(prints)
     assert prints['Print this page image'] == (False, [browse._print_js('image')])
     assert prints['Print this page text'][0] is True                    # no text to print alone
 

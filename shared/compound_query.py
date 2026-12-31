@@ -31,6 +31,7 @@ import hashlib
 import json
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Iterable, Optional, Sequence
 
 from shared.passage_normalize import norm_stream_fast
@@ -48,7 +49,7 @@ PLACES = (WHERE_SAME_IMAGE, WHERE_ADJACENT, WHERE_MANUSCRIPT)
 MAX_CONDITIONS = 4
 MAX_VERSIONS = 10
 MAX_SEARCHES = 25           # main-text witnesses + condition versions
-MAX_VERSION_LETTERS = 10_000
+MAX_VERSION_LETTERS = 100_000   # searched in pieces: passage_parallels.CONDITION_PIECE_LETTERS
 
 # "Own text": a must_not condition's quoting text
 # often quotes the main text itself (the Rif quoting the Talmud), so a page
@@ -127,6 +128,13 @@ def parse_page_key(header: str) -> Optional[PageKey]:
 
 
 # -- the condition -----------------------------------------------------------
+
+@lru_cache(maxsize=64)
+def letter_count(text: str) -> int:
+    """Letters as the limits count them. Kept, because the dialogs ask about
+    every version at every edit and only one of them has changed."""
+    return len(norm_stream_fast(text))
+
 
 def split_versions(text: str) -> list:
     """Versions are separated by a blank line (the Witnesses dialog's rule)."""
@@ -214,7 +222,7 @@ def validate(conditions: Sequence[Condition], main_searches: int,
             problems.append(Problem('too_many_versions', ci, detail=len(cond.versions)))
         total += len(cond.versions)
         for vi, text in enumerate(cond.versions):
-            letters = len(norm_stream_fast(text or ''))
+            letters = letter_count(text or '')
             if letters < min_span:
                 problems.append(Problem('version_too_short', ci, vi, letters))
             elif letters > MAX_VERSION_LETTERS:

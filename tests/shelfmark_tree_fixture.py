@@ -169,3 +169,15 @@ def build_fixture(tmp_path: Path, **kw):
     out = tmp_path / "shelfmark_tree.db"
     meta = build(fist, libraries, out, log=lambda *_: None, **kw)
     return out, libraries, meta
+
+
+def settle_loads(app, seconds: float = 5.0) -> None:
+    """The desktop picker's loads under way end before the test's stand-ins are taken away: one that outlives
+    them asks the real network, and a process that ends meanwhile is stopped by Qt."""
+    import time
+
+    import desktop.widgets.shelfmark_tree_picker as picker
+    end = time.monotonic() + seconds
+    while time.monotonic() < end and any(job.isRunning() for job in app.findChildren(picker._Job)):
+        app.processEvents()
+        time.sleep(0.01)

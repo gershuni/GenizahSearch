@@ -10,7 +10,7 @@ which manuscript Browse opened.
 """
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 from urllib.parse import quote
 
 import pytest
@@ -54,7 +54,6 @@ def _opened(shelfmark):
                   return_value={'cambridge_images': [], 'external_provider': '', 'cambridge_alignment': None}), \
             patch('shared.nli_crossref_service.get_nli_crossref_service', return_value=crossref), \
             patch('web.page_count.manuscript_image_count', return_value=1), \
-            patch.object(browse, 'load_connected_fragments_into', AsyncMock()), \
             patch.object(browse.GlobalAuthState, 'is_logged_in', return_value=False):
         _run_home_smoke(driver, lang='en')
     return asked

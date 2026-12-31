@@ -17,6 +17,7 @@ many leaves as its ``meta`` says. Otherwise ``is_ready()`` is False with the rea
 """
 from __future__ import annotations
 
+import itertools
 import logging
 import os
 import re
@@ -28,6 +29,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from shared import data_location
+from shared.shown_shelfmark import shown_now
 from shared.thread_local_db import ThreadLocalConnection, sqlite_file_uri
 
 logger = logging.getLogger(__name__)
@@ -116,6 +118,14 @@ class Located:
 
 def _key(text: str) -> tuple:
     return tuple(int(t) if t.isdigit() else t for t in _TOKEN.findall((text or "").lower()))
+
+
+def _is_at(label: str, shelfmark: str) -> bool:
+    """Whether a place's label has the number of ``shelfmark``, or goes on from it, or it from the label's
+    ("MS 9690", "Ms. 9690"; "OR 10599.19B", "Or. 10599"), whatever is written before the number."""
+    a, b = (list(itertools.dropwhile(lambda t: not isinstance(t, int), _key(text))) for text in (label, shelfmark))
+    n = min(len(a), len(b))
+    return n > 0 and a[:n] == b[:n]
 
 
 def _like_escape(text: str) -> str:
@@ -304,13 +314,15 @@ class ShelfmarkTreeService:
         return tuple(reversed(out))
 
     def path_of(self, sys_id: str) -> list[Placement]:
-        """Every place of a manuscript (empty when it has none): its places on the shelf, in shelf
-        order, then those under a catalogue's entries. The shelf comes first whatever the positions
-        say: a collection's own shelfmarks are written after its children, a catalogue's list among
-        them."""
+        """Every place of a manuscript (empty when it has none), its main one first: where it stands
+        under the shelfmark the apps show it by (JTS Ms. 9690, then its former owner's "Sassoon 222"),
+        then its other places on the shelf, in shelf order, then those under a catalogue's entries. The
+        shelf comes first whatever the positions say: a collection's own shelfmarks are written after its
+        children, a catalogue's list among them."""
         rows = self._rows(f"SELECT {_LEAF_COLUMNS} FROM leaf WHERE sys_id = ? "
                           "ORDER BY (how = 'catalogue'), pos", (str(sys_id),))
-        return [Placement(leaf, self.ancestors(leaf.node_id)) for leaf in map(_leaf, rows)]
+        leaves = sorted(map(_leaf, rows), key=lambda lf: (lf.how == CATALOGUE, not _is_at(lf.label, lf.shelfmark)))
+        return [Placement(leaf, self.ancestors(leaf.node_id)) for leaf in leaves]
 
     def neighbours(self, placement_id: str) -> tuple[Optional[ShelfLeaf], Optional[ShelfLeaf]]:
         """The previous and next manuscript on the shelf from this placement, across ranges,
@@ -504,7 +516,7 @@ def _node(row) -> ShelfNode:
 
 
 def _leaf(row) -> ShelfLeaf:
-    return ShelfLeaf(row[0], row[1], row[2], row[3], row[4], row[5], row[6], row[7], row[8], row[9], int(row[10]),
+    return ShelfLeaf(row[0], row[1], row[2], row[3], shown_now(row[3], row[4]), row[5], row[6], row[7], row[8], row[9], int(row[10]),
                      row[11] or "")
 
 

@@ -16,8 +16,8 @@ import pytest
 
 from shared import shelfmark_tree_rows as rows
 from shared.shelfmark_tree_rows import (
-    COLUMNS, DEFAULT_SIZE, DEFAULT_VIEW, FIELDS, LINE_MARK, SNIPPET_CHARS, SNIPPET_PAGES, choice_value,
-    folds_columns, normal_size, normal_view, read_choice, row_details, shown_columns, snippet, wanted,
+    COLUMNS, DEFAULT_SIZE, DEFAULT_VIEW, FIELDS, LINE_MARK, SNIPPET_CHARS, SNIPPET_PAGES, choice_value, every_images,
+    folds_columns, normal_size, normal_view, read_choice, read_every, row_details, shown_columns, snippet, wanted,
 )
 
 HEBREW = 'ויאמר משה אל העם אל תיראו התיצבו וראו את ישועת השם אשר יעשה לכם היום כי אשר ראיתם את מצרים '
@@ -299,3 +299,18 @@ def test_what_a_manuscript_is_in_each_language_with_the_other_as_a_stand_in():
     assert rows.about({'title': 'Letter', 'description': 'Letter from Fustat.'}, 'he') == 'Letter from Fustat.'
     assert rows.about({'title': 'מכתב', 'description': None}, 'en') == 'מכתב'
     assert rows.about({}, 'he') == rows.about({}, 'en') == ''
+
+
+def test_every_image_is_kept_beside_the_view_and_off_by_default():
+    assert read_every(choice_value('gallery', 'l', True)) is True
+    assert read_choice(choice_value('gallery', 'l', True)) == ('gallery', 'l')
+    for off in (choice_value('gallery', 'l'), None, 'all', {'images': 1}):
+        assert read_every(off) is False
+
+
+@pytest.mark.parametrize('total, shown, left', [
+    (0, 0, 0), (1, 1, 0), (2, 2, 0), (9, 9, 0), (10, 8, 2), (50, 8, 42), (100, 8, 92)])
+def test_which_images_the_tiles_show(total, shown, left):
+    assert every_images(total) == (list(range(shown)), left)
+    # "+42 more" clicked: all of them in order, and where that tile stood its first new image
+    assert every_images(total, True) == (list(range(total)), 0)

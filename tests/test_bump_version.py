@@ -30,8 +30,9 @@ def _bumper(tmp_path, monkeypatch):
     for rel in FILES:
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(REPO_ROOT / rel, tmp_path / rel)
-    # The coming stops' number, which a release writes in before the bump.
-    (tmp_path / STOPS).write_text(_read(REPO_ROOT, STOPS).replace("{n}", "12"), encoding="utf-8")
+    # The coming release's number, which is written in before the bump.
+    for rel in (STOPS, "README.md"):
+        (tmp_path / rel).write_text(_read(REPO_ROOT, rel).replace("{n}", "12"), encoding="utf-8")
     monkeypatch.setattr(module, "ROOT", tmp_path)
     return module
 
@@ -100,6 +101,20 @@ def test_a_number_still_to_write_stops_the_bump_before_it_writes(tmp_path, monke
     assert "WARN" in capsys.readouterr().out
     bumper.bump("99.0.1", web_only=True)
     assert _next_names(tmp_path) == ["NEXT_DESKTOP"]
+
+
+@pytest.mark.parametrize("name", ["README.md", "CHANGELOG.md"])
+def test_a_number_still_to_write_in_the_release_texts_stops_the_bump(tmp_path, monkeypatch, name):
+    bumper = _bumper(tmp_path, monkeypatch)
+    text = _read(tmp_path, name) if (tmp_path / name).exists() else ""
+    (tmp_path / name).write_text(text + "\nThis release adds {n} pages.\n", encoding="utf-8")
+    version = _read(tmp_path, "version.py")
+    with pytest.raises(SystemExit, match=name):
+        bumper.bump("99.0.1")
+    assert _read(tmp_path, "version.py") == version
+    (tmp_path / name).write_text(text + "\nOther changes keep their `{n}`.\n", encoding="utf-8")
+    bumper.bump("99.0.1")
+    assert 'APP_VERSION = "99.0.1"' in _read(tmp_path, "version.py")
 
 
 def test_a_web_only_bump_leaves_the_desktops_stops_waiting(tmp_path, monkeypatch):

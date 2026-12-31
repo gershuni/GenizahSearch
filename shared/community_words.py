@@ -13,7 +13,8 @@ from datetime import datetime
 from typing import Any, Callable, Iterable
 from urllib.parse import urlsplit
 
-from shared.community import FINDING, IDENTIFICATION, QUESTION, Author, Place, Post, linked_place
+from shared.community import (FINDING, IDENTIFICATION, QUESTION, Author, CorrectedManuscript, Place, Post,
+                              linked_place)
 from shared.community_notices import ALSO_ANSWERED, ANSWERED, APPROVED, Notice
 
 Tr = Callable[[str], str]
@@ -166,11 +167,22 @@ def corrected_images(places: Iterable[Place], tr: Tr) -> str:
     return f'{tr("images")} \u2066{", ".join(str(place.page) for place in named)}\u2069' if named else ''
 
 
+def deletion_note(manuscript: CorrectedManuscript, tr: Tr) -> str:
+    """What the question before deleting a manuscript's corrections says of them: how many pages, and how many
+    saved versions where a page was saved more than once, for every one of them is deleted."""
+    pages, versions = len(manuscript.pages), len(manuscript.versions)
+    if versions > pages:
+        return tr('Pages of this manuscript corrected by this reader: {n}. Saved versions that will be deleted: '
+                  '{versions}. This cannot be undone.').format(n=pages, versions=versions)
+    return tr('Pages of this manuscript corrected by this reader: {n}. This cannot be undone.').format(n=pages)
+
+
 def joined(community: Any) -> list:
     """Joins and puzzles together, newest first."""
     return sorted((*community.joins, *community.puzzles), key=lambda item: item.created_at, reverse=True)
 
 
 __all__ = ['COMMENT', 'COMMENT_CHOICES', 'JOIN_WORDS', 'KIND_ICONS', 'KIND_WORDS', 'OWN_HOSTS', 'POST_KINDS',
-           'SHELFMARK_MENTION_PATTERN', 'SITE', 'answers_text', 'citation', 'corrected_images', 'day', 'direction',
-           'image_name', 'joined', 'kind_word', 'notice_headline', 'paragraphs', 'pieces', 'plain', 'who', 'with_shelfmark']
+           'SHELFMARK_MENTION_PATTERN', 'SITE', 'answers_text', 'citation', 'corrected_images', 'day', 'deletion_note',
+           'direction', 'image_name', 'joined', 'kind_word', 'notice_headline', 'paragraphs', 'pieces', 'plain', 'who',
+           'with_shelfmark']

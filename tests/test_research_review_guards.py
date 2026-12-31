@@ -25,6 +25,25 @@ def test_nested_cgroup_limits_include_controller_mount_and_ancestors(tmp_path, v
     assert _cgroup_available_memory(64, root, membership) == 64
 
 
+@pytest.mark.parametrize('version', [1, 2])
+def test_file_cache_the_kernel_can_free_counts_as_available(tmp_path, version):
+    """Usage near the limit, most of it cache: what is left is not all there is."""
+    root = tmp_path / 'cgroup'
+    service = (root / 'memory' if version == 1 else root) / 'web.service'
+    service.mkdir(parents=True)
+    limit, used = ('memory.limit_in_bytes', 'memory.usage_in_bytes') if version == 1 else ('memory.max', 'memory.current')
+    (service / limit).write_text('14500')
+    (service / used).write_text('13300')
+    (service / 'memory.stat').write_text(
+        'inactive_file 1\nactive_file 1\ntotal_inactive_file 9200\ntotal_active_file 300\n'
+        'total_dirty 80\ntotal_writeback 20\n' if version == 1 else
+        'anon 3600\nfile 9500\ninactive_file 9200\nactive_file 300\nfile_dirty 80\nfile_writeback 20\n')
+    membership = tmp_path / 'membership'
+    membership.write_text(('5:memory:' if version == 1 else '0::') + '/web.service\n')
+    assert _cgroup_available_memory(11500, root, membership) == 1200 + 9400
+    assert _cgroup_available_memory(64, root, membership) == 64
+
+
 @pytest.mark.parametrize('cache_name', ['CACHE_NLI', 'CACHE_META'])
 def test_metadata_cache_memory_failure_propagates(tmp_path, monkeypatch, cache_name):
     from shared import metadata_manager as module

@@ -16,7 +16,8 @@ from nicegui import ui, run
 from web import io_bound_result
 from web.lists_reads import load_lists_with_items  # the exclusion dialog's "From List" reads, off the loop
 from web.client_guard import client_gone
-from shared.editions_search import result_sys_ids, row_sys_ids
+from shared import text_corrections
+from shared.editions_search import manuscripts_found, result_sys_ids, row_sys_ids
 from shared.results_count import results_in_text, searching_within_text
 from web.state import state
 from web.pages.search_helpers import compute_selected_uids, selected_rows, selection_key
@@ -76,6 +77,7 @@ from shared.refinement import (RefinementStep, chain_needs_completion, complete_
                                steps_that_cannot_complete)
 from shared.search_engine import MODES_WITHOUT_GAP, MODES_WITHOUT_TABULAR, _consume_last_responsa_downgrade, consume_last_search_cutoff
 from shared.search_mode_signs import split_mode_sign
+from shared.shown_shelfmark import former_of
 from shared.title_filter import title_matches
 from web.components.title_filter_box import TitleFilterBox
 from shared.option_help import advanced_caption, variants_caption
@@ -715,9 +717,14 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             )
 
             with collapsed_panel:
+                def expand_panel():
+                    search_state.is_panel_collapsed = False
+                    collapsed_panel.style('background: var(--bg-card); border-color: var(--border-light) !important; display: none !important;')
+                    expanded_panel.style('background: var(--bg-card); border-color: var(--border-light) !important; display: block !important;')
+
                 with ui.row().classes('w-full items-center justify-between gap-3'):
-                    # Left: Query summary
-                    with ui.row().classes('items-center gap-3 flex-grow min-w-0'):
+                    # Left: Query summary; a press on it, anywhere in the strip's height, opens the form as the arrow does
+                    with ui.row().classes('items-center gap-3 flex-grow min-w-0 self-stretch py-2 -my-2 cursor-pointer search-collapsed-query').on('click', expand_panel):
                         ui.icon('search').classes('text-lg').style('color: var(--primary-600);')
                         collapsed_query_label = ui.label('').classes(
                             'text-sm font-medium truncate'
@@ -729,11 +736,6 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         collapsed_search_btn = ui.button(
                             tr('Search'), icon='search', on_click=lambda: execute_search()
                         ).classes('btn-primary h-8 px-4 text-sm').props('data-ux=search_results')
-
-                        def expand_panel():
-                            search_state.is_panel_collapsed = False
-                            collapsed_panel.style('background: var(--bg-card); border-color: var(--border-light) !important; display: none !important;')
-                            expanded_panel.style('background: var(--bg-card); border-color: var(--border-light) !important; display: block !important;')
 
                         ui.button(
                             icon='expand_more', on_click=expand_panel
@@ -810,7 +812,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                             ' data-gs-primary-search'  # "/" jumps here (web/keyboard_shortcuts.py)
                             f' {hebrew_keyboard.TARGET_ATTR}={hebrew_keyboard.FIELD}'  # the on-screen keys type here
                         ).style('direction: rtl;')
-                        query_input.on('keydown.enter', lambda: execute_search())
+                        query_input.on('keydown.enter', lambda: execute_search()).props('enterkeyhint=search')
 
                         # The on-screen Hebrew keyboard (pilot, web/hebrew_keyboard.py): a
                         # button in the box opens the keys under it. The keys type in the
@@ -1503,7 +1505,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
                             text_filter_input = ui.input(
                                 placeholder=tr('Add term'),
-                            ).classes('flex-grow').props('outlined dense').on(
+                            ).classes('flex-grow').props('outlined dense enterkeyhint=done').on(
                                 'keydown.enter', lambda e: _add_text_term()
                             )
                             _filter_refs['text_input'] = text_filter_input
@@ -2712,7 +2714,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     ).classes('w-full').props('outlined dense clearable').style('direction: rtl;')
 
                 for _box in (filter_shelfmark, filter_title, filter_snippet):  # Enter applies, as the button
-                    _box.on('keydown.enter', lambda: apply_filters())
+                    _box.on('keydown.enter', lambda: apply_filters()).props('enterkeyhint=search')
 
                 # Post-search measurement filters, with the
                 # panel's meaning: width, height and lines from the catalogue
@@ -3096,7 +3098,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
     def _results_text(rows):
         """"N Results, in M shelfmarks" (shared/results_count.py): the total and the shelfmarks
         the results are in, which Search within searches. Both "+" when the list leaves matches out."""
-        return results_in_text(len(rows), len(result_sys_ids(rows)), tr, search_state.result_count_capped)
+        return results_in_text(len(rows), manuscripts_found(rows), tr, search_state.result_count_capped)
 
     def _downgrade_suffix():
         """The Responsa guard's downgrade of the results shown, on every line that
@@ -3314,7 +3316,8 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             snippets = [(res.get(k) or '').lower().replace('*', '') for k in ('snippet', 'snippet_shown')]
 
             # All filters must match
-            if shelfmark_filter and shelfmark_filter not in shelfmark:
+            if (shelfmark_filter and shelfmark_filter not in shelfmark
+                    and shelfmark_filter not in former_of(display.get('id')).lower()):
                 continue
             if title_filter and not title_matches(title, title_filter, title_box.mode):  # shared/title_filter.py
                 continue
@@ -5382,7 +5385,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         if index >= len(history):
             return
         entry = history[index]
-        state_snapshot = entry.get('state', {})
+        state_snapshot = text_corrections.without_corrected(entry.get('state') or {}, 'results')
         params = entry.get('params', {})
 
         # Restore query and params
@@ -6621,7 +6624,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                                                this_generation))
         elif results:  # the catalogue's count beside a short text search's rows (offer_catalogue_also)
             asyncio.ensure_future(_after_delay(0, _notice.offer_catalogue_also, clean_query, mode,
-                                               len(result_sys_ids(results)), this_generation))
+                                               manuscripts_found(results), this_generation))
         if mode == 'Catalog' and results:
             _notice.show_near_forms((results[0].get('catalogue_search') or {}).get('near_forms') or [])
         # Reveal the library filter button

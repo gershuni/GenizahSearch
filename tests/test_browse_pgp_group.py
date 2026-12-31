@@ -157,7 +157,9 @@ def test_a_join_names_its_fragments_in_pgp_order(client, monkeypatch):
     body = browse(client)
     assert body['text_source'] == 'pgp_transcription'
     assert body['metadata']['pgp']['fragments'] == [JOIN_A, JOIN_B]
-    assert pgp_service.calls == [(8779, True)]   # strict: a failed lookup is never "one fragment"
+    # Strict, once: a failed lookup is never "one fragment". (A joins panel's thread that an earlier test left asks the same
+    # service, never strictly.)
+    assert [call for call in pgp_service.calls if call[1]] == [(8779, True)]
 
 
 def test_a_document_of_one_fragment_names_it_alone(client, monkeypatch):

@@ -88,6 +88,7 @@ from shared.discovery_service import (
     EXPANSION_KEY_BY_UNIT as _EXPANSION_KEY_BY_UNIT,
 )
 from shared.discovery_surface_projection import is_outage
+from shared.shown_shelfmark import shown_now
 from web.components import discovery_links as links
 from web.components.identification_review import (
     REPORT_ADDRESS as _REVIEW_REPORT_ADDRESS,
@@ -1583,7 +1584,7 @@ def _render_shelfmark(item: Mapping[str, Any], lang: str = "en",
     followed by a title in the catalogue's own language can reorder
     unpredictably at the boundary if joined into one run of text.
     """
-    shelfmark = item.get("shelfmark_display")
+    shelfmark = shown_now(item.get("sys_id"), item.get("shelfmark_display"))
     library = item.get("library_code")
     if library:
         ui.label(str(library)).classes("chip")

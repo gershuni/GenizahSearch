@@ -454,35 +454,25 @@ class _View:
         self.html = ""
 
 
-def _browse_host():
-    gui = _app().GenizahGUI
-    host = SimpleNamespace(browse_found_view=_View(), _browse_catalogue_row=_ROW)
-    for name in ("_update_browse_found", "_on_browse_found_answered", "_fill_browse_found"):
-        setattr(host, name, getattr(gui, name).__get__(host))
-    return host
+def test_browse_marks_the_result_it_was_opened_from_and_no_other_manuscript():
+    """What is shown of it is desktop/catalog_in_info.py's (tests/test_desktop_catalog_in_info_qt.py)."""
+    shown = []
+    host = SimpleNamespace(_browse_catalogue_row=_ROW,
+                           browse_info=SimpleNamespace(catalog=SimpleNamespace(show=shown.append)))
+    update = _app().GenizahGUI._update_browse_found
+    for sid in ("990000000000000003", "990000000000000099", None, "990000000000000003"):
+        update(host, sid)
+    host._browse_catalogue_row = None                        # opened from another search
+    update(host, "990000000000000003")
+    assert shown == [_ROW, None, None, _ROW, None]
 
 
-def test_browse_looks_up_off_the_gui_thread_and_draws_the_answer(fake_worker):
-    """The lookup ran on the GUI thread. Browse now starts a worker, shows
-    nothing until it answers, keeps the answer and draws it; a reopened manuscript draws at once."""
-    host = _browse_host()
-    host._update_browse_found("990000000000000003")
-    assert len(fake_worker.made) == 1 and fake_worker.made[0].started
-    assert host.browse_found_view.visible is False
-    fake_worker.made[0].finish(_ANSWER)
+def test_browse_draws_the_box_and_hides_it_when_there_is_nothing_for_it():
+    host = SimpleNamespace(browse_found_view=_View())
+    fill = _app().GenizahGUI._fill_browse_found
+    fill(host, _ANSWER)
     assert host.browse_found_view.visible and "טעות" in host.browse_found_view.html
-    assert cs.cached_found(_LOOKUP) == _ANSWER
-    host._update_browse_found("990000000000000099")          # another manuscript: no box
-    assert host.browse_found_view.visible is False
-    host._update_browse_found("990000000000000003")          # back: the kept answer, no worker
-    assert len(fake_worker.made) == 1 and host.browse_found_view.visible
-
-
-def test_browse_drops_an_answer_for_a_manuscript_it_left(fake_worker):
-    host = _browse_host()
-    host._update_browse_found("990000000000000003")
-    host._update_browse_found("990000000000000099")
-    fake_worker.made[0].finish(_ANSWER)
+    fill(host, ([], 0))
     assert host.browse_found_view.visible is False
 
 
@@ -497,74 +487,67 @@ class _Splitter:
         self.set = sizes
 
 
-def _viewer_host():
+def test_the_viewer_fills_its_pane_and_hides_it_when_there_is_nothing_for_it():
     from desktop.result_dialog import ResultDialog
     host = SimpleNamespace(src_widget=_View(), text_src=_View(), lbl_src_heading=_View(),
                            ms_text_splitter=_Splitter())
     host.lbl_src_heading.setText = host.lbl_src_heading.setHtml
-    for name in ("_show_catalogue_found", "_on_found_answered", "_fill_found_pane", "_give_found_pane_room"):
-        setattr(host, name, getattr(ResultDialog, name).__get__(host))
-    return host
-
-
-def test_the_viewer_looks_up_off_the_gui_thread_and_fills_its_pane(fake_worker):
-    host = _viewer_host()
-    assert host._show_catalogue_found(_ROW) is True
-    assert host.src_widget.visible is False and fake_worker.made[0].started
-    fake_worker.made[0].finish(_ANSWER)
+    host._give_found_pane_room = ResultDialog._give_found_pane_room.__get__(host)
+    ResultDialog._fill_found_pane(host, _ANSWER)
     assert host.src_widget.visible and "טעות" in host.text_src.html
     assert host.ms_text_splitter.set == [427, 213]           # a third of the column for the pane
-
-
-def test_the_viewer_keeps_the_pane_for_other_rows_and_drops_stale_answers(fake_worker):
-    host = _viewer_host()
-    host._show_catalogue_found(_ROW)
-    assert host._show_catalogue_found({"display": {"id": "1"}, "snippet": "x"}) is False
-    fake_worker.made[0].finish(_ANSWER)                      # the row it was for is gone
-    assert host.src_widget.visible is False
-    assert cs.cached_found(_LOOKUP) == _ANSWER               # kept all the same
-    cs._FOUND_CACHE.clear()
-    host._workers_torn_down = True                           # a closed viewer draws nothing
-    host._show_catalogue_found(_ROW)
-    fake_worker.made[1].finish(_ANSWER)
+    ResultDialog._fill_found_pane(host, ([], 0))
     assert host.src_widget.visible is False
 
 
-def _row_for(sys_id):
-    return {"display": {"id": sys_id}, "catalogue": dict(_ROW["catalogue"])}
+def test_the_viewer_knows_the_result_on_screen_by_its_manuscript():
+    """Paging runs on into the next manuscript while the result stays the one opened."""
+    from desktop.result_dialog import ResultDialog
+    host = SimpleNamespace(current_sys_id="990000000000000003", _rd_result_sid="990000000000000003",
+                           current_result_idx=0, all_results=[_ROW])
+    assert ResultDialog._result_on_screen(host) is _ROW
+    host.current_sys_id = "990000000000000099"
+    assert ResultDialog._result_on_screen(host) is None
+
+
+def _lookup_for(sys_id):
+    return cs.found_lookup({"display": {"id": sys_id}, "catalogue": dict(_ROW["catalogue"])})
 
 
 def test_paging_through_results_runs_one_lookup_at_a_time(fake_worker):
     """Each result paged to started its own thread, all repeating the same
     near spellings. One runs at a time; of those asked for meanwhile only the latest runs next."""
-    host = _viewer_host()
-    rows = [_row_for(f"99000000000000000{n}") for n in (1, 2, 3)]
-    for row in rows:
-        host._show_catalogue_found(row)
-    assert len(fake_worker.made) == 1
+    answers = []
+    queue = cs.FoundLookupQueue(lambda lookup, answer: answers.append(lookup))
+    lookups = [_lookup_for(f"99000000000000000{n}") for n in (1, 2, 3)]
+    for lookup in lookups:
+        queue.request(lookup)
+    assert len(fake_worker.made) == 1 and fake_worker.made[0].started
     fake_worker.made[0].finish(_ANSWER)
-    assert len(fake_worker.made) == 2 and fake_worker.made[1].lookup == cs.found_lookup(rows[2])
-    assert host.src_widget.visible is False                  # the first row's answer is not the third's
+    assert len(fake_worker.made) == 2 and fake_worker.made[1].lookup == lookups[2]
     fake_worker.made[1].finish(_ANSWER)
-    assert host.src_widget.visible and len(fake_worker.made) == 2
+    assert answers == [lookups[0], lookups[2]] and len(fake_worker.made) == 2
+    assert cs.cached_found(lookups[0]) == _ANSWER            # kept all the same
 
 
 def test_a_closed_viewer_stops_its_lookup_and_starts_no_other(fake_worker):
-    host = _viewer_host()
-    host._show_catalogue_found(_row_for("990000000000000001"))
-    host._show_catalogue_found(_row_for("990000000000000002"))
-    host._rd_found_queue.stop()
+    answers = []
+    queue = cs.FoundLookupQueue(lambda lookup, answer: answers.append(lookup))
+    queue.request(_lookup_for("990000000000000001"))
+    queue.request(_lookup_for("990000000000000002"))
+    queue.stop()
     assert fake_worker.made[0].interrupted
     fake_worker.made[0].finish(_ANSWER)
-    assert len(fake_worker.made) == 1 and host.src_widget.visible is False
+    assert len(fake_worker.made) == 1 and answers == []
 
 
 def test_the_viewer_and_browse_call_the_catalogue_pane():
-    """The call sites: the viewer fills its lower pane from the row and stops the lookups when
-    it closes; Browse keeps the row it was opened from and refreshes the box on every page."""
+    """The call sites: the viewer shows the row's words with its manuscript and stops the lookups when
+    it closes; Browse keeps the row it was opened from and shows its words on every page."""
     import ast
     import inspect
     import textwrap
+    from desktop.browse_info import BrowseInfo
     from desktop.result_dialog import ResultDialog
 
     def calls(func):
@@ -574,7 +557,9 @@ def test_the_viewer_and_browse_call_the_catalogue_pane():
 
     gui = _app().GenizahGUI
     assert "_show_catalogue_found" in calls(ResultDialog.load_result_by_index)
-    assert "_rd_found_queue" in inspect.getsource(ResultDialog._teardown_workers)
+    assert "_show_catalogue_found" in calls(ResultDialog._another_manuscript)
+    assert "catalog_in_info" in inspect.getsource(ResultDialog._teardown_workers)
+    assert "win._fill_browse_found" in inspect.getsource(BrowseInfo.__init__)
     assert "_update_browse_found" in calls(gui.open_result_in_browse)
     assert "_update_browse_found" in calls(gui.browse_render_page)
     assert "self._browse_catalogue_row = " in inspect.getsource(gui.open_result_in_browse)

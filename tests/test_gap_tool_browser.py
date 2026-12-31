@@ -223,7 +223,7 @@ def test_the_letters_of_a_gap_and_the_words_that_fit_it(open_page, hebrew):
     tab = open_page(hebrew=hebrew)
     before = shown(tab)
     assert (before['row'], before['letters'], before['pressed']) == ('page', '', 'true')
-    assert ('כולל הרווחים. לחיצה על מילה' if hebrew else 'counting spaces. Press a word') in before['says']
+    assert ('כולל הרווחים. לחצו על מילה' if hebrew else 'counting spaces. Press a word') in before['says']
     assert tab.evaluate("() => getComputedStyle(document.querySelector('.gap-tool-press')).display") == 'inline'     # one text, not two columns
     drag(tab, *hole())
     n, got = len(' '.join(LOST)) + 2, shown(tab)                    # with the spaces, and those beside the hole
