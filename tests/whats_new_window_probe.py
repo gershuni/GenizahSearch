@@ -99,6 +99,7 @@ def main(lang: str, menu: str, folder: str) -> dict:
     window.meta_mgr = genizah_app.MetadataManager()
 
     def search():
+        """The results come. A search that runs has ended only once they are on the screen (``reset_ui``)."""
         window.on_search_finished([{
             "display": {"id": "990000000000000001", "shelfmark": "T-S 1.1", "title": "", "img": "1",
                         "source": "V0.8"},
@@ -228,7 +229,6 @@ def main(lang: str, menu: str, folder: str) -> dict:
     news._begin([stop_of["new-results"]])
     seen["searching"] = [list(ran), news.strip.lbl_msg.text(), window._current_search_run["emitted"]]
     seen["modes"] = [window.mode_combo.currentIndex()]
-    window.is_searching = False
     search()
     QTest.qWait(3 * tour_examples.LOOK_MS)
     look()
@@ -248,7 +248,6 @@ def main(lang: str, menu: str, folder: str) -> dict:
     QTest.qWait(3 * tour_examples.LOOK_MS)
     look()
     seen["ready"] = [list(ran), news.strip.lbl_msg.text()]
-    window.is_searching = False
     search()
     QTest.qWait(3 * tour_examples.LOOK_MS)
     look()
@@ -286,7 +285,6 @@ def main(lang: str, menu: str, folder: str) -> dict:
     window.is_searching = False
     QTest.qWait(3 * tour_examples.LOOK_MS)
     seen["example_words"] = [list(ran), window.query_input.text(), window.mode_combo.currentIndex()]
-    window.is_searching = False
     search()
     QTest.qWait(3 * tour_examples.LOOK_MS)
     look()

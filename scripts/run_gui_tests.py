@@ -28,10 +28,16 @@ desktop phase, with `desktop/my_library_tab.py`'s worker-finished lambda
 
 Exit code is non-zero if ANY file fails, and the summary lists every failing
 file -- a partial run must never look like a pass.
+
+`--shard K/N` runs the K-th of N shares of the files: CI deals them over N jobs
+(ci.yml's `gui-tests`), because all of them in one job take over half an hour on
+its Windows machines. Without it, every file runs.
 """
 from __future__ import annotations
 
+import argparse
 import os
+import re
 import subprocess
 import sys
 
@@ -71,13 +77,35 @@ def gui_files() -> list:
     return sorted(names)
 
 
-def main() -> int:
+def parse_shard(spec: str) -> tuple:
+    """(K, N) from "K/N", 1 <= K <= N."""
+    found = re.fullmatch(r'(\d+)/(\d+)', spec)
+    if not found or not 1 <= int(found[1]) <= int(found[2]):
+        raise argparse.ArgumentTypeError(f'K/N with 1 <= K <= N, e.g. 2/3 (got {spec!r})')
+    return int(found[1]), int(found[2])
+
+
+def share(files: list, k: int, n: int) -> list:
+    """The K-th of N shares: every N-th file. The N shares together are the files, each once."""
+    return files[k - 1::n]
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description='Run the gui-marked tests, one process per file.')
+    parser.add_argument('--shard', metavar='K/N', type=parse_shard, default=(1, 1),
+                        help='only the K-th of N shares of the files')
+    k, n = parser.parse_args(argv).shard
     # Headless, as the CI job runs it (ci.yml sets QT_QPA_PLATFORM=offscreen on both systems), so a
     # local pass means what a CI pass means. Windows' native platform measures fonts and minimum
     # window sizes differently: a test can pass natively here and fail on the CI runner. Set
     # QT_QPA_PLATFORM yourself (e.g. `windows`) to run on the native platform instead.
     os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
-    files = gui_files()
+    every = gui_files()
+    files = share(every, k, n)
+    if not files:
+        raise SystemExit(f'share {k}/{n} of {len(every)} file(s) is empty -- refusing to report a vacuous pass')
+    if n > 1:
+        print(f'share {k}/{n} of {len(every)} gui test file(s)', flush=True)
     print(f'running {len(files)} gui test file(s), one process each, '
           f'on the {os.environ["QT_QPA_PLATFORM"]} platform', flush=True)
     failed, crashed, passed = [], [], 0

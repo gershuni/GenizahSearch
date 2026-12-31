@@ -189,14 +189,18 @@ def test_the_bars_stay_one_row_and_give_up_words_in_their_order(browse, directio
 
 
 def test_the_card_is_two_rows_in_a_narrow_window(browse):
-    """The test's letters are wider than the program's, so its narrow window is wider."""
+    """Its rows stay two until the words of the ways, "Go to:" and the system number have all given way. How wide the
+    window is then depends on the system's letters."""
     w, _tab = browse
     _joined(w)
     _at(w, 2600)
     high = [w.browse_row1.height(), w.browse_row2.height()]
     assert w.btn_browse_shelf.text() and w.browse_go_box.placeholderText() == tr("For example T-S 12.123")
-    _at(w, 1250)
-    assert [w.browse_row1.height(), w.browse_row2.height()] == high
+    for width in range(2600, 700, -25):
+        _at(w, width)
+        assert [w.browse_row1.height(), w.browse_row2.height()] == high, width
+        if w.browse_sys_lbl.width() == 0:                 # the last of them
+            break
     assert w.btn_browse_shelf.text() == "" and w.browse_go_box.placeholderText() == tr("Go to...")
     assert w.browse_sys_lbl.width() == 0 and w.browse_sys_lbl.full_text == SID          # Copy has it
 

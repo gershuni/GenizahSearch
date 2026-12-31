@@ -142,7 +142,8 @@ tests (job names as in the workflow file; `tests-all` only reports the shards):
   PR is given the label `render-smoke` (check `render-smoke (labelled, ubuntu-latest)`). Run it
   locally on a release PR, or a PR that changes what a web page shows (the Help text too).
 - `gui-tests` -- `python scripts/run_gui_tests.py`, the Qt lane, headless (`offscreen`) on both
-  systems; the script runs it the same way locally unless `QT_QPA_PLATFORM` is set. The
+  systems, in three shares each (`--shard K/3`); without `--shard` the script runs every file, the
+  same way locally unless `QT_QPA_PLATFORM` is set. The
   development repository runs it only through `.github/workflows/dev-gui-tests.yml`: on Linux,
   once, when a PR is given the label `gui-tests` (check `gui-tests (labelled, ubuntu-latest)`).
   Run it locally on a release PR, or a PR that changes desktop code.

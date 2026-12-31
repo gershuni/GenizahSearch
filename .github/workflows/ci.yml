@@ -187,7 +187,11 @@ jobs:
 
   gui-tests:
     if: github.repository == 'gershuni/GenizahSearch'
-    timeout-minutes: 20
+    # Three shares per OS, each a third of the files (`run_gui_tests.py --shard K/N`). In one job
+    # 226 files need over half an hour on Windows and over 20 minutes on Ubuntu; a share, about 15
+    # and 10. 35 leaves room for a slow machine.
+    timeout-minutes: 35
+    name: gui-tests (${{ matrix.os }}, ${{ matrix.python-version }}, share ${{ matrix.shard }}/3)
     needs: lint-and-docs
     env:
       # Same headless-Qt requirement as the `tests` job: these tests construct a
@@ -202,11 +206,10 @@ jobs:
       # Windows behaviour stayed unknown). Report each OS independently.
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            python-version: '3.11'
-          - os: windows-latest
-            python-version: '3.11'
+        os: [ubuntu-latest, windows-latest]
+        python-version: ['3.11']
+        # tests/test_ci_workflows.py checks this list is 1..N for the N in `--shard` below.
+        shard: [1, 2, 3]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -231,7 +234,7 @@ jobs:
       # `gui-tests`, `render-smoke-tests` and `atlas-bake-tests` split already
       # buys at coarser grain, one level finer; the underlying widget/worker
       # lifetime bug is desktop work tracked separately.
-      - run: python scripts/run_gui_tests.py
+      - run: python scripts/run_gui_tests.py --shard ${{ matrix.shard }}/3
 
   slow-tests:
     if: github.repository == 'gershuni/GenizahSearch'

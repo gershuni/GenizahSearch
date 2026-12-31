@@ -46,11 +46,12 @@ jobs:
       github.repository != 'gershuni/GenizahSearch'
       && contains(github.event.pull_request.labels.*.name, 'gui-tests')
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Every file in this one job; the public lane deals them over three (`--shard`).
+    timeout-minutes: 45
     env:
       QT_QPA_PLATFORM: offscreen
-    # The same steps as ci.yml's gui-tests (tests/test_ci_workflows.py keeps them equal);
-    # the reasons for each are there.
+    # The same steps as ci.yml's gui-tests, but for its share (tests/test_ci_workflows.py keeps
+    # them equal); the reasons for each are there.
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6

@@ -10,7 +10,10 @@ started by a label).
 """
 from __future__ import annotations
 
+import importlib.util
 import os
+import re
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -36,15 +39,21 @@ def _on(workflow):
     return workflow.get("on", workflow.get(True))
 
 
+_SHARE = re.compile(r" --shard \$\{\{ matrix\.shard \}\}/(\d+)$")
+
+
 def _as_linux(job):
-    """The public job's steps as its Linux matrix entry runs them: every
-    `${{ matrix.<key> }}` replaced by that entry's value, everything else kept."""
-    entry = next(e for e in job["strategy"]["matrix"]["include"] if e["os"] == "ubuntu-latest")
+    """The public job's steps as its Linux matrix entry runs them, all its shares in one: `--shard`
+    left out, every `${{ matrix.<key> }}` replaced by that entry's value, everything else kept."""
+    matrix = job["strategy"]["matrix"]
+    entry = (next(e for e in matrix["include"] if e["os"] == "ubuntu-latest") if "include" in matrix
+             else {"os": "ubuntu-latest", "python-version": matrix["python-version"][0]})
 
     def resolve(value):
         if isinstance(value, dict):
             return {k: resolve(v) for k, v in value.items()}
         if isinstance(value, str):
+            value = _SHARE.sub("", value)
             for key, val in entry.items():
                 value = value.replace("${{ matrix.%s }}" % key, str(val))
         return value
@@ -60,7 +69,50 @@ def test_the_labelled_lane_runs_the_public_steps(name, job, public_job, label):
     dev = _load(name)["jobs"][job]
     assert dev["steps"] == _as_linux(public)
     assert dev.get("env") == public.get("env")
-    assert dev["timeout-minutes"] == public["timeout-minutes"]
+    if any(_SHARE.search(step.get("run", "")) for step in public["steps"]):
+        assert dev["timeout-minutes"] > public["timeout-minutes"]       # every share in one job
+    else:
+        assert dev["timeout-minutes"] == public["timeout-minutes"]
+
+
+def test_the_public_window_lane_runs_every_share_on_both_systems():
+    job = _load("ci.yml")["jobs"]["gui-tests"]
+    [of] = [found.group(1) for step in job["steps"] if (found := _SHARE.search(step.get("run", "")))]
+    matrix = job["strategy"]["matrix"]
+    assert matrix["shard"] == list(range(1, int(of) + 1))
+    assert sorted(matrix["os"]) == ["ubuntu-latest", "windows-latest"] and set(matrix) == {"os", "python-version", "shard"}
+
+
+def _gui_runner():
+    path = os.path.join(REPO, "scripts", "run_gui_tests.py")
+    spec = importlib.util.spec_from_file_location("run_gui_tests_under_test", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.mark.parametrize("n", [1, 2, 3, 5])
+def test_the_shares_are_the_files_each_once(n):
+    files = [f"tests/test_{i:03}.py" for i in range(226)]
+    shares = [_gui_runner().share(files, k, n) for k in range(1, n + 1)]
+    assert sorted(sum(shares, [])) == files
+    assert max(map(len, shares)) - min(map(len, shares)) <= 1
+
+
+def test_the_window_runner_runs_its_share_alone_and_never_none(monkeypatch, capsys):
+    runner = _gui_runner()
+    ran = []
+    monkeypatch.setattr(runner, "gui_files", lambda: ["tests/a.py", "tests/b.py", "tests/c.py"])
+    monkeypatch.setattr(runner.subprocess, "run", lambda args, **_kw: (ran.append(args[3]), SimpleNamespace(returncode=0))[1])
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    assert runner.main(["--shard", "2/2"]) == 0 and ran == ["tests/b.py"]
+    ran.clear()
+    assert runner.main([]) == 0 and ran == ["tests/a.py", "tests/b.py", "tests/c.py"]
+    with pytest.raises(SystemExit, match="vacuous"):
+        runner.main(["--shard", "4/4"])
+    for wrong in ("0/3", "4/3", "x"):
+        with pytest.raises(SystemExit):
+            runner.main(["--shard", wrong])
 
 
 @every_lane

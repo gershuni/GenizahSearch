@@ -283,10 +283,11 @@ def test_in_a_narrow_window_the_info_takes_the_images_place_until_it_is_closed(m
     w.resize(w.narrow, 700)
     _settle()
     assert w.browse_viewer.isVisible()
+    width = w.width()                                     # with some systems' letters the bars need more than that
     w.btn_b_ext_info.click()
     _settle()
     assert _shown(w) and w.browse_viewer.isHidden() and not w.btn_b_toggle_img.isChecked()
-    assert w.width() == w.narrow, "the panes widened the window"
+    assert w.width() == width, "the panes widened the window"
     w.btn_b_ext_info.click()
     _settle()
     assert not _shown(w) and w.browse_viewer.isVisible() and w.btn_b_toggle_img.isChecked() and _widths(w)[2] > 100
@@ -452,8 +453,8 @@ def test_the_room_is_as_the_reader_divided_it(make):
     _open(w)
     w.btn_b_ext_info.click()
     _settle()
-    at = w.browse_info.side.handle(1)
-    at.moveSplitter(at.pos().x() + 60)                    # a drag of the edge between the text and the info
+    side = w.browse_info.side
+    side.moveSplitter(side.handle(1).pos().x() + 60, 1)   # a drag of the edge between the text and the info
     _settle()
     before = _widths(w)
     w.btn_b_ext_info.click()
