@@ -159,6 +159,23 @@ def test_the_index_is_built_opened_and_searched_beside_v08(world):
     assert "new" not in found(world.engine, "שלום", max_rows=5)[0].values()
 
 
+def test_the_main_windows_line_follows_the_build(world):
+    """desktop/index_rebuild_bar.py (``PreparingBar``) with the real build: every phase, and how many pages."""
+    from desktop.index_rebuild_bar import PreparingBar
+    from shared.index_build_progress import READINGS_WEIGHTS
+    bar, ticks = PreparingBar(), []
+    life = lifecycle(world)
+    bar.follow(lifecycle(world), life)
+    life.ticked.connect(lambda *tick: ticks.append(tick + (bar.isHidden(), bar.bar.value())))
+    life.check()
+    assert bar.isHidden()                                       # nothing until a build begins
+    assert settle(life) == "ready", life.reason
+    assert [t[:3] for t in ticks[:2]] == [("pages", 0, 0), ("pages", 0, 2)]     # as it starts; write_readings: two pages
+    assert list(dict.fromkeys(t[0] for t in ticks)) == [name for name, _ in READINGS_WEIGHTS]
+    assert not any(t[3] for t in ticks) and [t[4] for t in ticks] == sorted(t[4] for t in ticks)
+    assert bar.lbl_msg.text() == "The improved transcriptions (MiDRASH-Dicta) are ready, and searches include them."
+
+
 def test_a_second_start_opens_the_built_index_and_a_new_file_builds_another(world):
     life = installed(world)
     with patch.object(readings_data, "build_generation", side_effect=AssertionError("built again")):

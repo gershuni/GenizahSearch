@@ -24,12 +24,14 @@ tantivy = pytest.importorskip("tantivy")
 from PyQt6.QtWidgets import QApplication  # noqa: E402
 
 import desktop.editions_index as ei  # noqa: E402
+import genizah_core  # noqa: E402
 from desktop.editions_index import EditionsIndex, EditionsInputs  # noqa: E402
 from desktop.variant_run_settings import engine_with_variant_settings  # noqa: E402
 from shared import background_work  # noqa: E402
 from shared.config import Config  # noqa: E402
 from shared.editions_indexer import BuildCancelled, META_FILENAME, build_generation, read_generation  # noqa: E402
 from shared.editions_search import check_generation  # noqa: E402
+from shared.index_build_progress import EDITIONS_WEIGHTS  # noqa: E402
 from shared.search_engine import SearchEngine, consume_editions_unavailable  # noqa: E402
 from tests.responsa_index_fixture import build, engine as make_engine, uid  # noqa: E402
 from tests.test_editions_indexer import MS_A, MS_F, make_fgp, make_pgp  # noqa: E402
@@ -158,6 +160,59 @@ def test_first_start_builds_beside_promotes_and_opens_off_the_ui_thread(world):
     assert engine.editions_ready()
     assert engine._editions._editions_dir == live
     assert life.build_id == read_generation(live)[0]["build_id"]
+
+
+def test_the_main_windows_line_follows_the_build_and_shows_nothing_at_the_next_start(world, monkeypatch):
+    """desktop/index_rebuild_bar.py (``PreparingBar``) with the real build: every phase in order, then
+    that the transcriptions are ready; a start that only opens the index says nothing."""
+    from desktop.index_rebuild_bar import PreparingBar
+    monkeypatch.setattr(genizah_core, "CURRENT_LANG", "en")
+    bar, ticks, ends = PreparingBar(), [], []
+    life = _lifecycle(world)
+    bar.follow(life, _lifecycle(world))
+    life.ticked.connect(lambda *tick: ticks.append(tick + (bar.isHidden(), bar.bar.value())))
+    life.settled.connect(ends.append)
+    life.check()
+    assert bar.isHidden()                                       # nothing until a build begins
+    assert _settle(life) == "ready"
+    assert list(dict.fromkeys(t[0] for t in ticks)) == [name for name, _ in EDITIONS_WEIGHTS]
+    assert not any(t[3] for t in ticks) and [t[4] for t in ticks] == sorted(t[4] for t in ticks)
+    assert ends[-1] == "ready" and set(ends) <= {"built", "waiting", "promoting", "ready"}
+    assert not bar.isHidden() and bar.lbl_msg.text() == "The scholarly transcriptions are ready for search."
+    world["engine"].close_editions()
+    again, line = _lifecycle(world), PreparingBar()
+    line.follow(again, _lifecycle(world))
+    again.check()
+    assert _settle(again) == "ready"
+    assert line.isHidden()
+
+
+def test_a_main_index_rebuild_takes_the_builds_line_away(world, held_build):
+    from desktop.index_rebuild_bar import PreparingBar
+    bar, life = PreparingBar(), _lifecycle(world)
+    bar.follow(life, _lifecycle(world))
+    started, go = held_build
+    life.check()
+    assert started.wait(30)
+    life.ticked.emit("fgp", 0, 0)
+    assert not bar.isHidden()
+    life.suspend()
+    go.set()
+    assert _settle(life) == "cancelled" and bar.isHidden()
+
+
+def test_a_build_dropped_while_it_waits_for_a_search_takes_its_line_away(world):
+    from desktop.index_rebuild_bar import PreparingBar
+    bar, life = PreparingBar(), _lifecycle(world, readers_busy=lambda: ["a search"])
+    bar.follow(life, _lifecycle(world))
+    life.check()
+    deadline = time.monotonic() + 60
+    while life.status != "waiting" and time.monotonic() < deadline:
+        _APP.processEvents()
+        time.sleep(0.01)
+    assert life.status == "waiting" and not bar.isHidden()      # built; its promotion waits
+    life.suspend()
+    assert bar.isHidden()
 
 
 def test_once_installed_the_engine_and_every_per_request_copy_search_the_editions(world):

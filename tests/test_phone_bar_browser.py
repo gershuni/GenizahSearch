@@ -44,7 +44,7 @@ _PAGE = """<!DOCTYPE html><html><head><style>{css}</style>
       <div class="phone-bar-name">Menu</div></button>
   </nav></footer>
 </div>
-<div class="q-drawer"><div class="nav-item nav-phone-only" id="news-row">What's new</div></div>
+<div class="q-drawer"><div class="nav-item" id="news-row">What's new<span class="whats-new-dot nav-news-dot" id="news-dot"></span></div></div>
 </body></html>"""
 
 
@@ -74,7 +74,7 @@ _STATE = """() => {
         barMoved: getComputedStyle(bar).transform !== 'none',
         chip: getComputedStyle(document.querySelector('.citation-chip')).bottom,
         menu: shown('.header-menu-btn'), news: shown('.whats-new-btn-header'), theme: shown('.theme-btn-header'),
-        newsRow: shown('#news-row'), name: shown('.header-logo-text'),
+        newsRow: shown('#news-row'), newsDot: shown('#news-dot'), name: shown('.header-logo-text'),
         content: getComputedStyle(document.querySelector('#content')).minHeight,
     };
 }"""
@@ -93,7 +93,8 @@ def test_a_phone_has_the_bar_and_the_header_gives_menu_news_and_theme_to_it(brow
     state = _state(page)
     assert state['bar'] == 58
     assert (state['menu'], state['news'], state['theme']) == (False, False, False)
-    assert state['newsRow'] and state['name'], "the side menu's What's New row; the site's name beside its mark"
+    assert state['newsRow'] and state['newsDot'], "the side menu's What's New row, with its dot"
+    assert state['name'], "the site's name beside its mark"
     assert state['chip'] == '72px', 'the chip 14px above the bar'
     assert state['content'] == f'{800 - 64 - 58}px', 'a short page fills the screen down to the bar'
 
@@ -102,7 +103,8 @@ def test_a_phone_has_the_bar_and_the_header_gives_menu_news_and_theme_to_it(brow
 def test_wider_screens_are_unchanged(browser, width):
     state = _state(_page(browser, width=width))
     assert state['bar'] == 0
-    assert (state['menu'], state['news'], state['newsRow']) == (True, True, False)
+    assert (state['menu'], state['news'], state['newsRow']) == (True, True, True)
+    assert not state['newsDot'], "the header's button has the dot"
     assert state['chip'] == '14px' and state['content'] == f'{800 - 64}px'
 
 

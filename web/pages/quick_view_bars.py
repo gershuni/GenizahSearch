@@ -17,6 +17,7 @@ from typing import Callable, Iterable, Optional, Tuple
 
 from nicegui import ui
 
+from web.components import image_scale
 from web.translations import tr
 
 #: Shown on a phone only (under 641px) / from 641px only (common.css).
@@ -97,10 +98,19 @@ window.advViewer = createManuscriptViewer({
 '''
 
 
+def measure_button(root: str) -> None:
+    """Measure in this image card, including when the dialog is in full screen."""
+    if image_scale.image_scale_enabled():
+        ui.button(icon='straighten').props(
+            f'flat round size=sm text-color=white aria-label="{tr("Measure")}" aria-pressed=false '
+            'data-action=measure data-testid=qv-measure').on(
+                'click', js_handler=image_scale.toggle_js(root)).tooltip(tr('Measure'))
+
+
 def viewer_head_html() -> str:
     """The viewer's script and styles, the script's address with its version as on /browse: an
     unversioned copy was kept 4 hours. And the word places' (web/components/word_positions.py)."""
     from web.components import word_positions
     from web.pages.browse import _viewer_js_version
     return _VIEWER_HEAD.replace('/static/manuscript_viewer.js"',
-                                f'/static/manuscript_viewer.js?v={_viewer_js_version()}"', 1) + word_positions.head_html()
+                                f'/static/manuscript_viewer.js?v={_viewer_js_version()}"', 1) + word_positions.head_html() + image_scale.head_html()

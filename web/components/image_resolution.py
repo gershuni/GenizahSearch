@@ -88,6 +88,13 @@ def _cudl_page_is_nli(sys_id: str, page_idx: int, images: List[Dict]) -> bool:
     return idx is None or not (0 <= idx < len(images or []))
 
 
+#: Part of every image address made here. A browser keeps an image a week with all the website said of it,
+#: and a hard refresh does not ask again. So when a page starts to read something new of that answer, the
+#: number goes up: 1, for ``Server-Timing: page-image`` (web/api.py), without which an image kept from before
+#: 13.0.0 shows no word places.
+IMAGE_ANSWER = 'a=1'
+
+
 def resolve_image_url(
     *,
     sys_id: str,
@@ -319,6 +326,9 @@ def resolve_image_url(
             has_image = True
             _suffix_param = f'&suffix={volume_suffix}' if volume_suffix > 1 else ''
             img_url = f"/api/nli_image_by_sysid/{sys_id}?page={page_idx}{_suffix_param}{cache_bust_api}{_width_api}"
+
+    if img_url.startswith('/api/'):
+        img_url += f"{'&' if '?' in img_url else '?'}{IMAGE_ANSWER}"
 
     return {
         'img_url': img_url,

@@ -34,7 +34,7 @@ from PyQt6.QtWidgets import QApplication, QLabel
 from desktop import theme
 import genizah_core  # its load/save, looked up when called (tests patch them there)
 from shared.material_icons import OUTLINE as MATERIAL
-from shared.tool_drawings import DRAWINGS, LINE_WIDTH
+from shared.tool_drawings import DRAWINGS, LINE_WIDTH, RANDOM_FRAGMENT_ICON
 
 TOOL_PREFIX = "tool:"
 #: Material icons that point along the line of text: mirrored in right-to-left.
@@ -57,6 +57,7 @@ STYLE_LABELS = {MODERN: "Modern", CLASSIC: "Classic"}
 #: a symbol (\u2606, \u2630, \u2715) in the label's colour. A button that showed another one for
 #: the same icon passes it to set_icon (``emoji=``).
 EMOJI_OF = {
+    RANDOM_FRAGMENT_ICON: "\U0001F3B2",
     "tool:search": "\U0001F50D", "tool:parallels": "\U0001F4DC", "tool:shelf": "\U0001F4D6",
     "tool:identification": "\U0001F5C2\uFE0F", "tool:lists": "\U0001F4CB",
     "tool:community": "\U0001F465", "tool:puzzle": "\U0001F9E9", "tool:joins": "\U0001F517",

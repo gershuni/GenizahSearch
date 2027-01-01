@@ -116,7 +116,7 @@ from web.auth_state import GlobalAuthState
 from web.feature_flags import WEB_PUZZLE_ENABLED
 from web.supabase_client import create_correction, update_correction, get_corrections, get_user_client
 from web.components.typography import SemanticHeading, h1, h2, h3
-from web.tool_icons import tool_icon  # the site's drawn icons: Parallels Search, Puzzle, the shelf
+from web.tool_icons import RANDOM_FRAGMENT_ICON, tool_icon
 from web.components.readers_line import draw_readers_line
 from web.components.shelfmark_picker import items_from_manuscripts, open_shelfmark_picker
 from web.components.shelfmark_tree_picker import open_shelf_picker
@@ -145,6 +145,7 @@ from web.pages.browse_image_tools import VIEW_AFRESH_JS, ImageAdjustments, fulls
 from web.pages import browse_reading
 from web.pages.browse_info import HIDE_IMAGE_JS, SHOW_IMAGE_JS, BrowseInfo  # what is known of the manuscript, beside its text
 from web.pages import browse_toolbars as toolbars  # the manuscript page's bars (design review 2026-12)
+from web.random_fragment import navigate_random_fragment
 from web.browse_bootstrap import resolve_browse_bootstrap
 from shared.same_manuscript import with_pages
 from web.image_note import tell_shown_instead
@@ -1177,7 +1178,7 @@ def _menu_entry(text: str, icon: str, *, on_click=None, href: str = '', js: str 
 
 
 def _header_more_menu(page, state, on_shelf, star_icon: str, *, ktiv_url, on_parallels,
-                      on_list, on_desk, on_place, joins: bool, on_start_over=None):
+                      on_list, on_desk, on_place, joins: bool, on_random, on_start_over=None):
     """The green card's ⋮, a phone's only menu: the card's links and buttons, the manuscript's
     joins and the place on the shelf, which the phone does not show (the card is the shelfmark and the
     title alone there), and last, after a line, Start over (``on_start_over``). A wider screen has them
@@ -1216,6 +1217,8 @@ def _header_more_menu(page, state, on_shelf, star_icon: str, *, ktiv_url, on_par
                 _menu_entry(text, tool_icon('shelf'), on_click=lambda: on_place(last), classes=phone)
             if on_start_over is not None:
                 ui.separator().classes(phone)
+                _menu_entry(tr('Open a random fragment'), RANDOM_FRAGMENT_ICON, on_click=on_random,
+                            classes=phone).props('data-testid=browse-menu-random')
                 _menu_entry(tr(START_OVER), 'restart_alt', on_click=on_start_over,
                             classes=phone).props('data-testid=browse-menu-start-over')
 
@@ -2185,7 +2188,6 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
     def _browse_starts() -> BrowseStarts:
         """What the start page (no manuscript open) does: a shelfmark goes through the box, a
         recent manuscript opens here, a library opens Pick from the shelf there."""
-        from web.random_fragment import navigate_random_fragment
         tree = shelf_tree_service()
         return BrowseStarts(
             open_shelfmark=set_shelfmark_and_search, open_sys_id=_open_other_manuscript,
@@ -2204,6 +2206,10 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         return kept
 
     keep_before_sign_out(_page_client, _keep_edits)
+
+    async def open_random():
+        if await _keep_edits():
+            navigate_random_fragment()
 
     async def start_over(_e=None):
         """Start over: the manuscript and the Reading Desk closed, the start page shown. The place kept
@@ -3318,9 +3324,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         )
 
                         with ui.element('div').classes('browse-card-side'):
-                            # Another manuscript, at the end of the shelfmark's line: the go-to box and Pick
-                            # from the shelf, which were a bar of their own above the card (design review,
-                            # 2026-12). A wider screen's: a phone has them in the site's header.
+                            # The controls for opening another manuscript on wider screens.
                             if not embedded:
                                 toolbars.card_goto(
                                     _card_go,
@@ -3328,7 +3332,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     recent=lambda: recent_button(
                                         _browse_starts(), skip=lambda: state.sys_id, props='flat round dense',
                                         classes='browse-card-recent'),
-                                    start_over=start_over)
+                                    on_random=open_random, start_over=start_over)
 
                             with ui.element('div').classes('browse-card-end'):
                                 # The manuscript's labelled links, one group that wraps whole: Parallels
@@ -3394,16 +3398,13 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             on_list=add_manuscript_to_list, on_desk=add_to_reading_desk,
                             on_place=open_shelf_picker_at,
                             joins=bool(page_has_reading_view(page) and page.shelfmark),
-                            on_start_over=None if embedded else start_over)
+                            on_random=open_random, on_start_over=None if embedded else start_over)
 
             # Opened from a catalogue search's result: where the search found this manuscript.
             if catalogue_found['lookup'] and page.sys_id == catalogue_found['sys_id']:
                 from web.components.catalog_found import place_found_panel
                 with ui.element('div').classes('w-full print-hide'):
                     place_found_panel(catalogue_found['lookup'])
-
-            # === Action Buttons Row ===
-            # Removed - buttons moved to appropriate headers
 
             # === Main Content ===
             if state.view_all:

@@ -221,5 +221,7 @@ def test_a_late_library_image_takes_hidden_off_its_credit_row():
             row_id = _credit_row(user).html_id
             assert any(f"getElementById('{row_id}')" in code and "removeAttribute('hidden')" in code
                        for code in sent), [c[:120] for c in sent if 'hidden' in c]
+            await _wait_until(lambda: sum('window.imageScale.show(' in code for code in sent) >= 2)
+            assert sum('window.imageScale.show(' in code for code in sent) >= 2
 
     _run(driver)

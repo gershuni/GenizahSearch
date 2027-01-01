@@ -192,6 +192,10 @@ def head_html() -> str:
 
 def page_key(page: Any) -> str:
     """The page an image is drawn for, by which the script finds that image."""
+    if page is None:
+        # Quick View can display an image from a search hit without a catalogue page.
+        # Its unique card root identifies it, and only manual calibration is safe.
+        return 'unplaced'
     return f'{page.sys_id}/{page.volume_ie or ""}/{page.p_num}'
 
 
@@ -270,6 +274,9 @@ def payload(page: Any, size: Optional[PhotoSize]) -> dict[str, Any]:
 def show(page: Any, root: str = '') -> None:
     """The page's image is drawn: find its photograph's size and hand it to the script."""
     if image_scale_enabled():
+        if page is None:
+            _send(context.client, {**payload(None, None), 'root': root})
+            return
         background_tasks.create(_show(page, context.client, root), name='browse-image-scale')
 
 

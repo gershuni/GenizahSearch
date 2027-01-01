@@ -250,7 +250,7 @@ def test_the_phases_are_reported_in_order_with_their_totals(tmp_path):
     assert [n for n in ('aggregates', 'commit', 'seams', 'finish') if n in names] == ['aggregates', 'commit', 'seams', 'finish']
     assert sorted(set(names), key=names.index) == ['aggregates', 'commit', 'seams', 'finish']
     agg = [(d, t) for n, d, t in seen if n == 'aggregates']
-    assert agg[0] == (0, 2) and agg[-1] == (2, 2)                 # two manuscripts, no parts
+    assert agg[0] == (0, len(B)) and agg[-1] == (len(B), len(B))  # the pages of two manuscripts, no parts
     seams = [(d, t) for n, d, t in seen if n == 'seams']
     assert seams[0][0] == 0 and seams[-1][0] == seams[-1][1] >= 1
 

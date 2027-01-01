@@ -40,6 +40,8 @@ The functions take the main window, whose methods and buttons they place.
 """
 from __future__ import annotations
 
+import random
+
 from PyQt6.QtCore import QEvent, QObject, QRect, QRectF, QSize, QTimer, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QPainter, QPalette, QPen
 from PyQt6.QtWidgets import (
@@ -59,6 +61,7 @@ from desktop.widgets.list_switch import Switch
 from desktop.widgets.tab_order import chain_layouts, chain_tab_order, widgets_in_layout_order
 from genizah_core import CURRENT_LANG, tr
 from shared.quick_open import quick_open_target
+from shared.tool_drawings import RANDOM_FRAGMENT_ICON
 
 #: How many manuscripts the clock's menu shows, as the website's.
 RECENT_SHOWN = 8
@@ -204,21 +207,23 @@ def manuscript_card(win):
     grow_with_text(box, GO_WIDTH)
     box.returnPressed.connect(lambda: go(win))
     win.btn_browse_recent = menu_button("history", tr("Recently Viewed"), lambda menu: fill_recent_menu(win, menu))
+    win.btn_browse_random = flat(QToolButton(), RANDOM_FRAGMENT_ICON, tip=tr("Open a random fragment"))
+    win.btn_browse_random.clicked.connect(lambda: open_random_fragment(win))
 
     win.browse_name_row = flow_group(win.btn_prev_ms, win.browse_name_lbl, win.btn_next_ms)
     named = Yielding(win.browse_library_lbl, win.browse_sys_lbl, win.btn_b_copy_ids)
     win.browse_named = named
     # In Hebrew the box and its label read from the right, "?" in the corner however the line wraps.
-    # What gives way, in order: the ways' words, "Go to:" (then said in the box) and the system number, which
-    # Copy has; then the library's name is cut.
+    # Move "Go to" into the box before shortening either navigation button.
+    # The system number remains available through Copy if its label has to go.
     way = QLabel(f"{tr('Go to')}:")
     win.browse_back = back = BackToViewer(win)
     win.browse_row1 = first = line(
         back.button, win.browse_name_row, named,
         after=(flow_group(way, box, win.btn_browse_go),
-               Group(win.btn_browse_recent, win.btn_browse_shelf, win.btn_browse_by_list)),
-        steps=(words(win.btn_browse_shelf, win.btn_browse_by_list), words(back.button),
-               (Room(way, lambda away: box.setPlaceholderText(tr("Go to...") if away else tr("For example T-S 12.123"))),),
+               Group(win.btn_browse_recent, win.btn_browse_random, win.btn_browse_shelf, win.btn_browse_by_list)),
+        steps=((Room(way, lambda away: box.setPlaceholderText(tr("Go to...") if away else tr("For example T-S 12.123"))),),
+               words(win.btn_browse_shelf), words(win.btn_browse_by_list), words(back.button),
                (Room(win.browse_sys_lbl),)))
     corner = QWidget()
     top = QHBoxLayout(corner)
@@ -426,6 +431,13 @@ def _wait_for_catalogue(win) -> bool:
         return False
     say(typed)
     return True
+
+
+def open_random_fragment(win):
+    """Pick from the same catalogue as the website, keeping the usual unsaved edit prompt."""
+    if not win.searcher or not win.meta_mgr or not win.meta_mgr.csv_bank or not edit_mode.leave_browse(win):
+        return
+    win._browse_open_field("sys_id", random.choice(list(win.meta_mgr.csv_bank)))
 
 
 def go(win):

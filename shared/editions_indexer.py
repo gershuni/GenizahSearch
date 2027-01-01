@@ -801,7 +801,8 @@ def build_generation(out_dir: str, *, fgp_db: str, pgp_db: str, browse_map_path:
                      folio_images_for: Optional[Callable[[str], List[Dict[str, Any]]]] = None,
                      documents: Optional[Iterable[EditionDoc]] = None,
                      force: bool = False, progress: Optional[Callable[[str], None]] = None,
-                     should_stop: Optional[Callable[[], bool]] = None) -> Dict[str, Any]:
+                     should_stop: Optional[Callable[[], bool]] = None,
+                     tick: Optional[Callable[[str, int, int], None]] = None) -> Dict[str, Any]:
     """Build one generation into *out_dir* and return its meta.
 
     *folio_images_for* defaults to the NLI crossref at *nli_db*. *documents* replaces the
@@ -809,7 +810,8 @@ def build_generation(out_dir: str, *, fgp_db: str, pgp_db: str, browse_map_path:
     records the real inputs, so a build from other documents fails the membership check.
     *should_stop* (the desktop's background build): asked as the documents are read and
     written; True raises BuildCancelled, before the meta is written, so what is left in
-    *out_dir* never reads as a generation.
+    *out_dir* never reads as a generation. *tick(phase, done, total)*: how far it is
+    (shared/index_build_progress.py, ``EDITIONS_WEIGHTS``).
 
     The meta records the inputs as they were **before** anything was read from them: an
     input replaced while the build reads (the desktop's sidecar update) then leaves the
@@ -823,6 +825,7 @@ def build_generation(out_dir: str, *, fgp_db: str, pgp_db: str, browse_map_path:
     from shared.search_tokenizer import register_search_tokenizers
 
     say = progress or (lambda msg: LOGGER.info(msg))
+    tick = tick or (lambda _phase, _done, _total: None)
     if folio_images_for is None:
         if not nli_db:
             raise ValueError("an NLI crossref (nli_db) is required to place FGP texts on their pages")
@@ -846,8 +849,10 @@ def build_generation(out_dir: str, *, fgp_db: str, pgp_db: str, browse_map_path:
     rules = {SOURCE_FGP: Counter(), SOURCE_PGP: Counter()}
     if documents is None:
         say("reading FGP editions")
+        tick('fgp', 0, 0)
         docs = list(fgp_documents(fgp_db, locator, rules[SOURCE_FGP], should_stop))
         say("reading PGP editions")
+        tick('pgp', 0, 0)
         docs += list(pgp_documents(pgp_db, locator, rules[SOURCE_PGP], should_stop))
     else:
         docs = list(documents)
@@ -866,6 +871,7 @@ def build_generation(out_dir: str, *, fgp_db: str, pgp_db: str, browse_map_path:
     for n, doc in enumerate(docs):
         if n % 500 == 0:
             _check_stop(should_stop)
+            tick('pages', n, len(docs))
         text = doc.search.text
         folded = search_fold(text)
         fields = {
@@ -898,6 +904,7 @@ def build_generation(out_dir: str, *, fgp_db: str, pgp_db: str, browse_map_path:
         if doc.language:
             entry["language"] = doc.language
         edition_map[doc.sys_id].append(entry)
+    tick('finish', 0, 0)
     # Windows may refuse it for a moment: tried again, and checked complete
     commit_index(writer, db_path, index=index, written=len(docs),
                  check_cancel=lambda: _check_stop(should_stop))   # Stop while it waits

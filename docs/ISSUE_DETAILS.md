@@ -4699,20 +4699,6 @@ corpus.
 Fix sketch: store the page's own identity with the correction (its `uid` or `fl_id`) and match on
 it, falling back to the number for corrections saved before.
 
-## GS-343
-
-**Submit after saving a draft sends the draft as saved, not the text typed since** · P3 · Accounts and community · ❌ Open · opened 2026-12-22
-
-Where: `genizah_app.py::GenizahGUI._browse_save_correction`, `desktop/result_dialog.py::ResultDialog._rd_save_correction`
-
-Edit, Save (a draft), type more, then Submit: both windows call `submit_correction(draft_id,
-notes)` whenever a draft id is held, which submits the draft's saved text; the newer text in the
-editor is not sent, and edit mode then ends, so it is lost. Found in review of the toggles and Exit
-Edit change, from the code (`if submit and draft_correction_id:`).
-
-Fix sketch: when the editor's text differs from the saved draft, update the draft with it (or
-create the correction from it) before submitting.
-
 ## GS-344
 
 **My Library's commit retry can record a batch without a writer thread's pages** · P3 · Desktop app · ❌ Open · opened 2026-12-22
@@ -5000,19 +4986,6 @@ leave free, with the result naming the reading it was found in, as for MiDRASH-D
 - What Kraken's results are called, and whether a reader turns them on.
 
 Until then nothing says that the search does not read Kraken.
-
-## GS-361
-
-**Browse forgets a version chosen before the manuscript's details arrive** · P3 · Desktop app · ❌ Open · opened 2026-12-29
-
-Where: `genizah_app.py::on_browse_enriched_loaded`, `desktop/edit_mode.py::page_drawn`
-
-A page is drawn at once, and again when the manuscript's details arrive (about 3 seconds later on a slow line).
-`on_browse_enriched_loaded` ends in `browse_load_page()`, and `page_drawn` names MiDRASH-v0.8 for the page it already holds
-(`choose(combo, V08)`), so a version the reader chose in between goes back to it, on screen too. Chosen later, it stays.
-Seen in the hidden desktop with a corrected page's "(Original)"; by the code any other version is reset the same way.
-
-Fix: where the page on show is the one the details are for, keep its version, or do not draw it again.
 
 ## GS-362
 

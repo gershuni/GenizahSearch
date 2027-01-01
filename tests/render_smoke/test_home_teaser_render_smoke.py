@@ -277,7 +277,7 @@ def test_the_home_page_offers_a_tool_served_only_while_its_data_is_loaded_only_t
 _TOOLS = ['/search', '/search?mode=Catalog', '/browse', '/catalog-browse', '/parallels', '/ai']
 #: The menu's rows that are no tool, or a tool with a card: More tools lists the menu's others.
 _NOT_IN_MORE = {'/', '/search', '/browse', '/catalog-browse', '/parallels', '/start', '/about', '/ai',
-                '/help', '/download', '/settings'}
+                '/help', '/whats-new', '/download', '/settings'}
 #: Never on the home page: the side menu offers them.
 _IN_THE_MENU_ONLY = ['/download']
 #: Text Search's three main modes, in the card's order.

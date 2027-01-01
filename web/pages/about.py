@@ -30,7 +30,7 @@ from web.atlas_assets import atlas_preview_available
 from web.catalog_assets import catalog_available
 from web.feature_flags import WEB_PUZZLE_ENABLED
 from web.home_query import catalogue_search_target
-from web.tool_icons import tool_icon
+from web.tool_icons import RANDOM_FRAGMENT_ICON, tool_icon
 from web.components.info_page import info_hero, info_page, info_stats
 from web.components.tool_card import tool_card
 from web.components.typography import h2
@@ -223,7 +223,7 @@ def _render_tools(*, is_hebrew: bool) -> None:
             with ui.element('div').classes('gs-info-tools'):
                 for href, icon, name, line in tools:
                     tool_card(href, icon, name, line)
-    ui.button(_t(is_hebrew, 'Open a random fragment', 'פתחו קטע גניזה אקראי'), icon='casino',
+    ui.button(_t(is_hebrew, 'Open a random fragment', 'פתחו קטע גניזה אקראי'), icon=RANDOM_FRAGMENT_ICON,
               on_click=navigate_random_fragment).props('flat no-caps color=primary').classes('about-random')
 
 

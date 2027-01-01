@@ -24,7 +24,21 @@ PHASE_WEIGHTS = (
     ('seams', 0.15),
     ('finish', 0.05),
 )
-_PHASES = tuple(name for name, _ in PHASE_WEIGHTS)
+#: The two indexes the desktop builds by itself (desktop/readings_index.py, desktop/editions_index.py), as
+#: shares of a build of each on a laptop, 2026-12-31: about 8 minutes, and one.
+READINGS_WEIGHTS = (
+    ('pages', 0.43),
+    ('aggregates', 0.39),
+    ('commit', 0.08),
+    ('seams', 0.09),
+    ('finish', 0.01),
+)
+EDITIONS_WEIGHTS = (
+    ('fgp', 0.27),
+    ('pgp', 0.14),
+    ('pages', 0.50),
+    ('finish', 0.09),
+)
 
 #: Before this much has run, no estimate is given: the first ticks (opening the files,
 #: the first thousand lines) say nothing about the rate.
@@ -32,13 +46,11 @@ MIN_ELAPSED_FOR_ESTIMATE_S = 20.0
 MIN_FRACTION_FOR_ESTIMATE = 0.02
 
 
-def overall_fraction(phase, done, total):
+def overall_fraction(phase, done, total, weights=PHASE_WEIGHTS):
     """The build's fraction, 0..1, from a phase's own progress. A phase without ticks
     (``commit``) counts as begun, not advanced; an unknown phase changes nothing (None)."""
-    if phase not in _PHASES:
-        return None
     start = 0.0
-    for name, weight in PHASE_WEIGHTS:
+    for name, weight in weights:
         if name == phase:
             within = min(1.0, max(0.0, done / total)) if total else 0.0
             return min(1.0, start + weight * within)
@@ -71,13 +83,14 @@ class BuildClock:
     The fraction never goes backwards: a phase that reports less than the last one
     (two phases' ticks interleaving) keeps the bar still rather than jumping back."""
 
-    def __init__(self, now=None):
+    def __init__(self, now=None, weights=PHASE_WEIGHTS):
         self.started = time.monotonic() if now is None else now
+        self.weights = weights
         self.fraction = 0.0
-        self.phase = 'pages'
+        self.phase = weights[0][0]
 
     def update(self, phase, done, total, now=None):
-        fraction = overall_fraction(phase, done, total)
+        fraction = overall_fraction(phase, done, total, self.weights)
         if fraction is None:
             return self.fraction
         if fraction >= self.fraction:

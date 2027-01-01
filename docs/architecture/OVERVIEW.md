@@ -94,7 +94,7 @@ Curated pointers, not a listing.
   [web/phone_bar.py](../../web/phone_bar.py) is a phone's bar at the screen's foot (640px and
   under): Home, Search, Browse, Parallels and Menu, each an icon with its word. It is Quasar's footer,
   so the layout keeps its room; the side menu's button, What's New and the theme button leave the
-  header there (`web/main.py` puts What's New in the side menu on a phone), and what floats at the
+  header there (What's New is in the side menu too, for everyone), and what floats at the
   foot rises by `--phone-bar-room` (`web/static/common.css`).
   [web/components/tool_card.py](../../web/components/tool_card.py) is a tool's card (its drawing
   beside its name and line), the home page's and the About page's.

@@ -2497,7 +2497,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
    header's phone rules' width); above that it is not shown and takes no room. It is Quasar's
    footer, so the layout keeps its room: the page's end clears it, a short page does not scroll.
    --phone-bar-room is its height while it shows, else 0: what floats at the foot rises by it. */
-.q-footer.phone-bar, .nav-phone-only { display: none !important; }
+.q-footer.phone-bar, .nav-item .nav-news-dot { display: none !important; }
 @media (max-width: 640px) {
     body:has(.phone-bar) { --phone-bar-room: 58px; }
     .q-footer.phone-bar {
@@ -2559,8 +2559,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
         flex: 0 1 auto; min-width: 0; flex-wrap: wrap !important; max-height: 28px; overflow: hidden;
         align-content: flex-start;
     }
-    .nav-item.nav-phone-only { display: flex !important; }
-    .nav-item .nav-news-dot { position: static; flex: none; margin-inline-start: auto; box-shadow: none; }
+    .nav-item .nav-news-dot { display: block !important; position: static; flex: none; margin-inline-start: auto; box-shadow: none; }
 
     /* A short page fills the screen down to the bar, not under it (it scrolled by the bar's height) */
     body:has(.phone-bar) .main-content { min-height: calc(100vh - 64px - 58px); }
@@ -3106,6 +3105,12 @@ html:not([dir="rtl"]) .qv-text-card:has(:is(.line-numbered-text, .transcription-
 }
 /* The image panel: one toolbar row, sliders behind `tune`; its tools first, Hide image at its end. */
 .adv-image-head { padding: 4px 8px !important; }
+.qv-image-card > div:has(> .image-scale-row[hidden]) { display: none; }
+.adv-image-head > .row { align-items: center; gap: 2px; }
+@media (max-width: 640px) {
+    .adv-image-head > .row .q-separator { display: none; }
+    .adv-image-head > .row .q-btn { min-width: 30px; min-height: 34px; }
+}
 .adv-image-title { display: none; }
 /* The panes start under the bar with one margin, not three (the scroll area's 16px and the column's 8px) */
 .adv-scroll > .q-scrollarea__container > .q-scrollarea__content { padding-block: 4px !important; }

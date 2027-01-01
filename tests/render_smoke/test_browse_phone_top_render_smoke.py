@@ -135,7 +135,7 @@ def test_the_green_card_is_the_shelfmark_and_the_whole_title_with_the_rest_in_it
     # Start over last, after a line
     assert [t for t, _phone, _h in entries] == ['Ktiv', 'Plain record', 'Search for Parallels',
                                                 'Add to List', 'Add to Reading Desk', 'Joined Fragments',
-                                                'Start over']
+                                                'Open a random fragment', 'Start over']
     assert [t for t, phone, _h in entries if not phone] == []
     assert entries[0][2].startswith('https://www.nli.org.il/')          # a link: it opens in the browser
 

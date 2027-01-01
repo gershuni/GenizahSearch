@@ -155,7 +155,9 @@ COVERED_METHODS = ('_extract_position_fields', '_search_fields', 'iter_corpus_pa
 # Version 1 kept its number, and only its hash changed, when the builder began to leave out the pages of
 # shared/misbound_volumes.py: the apps leave them out of an index that holds them too, so a prebuilt index of
 # either kind fits either app (tests/test_misbound_volumes.py).
-PINNED_HASHES = {1: 'cffd2bce02cf8b8bd54ff659c670cd0ea7ca6f40427d44b0351862da7f77a0cf'}
+# Counting pages instead of manuscripts for the progress bar also leaves version 1 compatible.
+# Only the progress totals in _write_documents changed. The same documents are indexed.
+PINNED_HASHES = {1: '3397c29152125ce95b105b98a81afb45323714dc276697f94bf94358e3a4d82b'}
 
 
 def builder_source_hash():

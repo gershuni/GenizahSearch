@@ -35,7 +35,7 @@ def _resolve(**kw):
 def test_a_transcribed_page_with_a_stale_id_shows_the_scan_at_its_place():
     got = _resolve(p_num=2, fl_id=STALE)
     assert got['active_source'] == 'katz' and got['has_katz_image']
-    assert got['img_url'] == f'/api/katz_image/{SYS}?page=1&fl=168366009'
+    assert got['img_url'] == f'/api/katz_image/{SYS}?page=1&fl=168366009&a=1'
     assert got['katz_fl_id'] == '168366009'    # NLI's current id for that image, not the stale one
 
 
@@ -45,16 +45,16 @@ def test_switching_to_nli_asks_by_the_scan_s_place_not_its_cached_id():
     # scan's index is NLI's position of the same image, whichever ids the cache holds.
     got = _resolve(p_num=2, fl_id=STALE, active_source='nli', source_user_override=True)
     assert got['active_source'] == 'nli'
-    assert got['img_url'] == f'/api/nli_image_by_sysid/{SYS}?page=1&_cb=2'
+    assert got['img_url'] == f'/api/nli_image_by_sysid/{SYS}?page=1&_cb=2&a=1'
     assert got['katz_idx'] == 1
 
 
 def test_an_id_in_the_current_list_still_wins_over_the_place():
     # A sparse transcription whose page 2 is the fourth image, when its id is current.
     got = _resolve(p_num=2, fl_id='168366021')
-    assert got['img_url'] == f'/api/katz_image/{SYS}?page=3&fl=168366021' and got['katz_idx'] == 3
+    assert got['img_url'] == f'/api/katz_image/{SYS}?page=3&fl=168366021&a=1' and got['katz_idx'] == 3
     nli = _resolve(p_num=2, fl_id='168366021', active_source='nli', source_user_override=True)
-    assert nli['img_url'] == f'/api/nli_image_by_sysid/{SYS}?page=3&_cb=2'   # the same side
+    assert nli['img_url'] == f'/api/nli_image_by_sysid/{SYS}?page=3&_cb=2&a=1'   # the same side
 
 
 def test_no_scan_past_the_list_or_in_a_later_volume():

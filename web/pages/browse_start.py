@@ -34,6 +34,7 @@ from nicegui import background_tasks, ui
 from shared.search_mode_examples import SHELFMARK_EXAMPLES
 from shared.shelfmark_tree_rows import catalogue_line
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
+from web.tool_icons import RANDOM_FRAGMENT_ICON
 from web.translations import is_rtl, tr
 from web.verbatim import PROPS as VERBATIM_PROPS
 
@@ -297,7 +298,7 @@ def render_browse_start(starts: BrowseStarts, shelf_icon: str) -> None:
 
             # 3. Not sure where to start?
             with panel('explore', tr(UNSURE)).mark('browse-start-unsure'):
-                ui.button(tr(RANDOM), icon='casino', on_click=starts.random_fragment).props(
+                ui.button(tr(RANDOM), icon=RANDOM_FRAGMENT_ICON, on_click=starts.random_fragment).props(
                     'outline no-caps color=primary').classes('browse-start-random')
                 ui.label(tr(EXAMPLES)).classes('browse-start-sub')
                 for shelfmark, note in TITLED_EXAMPLES:

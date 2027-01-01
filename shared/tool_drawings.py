@@ -14,6 +14,9 @@ Drawing rules, kept by every drawing here:
 """
 from __future__ import annotations
 
+# Material calls the die "casino". Use it for Random Fragment in both apps.
+RANDOM_FRAGMENT_ICON = 'casino'
+
 #: The width of a drawing's lines, on its 24 x 24 grid.
 LINE_WIDTH = 2
 

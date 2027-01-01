@@ -156,14 +156,15 @@ def test_acknowledged_news_does_not_come_back(cfg, day, monkeypatch):
 
 def test_a_downgrade_repeats_nothing(cfg, day, monkeypatch):
     cfg.store['whats_new_seen'] = '12.6.0'
-    with monkeypatch.context() as newer:
-        _after_an_update(newer)
-        whats_new.News(WINDOW).acknowledge()
-    news = whats_new.News(WINDOW)                   # this version again
-    assert not news.for_the_bar()
-    news.acknowledge()
+    # Hold both versions fixed so the downgrade remains a downgrade after a release.
+    _after_an_update(monkeypatch, running='13.0.0')
+    whats_new.News(WINDOW).acknowledge()
+    with monkeypatch.context() as older:
+        _after_an_update(older, running='12.7.0')
+        news = whats_new.News(WINDOW)
+        assert not news.for_the_bar()
+        news.acknowledge()
     assert cfg.store[whats_new.STATE_KEY]['seen'] == '13.0.0'
-    _after_an_update(monkeypatch)
     assert not whats_new.News(WINDOW).for_the_bar()
 
 

@@ -439,14 +439,14 @@ def test_penn_uses_the_current_scan_id_to_select_the_side():
                 external_provider='katz', nli_circuit_open=True)
     verso = resolve_image_url(**args, fl_id='FL262908052')
     assert verso['active_source'] == 'katz'
-    assert verso['img_url'] == '/api/katz_image/990001664240205171?page=1&fl=262908052'
+    assert verso['img_url'] == '/api/katz_image/990001664240205171?page=1&fl=262908052&a=1'
     # An id not in the current list (NLI renumbered its ids; the index's are old), or none: the
     # scan at the page's place (tests/test_katz_pairing_by_place.py).
     for fl in (None, '262908050'):
         by_place = resolve_image_url(**args, fl_id=fl, active_source='katz')
         assert by_place['active_source'] == 'katz'
-        assert by_place['img_url'] == '/api/katz_image/990001664240205171?page=0&fl=262908051'
+        assert by_place['img_url'] == '/api/katz_image/990001664240205171?page=0&fl=262908051&a=1'
     chosen = resolve_image_url(**args, fl_id='262908052', active_source='nli', source_user_override=True)
     assert chosen['has_katz_image'] and chosen['active_source'] == 'nli'
     # NLI's image of the same side, by its place (a cached scan id may be stale)
-    assert chosen['img_url'] == '/api/nli_image_by_sysid/990001664240205171?page=1&_cb=1'
+    assert chosen['img_url'] == '/api/nli_image_by_sysid/990001664240205171?page=1&_cb=1&a=1'

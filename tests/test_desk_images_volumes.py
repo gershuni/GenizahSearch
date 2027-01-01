@@ -71,6 +71,15 @@ def test_the_result_names_the_volume_where_its_page_could_not_be_read():
     assert 'data-volume-suffix="2"' in html and html.count("data-volume-suffix") == 1
 
 
+def test_unplaced_image_can_be_measured_by_hand_without_guessing_its_size(monkeypatch):
+    from web.components import image_scale
+
+    monkeypatch.setenv('IMAGE_SCALE_ENABLED', '1')
+    html = quick_view_img_html("/api/x", SID, 0, is_oxford=False, page=None, volume_suffix=2)
+    assert 'data-scale-page="unplaced"' in html
+    assert image_scale.payload(None, None) == {'page': 'unplaced', 'size': None}
+
+
 @pytest.mark.parametrize("volume", [1, 2, None])
 def test_quick_views_image_says_its_volume(volume):
     page = SimpleNamespace(volume_suffix=volume, is_oxford=False)

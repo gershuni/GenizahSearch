@@ -109,7 +109,7 @@ def test_full_screen_has_the_normal_layouts_image_card_and_its_text_fills_its_pa
     async def driver(user):
         await _open(user)
         await _enter(user)
-        for name in ('Zoom out', 'Zoom in', 'Rotate Left', 'Rotate Right', 'Reset View', 'Image adjustments',
+        for name in ('Zoom out', 'Zoom in', 'Rotate Left', 'Rotate Right', 'Reset View', 'Measure', 'Image adjustments',
                      'Invert Colors', 'Reset Image'):
             assert len(_button(user, name)) == 1, name
         assert not _button(user, 'Hide image')

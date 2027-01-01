@@ -98,6 +98,7 @@ TESTS = {
     "tests/test_fist_gap_fill.py::test_csv_format": _PRIVATE,
     "tests/test_fist_gap_fill.py::test_library_codes_complete": _PRIVATE,
     "tests/test_fist_gap_fill.py::test_manifest_matches_csv": _PRIVATE,
+    "tests/test_image_scale.py::test_a_real_page": _FJMS + " and " + _NLI,
     "tests/test_open_issues_fragments.py::test_no_open_issue_reuses_an_id_the_archive_holds": _PRIVATE,
     "tests/test_parallels_api.py::test_parallels_locator_round_trip_real": _INDEX,
     "tests/test_responsa_performance.py::TestPerformanceBenchmarks": _INDEX,

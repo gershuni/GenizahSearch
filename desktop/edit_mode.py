@@ -270,6 +270,36 @@ def _is_page(held, page):
     return bool(held and page) and held[:2] == page[:2] and held[2] in (None, page[2])
 
 
+def _version_key(data):
+    """The chooser row's identity, without retaining the text of a private correction."""
+    return tuple(data.get(k) for k in ("source", "source_id", "version_id", "correction_id"))
+
+
+def reader_chose(win, data):
+    page = getattr(win, "_browse_versions_page", None)
+    win._browse_choice = (win._browse_page_key(), page, _version_key(data)) if page else None
+
+
+def restore_choice(win, choice, *, waiting_for_editions=False):
+    """Prefer an explicit choice to a late default, only while that row is still offered on this page."""
+    if (not choice or choice[:2] != (win._browse_page_key(), win._browse_versions_page)
+            or getattr(win, "browse_edit_mode", False)):
+        return False
+    combo = win.browse_version_combo
+    for i in range(combo.count()):
+        data = combo.itemData(i)
+        if data and _version_key(data) == choice[2]:
+            put_back(combo, combo.setCurrentIndex, i)
+            win._browse_choice = choice
+            win._browse_load_version(data)
+            return True
+    # A refreshed record arrives before its editions. Remember the selection until
+    # those rows return, unless the reader chooses again in the meantime.
+    scholarly = choice[2][0] in ("pgp_edition", "pgp_translation", "fgp_edition", "fgp_translation")
+    win._browse_choice = choice if waiting_for_editions and scholarly else None
+    return False
+
+
 def page_drawn(win, page, **reading):
     """Browse is about to draw *page* (None: a message that there is none) as V0.8. The chooser is
     emptied for another page and names V0.8. True when *page* is the one being edited: it is on
@@ -283,6 +313,7 @@ def page_drawn(win, page, **reading):
     if combo is None or getattr(win, "browse_reading_desk_active", False):       # the desk's chooser
         return False
     win._browse_versions_page = page
+    win._browse_choice = None
     readings_view.set_page(combo, **(reading or {"uid": None}))
     if same:
         readings_view.offer(combo)
@@ -305,6 +336,7 @@ def versions_fetched_for(win, sys_id, page_num):
     win._browse_own_versions = {}
     if held and held[:2] == (sys_id, page_num):
         return win.browse_original_page_text
+    win._browse_choice = None
     win._browse_versions_page = (sys_id, page_num, None)
     readings_view.set_page(win.browse_version_combo, None)
     return None
@@ -331,6 +363,7 @@ def _fetched_again(win, draw=True):
 def correction_kept(win, correction_id):
     """Browse, after a save or a submit: the page's corrections are fetched again, and the chooser
     names the correction whose text is on screen."""
+    win._browse_choice = None
     text = win.browse_text.toPlainText()
     _fetched_again(win)
     if win.browse_text.toPlainText() == text:
@@ -365,6 +398,7 @@ def signed_out(win):
 
 
 def _browse_signed_out(win):
+    win._browse_choice = None
     kept = win.__dict__.get("_browse_own_versions", {})
     kept.update({page: everyones(versions) for page, versions in kept.items()})
     combo, pane = getattr(win, "browse_version_combo", None), getattr(win, "browse_text", None)

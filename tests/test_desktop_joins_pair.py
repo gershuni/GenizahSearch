@@ -358,16 +358,28 @@ def test_the_switch_of_the_lines_is_marked_as_new(compare, monkeypatch):
 
 def test_a_tools_row_changes_nothing_of_the_two(compare):
     window = compare()
+
+    def settle_layout():
+        # Resizing queues the scale adjustment for the next event loop turn.
+        # A slow paint can consume the whole wait before that turn runs.
+        t.settle()
+        for _ in range(10):
+            QApplication.processEvents()
+            if not window.pair._soon.isActive():
+                return
+        assert not window.pair._soon.isActive()
+
+    settle_layout()
     seen = per_mm(window.anchor), per_mm(window.found), middle(window.anchor), middle(window.found)
     for side in (window.anchor, window.found):
         measure = t.host(side.pages).measure
         measure.button.click()
-        t.settle()
+        settle_layout()
         assert measure.row.isVisible()
         assert (per_mm(window.anchor), per_mm(window.found)) == pytest.approx(seen[:2])
         assert middle(window.anchor) == pytest.approx(seen[2], abs=0.02) and middle(window.found) == pytest.approx(seen[3], abs=0.02)
         measure.button.click()
-        t.settle()
+        settle_layout()
 
 
 @pytest.mark.parametrize("size", [(1280, 720), (960, 700)])

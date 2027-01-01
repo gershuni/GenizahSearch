@@ -22,7 +22,7 @@ from tests.render_smoke.test_home_teaser_render_smoke import (
 )
 
 #: The menu's rows that are no tool of the site: the pages that explain it, and its settings.
-_NOT_TOOLS = {'/', '/start', '/about', '/help', '/settings'}
+_NOT_TOOLS = {'/', '/start', '/about', '/help', '/whats-new', '/settings'}
 
 
 @pytest.mark.parametrize('lang', ['en', 'he'])

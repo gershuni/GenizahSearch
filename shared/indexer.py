@@ -400,12 +400,12 @@ class Indexer:
         """The files ``iter_corpus_pages`` reads (the build's provenance record)."""
         return [Config.FILE_V8, Config.FILE_V7]
 
-    def create_index_at(self, db_path, browse_map_path, *, cancel=None):
+    def create_index_at(self, db_path, browse_map_path, *, cancel=None, progress_callback=None, phase_callback=None):
         """Build another index of the main one's kind, in a folder of its own, from the pages
         ``iter_corpus_pages`` gives (shared/readings_data.py). The caller removes what a build
-        that fails or is cancelled leaves."""
+        that fails or is cancelled leaves. The two callbacks are ``create_index``'s."""
         start_build(db_path)
-        return self._build(db_path, browse_map_path, None, None, cancel,
+        return self._build(db_path, browse_map_path, progress_callback, phase_callback, cancel,
                            seams=True, reversed_field=True, seam_words=SEAM_WORDS_EACH_SIDE)
 
     def iter_corpus_pages(self, progress_callback=None):
@@ -655,14 +655,16 @@ class Indexer:
             total_docs += 1
 
         part_to_folios = self.meta_mgr.codico_mgr.part_to_folios or {}
-        aggregates_total = len(system_pages) + len(part_to_folios)
+        # Counted in pages: a manuscript of 500 takes as long as many of one, and they are not spread evenly.
+        aggregates_total = sum(map(len, system_pages.values())) + sum(
+            len(system_pages.get(sid, ())) for folios in part_to_folios.values() for sid in folios)
         aggregates_done = 0
         self._report_phase(phase_callback, 'aggregates', 0, aggregates_total)
 
         # Build continuous documents per System ID
-        for sid, pages in system_pages.items():
-            aggregates_done += 1
-            if aggregates_done % 500 == 0:
+        for n, (sid, pages) in enumerate(system_pages.items(), 1):
+            aggregates_done += len(pages)
+            if n % 500 == 0:
                 self._check_cancel(cancel)
                 self._report_phase(phase_callback, 'aggregates', aggregates_done, aggregates_total)
             if not pages:
@@ -676,7 +678,7 @@ class Indexer:
             LOGGER.info("Indexing %d Codicological Parts...", total_parts)
 
             for idx, (part_id, folios) in enumerate(part_to_folios.items()):
-                aggregates_done += 1
+                aggregates_done += sum(len(system_pages.get(sid, ())) for sid in folios)
                 if idx % 500 == 0:
                     LOGGER.info("Processing Part %d/%d...", idx, total_parts)
                     self._check_cancel(cancel)

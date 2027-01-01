@@ -561,7 +561,7 @@ VOLUMES = frozenset({'IE801', 'IE802'})
 
 def _without_cache_buster(url):
     import re
-    return re.sub(r'&_cb=\d+', '', url)
+    return re.sub(r'&(?:_cb|a)=\d+', '', url)
 
 
 def test_a_pages_image_link_is_the_one_browse_asks_for(monkeypatch):

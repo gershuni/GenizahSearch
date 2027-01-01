@@ -44,13 +44,14 @@ import shutil
 import time
 from typing import Any, Callable, Dict, List, NamedTuple, Optional
 
-from PyQt6.QtCore import QObject, QThread, QTimer
+from PyQt6.QtCore import QObject, QThread, QTimer, pyqtSignal
 
 from shared import background_work
 from shared.config import Config
 from shared.editions_indexer import (BuildCancelled, build_generation, changed_inputs, default_generation_dir,
                                      file_fingerprint, input_stamp, read_generation)
 from shared.editions_search import check_generation, open_editions_engine, promote_with_lease
+from shared.index_build_progress import EDITIONS_WEIGHTS
 
 LOGGER = logging.getLogger("genizah." + __name__)
 
@@ -199,6 +200,9 @@ class EditionsIndexWorker(QThread):
     thread once the thread has finished. No Qt parent: it is kept until it finishes
     (``_keep_until_finished``), and the exit asks it to stop (``isInterruptionRequested``)."""
 
+    #: How far a build of this pass is: ``(phase, done, total)``. The first phase at 0 says that it has begun.
+    ticked = pyqtSignal(str, int, int)
+
     def __init__(self, task: str, *, live_dir: str, meta_mgr, var_mgr, inputs: Optional[EditionsInputs] = None,
                  before_stamp: Optional[Callable[[], Any]] = None, installed_build: Optional[str] = None):
         super().__init__()
@@ -287,12 +291,13 @@ class EditionsIndexWorker(QThread):
             return {"kind": UNAVAILABLE, "leaf": None, "path": None,
                     "reason": f"less than {BUILD_HEADROOM // 1024 ** 2} MB free in {parent}"}
         LOGGER.info("Building the scholarly transcriptions' index at %s (%s)", new, why)
+        self.ticked.emit(EDITIONS_WEIGHTS[0][0], 0, 0)
         started = time.perf_counter()
         try:
             build_generation(new, fgp_db=inputs.fgp_db, pgp_db=inputs.pgp_db,
                              browse_map_path=inputs.browse_map, nli_db=inputs.nli_db, force=True,
                              progress=lambda msg: LOGGER.info("editions build: %s", msg),
-                             should_stop=self.give_way_or_stop)
+                             should_stop=self.give_way_or_stop, tick=self.ticked.emit)
         except BuildCancelled:
             gc.collect()                      # the index writer lets go of its files
             remove_dir(new)
@@ -359,7 +364,16 @@ class EditionsIndex(QObject):
     *live_dir* (default ``<INDEX_DIR>/Editions`` at each pass) and *inputs* (default the
     installed ones, found in the worker): tests name their own.
 
-    Nothing happens at construction: :meth:`check` starts the first pass."""
+    Nothing happens at construction: :meth:`check` starts the first pass.
+
+    What it does is shown over the tabs (desktop/index_rebuild_bar.py, ``PreparingBar``) by two signals:
+    ``ticked``, the running build's, and ``settled(status)`` as each pass ends ("suspended" when a main
+    index's rebuild or a file's update put it off)."""
+
+    ticked = pyqtSignal(str, int, int)
+    settled = pyqtSignal(str)
+    #: The shares of a build's phases (shared/index_build_progress.py).
+    WEIGHTS = EDITIONS_WEIGHTS
 
     PROMOTE_RETRY_MS = 1000
     WORKER = EditionsIndexWorker
@@ -466,6 +480,8 @@ class EditionsIndex(QObject):
         if self._worker is not None:
             self._again = True
             self._worker.request_stop()
+        else:
+            self.settled.emit("suspended")
 
     def resume(self, reason: str = "main index") -> None:
         """What *reason* named has ended: once nothing else is waited for, the generation
@@ -536,6 +552,7 @@ class EditionsIndex(QObject):
                                      var_mgr=engine.var_mgr, inputs=self._inputs, before_stamp=before,
                                      installed_build=installed)
         worker.finished.connect(self._on_finished)
+        worker.ticked.connect(self.ticked)
         self._worker = worker
         self.status = "checking" if task == "check" else "promoting"
         _keep_until_finished(worker)
@@ -596,6 +613,7 @@ class EditionsIndex(QObject):
             self._promote_when_idle()
         elif self._again and not self._suspended:
             self.check()
+        self.settled.emit("suspended" if self._suspended else self.status)
 
     def _promote_later(self) -> None:
         """Try a promotion that failed again (PROMOTE_LATER_MS on), unless something else

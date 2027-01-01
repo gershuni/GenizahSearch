@@ -165,6 +165,7 @@ async def _user():
                 stack.enter_context(patch.object(search_results, target, value))
             stack.enter_context(patch('web.page_count.manuscript_image_count', _image_count))
             stack.enter_context(patch('web.page_count.PAGE_COUNT_WAIT_S', 0.05))
+            stack.enter_context(patch('web.components.image_scale.page_photo_size', return_value=None))
             stack.enter_context(patch('shared.fjms_service.get_fjms_service', return_value=_Unavailable()))
             stack.enter_context(patch('shared.nli_crossref_service.get_nli_crossref_service',
                                       return_value=_Unavailable()))

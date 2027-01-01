@@ -13,6 +13,86 @@ WITHOUT_ENTRY = (
 
 HISTORY = [
     {
+        "version": "13.0.1",
+        "date": "2027-01-01",
+        "apps": [
+            "web",
+            "desktop"
+        ],
+        "title": {
+            "en": "Small improvements",
+            "he": "שיפורים קטנים"
+        },
+        "items": [
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "What's New is in the side menu, under Help Center.",
+                "he": "'מה חדש' נמצא בתפריט הצד, מתחת למרכז העזרה."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "web"
+                ],
+                "en": "Words are marked on the image also on pages you visited shortly before version 13.",
+                "he": "מילים מסומנות בתמונה גם בעמודים שביקרתם בהם זמן קצר לפני גרסה 13."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "desktop"
+                ],
+                "en": "After new transcriptions are downloaded, the main window shows how far their preparation for search is, about how long is left, and when they are ready.",
+                "he": "אחרי הורדת תעתיקים חדשים, החלון הראשי מראה כמה מהכנתם לחיפוש הושלם, כמה זמן נותר בערך ומתי הם מוכנים."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "desktop"
+                ],
+                "en": "Submitting a correction after saving a draft sends the text as it stands in the editor.",
+                "he": "שליחת תיקון אחרי שמירת טיוטה שולחת את הטקסט כפי שהוא בעורך."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "desktop"
+                ],
+                "en": "A transcription version chosen while a manuscript is still loading stays chosen.",
+                "he": "גרסת תעתיק שנבחרה בזמן שכתב היד עדיין נטען נשארת מסומנת."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "You can now open a random Genizah fragment while browsing another manuscript.",
+                "he": "בעיון בכתבי היד נוספה אפשרות לפתוח קטע גניזה אקראי גם מתוך העיון בכתב יד קיים."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "web"
+                ],
+                "en": "On the website, you can now measure distances on the image in Quick View.",
+                "he": "באתר אפשר כעת למדוד מרחקים על התמונה גם בתצוגה המהירה."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "Corrected contributor credits for manuscript identifications from Friedberg.",
+                "he": "תוקנו שמות התורמים לזיהוי כתבי יד על פי נתוני פרידברג."
+            }
+        ]
+    },
+    {
         "version": "13.0.0",
         "date": "2027-01-01",
         "apps": [

@@ -159,6 +159,23 @@ def test_a_first_visit_has_no_sign_on_any_page():
     assert seen == [NONE] * 3
 
 
+@pytest.mark.parametrize('path, active', [('/', False), ('/help', False), ('/whats-new', True)])
+def test_a_first_visit_finds_the_news_in_the_side_menu(path, active):
+    """Under Help Center, on every page, with no sign that something waits."""
+    seen = {}
+
+    async def driver(user):
+        await user.open(path)
+        [row] = _marked(user, 'nav-whats-new')
+        seen['row'] = (row.props.get('href'), row.props.get('aria-label'), 'active' in _classes(row))
+        rows = [e.props.get('href') for e in _with_class(user, 'nav-item')]
+        seen['above'] = rows[rows.index('/whats-new') - 1]
+        seen['dots'] = _with_class(user, 'whats-new-dot')
+
+    _run(driver)
+    assert seen == {'row': ('/whats-new', "What's new", active), 'above': '/help', 'dots': []}
+
+
 def test_a_returning_reader_has_the_line_the_button_and_the_dot():
     seen = {}
 
@@ -225,10 +242,11 @@ def test_the_page_itself_has_no_button_and_no_dot():
     async def driver(user):
         await _return(user, path='/whats-new')
         seen['sign'] = _sign(user)
-        seen['row'] = _marked(user, 'nav-whats-new')
+        [row] = _marked(user, 'nav-whats-new')
+        seen['row'] = row.props.get('aria-label')
 
     _run(driver)
-    assert seen == {'sign': NONE, 'row': []}
+    assert seen == {'sign': NONE, 'row': "What's new"}
 
 
 def test_the_browsers_copy_brings_the_sign_to_the_open_page():

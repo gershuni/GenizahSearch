@@ -66,6 +66,7 @@ from web.components.joins_panel import fetch_connected_fragments, create_joins_d
 from urllib.parse import quote
 from web.tool_icons import tool_icon
 from web.pages import quick_view_bars as qv, quick_view_shelf, search_badge_menus
+from web.components import image_scale
 from web.clipboard import copy_text_to_clipboard
 from shared.new_readings import as_written, found_in, has_points, result_text
 from shared.transcription_credits import shown_source_name
@@ -732,6 +733,7 @@ def quick_view_img_html(img_url: str, sys_id: str, page_idx: int, *, is_oxford: 
         fallback += f' data-nli-fl="{html.escape(str(nli_fl).removeprefix("FL"), quote=True)}"'
     # what handleImageError says when no source's image loads, in the reader's language
     fallback += ' ' + failure_label_attrs()
+    fallback += ' ' + image_scale.image_attr(page if getattr(page, 'p_num', None) else None)
     return (
         f'<img src="{thumb}" data-full-src="{safe_img_url}" class="adv-zoomable-image"{fallback}'
         f' style="transform: translate(0px, 0px) rotate({clamp_rotation(rotation)}deg) scale(1); cursor: grab; max-height: 100%;"'
@@ -2286,6 +2288,8 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
                                               credit_falls_back_to_nli=bool(credit), rotation=adv_state.rotation,
                                               page=img_args.get('page'), volume_suffix=img_args.get('volume_suffix'))
         adv_state.image_choice = (sys_id, page_idx, img_args, new_url)
+        with image_el.client:
+            image_scale.show(_page, adv_state.scale_root)
         if adv_state.word_places is not None:
             adv_state.word_places.image(chosen)
         # A new image to try: its credit back in sight, if the last image's failure hid it (manuscript_viewer.js
@@ -3053,13 +3057,14 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
             # ============================================================
             # FULLSCREEN MODE - Compact layout with text and image only
             # ============================================================
-            def _draw_image_card(on_hide=None):
+            def _draw_image_card(card, on_hide=None):
                 """The image's card, in the normal layout and in full screen alike (full screen had only
                 zoom, one turn and reset, and no credit, until the design review of 2026-12): its head
                 (zoom, turn either way, reset, the adjustments behind `tune`; ``on_hide``: Hide image at
                 its end), the image and its credit."""
-                # Image controls header: one row; the sliders sit
-                # behind the `tune` button.
+                # A late size for an earlier page must not attach to a redrawn card.
+                adv_state.scale_root = f'qv-scale-{card.id}'
+                card.classes(adv_state.scale_root)
                 with ui.row().classes('w-full items-center p-3 adv-image-head').style(
                     'background: #1a1a1a; border-radius: 8px 8px 0 0;'
                 ):
@@ -3129,17 +3134,20 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
                         on_click=_adv_reset_adj
                     ).props(f'flat round size=sm text-color=white aria-label="{tr("Reset Image")}"').tooltip(tr('Reset Image'))
                 with _adv_tools_row:
+                    qv.measure_button(adv_state.scale_root)
                     ui.button(
                         icon='tune', on_click=lambda: _adv_adjust_row.classes(toggle='is-open'),
                     ).props(f'flat round size=sm text-color=white aria-label="{tr("Image adjustments")}"').tooltip(tr('Image adjustments'))
 
                 # Image display
                 # its height: common.css (beside the text, both in sight under the bars)
-                with ui.element('div').classes('adv-image-container img-loading-container w-full'):
+                image_scale.row(named=True)
+                with ui.element('div').classes('adv-image-container image-container img-loading-container w-full'):
                     adv_state.image_el = ui.html(quick_view_img_html(
                         img_url, sys_id, katz_place(_img, page_idx), is_oxford=is_oxford,
                         credit_falls_back_to_nli=bool(library_image_credit),
                         rotation=adv_state.rotation, page=page, volume_suffix=_vol_suffix), sanitize=False)
+                    image_scale.show(page, adv_state.scale_root)
                     ui.run_javascript('setTimeout(() => { if(window.advViewer) window.advViewer.init(); initProgressiveImages(); }, 200);')
 
                 # Attribution footer. The image above can fall back to NLI
@@ -3268,8 +3276,8 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
 
                     # The image, with the normal layout's tools and its credit
                     if has_image and img_url:
-                        with ui.card().classes('flex-1 h-full overflow-hidden qv-fs-image qv-image-card').style('border-radius: 12px;'):
-                            _draw_image_card()
+                        with ui.card().classes('flex-1 h-full overflow-hidden qv-fs-image qv-image-card').style('border-radius: 12px;') as card:
+                            _draw_image_card(card)
 
                 return  # Exit early for fullscreen mode
 
@@ -3882,8 +3890,8 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
                 # Right Panel: Image viewer (toggleable)
                 if adv_state.show_image_panel and has_image and img_url:
                     with ui.column().classes('flex-1 min-w-[300px] adv-image-col'):
-                        with ui.card().classes('w-full qv-image-card').style('border-radius: 16px; overflow: hidden;'):
-                            _draw_image_card(on_hide=toggle_image)
+                        with ui.card().classes('w-full qv-image-card').style('border-radius: 16px; overflow: hidden;') as card:
+                            _draw_image_card(card, on_hide=toggle_image)
 
     # Initial load (use current_result_idx which handles standalone mode)
 

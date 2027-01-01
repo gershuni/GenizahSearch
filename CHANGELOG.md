@@ -8,6 +8,41 @@ which is not public.
 
 ---
 
+## [13.0.1] - 2027-01-01 — Small improvements
+
+**Website and desktop release.** Both apps can open a random fragment from Browse.
+This release also corrects contributor credits for manuscript identifications from Friedberg.
+
+### Browse and Quick View
+
+Select the die icon in Browse, or in the ⋮ menu on a phone, to open a random Genizah
+fragment while browsing another manuscript. On the website, Quick View now has a ruler
+for measuring distances on the image, including in full screen.
+
+### Contributor credits
+
+The updated Friedberg catalogue corrects the names attached to manuscript identifications.
+Where the contributor could not be established, the record credits a Friedberg site user.
+
+### Corrections and transcription versions on desktop
+
+In Browse and the Manuscript Viewer, submitting a correction after saving a draft includes
+the edits made since that save. A failed submission leaves the text open for editing.
+In Browse, a transcription version chosen while the manuscript loads stays selected when
+its catalogue record and editions arrive, provided it is still available on that page.
+
+### Preparing new transcriptions on desktop
+
+After a download, the main window shows how far the program has got in preparing the improved
+and scholarly transcriptions for search, how much time remains and when they are ready.
+If preparation fails, the program tries again at the next start.
+
+### What's New and image highlights on the website
+
+The side menu includes What's New under Help Center, even on a first visit.
+Words are marked on the image also on pages visited shortly before version 13.
+The browser fetches a fresh copy of the image with the information needed for these marks.
+
 ## [13.0.0] - 2027-01-01 — Improved transcriptions and rebuilt tools
 
 **Website and desktop release.** Its main item is MiDRASH-Dicta: MiDRASH's automatic

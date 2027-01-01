@@ -1,4 +1,4 @@
-# Dicta Genizah Search Pro 13.0.0
+# Dicta Genizah Search Pro 13.0.1
 
 **Collaborative Research Platform for the Cairo Genizah**
 
@@ -12,7 +12,7 @@ A comprehensive research environment for the Cairo Genizah, featuring a **Web Pl
 
 **You need** Windows 10 or 11 and 8 GB of memory.
 
-1. **Download** `GenizahSearchPro_V13.0.0_Setup.exe` from the [latest release](https://github.com/gershuni/GenizahSearch/releases/latest) and run it.
+1. **Download** `GenizahSearchPro_V13.0.1_Setup.exe` from the [latest release](https://github.com/gershuni/GenizahSearch/releases/latest) and run it.
 2. **First start:** choose where the data is kept (any drive) and which parts to download. Only the
    search index (about 8 GB) is needed to search; the letter-level index and the research databases
    are optional, up to about 28 GB in all. Settings → Data → **Manage data...** adds or removes
@@ -28,29 +28,26 @@ English and Hebrew.
 
 ---
 
-## What's New in Version 13.0.0?
+## What's New in Version 13.0.1?
 
-**Improved automatic transcriptions.** MiDRASH's transcriptions, improved by AI (Gemini 3.8 Flash),
-are being added gradually as another version, MiDRASH-Dicta; this release adds 541,000. A search reads
-both versions, MiDRASH-v0.8 stays beside the new version, and "Matched in / What's new" can show
-only what the new transcriptions found. On 6,500 pages that also have a scholarly transcription, 64 of 100 words
-are read correctly, against 52 before. This is still an automatic transcription: in a familiar
-text, such as verses of the Bible, the AI may write the known words and not what is on the page.
+### Website and desktop
 
-- **Pages that had no automatic transcription** are being added gradually. They were read from the photographs by AI (Gemini 3.8 Flash), with the help of Kraken's automatic reading. Their transcription is named Dicta.
-- **Corrected pages**: on some pages, a passage that belongs to another manuscript was taken out of the automatic transcription. […] marks its place, and the text as MiDRASH published it is still in the list of versions.
-- **A word's place on the image**, and the reverse, on some of the images; more are added gradually.
-- **Measure on the image**, see what fits in a gap, and compare or arrange fragments at one scale, with their lines extended to see which meet.
-- **Joins Lab** rebuilt, with three ways to find the missing piece: Visual similarity, Fill in the missing words, Search the texts.
-- **Browse by Identification** with a page to start from, lists in pictures, and selecting several manuscripts.
-- **Community** rebuilt: questions, findings, joins, corrected readings and notes; "Comment or ask" from any manuscript.
-- **What's New since your version**, with a short tour.
-- Website: My Lists with a preview, a search page that scrolls as one, a bar at the foot of the screen on a phone.
-- Desktop: a calmer Search and Browse, a rebuilt Reading Desk, the website's icons, one text size for the menus, buttons and lists, a Go to box beside the tabs, and Print with a preview.
-- **Help** rewritten in short pages with pictures, the same in both apps.
-- Princeton Geniza Project data updated: 37,310 documents, 281 of them new.
-- Fixes: phrases at the start or end of a line are found on every such line, more manuscripts show the right images, and unrelated printed books no longer appear in the results.
-- A new desktop installer, 13.0.0.
+- You can now open a random Genizah fragment while browsing another manuscript.
+  Select the die icon in Browse or in the ⋮ menu on a phone.
+- Corrected contributor credits for manuscript identifications from Friedberg.
+
+### Website
+
+- What's New is in the side menu, under Help Center.
+- Words are marked on the image also on pages you visited shortly before version 13.
+- On the website, you can now measure distances on the image in Quick View.
+
+### Desktop
+
+- After new transcriptions are downloaded, the main window shows how far their preparation
+  for search is, about how long is left, and when they are ready.
+- Submitting a correction after saving a draft sends the text as it stands in the editor.
+- A transcription version chosen while a manuscript is still loading stays chosen.
 
 Earlier releases: [CHANGELOG.md](CHANGELOG.md).
 

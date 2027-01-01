@@ -28,6 +28,7 @@ from web.start_content import (
     search_url,
     work_url,
 )
+from web.tool_icons import RANDOM_FRAGMENT_ICON
 from web.translations import get_language
 from web import video_tour
 
@@ -904,7 +905,7 @@ def create_start_page() -> None:
             with ui.element("div").classes("start-actions mt-4"):
                 ui.button(
                     _copy("true_random", lang),
-                    icon="casino",
+                    icon=RANDOM_FRAGMENT_ICON,
                     on_click=_navigate_true_random,
                 ).props("no-caps outline").classes("start-touch-target")
 

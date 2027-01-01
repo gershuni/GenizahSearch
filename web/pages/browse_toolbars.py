@@ -34,12 +34,13 @@ from web.clipboard import copy_on_click
 from web.components.plain_record_link import plain_record_link
 from web.pages.browse_image_tools import ADJUST_TOGGLE_JS
 from web.pages.browse_start import start_over_button
-from web.tool_icons import tool_icon
+from web.tool_icons import RANDOM_FRAGMENT_ICON, tool_icon
 from web.translations import is_rtl, tr
 
 
 def card_goto(go: Callable[[str], Awaitable[None]], pick: Optional[Callable[[], Any]],
-              recent: Optional[Callable[[], Any]] = None, start_over: Optional[Callable] = None) -> None:
+              recent: Optional[Callable[[], Any]] = None, start_over: Optional[Callable] = None,
+              on_random: Optional[Callable] = None) -> None:
     """The green card's go-to box and Pick from the shelf (``pick``; None without the shelf's file),
     then Recently Viewed (``recent`` draws its clock) and Start over (``start_over``): one control, over
     the manuscript's own actions, on a wider screen (``browse-wide-only``). While it is drawn the
@@ -66,6 +67,10 @@ def card_goto(go: Callable[[str], Awaitable[None]], pick: Optional[Callable[[], 
             ).classes('browse-card-shelf').tooltip(tr('Pick from the shelf'))
         if recent is not None:
             recent()
+        if on_random is not None:
+            random_label = tr('Open a random fragment')
+            ui.button(icon=RANDOM_FRAGMENT_ICON, on_click=on_random).props(
+                f'flat round dense aria-label="{random_label}" data-testid="browse-card-random"').tooltip(random_label)
         if start_over is not None:
             start_over_button(start_over, props='flat dense no-caps',
                               classes='browse-card-start-over')

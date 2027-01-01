@@ -4,13 +4,23 @@ rate means something, and the fraction never goes backwards."""
 import pytest
 
 from shared.index_build_progress import (
-    MIN_ELAPSED_FOR_ESTIMATE_S, PHASE_WEIGHTS, BuildClock, overall_fraction, remaining_minutes,
-    remaining_seconds)
+    EDITIONS_WEIGHTS, MIN_ELAPSED_FOR_ESTIMATE_S, PHASE_WEIGHTS, READINGS_WEIGHTS, BuildClock, overall_fraction,
+    remaining_minutes, remaining_seconds)
 
 
 def test_the_weights_cover_the_whole_build_once():
     assert abs(sum(w for _, w in PHASE_WEIGHTS) - 1.0) < 1e-9
     assert [name for name, _ in PHASE_WEIGHTS] == ['pages', 'aggregates', 'commit', 'seams', 'finish']
+
+
+@pytest.mark.parametrize('weights', [READINGS_WEIGHTS, EDITIONS_WEIGHTS])
+def test_another_builds_shares_cover_it_once_and_its_clock_reads_them(weights):
+    assert abs(sum(w for _, w in weights) - 1.0) < 1e-9
+    clock, seen = BuildClock(weights=weights), []
+    for name, _ in weights:
+        clock.update(name, 0, 0)
+        seen.append(clock.percent())
+    assert seen[0] == 0 and seen == sorted(set(seen)) and seen[-1] == int(100 * (1 - weights[-1][1]) + 1e-6)
 
 
 def test_each_phase_continues_where_the_one_before_it_ended():

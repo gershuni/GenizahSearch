@@ -196,6 +196,48 @@ def test_the_source_shows_only_where_the_chooser_names_another_version():
     _run(driver)
 
 
+def test_quick_view_measurement_belongs_only_to_the_page_shown(monkeypatch):
+    monkeypatch.setenv('IMAGE_SCALE_ENABLED', '1')
+
+    def check_card(user, number):
+        card = _one_by_class(user, 'qv-image-card')
+        root = f'qv-scale-{card.id}'
+        assert root in card.classes
+        [button] = _testid(user, 'qv-measure')
+        assert button in _inside(_one_by_class(user, 'adv-image-head'))
+        assert button.props['aria-label'] == 'Measure' and button.props['icon'] == 'straighten'
+        assert any(ls.js_handler == qv.image_scale.toggle_js(root) for ls in button._event_listeners.values())
+        assert 'image-container' in _one_by_class(user, 'adv-image-container').classes
+        assert 'image-scale-row browse-frame print-hide" hidden' in _html(user)
+        page, target = show.call_args.args
+        assert target == root and page.p_num == number
+        assert qv.image_scale.image_attr(page) in _html(user)
+        return root
+
+    async def driver(user):
+        await _open(user)
+        first = check_card(user, 2)
+        [prev] = [b for b in _buttons_in(_one_by_class(user, 'qv-page-row'))
+                  if b.props.get(QUICK_VIEW_KEY_ATTR) == 'prev-page']
+        _click(user, prev)
+        await _wait_until(lambda: _page_shown(user) == 'Page 1/2')
+        assert check_card(user, 1) != first
+
+    with patch.object(qv.image_scale, 'show') as show:
+        _run(driver)
+
+
+def test_measurement_can_be_switched_off(monkeypatch):
+    monkeypatch.setenv('IMAGE_SCALE_ENABLED', '0')
+
+    async def driver(user):
+        await _open(user)
+        assert _by_class(user, 'adv-image-head') and not _testid(user, 'qv-measure')
+        assert 'data-scale-page' not in _html(user) and 'image-scale-row' not in _html(user)
+
+    _run(driver)
+
+
 def test_hide_image_is_the_image_heads_and_show_image_comes_back_at_the_text_heads_end():
     async def driver(user):
         await _open(user)

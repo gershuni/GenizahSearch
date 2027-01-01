@@ -219,6 +219,7 @@ class AdvancedViewState:
         # What render_content showed: (sys_id, page_idx, quick_view_image kwargs, img_url),
         # so library images that come late redraw only when they change the image.
         self.image_choice: Optional[tuple] = None
+        self.scale_root: str = ''
         self.word_places: Any = None       # the places of the shown text's words (web/components/word_positions.py)
         # Volume-aware browse (multi-IE manuscripts)
         self.volume_ie: Optional[str] = None

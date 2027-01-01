@@ -286,6 +286,8 @@ class SupabaseCorrectionsClient:
     directly instead of the REST API backend.
     """
 
+    can_revise_draft = True
+
     def __init__(self, config_path: Path = None):
         """Initialize the Supabase corrections client."""
         self.config_path = config_path or Path.home() / '.genizah_corrections'
@@ -1476,17 +1478,26 @@ class SupabaseCorrectionsClient:
 
     # ==================== Additional Methods ====================
 
-    def submit_correction(self, correction_id: int, notes: str = None) -> Tuple[bool, str]:
-        """Submit a draft correction for review."""
+    def submit_correction(self, correction_id: int, notes: str = None, *,
+                          corrected_text: Optional[str] = None) -> Tuple[bool, str]:
+        """Submit the author's draft and any later edits in a single update."""
         client = self._get_client()
         if not client:
             return False, "Supabase client not available"
+        if not self.current_user or not self.current_user._uuid:
+            return False, "Must be logged in to create corrections"
 
         try:
             update_data = {'status': 'pending'}
+            if corrected_text is not None:
+                update_data['corrected_text'] = corrected_text
             if notes:
                 update_data['notes'] = notes
-            client.table('corrections').update(update_data).eq('id', correction_id).execute()
+            response = (client.table('corrections').update(update_data)
+                        .eq('id', correction_id).eq('author_id', self.current_user._uuid)
+                        .eq('status', 'draft').execute())
+            if not response.data:
+                return False, "Update failed"
             return True, "Correction submitted for review"
         except Exception as e:
             return False, str(e)

@@ -242,6 +242,9 @@ class CorrectionsClient:
     Used by the desktop application to interact with the corrections system.
     """
 
+    # This server submits a draft by ID only. Send later edits as a new pending correction.
+    can_revise_draft = False
+
     def __init__(self, base_url: str = None, config_path: Path = None):
         """
         Initialize the corrections client.
@@ -647,7 +650,8 @@ class CorrectionsClient:
         context_before: str = None,
         context_after: str = None,
         status: str = None,
-        save_as_draft: bool = False
+        save_as_draft: bool = False,
+        ie_id: str = None
     ) -> Tuple[Optional[Correction], str]:
         """
         Create a new correction.
@@ -685,6 +689,8 @@ class CorrectionsClient:
                 payload['char_end'] = char_end
             if page_number is not None:
                 payload['page_number'] = page_number
+            if ie_id:
+                payload['ie_id'] = ie_id
             if confidence_score is not None:
                 payload['confidence_score'] = confidence_score
             if source_reference:

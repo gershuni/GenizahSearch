@@ -25,6 +25,7 @@ from desktop.editions_index import (BUILT, CANCELLED, CURRENT, FAILED, INPUTS_CH
                                     staged_dir)
 from shared import new_pages, new_readings, readings_data
 from shared.dictionary_switch import OFF, read_switch
+from shared.index_build_progress import READINGS_WEIGHTS
 from shared.indexer import IndexBuildCancelled
 
 LOGGER = logging.getLogger("genizah." + __name__)
@@ -70,8 +71,9 @@ class ReadingsIndexWorker(EditionsIndexWorker):
         if _free_bytes(parent) < room:
             return ended(UNAVAILABLE, f"less than {room // 1024 ** 2} MB free in {parent}")
         LOGGER.info("Building the readings' index at %s", new)
+        self.ticked.emit(READINGS_WEIGHTS[0][0], 0, 0)
         try:
-            readings_data.build_generation(path, new, self.meta_mgr, self.give_way_or_stop, pages)
+            readings_data.build_generation(path, new, self.meta_mgr, self.give_way_or_stop, pages, self.ticked.emit)
         except IndexBuildCancelled:
             gc.collect()
             remove_dir(new)
@@ -135,6 +137,7 @@ class ReadingsIndex(EditionsIndex):
     called when pages without a transcription of MiDRASH's came or went."""
 
     WORKER = ReadingsIndexWorker
+    WEIGHTS = READINGS_WEIGHTS
     NAME = "MiDRASH-Dicta's index"
     LEADER_WAIT_MS = 1000
 

@@ -176,8 +176,8 @@ def test_the_headers_menu_button_carries_the_phones_class():
 
 
 def test_news_is_a_row_of_the_side_menu_and_a_dot_on_menu():
-    """With news unread: one dot on Menu, and one row of the side menu (shown on a phone only), a
-    link to the news with its own dot. Opening the news clears the dots."""
+    """With news unread: one dot on Menu, and one row of the side menu, a link to the news with its own
+    dot. Opening the news clears the dots."""
     seen = {}
 
     async def driver(user):
@@ -185,7 +185,7 @@ def test_news_is_a_row_of_the_side_menu_and_a_dot_on_menu():
         elements = _elements(user)
         seen['bar_dots'] = sum('whats-new-dot' in _classes(e) for e in _bar(elements).descendants())
         [row] = _marked(elements, 'nav-whats-new')
-        seen['row'] = ('nav-phone-only' in _classes(row), row.props.get('href'), row.props.get('aria-label'),
+        seen['row'] = (row.props.get('href'), row.props.get('aria-label'),
                        sum('whats-new-dot' in _classes(e) for e in row.descendants()))
         seen['dialogs'] = [e for e in elements if isinstance(e, ui.dialog) and e.value]
         await user.open('/whats-new')
@@ -198,13 +198,13 @@ def test_news_is_a_row_of_the_side_menu_and_a_dot_on_menu():
     with _news():
         _run(driver)
     assert seen['bar_dots'] == 1
-    assert seen['row'] == (True, '/whats-new', "What's new, not opened yet", 1)
+    assert seen['row'] == ('/whats-new', "What's new, not opened yet", 1)
     assert seen['dialogs'] == [], 'nothing opens by itself'
-    assert seen['on_the_page'] == [] and seen['dots_after'] == []
-    assert seen['row_after'] == 1, 'the way back to the news stays for a while'
+    assert len(seen['on_the_page']) == 1 and seen['dots_after'] == []
+    assert seen['row_after'] == 1
 
 
-def test_no_news_no_row_and_no_dot():
+def test_without_news_the_row_is_there_with_no_dot():
     seen = {}
 
     async def driver(user):
@@ -214,4 +214,4 @@ def test_no_news_no_row_and_no_dot():
         seen['dots'] = [e for e in elements if 'whats-new-dot' in _classes(e)]
 
     _run(driver)
-    assert seen == {'row': [], 'dots': []}
+    assert len(seen['row']) == 1 and seen['dots'] == []

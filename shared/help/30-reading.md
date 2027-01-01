@@ -13,6 +13,9 @@ Read a manuscript page by page, its image beside its text.
 
 Type a shelfmark and press **Go**. Spaces and punctuation do not matter: `TS NS 13 15` finds `T-S NS 13.15`. An NLI system number works too[[desktop]], and so does an image's FL number[[/desktop]].[[if shelf]] With no shelfmark, use [Pick from the shelf](#shelf).[[/if shelf]] The clock beside the box has the manuscripts you opened last.[[desktop]] **Browse by List** opens manuscripts from your [lists](#lists).[[/desktop]]
 
+You can now open a random Genizah fragment while browsing another manuscript.
+Select the die icon in Browse[[web]] or in the ⋮ menu on a phone[[/web]].
+
 ### Moving about
 
 - **Pages:** the arrows over the page, or the list between them.
@@ -73,6 +76,9 @@ With an account, **Edit** opens the text for correction. [[web]]**Save Draft**[[
 ### פתיחת כתב יד
 
 הקלידו מספר מדף ולחצו על **עבור**. רווחים וסימני פיסוק אינם משנים: `TS NS 13 15` מוצא את `T-S NS 13.15`. אפשר להקליד גם מספר מערכת של הספרייה הלאומית[[desktop]], או מספר FL של תמונה[[/desktop]].[[if shelf]] כשאין לכם מספר מדף, השתמשו ב[בחירה מהמדף](#shelf).[[/if shelf]] בשעון שליד התיבה נמצאים כתבי היד האחרונים שפתחתם.[[desktop]] **עיון לפי רשימה** פותח כתבי יד מתוך [הרשימות](#lists) שלכם.[[/desktop]]
+
+בעיון בכתבי היד נוספה אפשרות לפתוח קטע גניזה אקראי גם מתוך העיון בכתב יד קיים.
+לחצו על סמל הקובייה (**פתחו קטע גניזה אקראי**)[[web]]. בטלפון הסמל נמצא בתפריט ⋮[[/web]].
 
 ### מעבר בין עמודים וכתבי יד
 
@@ -287,6 +293,9 @@ when: image_scale
 
 @en
 Where the size of the photograph is known, the image has a scale bar, and **Measure**, among the image's tools, measures on it.
+[[web]]
+On the website, you can now measure distances on the image in Quick View.
+[[/web]]
 
 - **A distance:** drag between two points to see it in centimetres, with its angle to the horizontal. Either end can be moved afterwards.
 [[if word_places]]
@@ -309,6 +318,9 @@ The [Joins Lab](#joins-lab) and the [Fragment Puzzle](#puzzle) use the same size
 
 @he
 כשגודל התצלום ידוע, יש על התמונה סרגל קנה מידה, ו**מדידה**, בין כלי התמונה, מודדת לפיו.
+[[web]]
+באתר אפשר כעת למדוד מרחקים על התמונה גם בתצוגה המהירה.
+[[/web]]
 
 - **מרחק:** גררו בין שתי נקודות כדי לראות אותו בסנטימטרים, עם הזווית לקו האופקי. אחר כך אפשר להזיז כל אחד מן הקצוות.
 [[if word_places]]

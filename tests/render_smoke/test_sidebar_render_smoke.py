@@ -30,7 +30,7 @@ from tests.render_smoke.test_home_teaser_render_smoke import (
 
 WORK_ORDER = ['Home', 'Search', 'Browse by Shelfmark', 'Parallels Search', 'Browse by Identification',
               'Joins Lab', 'Community', 'My Lists']
-EXPLAIN_ORDER = ['Start Here', 'About the Genizah', 'AI tools', 'Help Center', 'Download App', 'Settings',
+EXPLAIN_ORDER = ['Start Here', 'About the Genizah', 'AI tools', 'Help Center', "What's new", 'Download App', 'Settings',
                  'Keyboard shortcuts']
 
 
@@ -113,7 +113,15 @@ def test_every_page_row_is_a_link_the_browser_follows_itself():
         assert set(WORK_ORDER + EXPLAIN_ORDER[:-1]) <= set(pages), sorted(pages)
         for label, row in pages.items():
             assert row.tag == 'a' and row.props.get('href', '').startswith('/'), (label, row.tag, row.props)
-            assert not row._event_listeners, (label, [l.type for l in row._event_listeners.values()])
+            if label == "What's new":
+                # This link records its origin in the tab. Navigation still belongs to the browser.
+                assert row.props['href'] == '/whats-new'
+                [listener] = row._event_listeners.values()
+                assert listener.type == 'click' and listener.handler is None
+                assert 'sessionStorage.setItem' in listener.js_handler
+                assert 'preventDefault' not in listener.js_handler
+            else:
+                assert not row._event_listeners, (label, [l.type for l in row._event_listeners.values()])
         assert pages['Search'].props['href'] == '/search'
         assert pages['Help Center'].props['href'] == '/help'
         hrefs = {el.props.get('href') for el in _all_elements(user)}

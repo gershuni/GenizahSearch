@@ -175,6 +175,46 @@ def mm(text):
 
 # The image is 800 x 600 in a frame 420 high: 560 x 420 on the screen, 2.8 pixels to the millimetre.
 
+def test_quick_view_measures_and_returns_the_space_to_the_image(browser, site, monkeypatch):
+    from web.pages import quick_view_bars, search_results
+
+    monkeypatch.setenv('IMAGE_SCALE_ENABLED', '1')
+    monkeypatch.setattr(image_scale, 'tr', str)
+    tag = search_results.quick_view_img_html('/api/image?page=1', PAGE.sys_id, 0, is_oxford=False, page=PAGE)
+    _Site.page = f'''<!doctype html><html><head><meta charset="utf-8">
+        <style>{(STATIC / 'common.css').read_text(encoding='utf-8')}
+        .qv-image-card {{ display:flex; flex-direction:column; width:600px; }}
+        .adv-image-container > div {{ height:100%; width:100%; display:flex; align-items:center; justify-content:center; }}</style>
+        {quick_view_bars.viewer_head_html()}</head><body>
+        <div class="qv-image-card qv-scale-12">
+          <button data-action="measure" onclick="({image_scale.toggle_js('qv-scale-12')})()">Measure</button>
+          <div>{image_scale.row_html(named=True)}</div>
+          <div class="adv-image-container image-container" style="height:420px"><div>{tag}</div></div>
+        </div></body></html>'''
+    tab = browser.new_page()
+    errors = []
+    tab.on('pageerror', lambda exc: errors.append(str(exc)))
+    try:
+        tab.goto(site)
+        tab.evaluate('(p) => window.imageScale.show(p)', {**image_scale.payload(PAGE, SIZE), 'root': 'qv-scale-12'})
+        tab.locator('.image-scale-bar').wait_for(state='visible', timeout=5000)
+        frame = tab.locator('.adv-image-container')
+        button = tab.locator('[data-action="measure"]')
+        y = frame.bounding_box()['y']
+        box = button.bounding_box()
+        gap = tab.locator('.qv-image-card').evaluate('e => parseFloat(getComputedStyle(e).rowGap)')
+        assert y - (box['y'] + box['height']) == pytest.approx(gap, abs=1)
+        button.click()
+        assert shown(tab)['row'] == 'fgp'
+        drag(tab, (-70, 0), (70, 0))
+        assert shown(tab)['result'] == '5.0 cm · 0.0°'
+        tab.locator('.image-scale-close').click()
+        assert shown(tab)['row'] is None and frame.bounding_box()['y'] == y
+        assert not errors
+    finally:
+        tab.close()
+
+
 def test_the_bar_is_the_images_length_at_every_zoom_and_rotation(open_page):
     tab = open_page()
     at = shown(tab)

@@ -27,7 +27,10 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
-from shared.tool_drawings import DRAWINGS
+from shared.tool_drawings import DRAWINGS, RANDOM_FRAGMENT_ICON as _DIE
+
+# Request the same outline as the desktop, even on pages with filled icons.
+RANDOM_FRAGMENT_ICON = f'o_{_DIE}'
 
 _LINE = 'fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round'
 _FILL = 'fill:currentColor;stroke:none'

@@ -252,6 +252,8 @@ def test_the_shelfmarks_and_the_examples_open_their_manuscript():
     examples = _testid(seen['elements'], 'browse-start-example')
     assert [_row_texts(r)[0] for r in examples] == [s for s, _ in bs.TITLED_EXAMPLES]
     assert calls['shelfmark'] == [bs.LEAD_SHELFMARKS[2], 'T-S 8J6.1']
+    [button] = [e for e in seen['elements'] if isinstance(e, ui.button) and 'browse-start-random' in e.classes]
+    assert button.props['icon'] == 'o_casino'
     assert calls['random'] == 1
 
 

@@ -39,6 +39,7 @@ def _settle(ms=0):
 class _Catalogue:
     """The metadata manager while libraries.csv is being read, and after."""
     read = True
+    csv_bank = {SID: {}}
     nli_cache = {}
 
     def catalogue_loaded(self):
@@ -103,7 +104,18 @@ def test_with_nothing_open_only_ways_to_start_are_shown(window):
     assert browse_idle.shown(w) and not any(x.isVisible() for x in _of_a_manuscript(w))
     assert w.browse_go_box.isVisible() and w.btn_browse_go.isVisible() and w.browse_help_btn.isVisible()
     assert tr("Enter a shelfmark to browse the manuscript") in _said(w)
-    assert set(_buttons(w)) == {*SHELFMARK_EXAMPLES[:3], tr("Browse by List"), tr("Browse by Identification")}
+    assert set(_buttons(w)) == {*SHELFMARK_EXAMPLES[:3], tr("Browse by List"), tr("Browse by Identification"),
+                                tr("Open a random fragment")}
+
+
+def test_the_die_opens_a_catalogue_manuscript_from_the_start_page(window):
+    w = window
+    button = _buttons(w)[tr("Open a random fragment")]
+    assert button.icon().name() == w.btn_browse_random.icon().name() == "casino"
+    button.click()
+    _settle()
+    assert w.opened == [("sys_id", SID)]
+    assert not browse_idle.shown(w) and w.browse_text.isVisible()
 
 
 def test_an_example_opens_and_the_bars_and_panes_come_with_it(window):
@@ -298,6 +310,20 @@ def reading(window, monkeypatch):
     return window
 
 
+def test_the_die_waits_for_the_whole_catalogue_even_with_no_recent_items(reading):
+    w = reading
+    browse_idle.redraw(w)
+    _settle()
+    button = _buttons(w)[tr("Open a random fragment")]
+    assert not button.isEnabled()
+    button.click()
+    assert not w.opened
+    w.meta_mgr.read = True
+    _settle(30)
+    _buttons(w)[tr("Open a random fragment")].click()
+    assert w.opened == [("sys_id", SID)]
+
+
 def test_a_shelfmark_waits_for_the_catalogue_and_opens_once(reading):
     w = reading
     w.browse_go_box.setText("T-S 12.123")
@@ -306,6 +332,12 @@ def test_a_shelfmark_waits_for_the_catalogue_and_opens_once(reading):
     _settle(30)
     assert w.opened == [] and "T-S 12.123" in _said(w) and browse_idle.shown(w)
     w.meta_mgr.read = True
+    # The timer starts a second, asynchronous shelfmark lookup. Give its worker
+    # time to finish on a busy machine, then check that a second open never arrives.
+    for _ in range(200):
+        if w.opened:
+            break
+        _settle(10)
     _settle(30)
     assert w.opened == [("shelfmark", "T-S 12.123")] and not browse_idle.shown(w)
 

@@ -538,6 +538,13 @@ def test_every_name_the_desktop_gives_has_the_emoji_it_replaced():
     assert not missing, missing
 
 
+def test_random_fragment_shows_a_die_in_classic_style(emoji_drawn):
+    icons.set_style(icons.CLASSIC, save=False)
+    image = _paint(icons.icon(tool_drawings.RANDOM_FRAGMENT_ICON))
+    assert emoji_drawn == ["\U0001F3B2"]
+    assert _ink_pixels(image)
+
+
 def test_the_emoji_style_paints_each_icons_old_emoji_in_the_same_box(emoji_drawn):
     b = QPushButton("Save")
     drawn = _paint(icons.icon("save", b))

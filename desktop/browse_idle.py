@@ -4,7 +4,7 @@
 
 What to type in the box above, with three shelfmarks that open on a click; the manuscripts opened last,
 which the reader can hide (``desktop/start_page.py``); and the ways for a reader with no shelfmark: from
-the shelf, from a list, by what a manuscript is. The box, what is beside it and the lists' panel stay; everything that acts on a manuscript,
+the shelf, from a list, by identification or at random. The box, what is beside it and the lists' panel stay; everything that acts on a manuscript,
 some thirty greyed buttons over two empty panes, comes with one (``EmptyPage.leave``).
 
 It is left when a record is shown (``browse_bars.show_record``) or the Reading Desk opens
@@ -26,6 +26,7 @@ from desktop.data_wording import FSI, PDI
 from desktop.start_page import StartPage, link, pill, row
 from genizah_core import tr
 from shared.search_mode_examples import SHELFMARK_EXAMPLES
+from shared.tool_drawings import RANDOM_FRAGMENT_ICON
 
 RECENT_SHOWN, EXAMPLES_SHOWN = 6, 3
 #: The text's share of the room beside the image, until the reader moves the divider.
@@ -98,9 +99,10 @@ class EmptyPage(StartPage):
             self._waits = browse_bars.when_catalogue_read(win, self._read)
         recent = [] if self._waits else browse_bars.recent_entries(win, lambda _sid: False)[:RECENT_SHOWN]
         said, shelf = getattr(win, '_browse_go_waits', None), not win.btn_browse_shelf.isHidden()
-        if (recent, said, shelf) == self._key and not again:
+        key = (recent, said, shelf, self._waits)
+        if key == self._key and not again:
             return
-        self._key = (recent, said, shelf)
+        self._key = key
         rows = [row(QuietLabel(tr("For example") + ":", whole=True), *[
             pill(shelfmark, "auto_stories", lambda s=shelfmark: self._open(s))
             for shelfmark in SHELFMARK_EXAMPLES[:EXAMPLES_SHOWN]])]
@@ -110,6 +112,10 @@ class EmptyPage(StartPage):
         ways += [link(tr("Browse by List"), "tool:lists", win.btn_browse_by_list.click),
                  link(tr("Browse by Identification"), "tool:identification",
                       lambda: win._set_active_tab(win.catalog_browse_tab))]
+        # Offer the whole catalogue, even when Browse is the first tab opened at startup.
+        random_link = link(tr("Open a random fragment"), RANDOM_FRAGMENT_ICON, win.btn_browse_random.click)
+        random_link.setEnabled(not self._waits)
+        ways.append(random_link)
         rows.append(row(QuietLabel(tr("More ways to start:"), whole=True), *ways))
         lead = (tr("Enter a shelfmark to browse the manuscript"), tr("or an NLI system number (99…)"))
         if said:

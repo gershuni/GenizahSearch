@@ -1825,7 +1825,8 @@ def create_layout():
     refs = {}
 
     # What is new for this reader (web/whats_new.py): the sign's three places are the header, the
-    # side menu and a phone's bar here, and the home page's line. /whats-new itself shows none.
+    # side menu and a phone's bar here, and the home page's line. /whats-new itself shows none; the side
+    # menu's link to it is always there.
     news = whats_new.open_page(request_contextvar.get(), returning=returning, kept=kept)
     signs = whats_new_sign.open_signs(news)
     ui.add_head_html(new_controls.head_html(news.shown))
@@ -2274,20 +2275,20 @@ def create_layout():
                 ]
 
                 def news_row():
-                    # A phone's What's New: the header has no button for it there. Hidden above
-                    # 640px (common.css).
-                    if not news.sign.button:
-                        return
-                    row = _nav_row('o_new_releases', tr("What's new"), href=whats_new.PAGE, mark='nav-whats-new')
-                    row.classes('nav-phone-only').props['aria-label'] = whats_new_sign.spoken_name(news)
+                    # For everyone, a first visitor too: the header's button and the home page's line
+                    # are for a reader who was here before. Its dot is a phone's (common.css), where
+                    # the header has no button.
+                    row = _nav_row('o_new_releases', tr("What's new"), active=current_page == whats_new.PAGE,
+                                   href=whats_new.PAGE, mark='nav-whats-new')
+                    row.props['aria-label'] = whats_new_sign.spoken_name(news)
                     whats_new_sign.opened_from(row, 'menu')
                     with row:
                         signs.dot('nav-news-dot')
 
-                if show_signs:
-                    signs.place(news_row)
                 for path, icon, label, badge in tool_items:
                     _nav_row(icon, label, badge, active=current_page == path, href=path)
+                    if path == '/help':
+                        signs.place(news_row)
                 # Not a page: the card of keyboard shortcuts ("?" opens it too).
                 _nav_row('o_keyboard', tr('Keyboard shortcuts'), on_click=lambda: open_shortcuts_card(),
                          mark='nav-shortcuts').props('data-tour=shortcuts')

@@ -175,7 +175,7 @@ from shared import passage_witness_source  # witness resolution (pure, shared wi
 from shared import passage_fusion  # RRF fusion (pure, shared with web + API)
 from shared import compound_query  # Composition Search conditions (pure)
 from desktop.update_ui import UpdateNotificationBar, UpdateProgressDialog, TelemetryConsentBar
-from desktop.index_rebuild_bar import IndexRebuildBar, remaining_phrase
+from desktop.index_rebuild_bar import IndexRebuildBar, PreparingBar, remaining_phrase
 from desktop.version_history import VersionHistoryDialog  # what a newer version changed
 from desktop import new_controls, notice_order, show_me, startup_tips, tour_examples, whats_new
 from desktop.whats_new_tour import WhatsNew, is_pointing
@@ -2532,6 +2532,7 @@ class GenizahGUI(QMainWindow):
                 self._readings_index = ReadingsIndex(lambda: self.searcher, readers_busy=self._index_readers_busy,
                                                      leader=self._editions_index, parent=self,
                                                      on_pages=lambda: browse_toolbar.pages_changed(self))
+                self.preparing_bar.follow(self._editions_index, self._readings_index)
             except Exception:
                 logger.exception("The scholarly transcriptions' index could not be set up; "
                                  "searches read the automatic transcriptions")
@@ -3324,6 +3325,8 @@ class GenizahGUI(QMainWindow):
         # build runs. The Settings dialog keeps its own bar.
         self.index_rebuild_bar = IndexRebuildBar()
         main_layout.addWidget(self.index_rebuild_bar)
+        self.preparing_bar = PreparingBar()      # and the line of those the program builds by itself
+        main_layout.addWidget(self.preparing_bar)
 
         main_layout.addWidget(self.tabs)
 
@@ -4452,11 +4455,10 @@ class GenizahGUI(QMainWindow):
 
         # Submit or save the correction
         try:
-            # If submitting an existing draft, try submit_correction API first
-            if submit and draft_correction_id:
-                success, message = self.corrections_client.submit_correction(draft_correction_id, notes)
-                if success or 'approved' in message.lower():
-                    # Success, or already approved (which means it succeeded earlier)
+            if submit and draft_correction_id and (not has_changes or self.corrections_client.can_revise_draft):
+                changes = {"corrected_text": new_text} if has_changes else {}
+                success, message = self.corrections_client.submit_correction(draft_correction_id, notes, **changes)
+                if success:
                     QMessageBox.information(
                         self,
                         tr("Correction Submitted"),
@@ -4468,30 +4470,7 @@ class GenizahGUI(QMainWindow):
                     # Refresh versions
                     edit_mode.correction_kept(self, draft_correction_id)
                 else:
-                    # Submit failed, try creating a new pending correction instead
-                    correction, create_msg = self.corrections_client.create_correction(
-                        document_id=doc_id,
-                        original_text=original if original else new_text,
-                        corrected_text=new_text,
-                        correction_type="text_correction",
-                        page_number=self.current_browse_p,
-                        notes=notes,
-                        shelfmark=shelfmark,
-                        system_id=doc_id,
-                        status='pending',
-                        ie_id=self.current_browse_volume_ie
-                    )
-                    if correction:
-                        QMessageBox.information(
-                            self,
-                            tr("Correction Submitted"),
-                            tr("Your correction has been submitted for review. Thank you for your contribution!")
-                        )
-                        self._browse_exit_edit_mode()
-                        self._browse_draft_correction_id = None
-                        edit_mode.correction_kept(self, correction.id)
-                    else:
-                        QMessageBox.warning(self, tr("Error"), f"{tr('Failed to submit correction')}: {create_msg}")
+                    QMessageBox.warning(self, tr("Error"), f"{tr('Failed to submit correction')}: {message}")
             else:
                 # Create new correction (draft or direct submit)
                 correction, message = self.corrections_client.create_correction(
@@ -4567,7 +4546,7 @@ class GenizahGUI(QMainWindow):
         if version_data.get('source') == 'header' or not edit_mode.leave_browse(self):
             return
         edit_mode.choose(self.browse_version_combo, version_data)    # a save on the way names the draft
-
+        edit_mode.reader_chose(self, version_data)
         self._browse_load_version(self.browse_version_combo.currentData())
 
     def _browse_load_version(self, version_data):
@@ -7392,6 +7371,7 @@ class GenizahGUI(QMainWindow):
         self.browse_text.setFont(QFont("SBL Hebrew", reading_text_size().value()))
         self.browse_text.setReadOnly(True)  # Start in read-only mode
         self.browse_edit_mode = False
+        self._browse_choice = None
         self.browse_original_text = ""
         text_layout.addWidget(self.browse_text)
         self.browse_find_nav.attach(self.browse_text)
@@ -8512,6 +8492,7 @@ class GenizahGUI(QMainWindow):
         )
 
         # Check for comments and corrections FIRST (resets PGP state and version combo)
+        choice = getattr(self, '_browse_choice', None)
         self._check_document_community_status()
 
         # Kept for the title, when Translations is turned on or off (_refresh_browse_title)
@@ -8532,6 +8513,8 @@ class GenizahGUI(QMainWindow):
             self._browse_nav_rendered = False
         elif not all_pages.is_open(self) and not self.browse_reading_desk_active:
             self.browse_load_page()     # one page drawn would end All pages, and cover the desk's texts
+        if not self.browse_reading_desk_active and not all_pages.is_open(self):
+            edit_mode.restore_choice(self, choice, waiting_for_editions=True)
 
         # Start PGP source fetch (runs in background, populates version combo when done)
         # Disconnect old worker signals first to prevent stale results
@@ -8591,6 +8574,9 @@ class GenizahGUI(QMainWindow):
             edit_mode.add_own(self.browse_version_combo, saved_corrections)
             if getattr(self, 'browse_edit_mode', False):   # what is edited stays on screen, and named
                 edit_mode.choose(self.browse_version_combo, self.browse_text.edited_version)
+                self.browse_version_combo.setEnabled(True)
+                return
+            if edit_mode.restore_choice(self, getattr(self, '_browse_choice', None)):
                 self.browse_version_combo.setEnabled(True)
                 return
 

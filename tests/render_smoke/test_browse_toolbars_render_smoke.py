@@ -19,7 +19,7 @@ menus click them (``data-tool``). The browser measurements are in the PR descrip
 from __future__ import annotations
 
 import re
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 from nicegui import ui
 
@@ -43,6 +43,35 @@ def _with_class(user, cls):
 
 def _ancestor_classes(element):
     return {c for a in element.ancestors() for c in a.classes}
+
+
+def test_random_fragment_on_the_card_and_in_the_phone_menu(monkeypatch):
+    navigate = MagicMock()
+    monkeypatch.setattr(browse, 'navigate_random_fragment', navigate)
+    keep = AsyncMock(side_effect=[(False, 'Could not save'), (True, ''), (True, '')])
+    monkeypatch.setattr(browse, 'keep_all', keep)
+
+    async def driver(user):
+        await _open_browse(user, lambda texts: 'Edit' in texts)
+        [button] = _testid(user, 'browse-card-random')
+        [item] = _testid(user, 'browse-menu-random')
+        assert 'browse-wide-only' in _ancestor_classes(button)
+        assert button.props['icon'] == 'o_casino'
+        assert button.props['aria-label'] == 'Open a random fragment'
+        assert 'browse-phone-only' in item.classes
+        assert any(isinstance(e, ui.icon) and e.props['name'] == 'o_casino' and item in e.ancestors()
+                   for e in _all_elements(user))
+        _click(user, item)
+        await _wait_until(lambda: keep.await_count == 1)
+        assert keep.await_count == 1 and not navigate.called
+        # The enrichment that finishes between clicks may replace the whole card.
+        for n, testid in enumerate(('browse-card-random', 'browse-menu-random'), start=1):
+            [control] = _testid(user, testid)
+            _click(user, control)
+            await _wait_until(lambda: navigate.call_count == n)
+            assert keep.await_count == n + 1 and navigate.call_count == n
+
+    _run(PAGE, driver)
 
 
 def test_the_go_to_box_is_on_the_cards_side_and_runs_the_lookup(monkeypatch):

@@ -1964,11 +1964,10 @@ class ResultDialog(QDialog):
             notes = notes if notes else None
 
         try:
-            # If submitting an existing draft, try submit_correction API first
-            if submit and draft_correction_id:
-                success, message = parent.corrections_client.submit_correction(draft_correction_id, notes)
-                if success or 'approved' in message.lower():
-                    # Success, or already approved (which means it succeeded earlier)
+            if submit and draft_correction_id and (not has_changes or parent.corrections_client.can_revise_draft):
+                changes = {"corrected_text": new_text} if has_changes else {}
+                success, message = parent.corrections_client.submit_correction(draft_correction_id, notes, **changes)
+                if success:
                     QMessageBox.information(self, tr("Correction Submitted"),
                         tr("Your correction has been submitted for review. Thank you for your contribution!"))
                     self._rd_exit_edit_mode()
@@ -1977,28 +1976,7 @@ class ResultDialog(QDialog):
                     # Refresh versions to show the submitted correction
                     edit_mode.refreshed(self.rd_version_combo, self._rd_refresh_versions)
                 else:
-                    # Submit failed, try creating a new pending correction instead
-                    correction, create_msg = parent.corrections_client.create_correction(
-                        document_id=self.current_sys_id,
-                        original_text=original if original else new_text,
-                        corrected_text=new_text,
-                        correction_type="text_correction",
-                        page_number=self.current_p_num,
-                        notes=notes,
-                        shelfmark=self.lbl_shelf.text(),
-                        system_id=self.current_sys_id,
-                        status='pending',
-                        ie_id=getattr(self, 'current_volume_ie', None)
-                    )
-                    if correction:
-                        QMessageBox.information(self, tr("Correction Submitted"),
-                            tr("Your correction has been submitted for review. Thank you for your contribution!"))
-                        self._rd_exit_edit_mode()
-                        self._rd_original_edit_text = new_text
-                        self._rd_draft_correction_id = None
-                        edit_mode.refreshed(self.rd_version_combo, self._rd_refresh_versions)
-                    else:
-                        QMessageBox.warning(self, tr("Error"), f"{tr('Failed to submit correction')}: {create_msg}")
+                    QMessageBox.warning(self, tr("Error"), f"{tr('Failed to submit correction')}: {message}")
             else:
                 # Create new correction (draft or direct submit)
                 correction, message = parent.corrections_client.create_correction(

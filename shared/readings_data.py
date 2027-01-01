@@ -135,9 +135,10 @@ def _build_name(readings: str, pages: Optional[str]) -> str:
 
 
 def build_generation(path: str, out_dir: str, meta_mgr, should_stop: Optional[Callable[[], bool]] = None,
-                     pages: Optional[str] = None) -> None:
+                     pages: Optional[str] = None, tick: Optional[Callable[[str, int, int], None]] = None) -> None:
     """Build the search index of the readings in *path*, and of the new pages in *pages* where this app can
-    use that file, at *out_dir*. ``IndexBuildCancelled`` when *should_stop* answers True on the way."""
+    use that file, at *out_dir*. ``IndexBuildCancelled`` when *should_stop* answers True on the way.
+    *tick(phase, done, total)*: how far it is (shared/index_build_progress.py, ``READINGS_WEIGHTS``)."""
     from shared.indexer import Indexer  # noqa: PLC0415
 
     class ReadingsIndexer(Indexer):
@@ -147,10 +148,13 @@ def build_generation(path: str, out_dir: str, meta_mgr, should_stop: Optional[Ca
         def iter_corpus_pages(self, progress_callback=None):
             opened = [_connect(f) for f in files]
             try:
+                total = sum(con.execute("SELECT count(*) FROM readings").fetchone()[0] for con in opened)
                 rows = heapq.merge(*(con.execute("SELECT uid, header, search_text FROM readings ORDER BY header")
                                      for con in opened), key=lambda row: row[1])
                 last = None
-                for uid, header, text in rows:          # a manuscript's pages together, whichever file has them
+                for n, (uid, header, text) in enumerate(rows):      # a manuscript's pages together, whichever file
+                    if progress_callback and n % 1000 == 0:         # has them
+                        progress_callback(n, total)
                     if header != last and not misbound_header(header):      # (the readings' file first)
                         yield uid, header, "V0.8", text
                     last = header
@@ -167,7 +171,9 @@ def build_generation(path: str, out_dir: str, meta_mgr, should_stop: Optional[Ca
         count = count_dated(con)
     finally:
         con.close()
-    ReadingsIndexer(meta_mgr).create_index_at(db, os.path.join(out_dir, "browse_map.pkl"), cancel=should_stop)
+    ReadingsIndexer(meta_mgr).create_index_at(
+        db, os.path.join(out_dir, "browse_map.pkl"), cancel=should_stop, phase_callback=tick,
+        progress_callback=tick and (lambda done, total: tick('pages', done, total)))
     with open(os.path.join(out_dir, META_FILENAME), "w", encoding="utf-8", newline="\n") as f:
         json.dump({"build_id": facts["meta"]["build_id"], "version": facts["meta"]["version"],
                    "batches": facts["batches"], "new_pages": pages_build, "pages": count}, f, indent=1)

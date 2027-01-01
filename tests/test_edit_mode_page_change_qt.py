@@ -165,6 +165,12 @@ def _go(w):
     w.browse_load()
 
 
+def _random_manuscript(w):
+    w.meta_mgr.csv_bank = {"990000000000002": {}}
+    assert w.btn_browse_random.icon().name() == "casino"
+    w.btn_browse_random.click()
+
+
 def _next_manuscript(w):
     w._browse_shelf_step = lambda _sid: None               # no shelf tree: the file's order
     w.searcher.get_adjacent_sys_id_by_file_order.return_value = "990000000000002"
@@ -176,6 +182,7 @@ _LEAVE_BROWSE = {
     "page_list": (lambda w: w.combo_browse_page.setCurrentIndex(2), "page 3"),
     "view_all": (_view_all, "page 2"),
     "go": (_go, "page 1"),
+    "random": (_random_manuscript, "page 1"),
     "my_library": (lambda w: w._open_local_browse(_LOCAL, {}), "a file"),
     "version": (lambda w: _choose(w.browse_version_combo, "correction"), "CORRECTION OF PAGE 1"),
     "next_manuscript": (_next_manuscript, "page 1"),
@@ -741,6 +748,123 @@ def test_a_save_keeps_the_pages_editions_and_names_the_correction(window, monkey
             for i in range(len(before))] == before
     assert combo.isEnabled() and combo.currentData()["correction_id"] == f"mine {'pending' if submit else 'draft'}"
     assert window.pane.toPlainText() == _TYPED and window.editing() is not submit
+
+
+@pytest.mark.parametrize("text", ["revised", "", None])
+def test_draft_and_latest_text_go_together_only_on_the_authors_own_draft(text):
+    from desktop.supabase_corrections_client import SupabaseCorrectionsClient
+    client = SupabaseCorrectionsClient.__new__(SupabaseCorrectionsClient)
+    client.current_user = SimpleNamespace(_uuid="author")
+    client._get_client = MagicMock()
+    table = client._get_client.return_value.table.return_value
+    query = table.update.return_value
+    query.eq.return_value = query
+    query.execute.return_value.data = [{"id": 17}]
+    assert client.submit_correction(17, "notes", corrected_text=text)[0]
+    expected = {"status": "pending", "notes": "notes"}
+    if text is not None:
+        expected["corrected_text"] = text
+    table.update.assert_called_once_with(expected)
+    assert dict(call.args for call in query.eq.call_args_list) == {"id": 17, "author_id": "author", "status": "draft"}
+    query.execute.assert_called_once()
+    query.execute.return_value.data = []
+    assert not client.submit_correction(17, corrected_text=text)[0]
+
+
+def test_submit_after_a_save_sends_the_text_now_in_the_editor(window, monkeypatch):
+    monkeypatch.setattr(app.QInputDialog, "getMultiLineText", lambda *a, **k: ("my note", True))
+    monkeypatch.setattr(QMessageBox, "information", lambda *a: None)
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a: None)
+    _saves(window.client)
+    window.client.submit_correction.return_value = (True, "")
+    window.type()
+    window.save(submit=False)
+    window.pane.setPlainText("the revised text")
+    window.save(submit=True)
+    window.client.submit_correction.assert_called_once_with("mine draft", "my note", corrected_text="the revised text")
+    assert not window.editing() and window.client.create_correction.call_count == 1
+
+
+def test_a_server_that_only_submits_by_id_gets_the_later_edit_as_a_new_correction(window, monkeypatch):
+    monkeypatch.setattr(app.QInputDialog, "getMultiLineText", lambda *a, **k: ("", True))
+    monkeypatch.setattr(QMessageBox, "information", lambda *a: None)
+    _saves(window.client)
+    window.client.can_revise_draft = False
+    window.type()
+    window.save(submit=False)
+    window.pane.setPlainText("a revision")
+    window.save(submit=True)
+    assert not window.client.submit_correction.called and not window.editing()
+    assert window.client.create_correction.call_args.kwargs["corrected_text"] == "a revision"
+    assert window.client.create_correction.call_args.kwargs["status"] == "pending"
+
+
+def test_a_failed_submit_keeps_the_later_edit_and_does_not_submit_twice(window, monkeypatch):
+    monkeypatch.setattr(app.QInputDialog, "getMultiLineText", lambda *a, **k: ("", True))
+    monkeypatch.setattr(QMessageBox, "information", lambda *a: None)
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a: None)
+    _saves(window.client)
+    window.client.submit_correction.return_value = (False, "draft already approved")
+    window.type()
+    window.save(submit=False)
+    window.pane.setPlainText("more")
+    window.save(submit=True)
+    assert window.editing() and window.pane.toPlainText() == "more"
+    assert window.client.create_correction.call_count == 1
+
+
+def test_browses_choice_survives_the_record_and_the_editions_arriving(browse, monkeypatch):
+    from desktop import readings_view
+    from shared.transcription_credits import PUBLISHED_SOURCE
+    monkeypatch.setattr(readings_view, "published_text", lambda uid: "as published" if uid == _page(1)["uid"] else None)
+    browse._browse_prefetcher = MagicMock()
+    browse._browse_show_images = MagicMock()
+    browse.browse_render_page(_page(1))
+    browse._check_document_community_status()
+    combo = browse.browse_version_combo
+    _choose(combo, PUBLISHED_SOURCE)
+    assert browse.browse_text.toPlainText() == "as published"
+    browse.on_browse_enriched_loaded(_SID, {"title": "a title", "marc": {}})
+    _turns()
+    assert combo.currentData()["source"] == PUBLISHED_SOURCE
+    assert browse.browse_text.toPlainText() == "as published"
+    browse._on_browse_pgp_loaded(_SID, [_edition(1)], {})
+    assert combo.currentData()["source"] == PUBLISHED_SOURCE
+    assert browse.browse_text.toPlainText() == "as published"
+    browse.browse_navigate(1)
+    _turns()
+    assert browse.browse_text.toPlainText() == "page 2"
+
+
+@pytest.mark.parametrize("choose_again", [False, True])
+def test_translation_survives_a_refresh_unless_the_reader_chooses_again(browse, choose_again):
+    browse._browse_prefetcher = MagicMock()
+    browse._browse_show_images = MagicMock()
+    sources = [_edition(1), _translation(1)]
+    browse._on_browse_pgp_loaded(_SID, sources, {})
+    combo = browse.browse_version_combo
+    _choose(combo, "pgp_translation")
+    browse.on_browse_enriched_loaded(_SID, {"title": "a title"})
+    _turns()
+    if choose_again:
+        _choose(combo, "correction")
+    browse._on_browse_pgp_loaded(_SID, sources, {})
+    assert combo.currentData()["source"] == ("correction" if choose_again else "pgp_translation")
+    text = "CORRECTION OF PAGE 1" if choose_again else "TRANSLATION OF PAGE 1"
+    assert text in browse.browse_text.toPlainText()
+
+
+def test_a_correction_chosen_while_loading_is_kept_only_while_still_offered(browse):
+    browse._browse_prefetcher = MagicMock()
+    browse._browse_show_images = MagicMock()
+    _choose(browse.browse_version_combo, "correction")
+    browse.on_browse_enriched_loaded(_SID, {"title": "a title"})
+    assert browse.browse_version_combo.currentData()["correction_id"] == "c1"
+    assert browse.browse_text.toPlainText() == "CORRECTION OF PAGE 1"
+    browse.corrections_client.get_corrections_for_document.return_value = []
+    browse.on_browse_enriched_loaded(_SID, {"title": "a title"})
+    assert browse.browse_version_combo.currentData()["source"] == "original"
+    assert browse.browse_text.toPlainText() == "page 1"
 
 
 def test_a_default_version_drawn_after_a_submit_is_the_one_named(browse, monkeypatch):

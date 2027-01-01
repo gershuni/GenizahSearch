@@ -1,6 +1,6 @@
 # GenizahSearch - Open Issues
 
-> **Last Updated:** 2026-12-31 (archived GS-106). 199 open: P1 0, P2 32, P3 167.
+> **Last Updated:** 2026-12-31 (archived GS-343, GS-361). 197 open: P1 0, P2 32, P3 165.
 
 One line per open defect, by priority and area. The full text of every row is in
 [`ISSUE_DETAILS.md`](ISSUE_DETAILS.md) under its ID: **grep `GS-<n>` there, never read it
@@ -24,16 +24,16 @@ the private repository; grep only).
 |------|------|------|------|------|
 | Search | 0 | 4 | 23 | 27 |
 | Browse and viewer | 0 | 3 | 9 | 12 |
-| Desktop app | 0 | 4 | 42 | 46 |
+| Desktop app | 0 | 4 | 41 | 45 |
 | Website | 0 | 7 | 34 | 41 |
 | API and AI | 0 | 2 | 2 | 4 |
 | Discovery | 0 | 2 | 11 | 13 |
-| Accounts and community | 0 | 6 | 25 | 31 |
+| Accounts and community | 0 | 6 | 24 | 30 |
 | Data and sidecars | 0 | 2 | 14 | 16 |
 | Build, CI and tests | 0 | 1 | 5 | 6 |
 | Documentation | 0 | 0 | 1 | 1 |
 | Server and operations | 0 | 1 | 1 | 2 |
-| **Total** | **0** | **32** | **167** | **199** |
+| **Total** | **0** | **32** | **165** | **197** |
 
 ## P1 - Critical
 
@@ -172,7 +172,6 @@ _None open._
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
 | [GS-367](ISSUE_DETAILS.md#gs-367) | All pages does not ask again for the image list of a manuscript of one volume | `desktop/all_pages.py::_fetch_lists` | 2026-12-30 | ❌ Open |
-| [GS-361](ISSUE_DETAILS.md#gs-361) | Browse forgets a version chosen before the manuscript's details arrive | `genizah_app.py::on_browse_enriched_loaded`, `desktop/edit_mode.py::page_drawn` | 2026-12-29 | ❌ Open |
 | [GS-356](ISSUE_DETAILS.md#gs-356) | An older puzzle published from the website opens with JTS's, Manchester's and Mosseri's fragments too small and out of place | `shared/puzzle_model.py::count_on`, `desktop/puzzle.py::_on_image_loaded`, `web/pages/puzzle.py::addFragment` | 2026-12-27 | ❌ Open |
 | [GS-346](ISSUE_DETAILS.md#gs-346) | In Browse, Edit over View All or on the Reading Desk files the whole text as one page's correction | `genizah_app.py::GenizahGUI._browse_toggle_edit_mode`, `genizah_app.py::GenizahGUI._browse_save_correction` | 2026-12-23 | ❌ Open |
 | [GS-348](ISSUE_DETAILS.md#gs-348) | Enter in the search box starts a search while Search is off | `genizah_app.py::GenizahGUI.toggle_search`, `desktop/index_download.py::mark_no_index` | 2026-12-23 | ❌ Open |
@@ -282,7 +281,6 @@ _None open._
 |----|-------|-------|--------|--------|
 | [GS-355](ISSUE_DETAILS.md#gs-355) | On the website, Mine leaves out the reader's own items once 500 newer ones have been added | `web/pages/community.py::_Front`, `web/community_feed.py::read` | 2026-12-25 | ❌ Open |
 | [GS-342](ISSUE_DETAILS.md#gs-342) | In a manuscript whose pages repeat a number and are not in the volume map, the pages' corrections cannot be told apart | `genizah_app.py::GenizahGUI._browse_save_correction`, `desktop/result_dialog.py::ResultDialog._rd_save_correction`, `desktop/result_dialog.py::ResultDialog._rd_refresh_versions` | 2026-12-22 | ❌ Open |
-| [GS-343](ISSUE_DETAILS.md#gs-343) | Submit after saving a draft sends the draft as saved, not the text typed since | `genizah_app.py::GenizahGUI._browse_save_correction`, `desktop/result_dialog.py::ResultDialog._rd_save_correction` | 2026-12-22 | ❌ Open |
 | [GS-336](ISSUE_DETAILS.md#gs-336) | List sync scenario seed 17173 loses a removal: the entry stays in the cloud list after a settle | `shared/lists_sync.py`; `tests/list_sync_scenarios.py` (invariant 11, removal-lost) | 2026-12-10 | ❌ Open |
 | [GS-125](ISSUE_DETAILS.md#gs-125) | Hardening: narrow `profiles` column grants | `supabase_setup.sql` (profiles SELECT grants); every profiles select('*') | 2026-10-21 | ❌ Open |
 | [GS-126](ISSUE_DETAILS.md#gs-126) | Closing while an upload request is unanswered can bring a removed or moved entry back later | `desktop/lists_sync_runner.py::shutdown`, `shared/lists_manager.py::abandon_upload` | 2026-09-27 | ❌ Open |

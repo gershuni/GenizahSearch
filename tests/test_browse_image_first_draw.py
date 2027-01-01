@@ -274,8 +274,8 @@ def test_a_page_turn_draws_the_cambridge_image_first(monkeypatch, supabase_offli
     images = _browse(monkeypatch, meta, phase_b=False)
     assert images, 'no image drawn'
     src, full = images[-1]
-    assert src == f'/api/cambridge_image/{SYS}?page=1&_cb=2&cv={cudl_identity.RESOLVER_REVISION}&width=400', src
-    assert full == f'/api/cambridge_image/{SYS}?page=1&_cb=2&cv={cudl_identity.RESOLVER_REVISION}', full
+    assert src == f'/api/cambridge_image/{SYS}?page=1&_cb=2&cv={cudl_identity.RESOLVER_REVISION}&a=1&width=400', src
+    assert full == f'/api/cambridge_image/{SYS}?page=1&_cb=2&cv={cudl_identity.RESOLVER_REVISION}&a=1', full
     assert meta.enrich_calls == 0, 'Phase A enriched'
     # ...under Cambridge's credit, not the fresh page's NLI one.
     assert _last_credits and _cambridge_credit(_last_credits[-1]), _last_credits
@@ -285,8 +285,8 @@ def test_nothing_in_memory_draws_as_before(monkeypatch, supabase_offline):
     meta = _Meta({})
     images = _browse(monkeypatch, meta, phase_b=False)
     src, full = images[-1]
-    assert src == f'/api/nli_image_by_sysid/{SYS}?page=1&_cb=2&width=400', src
-    assert full == f'/api/nli_image_by_sysid/{SYS}?page=1&_cb=2'
+    assert src == f'/api/nli_image_by_sysid/{SYS}?page=1&_cb=2&a=1&width=400', src
+    assert full == f'/api/nli_image_by_sysid/{SYS}?page=1&_cb=2&a=1'
     assert meta.enrich_calls == 0
 
 
