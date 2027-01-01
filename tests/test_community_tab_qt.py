@@ -8,6 +8,7 @@ tests/test_community_tab_off_ui_thread.py's.
 import re
 import sys
 from copy import copy
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -23,6 +24,7 @@ from desktop import community_tab as tab_module
 from desktop.community_panes import STATUS_WORDS, CorrectionPane, PostPane
 from desktop.community_parts import PictureView, Words, marked_line, opened, text_html, whole_side
 from shared import community as model
+from shared import community_words
 from shared.community import Place
 from shared.genizah_translations import TRANSLATIONS
 from shared.text_changes import IN, OUT, SAME
@@ -179,12 +181,20 @@ def test_a_date_stays_whole_beside_a_name_in_the_other_script(window, db, monkey
     assert _by(window.community_tab, item).startswith(f'{own} · {own} · ')
 
 
-def test_who_could_not_be_named_is_not_called_anonymous(window, db):
-    """A note under its writer's name was once listed as "by Anonymous", because the names were not read."""
+@pytest.mark.parametrize('now, said', [(2026, '9 Nov'), (2027, '9 Nov 2026')])
+def test_who_could_not_be_named_is_not_called_anonymous(window, db, monkeypatch, now, said):
+    """A note under its writer's name was once listed as "by Anonymous", because the names were not read.
+    Its date has the year once that year is over."""
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(now, 12, 31, tzinfo=tz)
+
+    monkeypatch.setattr(community_words, 'datetime', Clock)
     db.broken = {'profiles'}
     read(window)
     rows = {row.key: row for row in window.community_tab.list.rows()}
-    assert rows['note', 9].by == 'Note · 9 Nov · image 1' and 'Anonymous' in rows['post', 4].by
+    assert rows['note', 9].by == f'Note · {said} · image 1' and 'Anonymous' in rows['post', 4].by
     assert 'Anonymous' not in texts(choose(window, ('note', 9))) and 'Anonymous' in texts(choose(window, ('post', 4)))
 
 
